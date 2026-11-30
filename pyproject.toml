@@ -80,6 +80,7 @@ members = [
   "pkgs/997_deprecated_pending_migration/*",
 ]
 exclude = [
+  "pkgs/090_engines/tigrbl_engine_snowflake",
   "pkgs/170_examples/equivalence_contracts",
   "pkgs/170_examples/transport_surface_matrix_demo",
   "pkgs/170_examples/websocket_realtime_ops",
