@@ -1,0 +1,36 @@
+name: Snowflake engine
+
+on:
+  pull_request:
+    paths:
+      - 'pkgs/090_engines/tigrbl_engine_snowflake/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/snowflake-engine.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  snowflake:
+    runs-on: ${{ github.event.pull_request.head.repo.full_name == github.repository && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: pkgs/090_engines/tigrbl_engine_snowflake
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Verify the frozen engine install
+        run: |
+          uv sync --locked --python "${{ matrix.python }}"
+          uv pip check
+          uv run --locked python -c 'from importlib.metadata import version; from tigrbl_engine_snowflake import snowflake_engine; assert callable(snowflake_engine); assert tuple(map(int, version("filelock").split(".")[:3])) >= (4, 2, 1)'
+          uv run --locked pytest -q tests
