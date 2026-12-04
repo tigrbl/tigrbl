@@ -198,13 +198,6 @@ ssot-registry registry export . --output-format json
 ssot-registry graph export . --output-format json
 ```
 
-## GitHub Actions workflow authoring
-
-- Use GitHub Actions for repeatable, reusable CI and release operations that apply across packages or repositories. One-off checks, migrations, and release batches belong in the established local or operator tooling.
-- Reuse existing validation gates and shared setup. Factor recurring orchestration into parameterized reusable workflows or composite actions when multiple callers need it.
-- Keep workflow YAML focused on triggers, permissions, execution environments, services, inputs, and calls to established commands. Keep test assertions, suite selection, and application or release logic in repository tests and reusable tools that can also run locally.
-- Add a workflow only when existing shared automation cannot express a recurring operation. Use stable inputs such as a ref, package, or environment. Avoid branch-specific or PR-specific jobs and hard-coded lists for a single change.
-
 ## Repo workflow entry points
 
 Current repo workflows that agents should recognize and reuse:
@@ -232,7 +225,6 @@ uv run --no-sync python tools/ci/validate_ssot_authority_model.py
 uv run --no-sync python tools/ci/validate_declared_surface.py
 uv run --no-sync python tools/ci/validate_gate_b_surface_closure.py
 uv run --no-sync python tools/ci/validate_gate_c_conformance_security.py
-uv run --locked --no-sync python tools/ci/run_migration_conformance.py
 uv run --no-sync python tools/ci/validate_gate_d_reproducibility.py
 uv run --no-sync python tools/ci/validate_gate_e_promotion.py
 uv run --no-sync python tools/ci/validate_post_promotion_handoff.py
