@@ -7,7 +7,7 @@ import pytest
 from tigrbl import TigrblApp
 from tigrbl_concrete._mapping.router.include import include_table
 
-from .response_utils import (
+from tigrbl_tests.response_utils import (
     RESPONSE_KINDS,
     build_model_for_jinja_response,
     build_model_for_response,

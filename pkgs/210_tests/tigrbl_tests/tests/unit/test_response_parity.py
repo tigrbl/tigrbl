@@ -6,7 +6,7 @@ from httpx import ASGITransport, AsyncClient
 
 from tigrbl import rpc_call
 from tigrbl import TigrblApp
-from .response_utils import build_ping_model
+from tigrbl_tests.response_utils import build_ping_model
 
 
 @pytest.mark.asyncio

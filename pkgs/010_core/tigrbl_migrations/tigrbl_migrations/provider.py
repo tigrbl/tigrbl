@@ -57,7 +57,8 @@ class SQLiteMigrationProvider:
             try:
                 yield connection
             finally:
-                connection.set_authorizer(None)
+                # Python 3.10 cannot clear the authorizer with None.
+                connection.set_authorizer(lambda *_: sqlite3.SQLITE_OK)
             connection.commit()
         except BaseException:
             connection.rollback()

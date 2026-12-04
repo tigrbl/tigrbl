@@ -5,6 +5,12 @@ package = false
 addopts = [
   "--import-mode=importlib",
 ]
+markers = [
+  "acceptance: acceptance tests",
+  "i9n: integration tests",
+  "perf: performance and benchmark tests",
+  "unit: unit tests",
+]
 testpaths = [
   "pkgs",
   "tests",
@@ -45,6 +51,7 @@ dev = [
   "pytest>=8.0",
   "pytest-asyncio>=0.24.0",
   "pytest-benchmark>=4.0.0",
+  "pytest-cov>=6.0",
   "pytest-json-report>=1.5.0",
   "pytest-timeout>=2.3.1",
   "pytest-xdist>=3.6.1",
@@ -54,6 +61,7 @@ dev = [
   "ruff>=0.11.0",
   "ssot-registry>=0.2.26",
   "sqlalchemy>=2.0",
+  "tomli>=2; python_version < '3.11'",
   "tomli-w",
   "typing-extensions>=4.0",
   "uvicorn",
@@ -86,7 +94,6 @@ members = [
 ]
 exclude = [
   "pkgs/090_engines/tigrbl_engine_snowflake",
-  "pkgs/170_examples/equivalence_contracts",
   "pkgs/170_examples/transport_surface_matrix_demo",
   "pkgs/170_examples/websocket_realtime_ops",
 ]

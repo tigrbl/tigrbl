@@ -11,7 +11,7 @@ from tigrbl.system.diagnostics import _build_kernelz_endpoint
 from tigrbl_kernel import _default_kernel as K
 from tigrbl_atoms.atoms.response.templates import render_template
 
-from .response_utils import build_model_for_response, build_model_for_jinja_response
+from tigrbl_tests.response_utils import build_model_for_response, build_model_for_jinja_response
 
 
 # 1. REST call on an alias decorated table using HtmlResponse

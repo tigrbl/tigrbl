@@ -15,7 +15,7 @@ from tigrbl_concrete._concrete._plain_text_response import PlainTextResponse
 from tigrbl_concrete._concrete._redirect_response import RedirectResponse
 from tigrbl_concrete._concrete._response import Response
 
-from .response_utils import build_model_for_response
+from tigrbl_tests.response_utils import build_model_for_response
 
 
 def test_response_base_non_stream_asgi_send_and_cookie_state() -> None:
