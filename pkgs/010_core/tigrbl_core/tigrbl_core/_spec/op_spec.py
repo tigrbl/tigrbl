@@ -63,6 +63,40 @@ TargetOp = Literal[
     "custom",
 ]
 
+_COLLECTION_TARGETS = frozenset(
+    {
+        "create",
+        "list",
+        "clear",
+        "count",
+        "bulk_create",
+        "bulk_update",
+        "bulk_replace",
+        "bulk_merge",
+        "bulk_delete",
+        "aggregate",
+        "group_by",
+        "publish",
+        "subscribe",
+        "tail",
+        "upload",
+        "download",
+        "append_chunk",
+        "send_datagram",
+        "checkpoint",
+        "open_bidi_stream",
+        "open_unidi_stream",
+        "close_stream",
+        "close_session",
+    }
+)
+
+
+def builtin_op_arity(target: TargetOp) -> Arity:
+    """Return the default arity shared by built-in declarations and profiles."""
+    return "collection" if target in _COLLECTION_TARGETS else "member"
+
+
 _CANONICAL_OP_SPEC_ATTR = "__tigrbl_op_spec__"
 _LEGACY_OP_DECL_ATTR = "__tigrbl_op_decl__"
 _LEGACY_OP_DECL_FALLBACK_VERSION = "0.4.5.dev1"
