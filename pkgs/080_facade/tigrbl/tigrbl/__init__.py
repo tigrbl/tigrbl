@@ -201,6 +201,7 @@ from tigrbl_concrete._decorators.middlewares import (  # noqa: E402
     middlewares as middlewares,
 )
 from tigrbl.factories.op import makeOp, op  # noqa: E402
+from tigrbl import ops  # noqa: E402
 from tigrbl.factories.table import (  # noqa: E402
     activateTableSpec,
     activateTableSpecs,
@@ -473,6 +474,7 @@ __all__ = [
     "Op",
     "op",
     "makeOp",
+    "ops",
     "defineTableSpec",
     "deriveTableSpec",
     "provideTableSpec",

@@ -196,6 +196,267 @@
                                      ]
                      },
                      {
+                         "path": "tigrbl_concrete.ops:aggregate",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:aggregate", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:append_chunk",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:append_chunk", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:bulk_create",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:bulk_create", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:bulk_delete",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:bulk_delete", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:bulk_merge",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:bulk_merge", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:bulk_replace",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:bulk_replace", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:bulk_update",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:bulk_update", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:checkpoint",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:checkpoint", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:clear",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:clear", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:close_session",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:close_session", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:close_stream",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:close_stream", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:count",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:count", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:create",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:create", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:delete",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:delete", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:download",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:download", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:exists",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:exists", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:group_by",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:group_by", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:list",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:list", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:merge",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:merge", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:open_bidi_stream",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:open_bidi_stream", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:open_unidi_stream",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:open_unidi_stream", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:publish",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:publish", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:read",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:read", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:replace",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:replace", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:send_datagram",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:send_datagram", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:subscribe",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:subscribe", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:tail",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:tail", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:update",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:update", "form": "re-export"}
+                         ]
+                     },
+                     {
+                         "path": "tigrbl_concrete.ops:upload",
+                         "owner": "concrete", "verb": "make", "form": "function",
+                         "descriptor": "function", "async_mode": "sync",
+                         "returns": "descriptor-instance", "side_effects": "construction",
+                         "stability": "stable", "aliases": [
+                           {"path": "tigrbl.ops:upload", "form": "re-export"}
+                         ]
+                     },
+                     {
                          "path":  "tigrbl_concrete.factories.webhook:defineWebhook",
                          "owner":  "concrete",
                          "verb":  "define",
