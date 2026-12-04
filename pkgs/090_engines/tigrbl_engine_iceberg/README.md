@@ -224,7 +224,7 @@ The manifest declares the PyIceberg version range used by this adapter.
 
 ### Tests
 
-Run [example tests](docs/readme/test_examples.py) and [real-catalog integration tests](tests/test_ltap.py).
+Run [example tests](./docs/readme/test_examples.py) and [real-catalog integration tests](tests/test_ltap.py).
 
 ### Certification Status
 
@@ -257,6 +257,13 @@ Choose this adapter when the target catalog already manages Iceberg tables.
 ### More Documentation
 
 The [LTAP read-only slice](../../../docs/proposals/ltap-read-only-slice.md) defines the request, cursor, and provider contracts.
+
+This README is the package-local distribution entry point. See the
+[workspace docs](../../../docs/README.md),
+[current conformance target](../../../docs/conformance/CURRENT_TARGET.md),
+[package catalog](../../../docs/developer/PACKAGE_CATALOG.md),
+[package layout](../../../docs/developer/PACKAGE_LAYOUT.md), and
+[SSOT registry](../../../.ssot/registry.json).
 
 ### Related Packages
 

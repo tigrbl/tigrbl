@@ -214,7 +214,7 @@ New providers must match the semantic capability IDs, exact contract versions, a
 
 ### Tests
 
-Run the [example tests](docs/readme/test_examples.py) and the [Iceberg integration suite](../../090_engines/tigrbl_engine_iceberg/tests/test_ltap.py).
+Run the [example tests](./docs/readme/test_examples.py) and the [Iceberg integration suite](../../090_engines/tigrbl_engine_iceberg/tests/test_ltap.py).
 
 ### Certification Status
 
@@ -247,6 +247,13 @@ Configure LTAP when a client must read the same table version across requests.
 ### More Documentation
 
 The [LTAP read-only slice](../../../docs/proposals/ltap-read-only-slice.md) defines the request, cursor, and provider contracts.
+
+This README is the package-local distribution entry point. See the
+[workspace docs](../../../docs/README.md),
+[current conformance target](../../../docs/conformance/CURRENT_TARGET.md),
+[package catalog](../../../docs/developer/PACKAGE_CATALOG.md),
+[package layout](../../../docs/developer/PACKAGE_LAYOUT.md), and
+[SSOT registry](../../../.ssot/registry.json).
 
 ### Related Packages
 
