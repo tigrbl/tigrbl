@@ -10,6 +10,7 @@ from tigrbl_migrations import (
     MigrationError,
     SQLiteMigrationProvider,
     activate,
+    activate_group,
 )
 
 
@@ -89,6 +90,30 @@ def test_resume_preserves_newer_writes_and_verifies_cutover(backfill):
     with resumed.provider.transaction() as connection:
         assert verify(connection)
         assert connection.execute("SELECT * FROM target").fetchall() == [("b", "newer")]
+
+
+def test_group_cutover_waits_for_every_checkpoint(backfill):
+    other = Backfill(backfill.provider, "related", lambda *_: (), lambda *_: None)
+    other.start(generation=1)
+    assert backfill.scan_batch(8) == 2
+    assert backfill.scan_batch(8) == 0
+    group = (backfill, other)
+    with pytest.raises(MigrationError, match="not eligible"):
+        activate_group(group, generation=1, verify=verify)
+    assert other.scan_batch(8) == 0
+    with other.provider.transaction() as connection:
+        other.capture(connection, generation=1, key="changed", value=None)
+    with pytest.raises(MigrationError, match="remain"):
+        activate_group(group, generation=1, verify=verify)
+    assert other.replay_batch(8) == 1
+    with pytest.raises(MigrationError, match="verification failed"):
+        activate_group(group, generation=1, verify=lambda _: False)
+    receipts = activate_group(group, generation=1, verify=verify)
+    assert [(receipt.job_id, receipt.generation) for receipt in receipts] == [
+        ("source-to-target", 2),
+        ("related", 2),
+    ]
+    assert activate_group(group, generation=1, verify=verify) == receipts
 
 
 def test_failed_batch_rolls_back_data_and_checkpoint(backfill):

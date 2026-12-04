@@ -5757,6 +5757,10 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+postgres = [
+    { name = "psycopg", extra = ["binary"] },
+    { name = "sqlalchemy" },
+]
 test = [
     { name = "hypothesis" },
     { name = "pytest" },
@@ -5772,10 +5776,12 @@ dev = [
 requires-dist = [
     { name = "hypothesis", marker = "extra == 'test'", specifier = ">=6" },
     { name = "packaging", specifier = ">=24" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'postgres'", specifier = ">=3.1,<4.0" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
+    { name = "sqlalchemy", marker = "extra == 'postgres'", specifier = ">=2.0,<3.0" },
     { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2.0" },
 ]
-provides-extras = ["test"]
+provides-extras = ["postgres", "test"]
 
 [package.metadata.requires-dev]
 dev = [
