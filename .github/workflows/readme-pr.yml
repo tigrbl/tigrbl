@@ -1,5 +1,5 @@
 # Release and governance gates use reviewed immutable revisions.
-# Shared pytest validation runs on GitHub-hosted runners at the PR merge revision.
+# Pinned validation workflows choose the runner from the pull request trust context.
 name: Pull request CI
 on:
   pull_request:
@@ -12,26 +12,26 @@ jobs:
   branch-coverage:
     uses: ./.github/workflows/branch-coverage.yml
   cli-smoke:
-    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   evidence-lanes:
-    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   gate-b-surface-closure:
-    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   gate-c-conformance-security:
-    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   gate-d-reproducibility:
-    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   gate-e-promotion:
-    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   gate-runtime-boundary:
-    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   operator-surface:
-    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   policy-governance:
-    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   post-promotion-handoff:
-    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   release-certification-automation:
-    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
   readme-standards:
-    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@fa1eb218718b2b27d98ee2b7893d8c91bc0f8f55
+    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@1ed9f26f2007ee4edef95e83e9914952c152fec4
