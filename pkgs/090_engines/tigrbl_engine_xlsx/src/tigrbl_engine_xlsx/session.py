@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import os
 import tempfile
 import uuid
@@ -117,6 +119,8 @@ class XlsxSession(EngineSessionBase):
     def __init__(
         self, catalog: "WorkbookCatalog", spec: Optional[EngineSessionSpec] = None
     ) -> None:
+        if catalog.path is None:
+            spec = replace(spec or EngineSessionSpec(), read_only=True)
         super().__init__(spec)
         self._cat = catalog
         self._snap: Dict[str, list[dict[str, Any]]] = {}
@@ -124,6 +128,11 @@ class XlsxSession(EngineSessionBase):
         self._puts: Dict[Tuple[type, Any], Dict[str, Any]] = {}
         self._dels: set[Tuple[type, Any]] = set()
         self._tracked: Dict[Tuple[type, Any], Any] = {}
+
+    def apply_spec(self, spec: EngineSessionSpec | None) -> None:
+        if self._cat.path is None:
+            spec = replace(spec or EngineSessionSpec(), read_only=True)
+        super().apply_spec(spec)
 
     def workbook(self):
         return self._cat.workbook
@@ -182,6 +191,9 @@ class XlsxSession(EngineSessionBase):
         self._tracked.clear()
 
     async def _tx_commit_impl(self) -> None:
+        if self._cat.path is None:
+            await self._tx_rollback_impl()
+            return
         iso = (self._spec.isolation if self._spec else None) or "read_committed"
         if iso in ("repeatable_read", "snapshot", "serializable"):
             for table, version in self._snap_ver.items():
@@ -316,6 +328,8 @@ class XlsxSession(EngineSessionBase):
             items = [obj for obj in items if self._matches_obj(obj, where)]
             return _ExecuteResult(self._order_slice(items, order, limit, offset))
         if "delete" in kind:
+            if self._cat.path is None:
+                raise RuntimeError("write attempted in read-only XLSX publication")
             model, where = self._decompose_delete(stmt)
             items = self._scan_model(model)
             items = [obj for obj in items if self._matches_obj(obj, where)]

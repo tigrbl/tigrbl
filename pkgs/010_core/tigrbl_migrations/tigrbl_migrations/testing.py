@@ -32,7 +32,7 @@ def assert_ownership_exclusive(composition: StorageComposition) -> None:
     validate_unique_objects(composition.manifests)
 
 
-def assert_transactional_migration_lifecycle(provider) -> None:
+def assert_transactional_migration_lifecycle(provider, *, verify_artifact=None) -> None:
     """Run the same upgrade, downgrade and failure proof on an empty test catalog."""
     from dataclasses import replace
 
@@ -49,11 +49,15 @@ def assert_transactional_migration_lifecycle(provider) -> None:
     def create_extra(connection):
         _execute(connection, "CREATE TABLE migration_extra (id INTEGER PRIMARY KEY)")
         _execute(connection, "INSERT INTO migration_extra VALUES (1)")
+        if verify_artifact is not None:
+            verify_artifact(False)
         if fault == "upgrade":
             raise RuntimeError("injected upgrade failure")
 
     def remove_extra(connection):
         _execute(connection, "DROP TABLE migration_extra")
+        if verify_artifact is not None:
+            verify_artifact(True)
         if fault == "downgrade":
             raise RuntimeError("injected downgrade failure")
 
@@ -112,6 +116,8 @@ def assert_transactional_migration_lifecycle(provider) -> None:
             }
             assert {row[0] for row in owners} == expected
         assert executor.status()["applied_revisions"] == revisions
+        if verify_artifact is not None:
+            verify_artifact(extra)
 
     def recover(action, direction: str) -> None:
         try:

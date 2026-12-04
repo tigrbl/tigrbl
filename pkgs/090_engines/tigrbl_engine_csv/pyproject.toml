@@ -51,6 +51,7 @@ requires-python = ">=3.10,<3.15"
 dependencies = [
     "pandas>=2.0",
     "tigrbl>=0.3.0.dev4",
+    "tigrbl-migrations>=0.4.6.dev2",
     "tigrbl_engine_pandas>=0.1.0",
 ]
 license-files = ["LICENSE", "NOTICE"]
@@ -76,6 +77,7 @@ dev = [
 ]
 
 [tool.uv.sources]
+tigrbl-migrations = { workspace = true }
 tigrbl = { workspace = true }
 "tigrbl-engine-pandas" = { workspace = true }
 
