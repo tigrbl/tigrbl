@@ -15,8 +15,34 @@ _REFERENCE_PROVIDERS = {
     "tigrbl_engine_sqlite": ("sqlite",),
 }
 
+_PENDING_PROVIDER_STRATEGIES = {
+    "tigrbl_engine_bigquery": "versioned warehouse publication",
+    "tigrbl_engine_clickhouse": "versioned warehouse publication",
+    "tigrbl_engine_csv": "versioned file publication",
+    "tigrbl_engine_dataframe": "transactional catalog publication",
+    "tigrbl_engine_inmemcache": "process-local state",
+    "tigrbl_engine_inmemory": "process-local state",
+    "tigrbl_engine_mariadb": "versioned schema publication",
+    "tigrbl_engine_membloom": "process-local state",
+    "tigrbl_engine_memdedupe": "process-local state",
+    "tigrbl_engine_memkv": "process-local state",
+    "tigrbl_engine_memlru": "process-local state",
+    "tigrbl_engine_mempubsub": "process-local state",
+    "tigrbl_engine_memqueue": "process-local state",
+    "tigrbl_engine_memrate": "process-local state",
+    "tigrbl_engine_numpy": "transactional catalog publication",
+    "tigrbl_engine_pandas": "transactional catalog publication",
+    "tigrbl_engine_pyspark": "transactional catalog publication",
+    "tigrbl_engine_redis": "atomic namespace and ledger publication",
+    "tigrbl_engine_rediscachethrough": "coordinated authoritative-store publication",
+    "tigrbl_engine_s3": "versioned object publication",
+    "tigrbl_engine_s3fs": "versioned object publication",
+    "tigrbl_engine_snowflake": "versioned warehouse publication",
+    "tigrbl_engine_xlsx": "versioned file publication",
+}
 
-def inventory(repository: Path) -> dict[str, list]:
+
+def inventory(repository: Path) -> dict[str, list | dict[str, str]]:
     packages = {
         path.parent.name: path.parent
         for path in (repository / "pkgs" / "090_engines").glob("*/pyproject.toml")
@@ -41,9 +67,16 @@ def inventory(repository: Path) -> dict[str, list]:
             }
         )
 
+    pending = packages.keys() - _REFERENCE_PROVIDERS.keys()
+    if pending != _PENDING_PROVIDER_STRATEGIES.keys():
+        raise ValueError(
+            "migration strategies must account for exactly the pending packages: "
+            f"{sorted(pending ^ _PENDING_PROVIDER_STRATEGIES.keys())}"
+        )
     return {
         "reference_providers": references,
-        "pending_packages": sorted(packages.keys() - _REFERENCE_PROVIDERS.keys()),
+        "pending_packages": sorted(pending),
+        "pending_strategies": dict(sorted(_PENDING_PROVIDER_STRATEGIES.items())),
     }
 
 
