@@ -36,13 +36,18 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          trust=$(printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" |
-            curl --config - --fail --silent --show-error --max-time 30 \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
-            jq -er '[.head.repo.full_name, .head.sha, .author_association] | join(":")')
-          case "$trust" in
-            "$GITHUB_REPOSITORY:$PR_HEAD_SHA:OWNER"|"$GITHUB_REPOSITORY:$PR_HEAD_SHA:MEMBER"|"$GITHUB_REPOSITORY:$PR_HEAD_SHA:COLLABORATOR")
-              echo "trusted=true" >> "$GITHUB_OUTPUT" ;;
+          github_get() {
+            printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" |
+              curl --config - --fail --silent --show-error --max-time 30 \
+                "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$1"
+          }
+          pr=$(github_get "pulls/$PR_NUMBER")
+          head=$(jq -er '[.head.repo.full_name, .head.sha] | join(":")' <<< "$pr")
+          [[ "$head" == "$GITHUB_REPOSITORY:$PR_HEAD_SHA" ]] || exit 0
+          author=$(jq -er '.user.login | @uri' <<< "$pr")
+          access=$(github_get "collaborators/$author/permission" | jq -er .permission)
+          case "$access" in
+            admin|maintain|write) echo "trusted=true" >> "$GITHUB_OUTPUT" ;;
           esac
   cli-smoke:
     if: ${{ !inputs.policy_only }}
