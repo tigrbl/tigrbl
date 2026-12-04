@@ -54,7 +54,10 @@ concurrency:
 jobs:
   branch-coverage:
     if: ${{ github.event_name == 'push' || inputs.workspace }}
-    runs-on: ubuntu-24.04
+    runs-on: >-
+      ${{ github.repository == 'tigrbl/tigrbl' &&
+        (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -115,7 +118,10 @@ jobs:
   package-pytest:
     if: ${{ inputs.package_matrix != '' }}
     name: Isolated pytest (${{ matrix.package }})
-    runs-on: ubuntu-24.04
+    runs-on: >-
+      ${{ github.repository == 'tigrbl/tigrbl' &&
+        (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.package_matrix || '{"include":[]}') }}
