@@ -19,7 +19,17 @@ class Backfill:
     scan: Callable[[Any, str | None, int], Sequence[tuple[str, Any]]]
     project: Callable[[Any, str, Any], None]
 
-    def start(self, *, generation: int) -> None:
+    def start(
+        self,
+        *,
+        generation: int,
+        install_capture: Callable[[Any, bool], None] | None = None,
+    ) -> None:
+        """Initialize the checkpoint and optionally arm provider capture atomically.
+
+        The callback receives the open provider transaction and whether the job
+        was just created. On a retry it must verify the existing capture.
+        """
         with self.provider.transaction() as connection:
             _execute(
                 connection,
@@ -48,12 +58,16 @@ class Backfill:
                     raise MigrationError(
                         "backfill already started at another generation"
                     )
+                if install_capture is not None:
+                    install_capture(connection, False)
                 return
             _execute(
                 connection,
                 "INSERT INTO tigrbl_backfills (job_id, generation, scan_complete, phase) VALUES (?, ?, 0, ?)",
                 (self.job_id, generation, "capturing"),
             )
+            if install_capture is not None:
+                install_capture(connection, True)
 
     def _state(self, connection) -> tuple[int, str | None, bool, str]:
         rows = _rows(
