@@ -57,7 +57,7 @@ jobs:
     runs-on: >-
       ${{ github.repository == 'tigrbl/tigrbl' &&
         (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
-        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
+        fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,7 +68,7 @@ jobs:
       COVERAGE_FAIL_UNDER: ${{ inputs.fail_under || '0' }}
     services:
       postgres:
-        image: postgres:16-alpine
+        image: ${{ !(github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) && 'postgres:16-alpine' || '' }}
         env:
           POSTGRES_USER: tigrbl
           POSTGRES_PASSWORD: test-only
@@ -81,6 +81,10 @@ jobs:
           --health-timeout 3s
           --health-retries 10
     steps:
+      - name: Start job-local PostgreSQL on Sad Lewin
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: /opt/sad-lewin/toolchains/postgresql-16/ci-postgresql start tigrbl tigrbl
       - name: Check out repository
         uses: actions/checkout@v4
         with:
@@ -96,7 +100,7 @@ jobs:
 
       - name: Run monorepo pytest with branch coverage
         env:
-          TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN: postgresql+psycopg2://tigrbl:test-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/tigrbl
+          TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN: ${{ runner.environment == 'self-hosted' && format('postgresql+psycopg2://{0}', env.SAD_LEWIN_POSTGRES_ADDRESS) || format('postgresql+psycopg2://tigrbl:test-only@127.0.0.1:{0}/tigrbl', job.services.postgres.ports['5432']) }}
         run: >-
           uv run --locked --no-sync python -m pytest -q
           -k "$PYTEST_FILTER"
@@ -115,13 +119,18 @@ jobs:
             coverage.xml
             htmlcov/**
 
+      - name: Stop job-local PostgreSQL
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        shell: bash
+        run: /opt/sad-lewin/toolchains/postgresql-16/ci-postgresql stop
+
   package-pytest:
     if: ${{ inputs.package_matrix != '' }}
     name: Isolated pytest (${{ matrix.package }})
     runs-on: >-
       ${{ github.repository == 'tigrbl/tigrbl' &&
         (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
-        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
+        fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.package_matrix || '{"include":[]}') }}
