@@ -12,26 +12,26 @@ jobs:
   branch-coverage:
     uses: ./.github/workflows/branch-coverage.yml
   cli-smoke:
-    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   evidence-lanes:
-    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   gate-b-surface-closure:
-    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   gate-c-conformance-security:
-    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   gate-d-reproducibility:
-    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   gate-e-promotion:
-    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   gate-runtime-boundary:
-    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   operator-surface:
-    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   policy-governance:
-    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   post-promotion-handoff:
-    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   release-certification-automation:
-    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
   readme-standards:
-    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@adbb820ec93410cd996032f4f752dcdb7a823023
+    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@fecab7cf7e362c5a677dfab0a4c2cc607187c972
