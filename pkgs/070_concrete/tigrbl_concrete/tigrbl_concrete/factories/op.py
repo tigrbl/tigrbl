@@ -6,6 +6,7 @@ from typing import Any, Literal
 from tigrbl_concrete._concrete._op import Op
 from tigrbl_core._spec.binding_spec import Exchange, TransportBindingSpec
 from tigrbl_core._spec.engine_spec import EngineCfg
+from tigrbl_core._spec.engine_op_capabilities import EngineOpRequirement
 from tigrbl_core._spec.hook_spec import HookSpec
 from tigrbl_core._spec.hook_types import StepFn
 from tigrbl_core._spec.op_spec import Arity, PersistPolicy, TargetOp, TxScope
@@ -47,6 +48,7 @@ def makeOp(
     deps: Sequence[StepFn | str] = (),
     security_deps: Sequence[StepFn | str] = (),
     security: OperationSecurity | None = None,
+    engine_requirements: Sequence[EngineOpRequirement] = (),
 ) -> Op:
     """Make one explicit, typed concrete operation descriptor."""
 
@@ -90,6 +92,7 @@ def makeOp(
         deps=tuple(deps),
         security_deps=tuple(security_deps),
         security=security,
+        engine_requirements=tuple(engine_requirements),
     )
 
 

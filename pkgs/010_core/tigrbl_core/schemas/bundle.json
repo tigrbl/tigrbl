@@ -1578,6 +1578,54 @@
             }
           ]
         },
+        "engine_requirements": {
+          "additionalProperties": false,
+          "properties": {
+            "__tuple__": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "__dataclass__": {
+                    "const": "tigrbl_core._spec.engine_op_capabilities:EngineOpRequirement"
+                  },
+                  "capability_id": {
+                    "type": "string"
+                  },
+                  "contract_version": {
+                    "type": "string"
+                  },
+                  "guarantees": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "__tuple__": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "__tuple__"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "__dataclass__",
+                  "capability_id",
+                  "contract_version",
+                  "guarantees"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "__tuple__"
+          ],
+          "type": "object"
+        },
         "exchange": {
           "type": "string"
         },

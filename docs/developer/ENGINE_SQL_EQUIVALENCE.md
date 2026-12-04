@@ -60,6 +60,7 @@ Source inputs: `pkgs/090_engines/*/pyproject.toml`.
 | `tigrbl_engine_csv` | none | `tigrbl_engine_csv` | `pkgs/090_engines/tigrbl_engine_csv` |
 | `tigrbl_engine_dataframe` | none | `tigrbl_engine_dataframe` | `pkgs/090_engines/tigrbl_engine_dataframe` |
 | `tigrbl_engine_duckdb` | none | `tigrbl_engine_duckdb` | `pkgs/090_engines/tigrbl_engine_duckdb` |
+| `tigrbl-engine-iceberg` | none | `tigrbl-engine-iceberg` | `pkgs/090_engines/tigrbl_engine_iceberg` |
 | `tigrbl_engine_inmemcache` | none | `tigrbl_engine_inmemcache` | `pkgs/090_engines/tigrbl_engine_inmemcache` |
 | `tigrbl_engine_inmemory` | none | `tigrbl_engine_inmemory` | `pkgs/090_engines/tigrbl_engine_inmemory` |
 | `tigrbl_engine_mariadb` | none | `tigrbl_engine_mariadb` | `pkgs/090_engines/tigrbl_engine_mariadb` |

@@ -20,6 +20,7 @@ _PENDING_PROVIDER_STRATEGIES = {
     "tigrbl_engine_clickhouse": "versioned warehouse publication",
     "tigrbl_engine_csv": "versioned file publication",
     "tigrbl_engine_dataframe": "transactional catalog publication",
+    "tigrbl_engine_iceberg": "versioned snapshot catalog publication",
     "tigrbl_engine_inmemcache": "process-local state",
     "tigrbl_engine_inmemory": "process-local state",
     "tigrbl_engine_mariadb": "versioned schema publication",
