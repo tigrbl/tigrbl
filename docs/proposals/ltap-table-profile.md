@@ -431,8 +431,9 @@ POST /tables/{table_id}/snapshots/{snapshot_id}/_ops/rollback
 POST /tables/{table_id}/snapshots/_ops/expire
 ```
 
-The metadata query bindings reuse existing query verbs. The LTAP package's
-`list_snapshots` and `get_snapshot` back `TableSnapshot.list` and `.read`.
+The metadata query bindings reuse existing public query names. The LTAP
+package's `list_snapshots` and `get_snapshot` back `TableSnapshot.list` and
+`.read`.
 The engine or catalog supplies the metadata fields available for filtering,
 aggregation, and grouping.
 
@@ -470,6 +471,85 @@ analyze_stats
 `checkpoint` remains separate from snapshot semantics. A checkpoint is an
 engine/runtime recovery or progress marker. A snapshot is a logical table
 version or control-plane resource representing that version.
+
+### Catalog-backed TableSnapshot example
+
+On current `master`, canonical targets select the ORM execution path even
+with an explicit handler and `persist="skip"`. A catalog-only `list` with
+`target="list"` requires a database session, and a catalog-only `read` with
+`target="read"` expects the ORM member identifier (`id` in this example).
+Use `target="custom"` with the public aliases `list` and `read` to dispatch
+directly to catalog handlers. The REST bindings still determine the methods
+and paths, and the handlers use `table_id` and `snapshot_id` from the route.
+
+The application supplies `app` and a `catalog` adapter. The resource uses a
+plain class. `tx_scope="none"` and `persist="skip"` leave catalog I/O and
+transaction ownership with the adapter.
+
+```python
+from tigrbl_core._spec import HttpRestBindingSpec, OpSpec, TableProfileSpec
+
+
+def snapshot_profile(catalog):
+    root = "/tables/{table_id}/snapshots"
+
+    async def list_snapshots(ctx):
+        return await catalog.list_snapshots(ctx["path_params"]["table_id"])
+
+    async def read_snapshot(ctx):
+        path = ctx["path_params"]
+        return await catalog.get_snapshot(path["table_id"], path["snapshot_id"])
+
+    async def rollback(ctx):
+        path = ctx["path_params"]
+        return await catalog.rollback_to_snapshot(
+            path["table_id"],
+            path["snapshot_id"],
+            expected_head=ctx["payload"]["expected_head"],
+        )
+
+    async def expire(ctx):
+        return await catalog.expire_snapshots(
+            ctx["path_params"]["table_id"],
+            dry_run=ctx["payload"].get("dry_run", True),
+        )
+
+    def op(alias, arity, method, suffix, handler):
+        return OpSpec(
+            alias=alias,
+            target="custom",
+            arity=arity,
+            handler=handler,
+            bindings=(HttpRestBindingSpec("http.rest", (method,), root + suffix),),
+            tx_scope="none",
+            persist="skip",
+            expose_rpc=False,
+        )
+
+    return TableProfileSpec(
+        kind="example.table_snapshot",
+        custom=True,
+        namespace="example",
+        docs_exposure="declared",
+        runtime_exposure="declared",
+        ops=(
+            op("list", "collection", "GET", "", list_snapshots),
+            op("read", "member", "GET", "/{snapshot_id}", read_snapshot),
+            op("rollback", "member", "POST", "/{snapshot_id}/_ops/rollback", rollback),
+            op("expire", "collection", "POST", "/_ops/expire", expire),
+        ),
+    )
+
+
+class TableSnapshot:
+    TABLE_PROFILE = snapshot_profile(catalog)
+
+
+app.include_table(TableSnapshot, prefix="")
+```
+
+The package implementation adds typed request and response schemas, operation
+authorization, and capability checks before exposing rollback or expiration.
 
 ### Snapshot Reference Resource
 
