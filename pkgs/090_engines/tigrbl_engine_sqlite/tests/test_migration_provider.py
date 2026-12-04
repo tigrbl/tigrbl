@@ -2,6 +2,7 @@ import pytest
 
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_sqlite.plugin import register
+from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
 def test_capability_describes_the_configured_file_provider(tmp_path):
@@ -18,3 +19,11 @@ def test_capability_describes_the_configured_file_provider(tmp_path):
     assert memory.supports()["migrations"]["upgrade"] is False
     with pytest.raises(ValueError, match="file-backed"):
         memory.migration_provider()
+
+
+def test_reference_migration_lifecycle(tmp_path):
+    register()
+    spec = EngineSpec.from_any(
+        {"kind": "sqlite", "path": str(tmp_path / "migrations.db")}
+    )
+    assert_transactional_migration_lifecycle(spec.migration_provider())

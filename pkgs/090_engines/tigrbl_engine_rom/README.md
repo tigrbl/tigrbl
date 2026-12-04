@@ -372,3 +372,13 @@ Licensed under the Apache License, Version 2.0. See `LICENSE` and `NOTICE`.
 <!-- readme-standards:begin notices -->
 See [NOTICE](https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_rom/NOTICE) for attribution.
 <!-- readme-standards:end notices -->
+
+## Versioned ROM publication
+
+Configure a local `publication_path` and the application `table` to publish ROM
+rows from a writable migration catalog. Use `EngineSpec.migration_provider()`
+to apply the table migration through the shared executor before creating the
+first session. The catalog commits the application schema, rows, and migration
+ledger together. Each ROM session reads one committed image and keeps it
+immutable for that session's lifetime. Embedded `rows` configuration continues
+to provide static ROM without migration capabilities.

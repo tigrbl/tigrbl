@@ -391,3 +391,11 @@ Licensed under the Apache License, Version 2.0. See `LICENSE`, `NOTICE`, and the
 <!-- readme-standards:begin notices -->
 See [NOTICE](https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_pgsqli_wal/NOTICE) for attribution.
 <!-- readme-standards:end notices -->
+
+## Schema migrations
+
+The `postgres_wal` and `sqlite_wal` provider registrations each migrate one
+database using its native transaction and ledger. SQLite opens the configured
+file with WAL enabled. PostgreSQL keeps synchronous commit enabled for the
+migration transaction. Both registrations are covered by the shared migration
+lifecycle test.

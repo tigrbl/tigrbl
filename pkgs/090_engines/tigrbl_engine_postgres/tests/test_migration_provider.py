@@ -1,5 +1,4 @@
 import os
-from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 from uuid import uuid4
@@ -10,13 +9,7 @@ from sqlalchemy.engine import make_url
 
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_postgres.plugin import register
-from tigrbl_migrations import (
-    DatabaseObject,
-    Migration,
-    MigrationExecutor,
-    StorageComposition,
-    StorageManifest,
-)
+from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
 def test_postgres_provider_uses_atomic_ddl_and_serializes_planning():
@@ -60,74 +53,12 @@ def test_postgres_upgrade_downgrade_and_reapply():
     with admin.begin() as connection:
         connection.exec_driver_sql(f"CREATE SCHEMA {schema}")
 
-    def create_base(connection):
-        connection.exec_driver_sql(
-            "CREATE TABLE migration_base (id INTEGER PRIMARY KEY)"
-        )
-
-    def create_extra(connection):
-        connection.exec_driver_sql(
-            "CREATE TABLE migration_extra (id INTEGER PRIMARY KEY)"
-        )
-        connection.exec_driver_sql("INSERT INTO migration_extra VALUES (1)")
-
-    def remove_extra(connection):
-        connection.exec_driver_sql("DROP TABLE migration_extra")
-
     provider = None
     try:
         url = make_url(dsn).update_query_dict({"options": f"-csearch_path={schema}"})
         spec = EngineSpec.from_any(url.render_as_string(hide_password=False))
         provider = spec.migration_provider()
-        component = "test.storage.postgres"
-        base = StorageManifest(
-            manifest_version="1.0.0",
-            component_id=component,
-            distribution="test-postgres",
-            import_root="test_postgres",
-            schema_contract="1.0.0",
-            migration_head="base",
-            migrations_package="test_postgres.migrations",
-            objects=(
-                DatabaseObject("table:migration_base", "table", "migration_base"),
-            ),
-        )
-        head = replace(
-            base,
-            migration_head="head",
-            objects=(
-                *base.objects,
-                DatabaseObject("table:migration_extra", "table", "migration_extra"),
-            ),
-        )
-        executor = MigrationExecutor(
-            provider,
-            StorageComposition.from_manifests(head),
-            (
-                Migration("base", component, upgrade=create_base),
-                Migration(
-                    "head",
-                    component,
-                    parents=("base",),
-                    upgrade=create_extra,
-                    reversible=True,
-                    downgrade=remove_extra,
-                ),
-            ),
-            {component: "1.0.0"},
-        )
-        executor.upgrade(acknowledge_forward_only=True)
-        execution, plan = executor.downgrade(StorageComposition.from_manifests(base))
-        assert [migration.revision for migration in plan.ordered] == ["head"]
-        assert executor.rollback(execution) == "committed"
-        assert executor.status()["applied_revisions"] == ["base"]
-        with provider.transaction() as connection:
-            assert (
-                connection.scalar(text("SELECT to_regclass('migration_extra')")) is None
-            )
-        assert len(executor.upgrade()[1].ordered) == 1
-        with provider.transaction() as connection:
-            assert connection.scalar(text("SELECT id FROM migration_extra")) == 1
+        assert_transactional_migration_lifecycle(provider)
     finally:
         if provider is not None:
             provider.engine.dispose()

@@ -19,13 +19,16 @@ def _transaction_is_provider_owned(_connection) -> None:
 
 
 class PostgresMigrationProvider:
-    def __init__(self, url) -> None:
+    def __init__(self, url, *, synchronous_commit: bool = False) -> None:
         self.engine = create_engine(url, isolation_level="READ COMMITTED")
+        self.synchronous_commit = synchronous_commit
 
     @contextmanager
     def transaction(self) -> Iterator[Connection]:
         with self.engine.begin() as connection:
             connection.exec_driver_sql("SET LOCAL lock_timeout = '10s'")
+            if self.synchronous_commit:
+                connection.exec_driver_sql("SET LOCAL synchronous_commit = 'on'")
             connection.exec_driver_sql(
                 "SELECT pg_advisory_xact_lock(%s)", (_MIGRATION_LOCK,)
             )

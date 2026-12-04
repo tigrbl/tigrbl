@@ -104,11 +104,16 @@ jobs:
             [[ ! -d "$package/src" ]] || py_path="$py_path:$package/src"
           done
           echo "PYTHONPATH=$py_path" >> "$GITHUB_ENV"
+      - name: Report packaged migration coverage
+        run: uv run --locked --no-sync python tools/ci/migration_provider_inventory.py
       - name: Test migration reference providers and CLI
         run: >-
           uv run --locked --no-sync python -m pytest -q
           pkgs/010_core/tigrbl_migrations/tests
           pkgs/010_core/tigrbl_core/tests/test_engine_spec.py
+          pkgs/090_engines/tigrbl_engine_duckdb/tests/test_migration_provider.py
+          pkgs/090_engines/tigrbl_engine_rom/tests
+          pkgs/090_engines/tigrbl_engine_pgsqli_wal/tests/test_migration_provider.py
           pkgs/090_engines/tigrbl_engine_sqlite/tests/test_migration_provider.py
           pkgs/090_engines/tigrbl_engine_postgres/tests/test_migration_provider.py
           pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py

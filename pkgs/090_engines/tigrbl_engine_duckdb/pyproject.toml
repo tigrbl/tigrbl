@@ -50,6 +50,7 @@ requires-python = ">=3.10,<3.15"
 dependencies = [
   "duckdb>=1.5.3",
   "duckdb-engine>=0.17.0",
+  "filelock>=3.16,<4",
   "tigrbl>=0.3.0.dev4",
 ]
 license-files = ["LICENSE", "NOTICE"]

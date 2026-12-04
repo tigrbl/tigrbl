@@ -449,3 +449,14 @@ Licensed under the Apache License, Version 2.0. See `LICENSE`, `NOTICE`, and the
 <!-- readme-standards:begin notices -->
 See [NOTICE](https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_duckdb/NOTICE) for attribution.
 <!-- readme-standards:end notices -->
+
+## Schema migrations
+
+Writable local catalogs support transactional migration upgrade, downgrade,
+and failure recovery through `EngineSpec.migration_provider()`. Migration runners
+sharing a local file serialize planning and commit with a sidecar file lock.
+The migration transaction uses the live DuckDB file. Read-only, in-memory,
+and Quack configurations report these migration capabilities as unavailable.
+
+DuckDB owns file access across processes. Run migrations before the application
+takes a conflicting cross-process writer lock on the same catalog.

@@ -8,6 +8,8 @@ from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
+from .errors import LockError
+
 
 class MigrationProvider(Protocol):
     def transaction(self) -> AbstractContextManager[Any]:
@@ -30,9 +32,12 @@ def _sqlite_migration_authorizer(action, _first, _second, _database, _trigger):
 class SQLiteMigrationProvider:
     """Reference provider using a dedicated SQLite writer transaction per execution."""
 
-    def __init__(self, path: str | Path, *, timeout: float = 10.0) -> None:
+    def __init__(
+        self, path: str | Path, *, timeout: float = 10.0, wal: bool = False
+    ) -> None:
         self.path = path
         self.timeout = timeout
+        self.wal = wal
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
@@ -40,6 +45,12 @@ class SQLiteMigrationProvider:
             self.path, timeout=self.timeout, isolation_level=None
         )
         try:
+            if self.wal:
+                (mode,) = connection.execute("PRAGMA journal_mode = WAL").fetchone()
+                if mode != "wal":
+                    raise LockError(
+                        "SQLite could not enable WAL on the migration database"
+                    )
             connection.execute("PRAGMA foreign_keys = ON")
             connection.execute("BEGIN IMMEDIATE")
             connection.set_authorizer(_sqlite_migration_authorizer)
