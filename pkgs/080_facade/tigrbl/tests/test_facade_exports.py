@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+from typing import get_args
+
 from packaging.requirements import Requirement
 
 import tigrbl
+from tigrbl import ops
+from tigrbl_concrete import ops as concrete_ops
 from tigrbl_core._spec.headers_spec import HeadersSpec
+from tigrbl_core._spec.table_profile_spec import (
+    get_table_profile,
+    iter_builtin_table_profile_definitions,
+)
 
 try:
     import tomllib
@@ -27,3 +36,49 @@ def test_public_facade_depends_on_core_package() -> None:
 def test_public_facade_reexports_headers_spec_from_core() -> None:
     assert tigrbl.HeadersSpec is HeadersSpec
     assert "HeadersSpec" in tigrbl.__all__
+
+
+def test_public_builtin_op_factories_cover_every_target() -> None:
+    targets = set(get_args(tigrbl.TargetOp)) - {"custom"}
+    assert "ops" in tigrbl.__all__
+    assert set(ops.__all__) == set(concrete_ops.__all__) == targets
+
+    for target in targets:
+        factory = getattr(ops, target)
+        assert factory is getattr(concrete_ops, target)
+
+        default = factory()
+        renamed = factory(alias="renamed")
+        assert isinstance(default, tigrbl.Op)
+        assert default is not factory()
+        assert (default.alias, default.target, default.table) == (target, target, None)
+        assert (renamed.alias, renamed.target) == ("renamed", target)
+
+
+def test_public_builtin_op_factories_match_profile_arity() -> None:
+    for definition in iter_builtin_table_profile_definitions():
+        for spec in get_table_profile(definition.kind).ops:
+            factory = getattr(ops, spec.target)
+            assert factory().arity == spec.arity
+
+
+def test_ops_namespace_preserves_delete_route_decorator() -> None:
+    from tigrbl.decorators import delete
+
+    assert tigrbl.delete is delete
+    assert ops.delete().target == "delete"
+
+
+def test_publish_factory_binds_the_builtin_handler() -> None:
+    class WidgetEvents(tigrbl.Table):
+        emit = ops.publish(alias="emit")
+
+    tigrbl.bind(WidgetEvents)
+    publication = asyncio.run(
+        WidgetEvents.handlers.emit.core_raw(
+            {"payload": {"channel": "factory-export-test", "event": {"id": 1}}}
+        )
+    )
+
+    assert publication["published"] is True
+    assert publication["event"] == {"id": 1}
