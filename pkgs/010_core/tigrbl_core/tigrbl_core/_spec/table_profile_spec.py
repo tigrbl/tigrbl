@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Mapping, Sequence, get_args
 
 from .binding_spec import BindingSpec, TransportBindingSpec
-from .op_spec import OpSpec, TargetOp
+from .op_spec import OpSpec, TargetOp, builtin_op_arity
 from .serde import SerdeMixin
 
 TableProfileRole = Literal["abstract", "concrete"]
@@ -309,32 +309,6 @@ _VALID_DOCS_EXPOSURE = {"none", "declared", "default"}
 _VALID_RUNTIME_EXPOSURE = {"none", "declared", "default"}
 _TRANSPORT_BINDING_TYPES = get_args(TransportBindingSpec)
 
-_COLLECTION_TARGETS = {
-    "create",
-    "list",
-    "clear",
-    "count",
-    "bulk_create",
-    "bulk_update",
-    "bulk_replace",
-    "bulk_merge",
-    "bulk_delete",
-    "aggregate",
-    "group_by",
-    "publish",
-    "subscribe",
-    "tail",
-    "upload",
-    "download",
-    "append_chunk",
-    "send_datagram",
-    "checkpoint",
-    "open_bidi_stream",
-    "open_unidi_stream",
-    "close_stream",
-    "close_session",
-}
-
 
 class TableProfileError(ValueError):
     """Raised when a table profile declaration is malformed or ambiguous."""
@@ -435,7 +409,7 @@ _BUILTIN_TABLE_PROFILES: dict[str, TableProfileSpec] = {
             OpSpec(
                 alias=str(target),
                 target=target,
-                arity=("collection" if target in _COLLECTION_TARGETS else "member"),
+                arity=builtin_op_arity(target),
             )
             for target in row.targets
         ),
