@@ -376,10 +376,6 @@ Changes to `tigrbl_engine_xlsx` follow the maintainer review process of [tigrbl/
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
----
-
-### Versioned migration publication
-
 Set `mapping["publication_path"]` to a dedicated local SQLite catalog file to
 enable migrations. Use this setting by itself for the storage path. The
 migration executor applies SQLite-compatible revisions to the catalog and
@@ -391,6 +387,8 @@ the latest committed snapshot and existing sessions keep their own copy. The
 snapshot sessions are read-only for application writes. The entire artifact is
 rendered in memory. Existing files can be loaded into catalog tables by an
 initial migration. Direct file mode has no transactional migration DDL.
+
+---
 
 ## License and Attribution
 
