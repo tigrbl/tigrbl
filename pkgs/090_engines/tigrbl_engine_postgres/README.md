@@ -164,9 +164,11 @@ Use the explicit `tigrbl_engine_postgres` imports documented below and keep coll
 
 Use `tigrbl_engine_postgres.backfill.start_backfill_capture` to initialize a
 `Backfill` and install PostgreSQL write capture in one transaction. The source
-must be in the provider’s current schema and have a single-column primary key.
-Select only the columns required by the projector, and use their stored values
-and the primary key’s text representation in the scan.
+must be in the provider’s current schema and declare a primary key.
+Select only the columns required by the projector. Use the primary key's text
+representation for a single key column, or a PostgreSQL JSON array encoded
+as text for a composite key. The engine's `backfill_snapshot.source_snapshot`
+helper uses the same key encoding for persisted snapshots.
 
 Captured writers use PostgreSQL’s read-committed isolation and need permission
 to use the capture ledger. Capture includes inserts, updates, and deletes.
