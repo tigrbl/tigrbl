@@ -4957,6 +4957,7 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "sqlalchemy" },
     { name = "tigrbl" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -4972,6 +4973,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1,<4.0" },
     { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]

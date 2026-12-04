@@ -162,6 +162,18 @@ The inspected `tigrbl_engine_postgres` source raises `ValueError`. Handle these 
 
 Use the explicit `tigrbl_engine_postgres` imports documented below and keep collaborator configuration with the caller. Run the package’s relevant tests after changing `PostgresSession`, `postgres_capabilities`, `postgres_engine`, `register`; an import or successful installation alone does not establish its runtime guarantees.
 
+Use `tigrbl_engine_postgres.backfill.start_backfill_capture` to initialize a
+`Backfill` and install PostgreSQL write capture in one transaction. The source
+must be in the provider’s current schema and have a single-column primary key.
+Select only the columns required by the projector, and use their stored values
+and the primary key’s text representation in the scan.
+
+Captured writers use PostgreSQL’s read-committed isolation and need permission
+to use the capture ledger. Capture includes inserts, updates, and deletes.
+Truncation is blocked. Cutover fences the old source write path, so the
+activated application must have a compatible write path and enforce the
+generation recorded in the cutover receipt.
+
 ---
 
 ## Package Boundary
