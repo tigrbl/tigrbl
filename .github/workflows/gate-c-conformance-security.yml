@@ -92,30 +92,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --python 3.12 --all-groups --no-install-workspace
       - run: uv sync --locked --python 3.12 --package tigrbl-typing --no-dev --inexact
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          py_path="$GITHUB_WORKSPACE"
-          for package in "$GITHUB_WORKSPACE"/pkgs/*/*; do
-            [[ -f "$package/pyproject.toml" ]] || continue
-            py_path="$py_path:$package"
-            [[ ! -d "$package/src" ]] || py_path="$py_path:$package/src"
-          done
-          echo "PYTHONPATH=$py_path" >> "$GITHUB_ENV"
       - name: Report packaged migration coverage
         run: uv run --locked --no-sync python tools/ci/migration_provider_inventory.py
       - name: Test migration reference providers and CLI
         env:
           TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN: postgresql+psycopg2://tigrbl:migration-test-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/tigrbl
-        run: >-
-          uv run --locked --no-sync python -m pytest -q
-          pkgs/010_core/tigrbl_migrations/tests
-          pkgs/010_core/tigrbl_core/tests/test_engine_spec.py
-          pkgs/090_engines/tigrbl_engine_duckdb/tests/test_migration_provider.py
-          pkgs/090_engines/tigrbl_engine_rom/tests
-          pkgs/090_engines/tigrbl_engine_pgsqli_wal/tests/test_migration_provider.py
-          pkgs/090_engines/tigrbl_engine_sqlite/tests/test_migration_provider.py
-          pkgs/090_engines/tigrbl_engine_postgres/tests/test_migration_provider.py
-          pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py
-          pkgs/210_tests/tigrbl_tests/tests/unit/test_migration_startup.py
+        run: uv run --locked --no-sync python tools/ci/run_migration_conformance.py
