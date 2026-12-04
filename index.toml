@@ -271,6 +271,15 @@ ecosystem = "pypi"
 dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_core", "tigrbl_kernel", "tigrbl_typing"]
 
 [[packages]]
+id = "tigrbl_ops_ltap"
+name = "tigrbl-ops-ltap"
+layer = "060_ops"
+order = 0
+path = "pkgs/060_ops/tigrbl_ops_ltap"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_typing"]
+
+[[packages]]
 id = "tigrbl_ops_olap"
 name = "tigrbl-ops-olap"
 layer = "060_ops"
@@ -366,6 +375,15 @@ order = 0
 path = "pkgs/090_engines/tigrbl_engine_duckdb"
 ecosystem = "pypi"
 dependencies = ["tigrbl"]
+
+[[packages]]
+id = "tigrbl_engine_iceberg"
+name = "tigrbl-engine-iceberg"
+layer = "090_engines"
+order = 0
+path = "pkgs/090_engines/tigrbl_engine_iceberg"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_ops_ltap"]
 
 [[packages]]
 id = "tigrbl_engine_inmemcache"

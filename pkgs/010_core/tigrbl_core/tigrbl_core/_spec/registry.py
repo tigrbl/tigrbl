@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from .engine_op_capabilities import EngineOpBinding
+
 
 class EngineRegistration(Protocol):
     """Shape expected by :class:`EngineSpec` for engine providers."""
@@ -15,6 +17,13 @@ class EngineRegistration(Protocol):
         self, *, spec: Any, mapping: dict[str, object] | None = None
     ) -> dict[str, Any]:
         """Return capability metadata for the engine implementation."""
+
+
+class EngineOperationRegistration(Protocol):
+    """Optional registration hook for table-scoped provider operations."""
+
+    def operation_bindings(self, *, spec: Any, table: str) -> tuple[EngineOpBinding, ...]:
+        """Return the provider's advertised contracts and their handlers."""
 
 
 _ENGINE_REGISTRY: dict[str, EngineRegistration] = {}
