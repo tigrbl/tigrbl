@@ -39,6 +39,84 @@ realtime/streaming, `checkpoint`, and `custom`. It does not include
 `rewrite_manifests`, `ingest_file`, or other lake-maintenance verbs as
 first-class targets.
 
+## Proposed Table Shape
+
+Prototype LTAP as a namespaced custom `TableProfileSpec` with `role="concrete"`.
+The package can compose the existing OLTP, OLAP, and bulk CRUD operation
+declarations and add lake operations whose engines supply handlers. Deduplicate
+shared operations such as `read` and `list` by alias when composing the profile.
+
+| Family | Profile defaults |
+| --- | --- |
+| Row-serving | `create`, `read`, `update`, `replace`, `merge`, `delete`, `list`, `count`, `exists`, `bulk_create`, `bulk_update`, `bulk_replace`, `bulk_merge`, `bulk_delete` |
+| Analytical | `read`, `list`, `count`, `exists`, `aggregate`, `group_by` |
+| Lake maintenance and metadata | Declare the built-ins below using `target="custom"` during the prototype. Bind data operations on the data table and snapshot and reference operations on their own resources. |
+
+### LtapTable example
+
+This example uses the current class and profile API with four representative
+operations. The application supplies `compact_orders`, a handler backed by its
+engine adapter. The adapter owns the native catalog transaction for compaction.
+
+```python
+from dataclasses import replace
+
+from tigrbl import Table
+from tigrbl.types import Column, String
+from tigrbl_core._spec import HttpRestBindingSpec, OpSpec, TableProfileSpec
+
+from myapp.storage import compact_orders
+
+
+class LtapTable(Table):
+    __abstract__ = True
+    TABLE_PROFILE = TableProfileSpec(
+        kind="example.ltap",
+        role="concrete",
+        custom=True,
+        namespace="example",
+        docs_exposure="declared",
+        runtime_exposure="declared",
+    )
+
+
+def rest(method, path):
+    return (HttpRestBindingSpec("http.rest", (method,), path),)
+
+
+class Order(LtapTable):
+    __tablename__ = "orders"
+    id = Column(String, primary_key=True)
+
+    TABLE_PROFILE = replace(
+        LtapTable.TABLE_PROFILE,
+        ops=(
+            OpSpec(
+                alias="create", target="create", arity="collection",
+                bindings=rest("POST", "/orders"),
+            ),
+            OpSpec(
+                alias="read", target="read", arity="member",
+                bindings=rest("GET", "/orders/{item_id}"),
+            ),
+            OpSpec(
+                alias="aggregate", target="aggregate", arity="collection",
+                bindings=rest("POST", "/orders/_ops/aggregate"),
+            ),
+            OpSpec(
+                alias="compact", target="custom", arity="collection",
+                bindings=rest("POST", "/orders/_ops/compact"),
+                handler=compact_orders, tx_scope="none", persist="skip",
+            ),
+        ),
+    )
+```
+
+The custom profile uses explicit per-op bindings because each operation has
+its own route. The later LTAP package would supply reusable schemas and
+declarations. Engine capability matching would control which of those
+declarations a table exposes.
+
 ## Built into tigrbl-ops-ltap
 
 These ten operations have shared request, response, and error contracts.
@@ -234,22 +312,205 @@ request-dependent modes and live preconditions at execution. Storage facts
 such as `transactional=True` are insufficient by themselves to establish
 snapshot reads, safe rollback, or a change feed.
 
-## Public surface
+## Snapshot Resource and REST Shape
 
-For a data table such as `Order`, historical selectors are query inputs,
-for example `GET /orders?as_of_snapshot=123`. Add explicit collection
-actions such as `POST /orders/_ops/compact` and
-`POST /orders/_ops/analyze_stats`. Keep bounded `read_changes` on the data
-table with its own schema and pagination contract.
+The snapshot control plane exposes table history and retention actions.
+Snapshots should be exposed as table-like resources when callers need to list,
+read, filter, aggregate, or act on snapshot metadata. Snapshot reads against the
+data table should remain parameters on existing read/query operations.
 
-Expose snapshot metadata as the `TableSnapshot` resource at
-`/tables/{table_id}/snapshots`. Use its list and read bindings for
-`list_snapshots` and `get_snapshot`. Expose rollback as a member action and
-expiration as a collection action. Use a sibling snapshot reference collection
-for listing refs and creating or dropping tags. The provider or catalog owns
-snapshot history; this resource represents its metadata. Use explicit action
-bindings for state changes and report an operation handle when maintenance
-runs asynchronously.
+### LTAP Data Table
+
+Example resource: `Order` at `/orders`.
+
+Proposed table operations:
+
+```text
+create
+read
+update
+replace
+merge
+delete
+list
+count
+exists
+bulk_create
+bulk_update
+bulk_replace
+bulk_merge
+bulk_delete
+aggregate
+group_by
+read_changes
+compact
+analyze_stats
+```
+
+Snapshot reads are not separate table operations. They are query coordinates on
+existing read/query operations:
+
+```text
+read(as_of_snapshot=...)
+list(as_of_snapshot=...)
+aggregate(as_of_snapshot=...)
+group_by(as_of_snapshot=...)
+```
+
+Proposed `http.rest` paths:
+
+```text
+POST   /orders
+GET    /orders
+GET    /orders/{item_id}
+PATCH  /orders/{item_id}
+PUT    /orders/{item_id}
+DELETE /orders/{item_id}
+
+GET    /orders/_ops/count
+GET    /orders/_ops/exists
+POST   /orders/_ops/bulk_create
+PATCH  /orders/_ops/bulk_update
+PUT    /orders/_ops/bulk_replace
+PATCH  /orders/_ops/bulk_merge
+DELETE /orders/_ops/bulk_delete
+POST   /orders/_ops/aggregate
+POST   /orders/_ops/group_by
+
+POST   /orders/_ops/read_changes
+POST   /orders/_ops/compact
+POST   /orders/_ops/analyze_stats
+```
+
+As-of examples:
+
+```text
+GET  /orders/{item_id}?as_of_snapshot=123
+GET  /orders?as_of_snapshot=123
+POST /orders/_ops/aggregate
+POST /orders/_ops/group_by
+```
+
+### TableSnapshot Resource
+
+Example control-plane path: `/tables/{table_id}/snapshots`.
+
+`TableSnapshot` represents snapshot metadata, not a copied data table. It may be
+materialized in Tigrbl, read through from an engine/catalog, or maintained as a
+hybrid cache over backend snapshot truth.
+
+Proposed snapshot operations:
+
+```text
+list
+read
+count
+exists
+aggregate
+group_by
+rollback
+expire
+```
+
+Do not expose `create`, `update`, or `delete` initially. Snapshots should be
+produced by backend commits, compaction, imports, or retention flows. Manual
+snapshot-row mutation is a later control-plane design problem.
+
+Proposed `http.rest` paths:
+
+```text
+GET  /tables/{table_id}/snapshots
+GET  /tables/{table_id}/snapshots/{snapshot_id}
+
+GET  /tables/{table_id}/snapshots/_ops/count
+GET  /tables/{table_id}/snapshots/{snapshot_id}/_ops/exists
+POST /tables/{table_id}/snapshots/_ops/aggregate
+POST /tables/{table_id}/snapshots/_ops/group_by
+
+POST /tables/{table_id}/snapshots/{snapshot_id}/_ops/rollback
+POST /tables/{table_id}/snapshots/_ops/expire
+```
+
+The metadata query bindings reuse existing query verbs. The LTAP package's
+`list_snapshots` and `get_snapshot` back `TableSnapshot.list` and `.read`.
+The engine or catalog supplies the metadata fields available for filtering,
+aggregation, and grouping.
+
+| Snapshot op | Behavior |
+| --- | --- |
+| `count` | Count retained metadata entries matching the filter. |
+| `exists` | Return whether the specified snapshot ID is currently retained and addressable for this table. |
+| `aggregate` | Summarize retained snapshot metadata, for example the earliest and latest commit times. |
+| `group_by` | Group retained metadata by a supported field such as commit date or operation, and return measures for each group. |
+| `rollback` | Invoke `rollback_to_snapshot`. Atomically move the head to the retained ancestor if `expected_head` still matches. |
+| `expire` | Invoke `expire_snapshots`. Apply retention policy to eligible historical snapshots and preserve the current head and protected references. Support a dry run. |
+
+The `/_ops/` segment is a proposed LTAP/control-plane REST convention for
+non-CRUD actions. It avoids collisions with `{item_id}` and keeps action
+semantics explicit.
+
+The initial snapshot implementation focuses on four operations.
+
+```text
+TableSnapshot.list
+TableSnapshot.read
+TableSnapshot.rollback
+TableSnapshot.expire
+```
+
+Data tables get:
+
+```text
+as_of_snapshot on read/list/aggregate/group_by
+read_changes
+compact
+analyze_stats
+```
+
+`checkpoint` remains separate from snapshot semantics. A checkpoint is an
+engine/runtime recovery or progress marker. A snapshot is a logical table
+version or control-plane resource representing that version.
+
+### Snapshot Reference Resource
+
+Named snapshot references are a sibling resource. The collection exposes
+`list_snapshot_refs` and `create_tag`, and the tag member exposes `drop_tag`.
+
+```text
+GET    /tables/{table_id}/snapshot-refs
+POST   /tables/{table_id}/snapshot-refs/tags
+DELETE /tables/{table_id}/snapshot-refs/tags/{tag_name}
+```
+
+## Proposed Validation Rules
+
+- Reject a declared row mutation if its effective engine cannot satisfy the
+  transaction scope. Require snapshot-read support for bindings that promise
+  point-in-time queries.
+- Require a concrete execution binding for each advertised lake operation.
+  Keep scheduling metadata such as the blocking policy in `OpSpec.extra`
+  while typed requirements enforce engine guarantees.
+- Validate atomic metadata semantics for rollback and retention operations.
+  Route bounded maintenance through request-response. Use a job handle for
+  actions that outlive the request.
+- Cover engine precedence, capability matching, and route and documentation
+  exposure in the compiler and provider conformance tests.
+
+## Scope and Open Questions
+
+This document proposes contracts and an implementation sequence. A built-in
+`LtapTable`, new canonical `TargetOp` values, concrete engine integrations,
+SSOT acceptance, and release claims require follow-up work. Catalog credentials,
+distributed locking and scheduling, format-specific optimization policies, and
+automatic conversion of OLTP tables are outside this proposal.
+
+- Should `as_of_snapshot` live in query schemas, `SessionSpec`, or a shared
+  read-consistency spec? How should pagination carry the resolved selector?
+- Should maintenance reuse a shared job status and cancellation surface?
+- Must an LTAP profile expose both an OLTP and an OLAP op, or can an
+  LTAP-capable engine back a deliberately narrower profile?
+- Which lake actions should graduate to canonical targets after multiple
+  adapters establish the same semantics?
 
 ## Package implementation outline
 
