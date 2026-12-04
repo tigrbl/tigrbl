@@ -1,0 +1,20 @@
+schema_version: "0.8.0"
+kind: "spec"
+id: "spc:2212"
+number: 2212
+slug: "engine-migration-capabilities"
+title: "Engine migration capabilities"
+status: "draft"
+origin: "repo-local"
+decision_date: null
+tags: []
+summary: "A conforming provider serializes planning through commit and atomically publishes schema, migrated data and ledger. Every configured provider exposes versioned migration capabilities in supports(). The all-engine claim requires real provider evidence for every shipped engine."
+supersedes: []
+superseded_by: []
+status_notes: []
+references: []
+body: |-
+  A conforming provider serializes planning through commit and atomically publishes schema, migrated data and ledger. Every configured provider exposes versioned migration capabilities in supports(). The all-engine claim requires real provider evidence for every shipped engine.
+spec_kind: "normative"
+adr_ids:
+  - "adr:1211"

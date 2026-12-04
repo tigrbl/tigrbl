@@ -353,3 +353,39 @@ Licensed under `Apache-2.0`. See [LICENSE](https://github.com/tigrbl/tigrbl/blob
 <!-- readme-standards:begin notices -->
 See [NOTICE](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_migrations/NOTICE) for attribution.
 <!-- readme-standards:end notices -->
+
+
+## Transactional execution
+
+Use a configured Tigrbl engine spec to obtain its migration provider.
+`EngineSpec.supports()["migrations"]` describes the capabilities of that
+configuration. The reference providers support file-backed SQLite and synchronous
+PostgreSQL. A migration callback runs in the provider transaction and must leave
+transaction control to the executor.
+
+Pass the provider, current composition, revisions, and artifact versions to
+`MigrationExecutor`. Downgrade also takes a historical composition for the
+installed components so it can restore the corresponding schema ownership.
+Standard revisions with authored, reversible callbacks can be downgraded.
+A callback failure aborts the transaction. Use the reported execution ID to
+reconcile a lost acknowledgement or confirm rollback.
+
+A downstream can expose the executor from a module-level factory:
+
+```text
+tigrbl migrations --executor my_app.storage:executor upgrade
+tigrbl migrations --executor my_app.storage:executor downgrade --to my_app.storage:previous
+tigrbl migrations --executor my_app.storage:executor rollback --execution <id>
+tigrbl migrations --executor my_app.storage:executor status
+```
+
+To apply migrations on boot, pass `startup_migrations=executor.upgrade` to
+`TigrblApp` and run the application with ASGI lifespan enabled. HTTP requests
+receive 503 until startup completes. A forward-only migration requires explicit
+acknowledgement in the downstream startup callback.
+
+The `Backfill` coordinator requires participating source writers to call
+`capture` in their write transaction and to share a writer barrier with the
+provider. Batches checkpoint their own progress. `activate` verifies completion
+under the barrier and returns a generation receipt that a deployment controller
+can check against candidate and fallback applications.

@@ -23,3 +23,11 @@ class LedgerError(MigrationError):
 
 class LockError(MigrationError):
     """A migration execution lock cannot be acquired or released safely."""
+
+
+class ExecutionError(MigrationError):
+    """A transactional execution failed or its commit outcome is uncertain."""
+
+    def __init__(self, execution_id: str, direction: str) -> None:
+        self.execution_id = execution_id
+        super().__init__(f"{direction} execution {execution_id} failed")

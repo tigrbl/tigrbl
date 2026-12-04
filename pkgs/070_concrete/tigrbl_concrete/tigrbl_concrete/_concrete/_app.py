@@ -473,6 +473,15 @@ class App(AppBase):
         await self.runtime.invoke_app(self, env)
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if getattr(self, "_migration_startup_pending", False):
+            if scope["type"] == "http":
+                from ._response import Response
+
+                await Response(status_code=503)(scope, receive, send)
+                return
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1013})
+                return
         await self.runtime.dispatch_asgi(scope, receive, send)
 
     async def _handle_http_prelude(
@@ -544,6 +553,9 @@ class App(AppBase):
         if message.get("type") != "lifespan.startup":
             return
 
+        if getattr(self, "_has_startup_migrations", False):
+            self._migration_startup_pending = True
+
         lifespan_cm = getattr(self, "lifespan", None) or getattr(
             self, "lifespan_context", None
         )
@@ -565,6 +577,8 @@ class App(AppBase):
                 if hasattr(warmup_result, "__await__"):
                     await warmup_result
 
+            if getattr(self, "_migration_startup_pending", False):
+                self._migration_startup_pending = False
             await send({"type": "lifespan.startup.complete"})
         except Exception as exc:
             if ctx_manager is not None:

@@ -1,0 +1,17 @@
+schema_version: "0.8.0"
+kind: "adr"
+id: "adr:1211"
+number: 1211
+slug: "transactional-engine-migrations"
+title: "Transactional engine migrations"
+status: "draft"
+origin: "repo-local"
+decision_date: null
+tags: []
+summary: "The migration provider owns one atomic schema, data and ledger transaction and serializes the full plan under the database lock. Each shipped engine must prove this contract."
+supersedes: []
+superseded_by: []
+status_notes: []
+references: []
+body: |-
+  The migration provider owns one atomic schema, data and ledger transaction and serializes the full plan under the database lock. Each shipped engine must prove this contract.

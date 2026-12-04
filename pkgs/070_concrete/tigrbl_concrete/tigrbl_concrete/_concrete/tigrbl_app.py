@@ -231,6 +231,7 @@ class TigrblApp(_App):
         | None = None,
         execution_backend: str | None = None,
         warmup_on_startup: bool = True,
+        startup_migrations: Callable[[], Any] | None = None,
         **asgi_kwargs: Any,
     ) -> None:
         title = asgi_kwargs.pop("title", None)
@@ -310,6 +311,14 @@ class TigrblApp(_App):
             "startup": [],
             "shutdown": [],
         }
+
+        self._has_startup_migrations = startup_migrations is not None
+        self._migration_startup_pending = self._has_startup_migrations
+        if startup_migrations is not None:
+            async def migrate_before_serving() -> None:
+                await asyncio.to_thread(startup_migrations)
+
+            self.add_event_handler("startup", migrate_before_serving)
 
         # Router-level hooks map (merged into each table at include-time; precedence handled in bindings.hooks)
         self._router_hooks_map = copy.deepcopy(router_hooks) if router_hooks else None

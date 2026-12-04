@@ -1,0 +1,20 @@
+schema_version: "0.8.0"
+kind: "spec"
+id: "spc:2214"
+number: 2214
+slug: "online-backfill-cutover"
+title: "Online backfill and cutover contract"
+status: "draft"
+origin: "repo-local"
+decision_date: null
+tags: []
+summary: "Record source changes in the same transaction, checkpoint bounded batches and reconcile newer decisions including deletes. Fence writers through activation and emit a receipt. A compatible fallback must preserve the activated generation."
+supersedes: []
+superseded_by: []
+status_notes: []
+references: []
+body: |-
+  Record source changes in the same transaction, checkpoint bounded batches and reconcile newer decisions including deletes. Fence writers through activation and emit a receipt. A compatible fallback must preserve the activated generation.
+spec_kind: "normative"
+adr_ids:
+  - "adr:1212"

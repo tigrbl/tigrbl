@@ -53,9 +53,15 @@ class Migration:
         if self.kind is MigrationKind.STANDARD and self.upgrade is None:
             raise GraphError(f"standard migration {self.revision} requires an upgrade")
         if self.kind is MigrationKind.ADOPT and not self.adopted_objects:
-            raise GraphError(f"adoption migration {self.revision} requires adopted objects")
+            raise GraphError(
+                f"adoption migration {self.revision} requires adopted objects"
+            )
         if self.kind is MigrationKind.TRANSFER:
-            if not self.transfer_source or not self.transfer_destination or not self.transferred_objects:
+            if (
+                not self.transfer_source
+                or not self.transfer_destination
+                or not self.transferred_objects
+            ):
                 raise GraphError(
                     f"transfer migration {self.revision} requires source, destination, and objects"
                 )
@@ -86,7 +92,9 @@ def _callable_source(value: MigrationCallable | None) -> str:
         return inspect.getsource(value)
     except (OSError, TypeError):
         code = getattr(value, "__code__", None)
-        return repr((getattr(value, "__module__", ""), getattr(value, "__qualname__", ""), code))
+        return repr(
+            (getattr(value, "__module__", ""), getattr(value, "__qualname__", ""), code)
+        )
 
 
 class MigrationGraph:
@@ -104,7 +112,9 @@ class MigrationGraph:
         prior = self._migrations.get(migration.revision)
         if prior is not None:
             if prior != migration or prior.checksum() != migration.checksum():
-                raise GraphError(f"revision {migration.revision} has conflicting declarations")
+                raise GraphError(
+                    f"revision {migration.revision} has conflicting declarations"
+                )
             return
         self._migrations[migration.revision] = migration
 
@@ -116,7 +126,9 @@ class MigrationGraph:
             revision: set(migration.parents) | self._external_edges.get(revision, set())
             for revision, migration in self._migrations.items()
         }
-        missing = sorted({parent for parents in result.values() for parent in parents} - set(result))
+        missing = sorted(
+            {parent for parents in result.values() for parent in parents} - set(result)
+        )
         if missing:
             raise GraphError(f"migration graph references missing revisions: {missing}")
         return result
@@ -127,7 +139,9 @@ class MigrationGraph:
             sorter = TopologicalSorter(dependencies)
             sorter.prepare()
         except CycleError as exc:
-            raise GraphError(f"migration graph contains a cycle: {exc.args[1]}") from exc
+            raise GraphError(
+                f"migration graph contains a cycle: {exc.args[1]}"
+            ) from exc
         ordered: list[str] = []
         while sorter.is_active():
             ready = sorted(sorter.get_ready())
@@ -150,7 +164,9 @@ class MigrationGraph:
         return frozenset(found)
 
     def component_heads(self, component: str) -> tuple[str, ...]:
-        owned = {rev for rev, item in self._migrations.items() if item.component == component}
+        owned = {
+            rev for rev, item in self._migrations.items() if item.component == component
+        }
         parents = {
             parent
             for rev in owned
@@ -176,7 +192,8 @@ class MigrationGraph:
             roots = [
                 migration.revision
                 for migration in self._migrations.values()
-                if migration.component == manifest.component_id and not migration.parents
+                if migration.component == manifest.component_id
+                and not migration.parents
             ]
             for requirement in manifest.requires:
                 dependency = by_component.get(requirement.component)
@@ -189,7 +206,9 @@ class MigrationGraph:
                         f"component {dependency.component_id} contract {dependency.schema_contract} "
                         f"does not satisfy {requirement.contract}"
                     )
-                if requirement.minimum_revision not in self.closure(dependency.migration_head):
+                if requirement.minimum_revision not in self.closure(
+                    dependency.migration_head
+                ):
                     raise GraphError(
                         f"required revision {requirement.minimum_revision} is not in "
                         f"{dependency.component_id} head closure"
@@ -218,11 +237,22 @@ def build_plan(
     unknown = applied_set - set(graph.migrations)
     if unknown:
         raise GraphError(f"ledger contains unknown revisions: {sorted(unknown)}")
+    dependencies = graph._dependencies()
+    missing = sorted(
+        {parent for revision in applied_set for parent in dependencies[revision]}
+        - applied_set
+    )
+    if missing:
+        raise GraphError(f"ledger is missing applied dependencies: {missing}")
     order = graph.topological_order()
-    pending = tuple(graph.migrations[revision] for revision in order if revision not in applied_set)
+    pending = tuple(
+        graph.migrations[revision] for revision in order if revision not in applied_set
+    )
     return MigrationPlan(
         ordered=pending,
-        already_applied=tuple(revision for revision in order if revision in applied_set),
+        already_applied=tuple(
+            revision for revision in order if revision in applied_set
+        ),
         forward_only=tuple(item.revision for item in pending if not item.reversible),
         resulting_heads=dict(declared_heads),
     )

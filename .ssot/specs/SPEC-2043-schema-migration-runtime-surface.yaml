@@ -1,4 +1,4 @@
-schema_version: "0.1.0"
+schema_version: "0.8.0"
 kind: "spec"
 id: "spc:2043"
 number: 2043
@@ -8,26 +8,14 @@ status: "draft"
 origin: "repo-local"
 decision_date: null
 tags: []
-summary: "Define the governed runtime boundary for schema migration as distinct from bootstrap-only DDL helpers."
+summary: "Schema migrations own versioned database changes, dependency planning, upgrade, downgrade, and failed-execution recovery. They preserve a persistent ledger and are distinct from bootstrap-only helpers such as initialize(), ensure_schemas(), bootstrap_dbschema(), and register_sqlite_attach()."
 supersedes: []
 superseded_by: []
 status_notes: []
 references: []
 body: |-
-  ## Intent
+  Schema migrations own versioned database changes, dependency planning, upgrade, downgrade, and failed-execution recovery. They preserve a persistent ledger and are distinct from bootstrap-only helpers such as initialize(), ensure_schemas(), bootstrap_dbschema(), and register_sqlite_attach().
   
-  Define the governed runtime boundary for schema migration as distinct from bootstrap-only DDL helpers.
-  
-  ## Invariants
-  
-  - Schema migration is a distinct runtime surface from bootstrap-only DDL helpers such as `initialize()`, `ensure_schemas()`, `bootstrap_dbschema()`, and `register_sqlite_attach()`.
-  - Migration ownership includes versioned changesets, planning, upgrade/downgrade execution, and compatibility boundaries across engines.
-  - The active line may track the migration surface as absent or backlog work without treating that absence as an inventory gap.
-  - Future migration work must not overload bootstrap helpers with version-history semantics.
-  
-  ## Traceability
-  
-  - ADRs: `adr:1055`
-  - Related features: `feat:schema-migration-runtime-surface-001`
+  Application startup may opt into the same migration executor exposed by the CLI and gates readiness on successful execution. A provider locks execution before planning and retains the lock until its atomic commit or rollback. See spc:2212 for the engine capability contract and spc:2213 for the shared executor. Online backfill and API cutover follow spc:2214. Traffic rollback uses an application that supports the active compatibility generation.
 spec_kind: "local-policy"
 adr_ids: []

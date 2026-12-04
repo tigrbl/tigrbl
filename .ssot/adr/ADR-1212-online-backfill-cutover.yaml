@@ -1,0 +1,17 @@
+schema_version: "0.8.0"
+kind: "adr"
+id: "adr:1212"
+number: 1212
+slug: "online-backfill-cutover"
+title: "Online backfill and cutover"
+status: "draft"
+origin: "repo-local"
+decision_date: null
+tags: []
+summary: "Capture changes transactionally, reconcile checkpointed batches and activate under a writer barrier. A traffic fallback honors the same active generation."
+supersedes: []
+superseded_by: []
+status_notes: []
+references: []
+body: |-
+  Capture changes transactionally, reconcile checkpointed batches and activate under a writer barrier. A traffic fallback honors the same active generation.

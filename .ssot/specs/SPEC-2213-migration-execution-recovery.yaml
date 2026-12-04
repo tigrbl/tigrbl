@@ -1,0 +1,20 @@
+schema_version: "0.8.0"
+kind: "spec"
+id: "spc:2213"
+number: 2213
+slug: "migration-execution-recovery"
+title: "Migration execution and recovery"
+status: "draft"
+origin: "repo-local"
+decision_date: null
+tags: []
+summary: "Upgrade and downgrade share plan validation and transactional execution. Downgrade requires authored inverses and preserves installed dependencies. Failed-execution recovery reconciles durable outcomes by execution ID. App startup and the CLI use the same executor."
+supersedes: []
+superseded_by: []
+status_notes: []
+references: []
+body: |-
+  Upgrade and downgrade share plan validation and transactional execution. Downgrade requires authored inverses and preserves installed dependencies. Failed-execution recovery reconciles durable outcomes by execution ID. App startup and the CLI use the same executor.
+spec_kind: "normative"
+adr_ids:
+  - "adr:1211"

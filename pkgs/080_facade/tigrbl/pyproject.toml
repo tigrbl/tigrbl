@@ -54,6 +54,7 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
     "tigrbl-core>=0.4.5.dev6",
+    "tigrbl-migrations>=0.4.6.dev2",
     "tigrbl-base>=0.4.5.dev6",
     "tigrbl-concrete>=0.4.5.dev7",
     "tigrbl-orm",
@@ -118,6 +119,7 @@ tests = [
 
 [tool.uv.sources]
 "tigrbl-core" = { workspace = true }
+"tigrbl-migrations" = { workspace = true }
 "tigrbl-base" = { workspace = true }
 "tigrbl-concrete" = { workspace = true }
 "tigrbl-orm" = { workspace = true }
