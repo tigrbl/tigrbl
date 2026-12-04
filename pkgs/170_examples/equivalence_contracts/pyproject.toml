@@ -52,10 +52,8 @@ dev = [
 package = true
 
 [tool.uv.sources]
-"tigrbl-core" = { path = "../../010_core/tigrbl_core", editable = true }
-"tigrbl" = { path = "../../080_facade/tigrbl", editable = true }
-"tigrbl-typing" = { path = "../../000_typing/tigrbl_typing", editable = true }
-"tigrbl_spec" = { path = "../../001_spec/tigrbl_spec", editable = true }
+"tigrbl-core" = { workspace = true }
+"tigrbl" = { workspace = true }
 
 [tool.tigrbl]
 publish = false

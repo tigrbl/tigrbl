@@ -5,6 +5,9 @@ package = false
 addopts = [
   "--import-mode=importlib",
 ]
+markers = [
+  "perf: performance and benchmark tests",
+]
 testpaths = [
   "pkgs",
   "tests",
@@ -45,6 +48,7 @@ dev = [
   "pytest>=8.0",
   "pytest-asyncio>=0.24.0",
   "pytest-benchmark>=4.0.0",
+  "pytest-cov>=6.0",
   "pytest-json-report>=1.5.0",
   "pytest-timeout>=2.3.1",
   "pytest-xdist>=3.6.1",
@@ -86,7 +90,6 @@ members = [
 ]
 exclude = [
   "pkgs/090_engines/tigrbl_engine_snowflake",
-  "pkgs/170_examples/equivalence_contracts",
   "pkgs/170_examples/transport_surface_matrix_demo",
   "pkgs/170_examples/websocket_realtime_ops",
 ]

@@ -8,34 +8,53 @@ on:
       - release/**
   workflow_dispatch:
     inputs:
+      workspace:
+        description: Run monorepo-wide pytest
+        type: boolean
+        default: true
       pytest_filter:
-        description: "Optional pytest -k expression. Default excludes perf tests."
-        required: false
+        description: Optional pytest -k expression
         default: "not perf"
       fail_under:
-        description: "Optional branch coverage threshold. 0 disables fail-under."
-        required: false
+        description: Branch coverage threshold (0 disables the threshold)
         default: "0"
+      package_matrix:
+        description: 'Optional package matrix JSON with package and path fields'
+        default: ''
   workflow_call:
     inputs:
+      workspace:
+        description: Run monorepo-wide pytest
+        type: boolean
+        default: true
       pytest_filter:
-        description: "Optional pytest -k expression. Default excludes perf tests."
-        required: false
+        description: Optional pytest -k expression
         type: string
         default: "not perf"
       fail_under:
-        description: "Optional branch coverage threshold. 0 disables fail-under."
-        required: false
+        description: Branch coverage threshold (0 disables the threshold)
         type: string
         default: "0"
+      package_matrix:
+        description: Optional package matrix with package and manifest path fields
+        type: string
+        default: ''
+      ref:
+        description: Optional revision to validate
+        type: string
+        default: ''
+
+permissions:
+  contents: read
 
 concurrency:
-  group: branch-coverage-${{ github.event.pull_request.number || github.ref }}
+  group: branch-coverage-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   branch-coverage:
-    runs-on: ${{ (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/docs/readme-standards-20261119' || (github.event_name == 'pull_request' && github.event.pull_request.number == 62 && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    if: ${{ github.event_name == 'push' || inputs.workspace }}
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -44,83 +63,89 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTEST_FILTER: ${{ inputs.pytest_filter || 'not perf' }}
       COVERAGE_FAIL_UNDER: ${{ inputs.fail_under || '0' }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tigrbl
+          POSTGRES_PASSWORD: test-only
+          POSTGRES_DB: tigrbl
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U tigrbl -d tigrbl"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
+      - name: Install workspace and test dependencies
+        run: uv sync --locked --all-packages --group dev --group migration-test
 
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY_PATH="$GITHUB_WORKSPACE"
-          for base in "$GITHUB_WORKSPACE/pkgs"/*; do
-            if [[ -d "$base" ]]; then
-              for child in "$base"/*; do
-                [[ -d "$child" ]] || continue
-                PY_PATH="$PY_PATH:$child"
-                if [[ -d "$child/src" ]]; then
-                  PY_PATH="$PY_PATH:$child/src"
-                fi
-              done
-            fi
-          done
-          PY_PATH="$PY_PATH:$GITHUB_WORKSPACE/pkgs/050_runtime/tigrbl_runtime"
-          echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"
-
-      - name: Run branch coverage
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .tmp .uv-cache .uv-pytest-tigrbl-tests htmlcov
-          export UV_CACHE_DIR="${GITHUB_WORKSPACE}/.uv-cache"
-          export TMPDIR="${GITHUB_WORKSPACE}/.tmp"
-          export TEMP="${GITHUB_WORKSPACE}/.tmp"
-          export TMP="${GITHUB_WORKSPACE}/.tmp"
-          uv pip install --no-deps -e pkgs/080_facade/tigrbl -e pkgs/050_runtime/tigrbl_runtime
-          COVERAGE_ARGS=()
-          if [[ "${COVERAGE_FAIL_UNDER}" != "0" ]]; then
-            COVERAGE_ARGS+=(--cov-fail-under="${COVERAGE_FAIL_UNDER}")
-          fi
-          uv run --with pytest-cov --no-sync python -m pytest -q \
-            pkgs/210_tests/tigrbl_tests \
-            -k "${PYTEST_FILTER}" \
-            --cov \
-            --cov-branch \
-            --cov-report "term-missing:skip-covered" \
-            --cov-report "xml:coverage.xml" \
-            --cov-report "html:htmlcov" \
-            -p no:cacheprovider \
-            --basetemp .uv-pytest-tigrbl-tests \
-            "${COVERAGE_ARGS[@]}"
-
-      - name: Append coverage artifact note
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo "## Branch Coverage"
-            echo
-            echo "- Pytest filter: \`${PYTEST_FILTER}\`"
-            echo "- XML report: \`coverage.xml\`"
-            echo "- HTML report: \`htmlcov/index.html\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Run monorepo pytest with branch coverage
+        env:
+          TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN: postgresql+psycopg2://tigrbl:test-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/tigrbl
+        run: >-
+          uv run --locked --no-sync python -m pytest -q
+          -k "$PYTEST_FILTER"
+          --cov --cov-branch --cov-fail-under "$COVERAGE_FAIL_UNDER"
+          --cov-report "term-missing:skip-covered"
+          --cov-report "xml:coverage.xml"
+          --cov-report "html:htmlcov"
+          -p no:cacheprovider
 
       - name: Upload coverage artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: branch-coverage
+          name: branch-coverage-python-${{ matrix.python-version }}
           path: |
             coverage.xml
             htmlcov/**
+
+  package-pytest:
+    if: ${{ inputs.package_matrix != '' }}
+    name: Isolated pytest (${{ matrix.package }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(inputs.package_matrix || '{"include":[]}') }}
+    env:
+      PACKAGE: ${{ matrix.package }}
+      MANIFEST: ${{ matrix.path }}
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build package in isolation
+        run: uv build --package "$PACKAGE"
+
+      - name: Run package-local pytest
+        shell: bash
+        run: |
+          set -euo pipefail
+          tests="${MANIFEST%/pyproject.toml}/tests"
+          if [[ ! -d "$tests" ]]; then
+            echo "No package-local tests found at $tests"
+            exit 0
+          fi
+          for version in 3.10 3.11 3.12 3.13 3.14; do
+            uv run --locked --isolated --package "$PACKAGE" --group dev --python "$version" python -m pytest "$tests"
+          done

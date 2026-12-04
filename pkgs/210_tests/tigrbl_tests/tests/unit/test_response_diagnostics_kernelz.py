@@ -6,7 +6,7 @@ from tigrbl._spec import OpSpec
 from tigrbl._spec import ResponseSpec, TemplateSpec
 from tigrbl.system.diagnostics import _build_kernelz_endpoint
 
-from .response_utils import RESPONSE_KINDS
+from tigrbl_tests.response_utils import RESPONSE_KINDS
 
 
 def handler(ctx):  # pragma: no cover - simple handler
