@@ -66,7 +66,9 @@ class EngineProvider(EngineProviderBase):
         if isinstance(self.spec, EngineSpec) and self.spec.kind in {"sqlite", "postgres"}:
             load_engine_plugins()
             registration = get_engine_registration(self.spec.kind)
-            if getattr(registration, "orm_compatible", True) is False:
+            # Native session plugins share the core registry with ORM engines.
+            use_native_session = (self.spec.mapping or {}).get("native_session") is True
+            if not use_native_session and getattr(registration, "orm_compatible", True) is False:
                 return self._build_standard_engine()
 
         try:

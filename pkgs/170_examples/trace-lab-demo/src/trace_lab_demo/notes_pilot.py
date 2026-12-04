@@ -124,7 +124,8 @@ async def main():
         "notes-pilot",
         "local-demo",
     )
-    engine = sqlitef(str(Path(os.environ.get("TRACE_NOTES_DATABASE", "notes.sqlite3"))))
+    database = Path(os.environ.get("TRACE_NOTES_DATABASE", "notes.sqlite3"))
+    engine = {**sqlitef(str(database)), "native_session": True}
     spec = AppSpec(title="Notes Pilot", engine=engine)
     app = TigrblApp.from_spec(
         spec,

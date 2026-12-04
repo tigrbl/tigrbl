@@ -58,9 +58,11 @@ def test_package_assets_present() -> None:
     assert (package_dir / "pyproject.toml").is_file()
 
 
-def test_engine_plugin_loader_discovers_duckdb_entry_point() -> None:
-    registry._ENGINE_REGISTRY.pop("duckdb", None)
-    plugins._LOADED = False
+def test_engine_plugin_loader_discovers_duckdb_entry_point(monkeypatch) -> None:
+    isolated_registry = dict(registry._ENGINE_REGISTRY)
+    isolated_registry.pop("duckdb", None)
+    monkeypatch.setattr(registry, "_ENGINE_REGISTRY", isolated_registry)
+    monkeypatch.setattr(plugins, "_LOADED", False)
 
     plugins.load_engine_plugins()
 

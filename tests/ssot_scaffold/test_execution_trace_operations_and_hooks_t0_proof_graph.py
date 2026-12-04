@@ -10,7 +10,12 @@ from tigrbl_engine_sqlite.plugin import register
 
 
 @pytest.mark.asyncio
-async def test_named_operation_and_hook_timings_include_failure_and_rollback(tmp_path):
+async def test_named_operation_and_hook_timings_include_failure_and_rollback(tmp_path, monkeypatch):
+    from tigrbl_concrete._concrete import engine_resolver
+
+    monkeypatch.setattr(engine_resolver, "_NAMED", {})
+    monkeypatch.setattr(engine_resolver, "_DEFAULT_NAME", None)
+
     class TracedNote(TableBase):
         __tablename__ = "traced_notes"
 
@@ -59,7 +64,7 @@ async def test_named_operation_and_hook_timings_include_failure_and_rollback(tmp
     register()
     timeline = Timeline()
     app = TigrblApp.from_spec(
-        AppSpec(engine=sqlitef(str(tmp_path / "trace.sqlite3"))),
+        AppSpec(engine={**sqlitef(str(tmp_path / "trace.sqlite3")), "native_session": True}),
         trace_sink=timeline.add,
         trace_atoms=True,
     )

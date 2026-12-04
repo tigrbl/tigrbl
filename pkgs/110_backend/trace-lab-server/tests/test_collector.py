@@ -13,7 +13,7 @@ async def test_persists_deduplicates_and_filters_timeline(tmp_path):
 
     register()
     (tmp_path / "index.html").write_text('<div id="root"></div>')
-    engine = sqlitef(str(tmp_path / "timeline.sqlite3"))
+    engine = {**sqlitef(str(tmp_path / "timeline.sqlite3")), "native_session": True}
     app = await build_collector(engine)
     gateway = collector_gateway(app, tmp_path, "ingest", "operator", "password")
     batch = {

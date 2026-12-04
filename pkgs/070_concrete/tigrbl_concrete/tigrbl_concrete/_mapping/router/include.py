@@ -297,7 +297,7 @@ def include_model(
         except Exception:  # pragma: no cover - defensive import guard
             needs_remap = False
 
-    if needs_remap:
+    if needs_remap and getattr(model, "__tigrbl_cols__", None):
         try:  # pragma: no cover - defensive path exercised in tests
             from tigrbl_base._base._table_base import (
                 TableBase,

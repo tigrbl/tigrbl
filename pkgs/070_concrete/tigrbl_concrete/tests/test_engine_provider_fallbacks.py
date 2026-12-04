@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from tigrbl_concrete._concrete._engine import EngineProvider
 
@@ -63,5 +63,7 @@ def test_concrete_provider_keeps_orm_sessions_with_native_registration(monkeypat
         with maker() as session:
             assert isinstance(session, Session)
         assert spec.build()[1]() == "native_session"
+        native_spec = replace(spec, mapping={"native_session": True})
+        assert EngineProvider(native_spec).ensure()[1]() == "native_session"
     finally:
         orm_engine.dispose()

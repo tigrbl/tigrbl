@@ -18,7 +18,9 @@ async def serve_collector(args):
     from tigrbl_engine_postgres.plugin import register
 
     register()
-    app = await build_collector({"kind": "postgres", "dsn": dsn, "async": False})
+    app = await build_collector(
+        {"kind": "postgres", "dsn": dsn, "async": False, "native_session": True}
+    )
     gateway = collector_gateway(
         app,
         args.frontend,
