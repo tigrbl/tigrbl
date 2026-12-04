@@ -1,0 +1,73 @@
+[project]
+name = "tigrbl-engine-iceberg"
+version = "0.1.0.dev0"
+description = "PyIceberg provider for Tigrbl LTAP snapshot reads"
+readme = "README.md"
+requires-python = ">=3.10,<3.15"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["pyiceberg[pyarrow]>=0.12,<0.13", "tigrbl-core", "tigrbl-ops-ltap"]
+
+[tool.uv.sources]
+tigrbl-core = { workspace = true }
+tigrbl-ops-ltap = { workspace = true }
+tigrbl = { workspace = true }
+
+[project.entry-points."tigrbl.engine_plugins"]
+iceberg = "tigrbl_engine_iceberg.plugin:register"
+
+[dependency-groups]
+dev = ["fsspec", "httpx>=0.27,<0.28", "pyiceberg[sql-sqlite]>=0.12,<0.13", "pytest>=8", "pytest-asyncio", "tigrbl"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.readme_standards]
+policy = "package-guide-v1"
+readme = "README.md"
+brand = "tigrbl"
+brand_catalog = "../../../tools/readme/brands.toml"
+repository = "https://github.com/tigrbl/tigrbl"
+ref = "master"
+package_path = "pkgs/090_engines/tigrbl_engine_iceberg"
+layer = "090_engines"
+lifecycle = "active"
+license_file = "LICENSE"
+notice_file = "NOTICE"
+
+[tool.readme_standards.distributions.pypi]
+name = "tigrbl-engine-iceberg"
+published = false
+
+[tool.readme_standards.examples.quick_start]
+source = "docs/readme/quick_start.py"
+test = "docs/readme/test_examples.py"
+language = "python"
+expected_exit_code = 0
+
+[tool.readme_standards.examples.usage]
+source = "docs/readme/usage.py"
+test = "docs/readme/test_examples.py"
+language = "python"
+expected_exit_code = 0
+
+[tool.readme_standards.statuses.readme]
+label = "CI gate"
+url = "https://github.com/tigrbl/tigrbl/actions/workflows/readme-standards.yml"
+
+[tool.readme_standards.statuses.tests]
+label = "pytest suite"
+url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/docs/readme/test_examples.py"
+
+[tool.readme_standards.statuses.certification]
+label = "not certified"
+url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/README.md#certification-status"
+
+[tool.readme_standards.statuses.governance]
+label = "repository policy"
+url = "https://github.com/tigrbl/tigrbl/blob/master/tools/readme/POLICY.md"
+
+[tool.readme_standards.statuses.evidence]
+label = "source and CI"
+url = "https://github.com/tigrbl/tigrbl/actions/workflows/readme-standards.yml"

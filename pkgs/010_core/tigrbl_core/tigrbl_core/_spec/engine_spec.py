@@ -2,13 +2,41 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
+from inspect import signature
 from typing import Optional, Mapping, Union, Any, Tuple
 from urllib.parse import urlsplit, urlunsplit
 
 from .migration_capabilities import MigrationCapabilities
+from .engine_op_capabilities import EngineOpBinding
 from .serde import SerdeMixin
 
 SessionFactory = Any
+
+
+@dataclass(frozen=True)
+class EngineCapabilities(SerdeMixin):
+    engine: str
+    transactional: bool
+    async_native: bool
+    isolation_levels: tuple[str, ...]
+    read_only_enforced: bool
+
+    @classmethod
+    def from_storage(cls, storage: Mapping[str, Any], kind: str) -> "EngineCapabilities":
+        if not isinstance(storage, Mapping):
+            raise TypeError("Expected an engine storage capability mapping")
+        flags = tuple(
+            storage.get(key, False)
+            for key in ("transactional", "async_native", "read_only_enforced")
+        )
+        levels = storage.get("isolation_levels", ())
+        if (
+            any(type(flag) is not bool for flag in flags)
+            or not isinstance(levels, (tuple, list, set, frozenset))
+            or any(not isinstance(level, str) for level in levels)
+        ):
+            raise TypeError("Invalid engine storage capabilities")
+        return cls(kind, flags[0], flags[1], tuple(sorted(set(levels))), flags[2])
 
 
 @dataclass(frozen=True)
@@ -304,6 +332,39 @@ class EngineSpec(SerdeMixin):
         advertise = getattr(registration, "migration_capabilities", None)
         migrations = advertise(spec=self) if advertise is not None else MigrationCapabilities()
         return {**storage, "migrations": asdict(migrations)}
+
+    def capabilities(self) -> EngineCapabilities:
+        """Inspect typed storage guarantees without constructing an engine."""
+        registration = self._capability_registration()
+        advertise = getattr(registration, "capabilities", None)
+        if advertise is None:
+            storage = {"async_native": self.async_}
+        else:
+            try:
+                signature(advertise).bind(spec=self, mapping=self.mapping)
+            except TypeError:
+                storage = advertise()
+            else:
+                storage = advertise(spec=self, mapping=self.mapping)
+        return EngineCapabilities.from_storage(storage, self.kind or "unknown")
+
+    def operation_bindings(self, *, table: str) -> tuple[EngineOpBinding, ...]:
+        """Resolve operations and handlers together for a configured table."""
+        registration = self._capability_registration()
+        bind = getattr(registration, "operation_bindings", None)
+        if bind is None:
+            return ()
+        bindings = tuple(bind(spec=self, table=table))
+        if any(not isinstance(binding, EngineOpBinding) for binding in bindings):
+            raise TypeError("Invalid provider operation binding")
+        return bindings
+
+    def _capability_registration(self):
+        from .plugins import load_engine_plugins
+        from .registry import get_engine_registration
+
+        load_engine_plugins()
+        return get_engine_registration(self.kind or "")
 
     def migration_provider(self):
         from .plugins import load_engine_plugins

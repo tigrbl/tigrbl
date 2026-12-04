@@ -25,6 +25,7 @@ from .serde import SerdeMixin
 from .hook_types import StepFn
 from .op_utils import _maybe_await, _normalize_persist, _unwrap
 from .operation_security import OperationSecurity
+from .engine_op_capabilities import EngineOpRequirement
 
 PersistPolicy = Literal["default", "prepend", "append", "override", "skip"]
 Arity = Literal["collection", "member"]
@@ -140,6 +141,7 @@ class OpSpec(SerdeMixin):
     security_deps: Tuple[StepFn | str, ...] = field(default_factory=tuple)
     secdeps: Tuple[StepFn | str, ...] = field(default_factory=tuple)
     security: OperationSecurity | None = None
+    engine_requirements: tuple[EngineOpRequirement, ...] = ()
 
     def __post_init__(self) -> None:
         if self.security_deps and not self.secdeps:
