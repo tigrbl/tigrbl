@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import BytesIO
 from dataclasses import dataclass
 from typing import Any, Callable
 
@@ -7,6 +8,7 @@ import pandas as pd
 
 from tigrbl_engine_pandas.engine import DataFrameCatalog
 
+from .migrations import provider
 from .session import CsvSession
 
 
@@ -14,7 +16,7 @@ from .session import CsvSession
 class CsvEngine:
     """Single-table CSV engine: one CSV file behaves like one table database."""
 
-    path: str
+    path: str | None
     table: str
     pk: str
     catalog: DataFrameCatalog
@@ -26,7 +28,8 @@ def csv_engine(
     """Build the ``csv`` engine handle and session factory for tigrbl."""
     config = dict(mapping or {})
     path = config.get("path") or config.get("file")
-    if not isinstance(path, str) or not path:
+    publication = provider(config)
+    if publication is None and (not isinstance(path, str) or not path):
         raise TypeError("mapping['path'] (or 'file') must be a non-empty string")
 
     table = config.get("table", "records")
@@ -40,12 +43,18 @@ def csv_engine(
     if not isinstance(read_csv_options, dict):
         raise TypeError("mapping['read_csv_options'] must be dict[str, Any]")
 
-    frame = pd.read_csv(path, **read_csv_options)
-    catalog = DataFrameCatalog(tables={table: frame}, pks={table: pk})
-    engine = CsvEngine(path=path, table=table, pk=pk, catalog=catalog)
+    def load() -> CsvEngine:
+        source = BytesIO(publication.read_artifact()) if publication else path
+        frame = pd.read_csv(source, **read_csv_options)
+        if publication is not None and pk not in frame.columns:
+            raise ValueError(f"published CSV lacks primary key column {pk!r}")
+        catalog = DataFrameCatalog(tables={table: frame}, pks={table: pk})
+        return CsvEngine(path=path, table=table, pk=pk, catalog=catalog)
+
+    engine = load()
 
     def session_factory() -> CsvSession:
-        return CsvSession(engine)
+        return CsvSession(load() if publication else engine)
 
     return engine, session_factory
 

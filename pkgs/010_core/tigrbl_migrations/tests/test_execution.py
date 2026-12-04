@@ -240,3 +240,40 @@ def test_migration_cli_uses_the_same_executor(tmp_path, monkeypatch, capsys):
         "applied_revisions": ["alpha-1"],
         "incomplete_executions": [],
     }
+
+
+def test_failed_artifact_render_restores_schema_ledger_and_published_bytes(tmp_path):
+    from tigrbl_migrations.artifact import ArtifactMigrationProvider
+
+    fail_render = False
+
+    def render(connection):
+        tables = connection.execute(
+            "SELECT name FROM sqlite_master WHERE name IN ('base', 'extra') ORDER BY name"
+        )
+        content = ",".join(name for (name,) in tables).encode()
+        if fail_render:
+            raise ValueError("artifact serialization failed")
+        return content
+
+    provider = ArtifactMigrationProvider(
+        tmp_path / "publication.sqlite", "test", render
+    )
+    executor, initial = make_executor(provider)
+    executor.upgrade()
+    before = provider.read_artifact()
+    assert before == b"base,extra"
+
+    fail_render = True
+    with pytest.raises(ExecutionError) as failure:
+        executor.downgrade(initial)
+    assert str(failure.value.__cause__) == "artifact serialization failed"
+    assert executor.rollback(failure.value.execution_id) == "rolled_back"
+    assert provider.read_artifact() == before
+    assert_state(provider, {"alpha-1", "alpha-2"}, extra=1)
+
+    fail_render = False
+    executor.downgrade(initial)
+    assert provider.read_artifact() == b"base"
+    executor.upgrade()
+    assert provider.read_artifact() == before

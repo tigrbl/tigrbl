@@ -378,6 +378,20 @@ Source and published versions are identified separately in the branding badges a
 
 ---
 
+### Versioned migration publication
+
+Set `mapping["publication_path"]` to a dedicated local SQLite catalog file to
+enable migrations. Use this setting by itself for the storage path. The
+migration executor applies SQLite-compatible revisions to the catalog and
+commits the rendered XLSX snapshot alongside the schema and ledger.
+The catalog publishes a workbook with one sheet per application table. Each table must include the configured primary key column and use a sheet name accepted by Excel.
+
+Run the initial migration before opening an engine session. New sessions load
+the latest committed snapshot and existing sessions keep their own copy. The
+snapshot sessions are read-only for application writes. The entire artifact is
+rendered in memory. Existing files can be loaded into catalog tables by an
+initial migration. Direct file mode has no transactional migration DDL.
+
 ## License and Attribution
 
 ### License
