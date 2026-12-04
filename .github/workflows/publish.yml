@@ -113,8 +113,13 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
-      - name: Refresh lockfile after version changes
-        run: uv lock
+      - name: Refresh lockfiles after version changes
+        run: python tools/release/release_automation.py refresh-lockfiles --summary release-plan.json
+
+      - name: Refresh package README badges after version changes
+        run: >-
+          uv run --no-project --with readme-standards==0.1.3
+          readme-standards render --root . --all --write
 
       - name: Validate release targets are new
         shell: bash
@@ -388,10 +393,10 @@ jobs:
           path: .
 
       - name: Build selected Python distributions
-        run: >-
-          uv build
-          --package "${{ matrix.package }}"
-          --out-dir dist
+        shell: bash
+        env:
+          MANIFEST: ${{ matrix.path }}
+        run: uv build "${MANIFEST%/pyproject.toml}" --out-dir dist
 
       - name: Upload selected Python distributions
         uses: actions/upload-artifact@v4
@@ -425,7 +430,7 @@ jobs:
           pattern: python-dist-*
           merge-multiple: true
           path: dist
-      - name: Verify wheels with registry-only dependencies
+      - name: Verify each wheel in an isolated environment
         run: python tools/release/verify_distribution_closure.py dist
 
   github-release:

@@ -462,13 +462,25 @@ def create_github_releases(plan_path: Path) -> None:
             Path(notes_path).unlink(missing_ok=True)
 
 
+def refresh_lockfiles(plan_path: Path) -> None:
+    plan = json.loads(read(plan_path))
+    root_manifest = tomllib.loads(read(ROOT / "pyproject.toml"))
+    excluded = root_manifest["tool"]["uv"]["workspace"].get("exclude", [])
+    run(["uv", "lock"])
+    for project in plan["python"]:
+        directory = Path(project["path"]).parent
+        if any(directory.match(pattern) for pattern in excluded):
+            run(["uv", "lock", "--project", directory.as_posix()])
+
+
 def build_pypi_packages(plan_path: Path, *, out_dir: str) -> None:
     plan = json.loads(read(plan_path))
     projects = plan.get("pypi", plan["python"])
     if not projects:
         raise RuntimeError("release plan does not include any Python packages")
     for project in projects:
-        run(["uv", "build", "--package", project["name"], "--out-dir", out_dir])
+        directory = Path(project["path"]).parent
+        run(["uv", "build", directory.as_posix(), "--out-dir", out_dir])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -512,6 +524,9 @@ def main(argv: list[str] | None = None) -> int:
     validate_targets.add_argument("--github", action="store_true")
     validate_targets.add_argument("--pypi", action="store_true")
 
+    lock = subparsers.add_parser("refresh-lockfiles")
+    lock.add_argument("--summary", type=Path, required=True)
+
     pypi = subparsers.add_parser("build-pypi-packages")
     pypi.add_argument("--summary", type=Path, required=True)
     pypi.add_argument("--out-dir", default="dist")
@@ -543,6 +558,9 @@ def main(argv: list[str] | None = None) -> int:
             github=args.github,
             pypi=args.pypi,
         )
+        return 0
+    if args.command == "refresh-lockfiles":
+        refresh_lockfiles(args.summary)
         return 0
     if args.command == "build-pypi-packages":
         build_pypi_packages(args.summary, out_dir=args.out_dir)

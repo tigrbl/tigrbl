@@ -299,3 +299,21 @@ def test_validate_release_targets_rejects_existing_pypi_version(
             github=False,
             pypi=True,
         )
+
+
+def test_standalone_release_refreshes_its_lock_and_builds_by_path(tmp_path, monkeypatch) -> None:
+    plan = build_plan("dev", packages="tigrbl_engine_snowflake", write_changes=False)
+    summary = tmp_path / "release-plan.json"
+    summary.write_text(json.dumps(plan), encoding="utf-8")
+    commands = []
+    monkeypatch.setattr(release_automation, "run", commands.append)
+
+    release_automation.refresh_lockfiles(summary)
+    release_automation.build_pypi_packages(summary, out_dir="dist")
+
+    snowflake = "pkgs/090_engines/tigrbl_engine_snowflake"
+    assert commands == [
+        ["uv", "lock"],
+        ["uv", "lock", "--project", snowflake],
+        ["uv", "build", snowflake, "--out-dir", "dist"],
+    ]
