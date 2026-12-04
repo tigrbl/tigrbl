@@ -77,6 +77,8 @@ Issues = "https://github.com/tigrbl/tigrbl/issues"
 tigrbl = { workspace = true }
 "tigrbl-examples" = { workspace = true }
 tigrbl_client = { workspace = true }
+tigrbl_engine_postgres = { workspace = true }
+tigrbl_engine_sqlite = { workspace = true }
 
 [tool.pytest.ini_options]
 norecursedirs = ["combined", "scripts"]
@@ -159,6 +161,9 @@ packages = [
 
 [dependency-groups]
 dev = [
+    "index-toml-contracts==0.3.0",
+    "tigrbl_engine_postgres",
+    "tigrbl_engine_sqlite",
     "fastapi==0.136.0",
     "ruff>=0.11.0",
     "readme-standards==0.1.3; python_version >= \"3.11\"",
