@@ -35,7 +35,8 @@ def test_full_feature_certification_boundary_matches_active_gap_set() -> None:
 
     assert boundary["status"] == "draft"
     assert boundary["frozen"] is False
-    assert boundary["feature_ids"] == expected_ids
+    # CLI membership updates preserve insertion order; the report defines display order.
+    assert sorted(boundary["feature_ids"]) == expected_ids
 
 
 def test_full_feature_certification_report_matches_registry_boundary() -> None:
