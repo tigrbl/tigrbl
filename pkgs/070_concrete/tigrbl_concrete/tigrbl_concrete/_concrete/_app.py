@@ -473,15 +473,6 @@ class App(AppBase):
         await self.runtime.invoke_app(self, env)
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
-        if getattr(self, "_migration_startup_pending", False):
-            if scope["type"] == "http":
-                from ._response import Response
-
-                await Response(status_code=503)(scope, receive, send)
-                return
-            if scope["type"] == "websocket":
-                await send({"type": "websocket.close", "code": 1013})
-                return
         await self.runtime.dispatch_asgi(scope, receive, send)
 
     async def _handle_http_prelude(
