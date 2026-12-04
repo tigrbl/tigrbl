@@ -347,7 +347,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_csv"
 ecosystem = "pypi"
-dependencies = ["tigrbl", "tigrbl_engine_pandas"]
+dependencies = ["tigrbl", "tigrbl_engine_pandas", "tigrbl_migrations"]
 
 [[packages]]
 id = "tigrbl_engine_dataframe"
@@ -571,7 +571,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_xlsx"
 ecosystem = "pypi"
-dependencies = ["tigrbl"]
+dependencies = ["tigrbl", "tigrbl_migrations"]
 
 [[packages]]
 id = "tigrbl_client"
