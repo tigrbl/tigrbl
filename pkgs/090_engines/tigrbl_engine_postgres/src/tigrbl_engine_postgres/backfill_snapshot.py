@@ -6,10 +6,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import text
-from .backfill import Backfill
+from tigrbl_migrations import Backfill
 
-from .postgres_backfill import _identifier, start_backfill_capture
-from .postgres_provider import PostgresMigrationProvider
+from ._migration_provider import PostgresMigrationProvider
+from .backfill import _identifier, start_backfill_capture
 
 
 @dataclass(frozen=True, slots=True)

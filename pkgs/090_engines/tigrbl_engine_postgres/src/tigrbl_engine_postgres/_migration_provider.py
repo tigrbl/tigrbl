@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Connection
 
-# A common key for all Tigrbl components sharing the same PostgreSQL database.
+# Keep the existing provider key so capture and migration transactions contend.
 _MIGRATION_LOCK = 0x54494752424C
 
 

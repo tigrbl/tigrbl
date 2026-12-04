@@ -1,8 +1,7 @@
 """Discover PostgreSQL migration capabilities for the storage engine."""
 
 from sqlalchemy.engine import make_url
-from tigrbl_migrations.postgres_provider import PostgresMigrationProvider as PostgresMigrationProvider
-
+from ._migration_provider import PostgresMigrationProvider as PostgresMigrationProvider
 from .engine import _postgres_url
 
 
