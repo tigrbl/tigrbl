@@ -18,10 +18,6 @@ on:
         required: true
         type: string
         default: all
-      prepare_on_sad_lewin:
-        description: Use Sad Lewin for preparation when the release branch is allowlisted
-        type: boolean
-        default: false
       semver:
         description: Version action
         required: true
@@ -60,13 +56,7 @@ jobs:
 
   prepare-release:
     name: Prepare release versions
-    runs-on: >-
-      ${{
-        github.repository == 'tigrbl/tigrbl' &&
-        (github.ref == 'refs/heads/master' || inputs.prepare_on_sad_lewin) &&
-        fromJSON('{"group":"public-shortlived","labels":["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]}') ||
-        'ubuntu-latest'
-      }}
+    runs-on: ubuntu-latest
     needs:
       - gate-b-surface-closure
       - gate-c-conformance-security
