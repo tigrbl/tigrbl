@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-ops-ltap"
-version = "0.1.0.dev0"
+version = "0.4.6.dev0"
 description = "Read-only lake table and snapshot operations for Tigrbl"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
