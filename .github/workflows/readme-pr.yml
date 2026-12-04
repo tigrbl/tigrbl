@@ -14,7 +14,7 @@ jobs:
     with:
       policy_only: true
   branch-coverage:
-    uses: ./.github/workflows/branch-coverage.yml
+    uses: tigrbl/tigrbl/.github/workflows/branch-coverage.yml@master
   cli-smoke:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
