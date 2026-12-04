@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from io import BytesIO
 from dataclasses import dataclass, field
 from pathlib import Path
 import threading
@@ -8,13 +9,14 @@ from typing import Any, Callable
 from openpyxl import load_workbook
 from openpyxl.workbook import Workbook
 
+from .migrations import provider
 from .session import XlsxSession
 
 
 @dataclass
 class WorkbookCatalog:
     workbook: Workbook
-    path: str
+    path: str | None
     tables: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     pks: dict[str, str] = field(default_factory=dict)
     table_ver: dict[str, int] = field(default_factory=dict)
@@ -54,7 +56,7 @@ def _sheet_to_rows(workbook: Workbook, sheet_name: str) -> list[dict[str, Any]]:
 class XlsxEngine:
     """Workbook-backed engine: workbook as DB, sheet names as tables."""
 
-    path: str
+    path: str | None
     pk: str
     workbook: Workbook
     catalog: WorkbookCatalog
@@ -65,28 +67,34 @@ def xlsx_engine(
 ) -> tuple[XlsxEngine, Callable[[], XlsxSession]]:
     config = dict(mapping or {})
     path_value = config.get("path") or config.get("file")
-    if not isinstance(path_value, str) or not path_value:
+    publication = provider(config)
+    if publication is None and (not isinstance(path_value, str) or not path_value):
         raise TypeError("mapping['path'] (or 'file') must be a non-empty string")
-    path = str(Path(path_value))
+    path = None if publication else str(Path(path_value))
 
     pk = config.get("pk", "id")
     if not isinstance(pk, str) or not pk:
         raise TypeError("mapping['pk'] must be a non-empty string")
 
-    workbook = load_workbook(path)
-    if not workbook.sheetnames:
-        raise ValueError("workbook must contain at least one sheet")
+    def load() -> XlsxEngine:
+        source = BytesIO(publication.read_artifact()) if publication else path
+        workbook = load_workbook(source)
+        if not workbook.sheetnames:
+            raise ValueError("workbook must contain at least one sheet")
+        catalog = WorkbookCatalog(
+            workbook=workbook,
+            path=path,
+            tables={
+                name: _sheet_to_rows(workbook, name) for name in workbook.sheetnames
+            },
+            pks={name: pk for name in workbook.sheetnames},
+        )
+        return XlsxEngine(path=path, pk=pk, workbook=workbook, catalog=catalog)
 
-    catalog = WorkbookCatalog(
-        workbook=workbook,
-        path=path,
-        tables={name: _sheet_to_rows(workbook, name) for name in workbook.sheetnames},
-        pks={name: pk for name in workbook.sheetnames},
-    )
-    engine = XlsxEngine(path=path, pk=pk, workbook=workbook, catalog=catalog)
+    engine = load()
 
     def session_factory() -> XlsxSession:
-        return XlsxSession(catalog)
+        return XlsxSession(load().catalog if publication else engine.catalog)
 
     return engine, session_factory
 

@@ -399,6 +399,18 @@ Changes to `tigrbl_engine_csv` follow the maintainer review process of [tigrbl/t
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
+Set `mapping["publication_path"]` to a dedicated local SQLite catalog file to
+enable migrations. Use this setting by itself for the storage path. The
+migration executor applies SQLite-compatible revisions to the catalog and
+commits the rendered CSV snapshot alongside the schema and ledger.
+The catalog publishes one UTF-8 CSV from the configured application table (default `records`). Use standard Pandas CSV parsing options for string, null, and numeric interpretation.
+
+Run the initial migration before opening an engine session. New sessions load
+the latest committed snapshot and existing sessions keep their own copy. The
+snapshot sessions are read-only for application writes. The entire artifact is
+rendered in memory. Existing files can be loaded into catalog tables by an
+initial migration. Direct file mode has no transactional migration DDL.
+
 ---
 
 ## License and Attribution

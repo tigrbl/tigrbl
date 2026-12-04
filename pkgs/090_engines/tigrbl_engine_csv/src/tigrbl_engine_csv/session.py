@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Callable
 
 import pandas as pd
@@ -24,9 +25,14 @@ class CsvSession(EngineSessionBase):
     """Tigrbl first-class session for a single CSV-backed table database."""
 
     def __init__(self, engine: "CsvEngine") -> None:
-        super().__init__()
+        spec = (
+            EngineSessionSpec(read_only=True)
+            if engine.path is None
+            else EngineSessionSpec()
+        )
+        super().__init__(spec)
         self._engine = engine
-        self._inner = TransactionalDataFrameSession(engine.catalog, spec=EngineSessionSpec())
+        self._inner = TransactionalDataFrameSession(engine.catalog, spec=spec)
 
     def table(self, name: str | None = None) -> pd.DataFrame:
         key = name or self._engine.table
@@ -36,6 +42,8 @@ class CsvSession(EngineSessionBase):
         return self.table(table).query(expression)
 
     def apply_spec(self, spec: EngineSessionSpec | None) -> None:
+        if self._engine.path is None:
+            spec = replace(spec or EngineSessionSpec(), read_only=True)
         super().apply_spec(spec)
         self._inner.apply_spec(spec)
 
@@ -64,6 +72,8 @@ class CsvSession(EngineSessionBase):
         return await self._inner._get_impl(model, ident)
 
     async def _execute_impl(self, stmt: Any) -> Any:
+        if self._engine.path is None and "delete" in type(stmt).__name__.lower():
+            raise RuntimeError("write attempted in read-only CSV publication")
         return await self._inner._execute_impl(stmt)
 
     async def _close_impl(self) -> None:
