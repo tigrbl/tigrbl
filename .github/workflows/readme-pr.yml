@@ -1,68 +1,77 @@
 # Reusable validation workflows use the protected master refs authorized by the runner group.
 name: Pull request CI
-run-name: >-
-  Routing diagnostic • event=${{ github.event_name }} • same-repo=${{ github.event.pull_request.head.repo.full_name == github.repository }} • base=${{ github.event.pull_request.base.ref }} • member=${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }} • association-present=${{ github.event.pull_request.author_association != '' }} • actor-bot=${{ endsWith(github.actor, '[bot]') }}
 on:
   pull_request:
 permissions:
   contents: read
+  pull-requests: read
 concurrency:
   group: pull-request-ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  runner-policy:
+    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
+    with:
+      policy_only: true
   branch-coverage:
     uses: ./.github/workflows/branch-coverage.yml
   cli-smoke:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
     with:
-      use_sad_lewin: &trusted-pr >-
-        ${{ github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          github.event.pull_request.base.ref == 'master' &&
-          !endsWith(github.event.pull_request.user.login, '[bot]') &&
-          !endsWith(github.actor, '[bot]') &&
-          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }}
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   evidence-lanes:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   gate-b-surface-closure:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   gate-c-conformance-security:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   gate-d-reproducibility:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   gate-e-promotion:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   gate-runtime-boundary:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   operator-surface:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   policy-governance:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   post-promotion-handoff:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   release-certification-automation:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   readme-standards:
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@master
     with:
-      use_sad_lewin: *trusted-pr
+      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
