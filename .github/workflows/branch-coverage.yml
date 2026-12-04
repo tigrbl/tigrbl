@@ -141,17 +141,24 @@ jobs:
           python-version: "3.12"
 
       - name: Build package in isolation
-        run: uv build --package "$PACKAGE"
+        shell: bash
+        run: uv build "${MANIFEST%/pyproject.toml}"
 
       - name: Run package-local pytest
         shell: bash
         run: |
           set -euo pipefail
-          tests="${MANIFEST%/pyproject.toml}/tests"
+          project="${MANIFEST%/pyproject.toml}"
+          tests="$project/tests"
           if [[ ! -d "$tests" ]]; then
             echo "No package-local tests found at $tests"
             exit 0
           fi
-          for version in 3.10 3.11 3.12 3.13 3.14; do
-            uv run --locked --isolated --package "$PACKAGE" --group dev --python "$version" python -m pytest "$tests"
+          versions=(3.10 3.11 3.12 3.13 3.14)
+          # Snowflake uses a standalone lock and requires Python 3.11 or newer.
+          if [[ "$PACKAGE" == tigrbl_engine_snowflake || "$PACKAGE" == tigrbl-engine-snowflake ]]; then
+            versions=(3.11 3.12 3.13 3.14)
+          fi
+          for version in "${versions[@]}"; do
+            uv run --locked --isolated --project "$project" --group dev --python "$version" python -m pytest "$tests"
           done
