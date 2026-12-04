@@ -25,6 +25,7 @@ The active registry validates, but it is not certifiably fully featured or fully
 - `tigrbl-engine-csv`
 - `tigrbl-engine-dataframe`
 - `tigrbl-engine-duckdb`
+- `tigrbl-engine-iceberg`
 - `tigrbl-engine-inmemcache`
 - `tigrbl-engine-inmemory`
 - `tigrbl-engine-membloom`
@@ -44,6 +45,7 @@ The active registry validates, but it is not certifiably fully featured or fully
 - `tigrbl-engine-snowflake`
 - `tigrbl-engine-sqlite`
 - `tigrbl-engine-xlsx`
+- `tigrbl-ops-ltap`
 - `tigrbl-ops-olap`
 - `tigrbl-ops-oltp`
 - `tigrbl-ops-realtime`
@@ -93,6 +95,7 @@ The active registry validates, but it is not certifiably fully featured or fully
 - `tigrbl-engine-csv`
 - `tigrbl-engine-dataframe`
 - `tigrbl-engine-duckdb`
+- `tigrbl-engine-iceberg`
 - `tigrbl-engine-inmemcache`
 - `tigrbl-engine-inmemory`
 - `tigrbl-engine-membloom`
@@ -113,6 +116,7 @@ The active registry validates, but it is not certifiably fully featured or fully
 - `tigrbl-engine-sqlite`
 - `tigrbl-engine-xlsx`
 - `tigrbl-kernel`
+- `tigrbl-ops-ltap`
 - `tigrbl-ops-olap`
 - `tigrbl-ops-oltp`
 - `tigrbl-ops-realtime`

@@ -25,6 +25,7 @@ Layer order is governed by [`index.toml`](../../index.toml) and projected in
 - `tigrbl_atoms`
 - `tigrbl_kernel`
 - `tigrbl_runtime`
+- `tigrbl_ops_ltap`
 - `tigrbl_ops_olap`
 - `tigrbl_ops_oltp`
 - `tigrbl_ops_realtime`
@@ -41,6 +42,7 @@ Layer order is governed by [`index.toml`](../../index.toml) and projected in
 - `tigrbl_engine_csv`
 - `tigrbl_engine_dataframe`
 - `tigrbl_engine_duckdb`
+- `tigrbl_engine_iceberg`
 - `tigrbl_engine_inmemcache`
 - `tigrbl_engine_inmemory`
 - `tigrbl_engine_membloom`

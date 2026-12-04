@@ -19,14 +19,28 @@ CERTIFIED_IMPORTS = {
 
 CERTIFIED_PYDANTIC_CORE_IMPORTS = {"PydanticUndefined"}
 
+LTAP_CONTRACTS = "060_ops/tigrbl_ops_ltap/tigrbl_ops_ltap/contracts.py"
+LTAP_RESOURCES = "060_ops/tigrbl_ops_ltap/tigrbl_ops_ltap/resources.py"
+ICEBERG_PROVIDER = "090_engines/tigrbl_engine_iceberg/src/tigrbl_engine_iceberg/provider.py"
+
 # These runtime dependencies remain on Pydantic and outside the parity matrix.
 DIRECT_PYDANTIC_IMPORTS = {
+    LTAP_CONTRACTS: {"JsonValue"},
     "010_core/tigrbl_core/tigrbl_core/schema/materialize.py": {"AfterValidator", "TypeAdapter"},
     "010_core/tigrbl_core/tigrbl_core/schema/result.py": {"TypeAdapter"},
     "010_core/tigrbl_trace/tigrbl_trace/wire.py": {"AwareDatetime", "field_validator"},
 }
 
+DIRECT_PYDANTIC_CORE_IMPORTS = {
+    ICEBERG_PROVIDER: {"to_jsonable_python"},
+}
+
+DIRECT_PYDANTIC_METHOD_OPTIONS = {
+    LTAP_RESOURCES: {"model_dump": {"exclude_unset", "mode"}},
+}
+
 DIRECT_PYDANTIC_FIELD_OPTIONS = {
+    LTAP_CONTRACTS: {"le", "max_length", "min_length"},
     "010_core/tigrbl_trace/tigrbl_trace/wire.py": {
         "gt", "lt", "max_length", "min_length", "pattern", "strict",
     },
@@ -108,8 +122,11 @@ def test_live_runtime_imports_are_certified_or_tracked() -> None:
 
 
 def test_certified_pydantic_core_symbols_cover_live_runtime_imports() -> None:
-    imported: set[str] = set()
+    certified: set[str] = set()
+    direct: dict[str, set[str]] = {}
+    root = _repo_root() / "pkgs"
     for path in _runtime_python_files():
+        imported: set[str] = set()
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         for node in ast.walk(tree):
             if (
@@ -119,8 +136,12 @@ def test_certified_pydantic_core_symbols_cover_live_runtime_imports() -> None:
             ):
                 imported.update(item.name for item in node.names)
 
-    assert imported <= CERTIFIED_PYDANTIC_CORE_IMPORTS
-    assert imported
+        uncovered = imported - CERTIFIED_PYDANTIC_CORE_IMPORTS
+        if uncovered:
+            direct[path.relative_to(root).as_posix()] = uncovered
+        certified.update(imported & CERTIFIED_PYDANTIC_CORE_IMPORTS)
+    assert direct == DIRECT_PYDANTIC_CORE_IMPORTS
+    assert certified
 
 
 def test_certified_config_options_cover_direct_runtime_declarations() -> None:
@@ -140,8 +161,10 @@ def test_certified_config_options_cover_direct_runtime_declarations() -> None:
 
 
 def test_certified_method_options_cover_live_runtime_calls() -> None:
-    observed = {name: set() for name in CERTIFIED_METHOD_OPTIONS}
+    root = _repo_root() / "pkgs"
+    direct: dict[str, dict[str, set[str]]] = {}
     for path in _runtime_python_files():
+        observed = {name: set() for name in CERTIFIED_METHOD_OPTIONS}
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
@@ -150,8 +173,14 @@ def test_certified_method_options_cover_live_runtime_calls() -> None:
             if name in observed:
                 observed[name].update(item.arg for item in node.keywords if item.arg)
 
-    for name, options in observed.items():
-        assert options <= CERTIFIED_METHOD_OPTIONS[name], (name, options)
+        uncovered = {
+            name: options - CERTIFIED_METHOD_OPTIONS[name]
+            for name, options in observed.items()
+            if options - CERTIFIED_METHOD_OPTIONS[name]
+        }
+        if uncovered:
+            direct[path.relative_to(root).as_posix()] = uncovered
+    assert direct == DIRECT_PYDANTIC_METHOD_OPTIONS
 
 
 def test_certified_field_options_cover_direct_runtime_declarations() -> None:

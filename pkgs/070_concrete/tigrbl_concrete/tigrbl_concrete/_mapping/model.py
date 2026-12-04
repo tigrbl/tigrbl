@@ -1394,7 +1394,10 @@ def _materialize_rest_router(
                 and hasattr(in_model, "model_fields")
             ):
                 query_schemas = {}
+                path_names = set(re.findall(r"\{([^}:]+)(?::[^}]+)?\}", path))
                 for fname, finfo in in_model.model_fields.items():
+                    if fname in path_names:
+                        continue
                     qs: dict[str, Any] = {"type": "string"}
                     anno = finfo.annotation
                     if anno is int:
