@@ -16,7 +16,7 @@ jobs:
           ((github.base_ref == 'master' &&
             contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)) ||
             github.event.pull_request.number == 62))) &&
-        fromJSON('{"group":"public-shortlived","labels":["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]}') ||
+        fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') ||
         'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
