@@ -181,7 +181,7 @@ async def test_document_versions_one_to_many() -> None:
         await rpc.aclose()
 
         # Verification: query the database to confirm both versions exist.
-        db, release = resolver.acquire(model=Document)
+        db, release = resolver.acquire(router=app, model=Document)
         try:
             versions = (
                 db.query(DocumentVersion)

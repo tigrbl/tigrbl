@@ -208,7 +208,7 @@ async def test_document_versions_many_to_many_links() -> None:
         await rpc.aclose()
 
         # Verification: confirm the association rows exist for each version.
-        db, release = resolver.acquire(model=Document)
+        db, release = resolver.acquire(router=app, model=Document)
         try:
             links = (
                 db.query(DocumentVersionLink)
