@@ -639,6 +639,7 @@ class TigrblApp(_App):
         router_engine = getattr(router, "engine", None)
         if router_engine is not None and getattr(self, "engine", None) is None:
             self.engine = router_engine
+            _resolver.register_router(self, router_engine)
             if _resolver.resolve_provider() is None:
                 _resolver.set_default(router_engine)
 

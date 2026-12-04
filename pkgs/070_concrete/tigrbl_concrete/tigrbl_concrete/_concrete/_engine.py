@@ -59,6 +59,18 @@ class EngineProvider(EngineProviderBase):
         return self._engine, self._maker  # type: ignore[return-value]
 
     def _build_with_fallbacks(self) -> Tuple[Any, SessionFactory]:
+        from tigrbl_core._spec.engine_spec import EngineSpec
+        from tigrbl_core._spec.plugins import load_engine_plugins
+        from tigrbl_core._spec.registry import get_engine_registration
+
+        if isinstance(self.spec, EngineSpec) and self.spec.kind in {"sqlite", "postgres"}:
+            load_engine_plugins()
+            registration = get_engine_registration(self.spec.kind)
+            # Native session plugins share the core registry with ORM engines.
+            use_native_session = (self.spec.mapping or {}).get("native_session") is True
+            if not use_native_session and getattr(registration, "orm_compatible", True) is False:
+                return self._build_standard_engine()
+
         try:
             return self.spec.build()
         except RuntimeError as exc:
@@ -74,7 +86,9 @@ class EngineProvider(EngineProviderBase):
         except Exception:
             pass
 
-        # Legacy local fallback for concrete sqlite/postgres builders.
+        return self._build_standard_engine()
+
+    def _build_standard_engine(self) -> Tuple[Any, SessionFactory]:
         from tigrbl_concrete.engine import builders as _builders
 
         if self.spec.kind == "sqlite":
@@ -91,20 +105,22 @@ class EngineProvider(EngineProviderBase):
         if self.spec.kind == "postgres":
             if self.spec.async_:
                 return _builders.async_postgres_engine(
-                    user=self.spec.user,
+                    dsn=getattr(self.spec, "dsn", None),
+                    user=self.spec.user or "app",
                     pwd=self.spec.pwd,
-                    host=self.spec.host,
-                    port=self.spec.port,
-                    db=self.spec.name,
+                    host=self.spec.host or "localhost",
+                    port=self.spec.port or 5432,
+                    db=self.spec.name or "app_db",
                     pool_size=self.spec.pool_size,
                     max_size=self.spec.max,
                 )
             return _builders.blocking_postgres_engine(
-                user=self.spec.user,
+                dsn=getattr(self.spec, "dsn", None),
+                user=self.spec.user or "app",
                 pwd=self.spec.pwd,
-                host=self.spec.host,
-                port=self.spec.port,
-                db=self.spec.name,
+                host=self.spec.host or "localhost",
+                port=self.spec.port or 5432,
+                db=self.spec.name or "app_db",
                 pool_size=self.spec.pool_size,
                 max_overflow=self.spec.max,
             )

@@ -1,7 +1,6 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from pathlib import Path
-import compileall
 import importlib
 import importlib.util
 import sys
@@ -24,7 +23,7 @@ class PackageRecord:
     name: str
     package_dir: Path
     pyproject_path: Path
-    module_name: str
+    module_name: str | None
 
 
 def _iter_active_pyprojects() -> Iterable[Path]:
@@ -47,21 +46,27 @@ def _discover_package_modules() -> list[PackageRecord]:
         if not isinstance(name, str) or not name:
             continue
 
+        root = pyproject_path.parent
+        tool = data.get("tool", {})
+        if tool.get("uv", {}).get("package") is False:
+            records.append(PackageRecord(name, root, pyproject_path, None))
+            continue
+        hatch_packages = (
+            tool.get("hatch", {}).get("build", {}).get("targets", {})
+            .get("wheel", {}).get("packages", ())
+        )
+        if hatch_packages:
+            for entry in hatch_packages:
+                package = root / entry
+                records.append(PackageRecord(name, package, pyproject_path, package.name))
+            continue
         module_name = name.replace("-", "_")
-        candidate = pyproject_path.parent / module_name
-        if candidate.is_dir() and (candidate / "__init__.py").exists():
-            package_dir = candidate
-        else:
-            package_dirs = [
-                path
-                for path in pyproject_path.parent.iterdir()
-                if path.is_dir()
-                and (path / "__init__.py").exists()
-                and path.name != "docs"
-                and path.name != "tests"
-            ]
-            package_dir = package_dirs[0] if package_dirs else pyproject_path.parent
-        records.append(PackageRecord(name=name, package_dir=package_dir, pyproject_path=pyproject_path, module_name=module_name))
+        package = root / "src" / module_name
+        if not package.is_dir():
+            package = root / module_name
+        if not package.is_dir():
+            package = root
+        records.append(PackageRecord(name, package, pyproject_path, module_name))
     return records
 
 
@@ -76,24 +81,23 @@ def _clear_unspecced_stub(module_name: str) -> None:
             sys.modules.pop(loaded_name, None)
 
 
-def test_all_packages_buildable_and_importable() -> None:
+def test_all_packages_buildable_and_importable(monkeypatch) -> None:
     failures: list[tuple[str, str]] = []
     records = _discover_package_modules()
     assert records, "No package records discovered under pkgs/"
-
     for record in records:
-        source_root = record.pyproject_path.parent
-        if str(source_root) not in sys.path:
-            sys.path.insert(0, str(source_root))
-
-        if not compileall.compile_dir(
-            str(record.package_dir),
-            quiet=1,
-            legacy=True,
-        ):
-            failures.append((record.name, f"compile failure in {record.package_dir}"))
+        for path in record.package_dir.rglob("*.py"):
+            try:
+                compile(path.read_bytes(), str(path), "exec")
+            except (OSError, SyntaxError) as exc:
+                failures.append((record.name, f"compile failure: {exc}"))
+        if record.module_name is None:
             continue
 
+        source_root = record.package_dir.parent
+        if record.package_dir == record.pyproject_path.parent:
+            source_root = record.package_dir
+        monkeypatch.syspath_prepend(str(source_root))
         _clear_unspecced_stub(record.module_name)
         if importlib.util.find_spec(record.module_name) is None:
             failures.append((record.name, f"module '{record.module_name}' not importable from {source_root}"))

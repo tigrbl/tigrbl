@@ -23,8 +23,12 @@ class _PackedErrorEdgesMixin:
         ):
             _resolver = import_module("tigrbl_concrete._concrete").engine_resolver
 
-            def _acquire(_ctx: _Ctx) -> tuple[Any, Any]:
-                return _resolver.acquire(model=model)
+            def _acquire(ctx: _Ctx) -> tuple[Any, Any]:
+                return _resolver.acquire(
+                    router=getattr(ctx, "router", None) or getattr(ctx, "app", None),
+                    model=model,
+                    op_alias=alias if isinstance(alias, str) else None,
+                )
 
             self._db_acquire_cache[cache_key] = _acquire
             return _acquire

@@ -51,6 +51,7 @@ dependencies = [
     "SQLAlchemy>=2.0,<3.0",
     "psycopg[binary]>=3.1,<4.0",
     "tigrbl>=0.3.0.dev4",
+    "tigrbl-migrations>=0.4.6.dev2",
 ]
 license-files = ["LICENSE", "NOTICE"]
 
@@ -75,6 +76,7 @@ dev = [
 
 [tool.uv.sources]
 tigrbl = { workspace = true }
+tigrbl-migrations = { workspace = true }
 
 [tool.readme_standards]
 policy = "package-guide-v1"

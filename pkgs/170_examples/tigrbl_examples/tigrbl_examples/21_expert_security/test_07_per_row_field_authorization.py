@@ -85,8 +85,8 @@ async def test_per_row_field_authorization(protocol, monkeypatch):
     app.mount_jsonrpc(prefix="/rpc")
 
     # Seed the database directly so the example can focus on the read policy.
-    async with database.asession() as session:
-        await session.executemany(
+    with database.session() as session:
+        session.execute(
             Asset.__table__.insert(),
             [
                 {
@@ -103,7 +103,7 @@ async def test_per_row_field_authorization(protocol, monkeypatch):
                 },
             ],
         )
-        await session.commit()
+        session.commit()
 
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),

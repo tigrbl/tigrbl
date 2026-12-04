@@ -123,3 +123,25 @@ The active registry validates, but it is not certifiably fully featured or fully
 - `tigrbl-spiffe`
 - `tigrbl-tests`
 - `tigrbl-typing`
+
+## Subsequent package registrations
+
+These coordinates were added to the workspace after the original inventory.
+The current package manifests and workspace index supply the paths.
+
+| Coordinate | Workspace path |
+| --- | --- |
+| `tigrbl-engine-mariadb` | `pkgs/090_engines/tigrbl_engine_mariadb` |
+| `tigrbl-engine-rom` | `pkgs/090_engines/tigrbl_engine_rom` |
+| `tigrbl-engine-s3` | `pkgs/090_engines/tigrbl_engine_s3` |
+| `tigrbl-engine-s3fs` | `pkgs/090_engines/tigrbl_engine_s3fs` |
+| `tigrbl-equivalence-contracts` | `pkgs/170_examples/equivalence_contracts` |
+| `tigrbl-mcp` | `pkgs/800_experimental/tigrbl_mcp` |
+| `tigrbl-migrations` | `pkgs/010_core/tigrbl_migrations` |
+| `tigrbl-model` | `pkgs/002_model/tigrbl_model` |
+| `tigrbl-trace` | `pkgs/010_core/tigrbl_trace` |
+| `tigrbl-trace-lab-demo` | `pkgs/170_examples/trace-lab-demo` |
+| `tigrbl-trace-transport` | `pkgs/150_client/tigrbl_trace_transport` |
+| `tigrbl-transport-surface-matrix-demo` | `pkgs/170_examples/transport_surface_matrix_demo` |
+| `tigrbl-transport-trace-lab` | `pkgs/110_backend/trace-lab-server` |
+| `tigrbl-websocket-realtime-ops-demo` | `pkgs/170_examples/websocket_realtime_ops` |

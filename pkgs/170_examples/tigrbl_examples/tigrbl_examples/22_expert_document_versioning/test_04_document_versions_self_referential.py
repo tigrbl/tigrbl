@@ -205,7 +205,7 @@ async def test_document_versions_self_referential_lineage() -> None:
         await rpc.aclose()
 
         # Verification: the newest version should reference the previous one.
-        db, release = resolver.acquire(model=Document)
+        db, release = resolver.acquire(router=app, model=Document)
         try:
             versions = (
                 db.query(DocumentVersion)

@@ -111,6 +111,11 @@ jobs:
           --summary release-plan.json
           --write
 
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Refresh lockfile after version changes
+        run: uv lock
+
       - name: Validate release targets are new
         shell: bash
         env:
@@ -149,7 +154,7 @@ jobs:
 
           commit_created=false
           if ! git diff --quiet; then
-            stage_paths=(pkgs)
+            stage_paths=(pkgs uv.lock)
             git add "${stage_paths[@]}"
             if ! git diff --cached --quiet; then
               git commit -m "release: prepare ${{ inputs.semver }} package versions"
@@ -340,58 +345,16 @@ jobs:
           echo "commit_sha=${commit_sha}" >> "$GITHUB_OUTPUT"
 
   validate-python-packages:
-    name: Validate Python package (${{ matrix.package }})
+    name: Validate prepared Python packages
     if: ${{ needs.prepare-release.outputs.has_python == 'true' }}
-    runs-on: ubuntu-latest
     needs:
       - prepare-release
       - ssot-release-closure
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJson(needs.prepare-release.outputs.python_validation_matrix) }}
-    env:
-      PYTHONDONTWRITEBYTECODE: "1"
-    steps:
-      - name: Check out prepared release commit
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.ssot-release-closure.outputs.commit_sha }}
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install uv
-        run: python -m pip install --upgrade pip uv
-
-      - name: Build package in isolation
-        run: >-
-          uv build
-          --package "${{ matrix.package }}"
-          --out-dir "dist/${{ matrix.package }}"
-
-      - name: Test package in isolated uv environments
-        shell: bash
-        run: |
-          set -euo pipefail
-          package_dir="${{ matrix.path }}"
-          package_dir="${package_dir%/pyproject.toml}"
-          if [[ ! -d "${package_dir}/tests" ]]; then
-            echo "No package-local tests found at ${package_dir}/tests"
-            exit 0
-          fi
-
-          for version in 3.10 3.11 3.12 3.13 3.14; do
-            echo "Running ${package_dir}/tests under Python ${version}"
-            uv run \
-              --isolated \
-              --package "${{ matrix.package }}" \
-              --group dev \
-              --frozen \
-              --python "${version}" \
-              python -m pytest "${package_dir}/tests"
-          done
+    uses: ./.github/workflows/branch-coverage.yml
+    with:
+      ref: ${{ needs.ssot-release-closure.outputs.commit_sha }}
+      package_matrix: ${{ needs.prepare-release.outputs.python_validation_matrix }}
+      workspace: false
 
   build-python-packages:
     name: Build Python package (${{ matrix.package }})

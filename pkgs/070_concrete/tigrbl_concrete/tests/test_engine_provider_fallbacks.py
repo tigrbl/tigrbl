@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from tigrbl_concrete._concrete._engine import EngineProvider
 
@@ -39,3 +39,31 @@ def test_engine_provider_uses_concrete_builder_fallback(monkeypatch):
 
     assert engine == "sync_sqlite"
     assert maker() == {"path": "db.sqlite", "pool": None}
+
+
+def test_concrete_provider_keeps_orm_sessions_with_native_registration(monkeypatch):
+    from sqlalchemy.orm import Session
+
+    from tigrbl_core._spec import EngineSpec
+    from tigrbl_core._spec import registry
+    from tigrbl_core._spec.plugins import load_engine_plugins
+
+    class NativeRegistration:
+        orm_compatible = False
+
+        def build(self, **_):
+            return "native_engine", lambda: "native_session"
+
+    load_engine_plugins()
+    monkeypatch.setitem(registry._ENGINE_REGISTRY, "sqlite", NativeRegistration())
+    spec = EngineSpec(kind="sqlite", memory=True)
+    provider = EngineProvider(spec)
+    orm_engine, maker = provider.ensure()
+    try:
+        with maker() as session:
+            assert isinstance(session, Session)
+        assert spec.build()[1]() == "native_session"
+        native_spec = replace(spec, mapping={"native_session": True})
+        assert EngineProvider(native_spec).ensure()[1]() == "native_session"
+    finally:
+        orm_engine.dispose()

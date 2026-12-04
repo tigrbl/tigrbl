@@ -130,7 +130,7 @@ def build_app(database: Path, timeline: Capture, exporter=None):
     broker = InMemoryRealtimeBroker(trace_sink=trace)
     spec = AppSpec(
         title="Transport Trace Lab",
-        engine=sqlitef(str(database), async_=False),
+        engine={**sqlitef(str(database), async_=False), "native_session": True},
         routers=(router_spec,),
     )
     app = TigrblApp.from_spec(spec, trace_sink=trace, realtime_broker=broker)

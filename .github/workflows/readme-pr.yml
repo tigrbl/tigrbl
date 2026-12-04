@@ -1,6 +1,5 @@
-# Reusable CI policy is pinned to a reviewed immutable revision.
-# The checkout still tests the pull-request merge revision.
-# Update these pins when changing workflow definitions.
+# Release and governance gates use reviewed immutable revisions.
+# Shared pytest validation runs on GitHub-hosted runners at the PR merge revision.
 name: Pull request CI
 on:
   pull_request:
@@ -11,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   branch-coverage:
-    uses: tigrbl/tigrbl/.github/workflows/branch-coverage.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    uses: ./.github/workflows/branch-coverage.yml
   cli-smoke:
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@d09c40a493f085a1177192c909cf35e023f9eda3
   evidence-lanes:

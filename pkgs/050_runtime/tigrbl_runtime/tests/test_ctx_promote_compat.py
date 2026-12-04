@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 import tigrbl_atoms
+from tigrbl_atoms.atoms.transport.callback import CallbackAttemptedCtx
 from tigrbl_atoms import types as atom_types
 from tigrbl_runtime.executors.types import _Ctx
 
@@ -28,6 +29,10 @@ def test_runtime_ctx_can_promote_to_all_atom_ctx_targets() -> None:
 
     ctx = _Ctx.ensure(request=None, db=None, seed={})
     for target_name in sorted(targets):
+        if target_name == CallbackAttemptedCtx.__name__:
+            outcome = {"status": "delivered"}
+            assert ctx.promote(CallbackAttemptedCtx, outcome=outcome).outcome == outcome
+            continue
         target = getattr(atom_types, target_name, None)
         assert target is not None, f"missing target type: {target_name}"
 

@@ -38,4 +38,4 @@ def test_python_only_runtime_authority_t0_registry_contract() -> None:
         Path("tests/ssot_scaffold/test_python_only_runtime_authority_001_t0_proof_graph.py")
         .as_posix()
     )
-    assert (ROOT / "pkgs/core/tigrbl_runtime/tigrbl_runtime/runtime/runtime.py").exists()
+    assert (ROOT / "pkgs/050_runtime/tigrbl_runtime/tigrbl_runtime/runtime/runtime.py").exists()

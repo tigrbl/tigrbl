@@ -6,6 +6,7 @@ from .migrations import provider as migration_provider
 
 
 class _Registration:
+    orm_compatible = False
     migration_capabilities = staticmethod(migration_capabilities)
     migration_provider = staticmethod(migration_provider)
 

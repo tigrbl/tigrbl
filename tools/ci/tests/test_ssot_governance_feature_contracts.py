@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 from copy import deepcopy
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "ci"))
@@ -72,9 +75,8 @@ def test_feature_coverage_completeness_target_rows_have_claims_and_tests() -> No
         "feat:boundary-scoped-test-selection-001",
         "feat:feature-test-coverage-completeness-001",
         "feat:gate-evaluator-model-001",
-        "feat:test-result-evidence-ingestion-001",
+        "feat:test-result-evidence-ingestion-001",  # Status sync is tracked here.
         "feat:tool-test-gate-taxonomy-001",
-        "feat:status-sync-engine-001",
     ]
 
     for feature_id in targets:
@@ -188,3 +190,64 @@ def test_taxonomy_claim_requires_evidence_not_only_tool_or_test_link() -> None:
 
     assert result["tests"]["tst:tool-test-gate-taxonomy"] == "passing"
     assert result["claims"]["clm:tool-test-gate-taxonomy-001"] == claim["status"]
+
+
+def _governance_source_producers() -> list[str]:
+    claims = {
+        "clm:feature-test-coverage-completeness-001",
+        "clm:gate-status-derived-001",
+        "clm:tool-test-gate-taxonomy-001",
+    }
+    return sorted(
+        {
+            test_id
+            for row in load_registry()["evidence"]
+            if claims.intersection(row.get("claim_ids", ()))
+            for test_id in row.get("test_ids", ())
+            if test_id.startswith("tst:governance-producer-")
+        }
+    )
+
+
+@pytest.mark.parametrize("producer_id", _governance_source_producers())
+def test_governance_producer_artifacts_are_traceable(producer_id: str) -> None:
+    registry = load_registry()
+    evidence = {row["id"]: row for row in registry["evidence"]}
+    artifacts = [row for row in evidence.values() if producer_id in row.get("test_ids", ())]
+    proof_sources = {
+        (source_id, row["path"])
+        for row in evidence.values()
+        for source_id in row.get("source_evidence_ids") or ()
+    }
+    tracked_paths = set(
+        subprocess.check_output(
+            ["git", "ls-files", "-z"], cwd=REPO_ROOT, text=True, encoding="utf-8"
+        ).split("\0")
+    )
+
+    assert artifacts, producer_id
+    for artifact in artifacts:
+        artifact_id = artifact["id"]
+        relative_path = artifact["path"].rstrip("/")
+        path = REPO_ROOT / relative_path
+        if path.is_dir():
+            assert any(
+                item.startswith(relative_path + "/") for item in tracked_paths
+            ), artifact_id
+        else:
+            assert relative_path in tracked_paths and path.is_file(), artifact_id
+            assert path.stat().st_size > 0, artifact_id
+
+        if artifact["kind"] == "source-evidence":
+            assert (artifact_id, artifact["path"]) in proof_sources, artifact_id
+        elif artifact["kind"] == "report":
+            assert path.read_text(encoding="utf-8").startswith("# Certifiable Package Delivery Plan")
+        elif artifact["kind"] == "pytest-report":
+            contents = path.read_bytes()
+            summary_heading = "short test summary info"
+            assert any(
+                summary_heading.encode(encoding) in contents
+                for encoding in ("utf-8", "utf-16-le")
+            )
+        else:
+            pytest.fail(f"{artifact_id} needs verification for kind {artifact['kind']}")

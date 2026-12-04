@@ -199,7 +199,7 @@ async def test_document_versions_one_to_one_current_pointer() -> None:
         await rpc.aclose()
 
         # Verification: current_version_id should match the newest row.
-        db, release = resolver.acquire(model=Document)
+        db, release = resolver.acquire(router=app, model=Document)
         try:
             latest = (
                 db.query(DocumentVersion)

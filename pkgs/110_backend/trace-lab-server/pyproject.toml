@@ -32,6 +32,9 @@ tigrbl = { workspace = true }
 tigrbl-trace = { workspace = true }
 tigrbl-engine-postgres = { workspace = true }
 
+[tool.tigrbl]
+publish = false
+
 [tool.readme_standards]
 policy = "package-guide-v1"
 brand = "tigrbl"

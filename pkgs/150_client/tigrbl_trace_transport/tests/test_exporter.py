@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from tigrbl_trace.wire import BATCH_SIZE
 from tigrbl_trace_transport import TraceExporter
@@ -6,7 +6,7 @@ from tigrbl_trace_transport import TraceExporter
 
 def test_atom_records_are_formatted_on_dequeue_and_keep_sequence_across_batches():
     exporter = TraceExporter("http://127.0.0.1:8766", "test", "pilot", "test")
-    anchor = datetime(2026, 11, 25, tzinfo=UTC)
+    anchor = datetime(2026, 11, 25, tzinfo=timezone.utc)
     formatted = []
 
     def format_sample(at, ordinal, sample):

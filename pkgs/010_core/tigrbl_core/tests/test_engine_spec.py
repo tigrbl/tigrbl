@@ -57,7 +57,7 @@ def test_build_requires_registered_engine_provider(monkeypatch) -> None:
     from tigrbl_core._spec import plugins, registry
 
     monkeypatch.setattr(plugins, "load_engine_plugins", lambda: None)
-    registry._ENGINE_REGISTRY.clear()
+    monkeypatch.setattr(registry, "_ENGINE_REGISTRY", {})
 
     with pytest.raises(RuntimeError, match="Unknown or unavailable engine kind"):
         EngineSpec(kind="sqlite", async_=False, memory=False, path="db.sqlite").build()

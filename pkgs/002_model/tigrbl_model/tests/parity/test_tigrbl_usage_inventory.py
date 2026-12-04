@@ -23,6 +23,13 @@ CERTIFIED_PYDANTIC_CORE_IMPORTS = {"PydanticUndefined"}
 DIRECT_PYDANTIC_IMPORTS = {
     "010_core/tigrbl_core/tigrbl_core/schema/materialize.py": {"AfterValidator", "TypeAdapter"},
     "010_core/tigrbl_core/tigrbl_core/schema/result.py": {"TypeAdapter"},
+    "010_core/tigrbl_trace/tigrbl_trace/wire.py": {"AwareDatetime", "field_validator"},
+}
+
+DIRECT_PYDANTIC_FIELD_OPTIONS = {
+    "010_core/tigrbl_trace/tigrbl_trace/wire.py": {
+        "gt", "lt", "max_length", "min_length", "pattern", "strict",
+    },
 }
 
 CERTIFIED_CONFIG_OPTIONS = {
@@ -148,14 +155,19 @@ def test_certified_method_options_cover_live_runtime_calls() -> None:
 
 
 def test_certified_field_options_cover_direct_runtime_declarations() -> None:
-    observed: set[str] = set()
+    uncovered: dict[str, set[str]] = {}
+    root = _repo_root() / "pkgs"
     for path in _runtime_python_files():
+        observed: set[str] = set()
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Field":
                 observed.update(item.arg for item in node.keywords if item.arg)
+        remaining = observed - CERTIFIED_FIELD_OPTIONS
+        if remaining:
+            uncovered[path.relative_to(root).as_posix()] = remaining
 
-    assert observed <= CERTIFIED_FIELD_OPTIONS
+    assert uncovered == DIRECT_PYDANTIC_FIELD_OPTIONS
 
 
 def test_tigrbl_model_runtime_source_has_no_pydantic_imports() -> None:

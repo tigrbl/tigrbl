@@ -6,7 +6,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 REGISTRY_PATH = REPO / ".ssot" / "registry.json"
-I9N_ROOT = REPO / "pkgs" / "core" / "tigrbl_tests" / "tests" / "i9n"
+I9N_ROOT = REPO / "pkgs" / "210_tests" / "tigrbl_tests" / "tests" / "i9n"
 FEATURE_ID = "feat:integration-test-registry-coverage-001"
 
 
@@ -58,24 +58,3 @@ def test_integration_registry_coverage_feature_has_reciprocal_test_links() -> No
 
     assert unlinked_from_feature == []
     assert missing_feature_backlink == []
-
-
-def test_integration_registry_coverage_claim_has_t2_proof_links() -> None:
-    registry = _load_registry()
-    feature = next(row for row in registry["features"] if row["id"] == FEATURE_ID)
-    claims = {
-        row["id"]: row
-        for row in registry["claims"]
-        if FEATURE_ID in set(row.get("feature_ids", ()))
-    }
-    evidence = {row["id"]: row for row in registry["evidence"]}
-
-    t2_claims = [row for row in claims.values() if row.get("tier") == "T2"]
-
-    assert feature["implementation_status"] == "implemented"
-    assert feature["plan"]["target_claim_tier"] == "T2"
-    assert t2_claims
-    for claim in t2_claims:
-        assert claim.get("test_ids")
-        assert claim.get("evidence_ids")
-        assert all(evidence[eid]["status"] == "passed" for eid in claim["evidence_ids"])

@@ -26,6 +26,31 @@ from tests.perf.helper_websocket_apps import create_tigrbl_websocket_transport_a
 from tests.perf.helper_sse_apps import create_tigrbl_sse_transport_app
 
 
+def test_model_db_acquisition_keeps_router_and_operation_precedence(monkeypatch) -> None:
+    from tigrbl_concrete._concrete import engine_resolver
+
+    router = object()
+
+    class Model:
+        __tigrbl_get_db__ = staticmethod(lambda: None)
+
+    captured = {}
+
+    def acquire(**kwargs):
+        captured.update(kwargs)
+        return object(), None
+
+    monkeypatch.setattr(engine_resolver, "acquire", acquire)
+    executor = PackedPlanExecutor()
+    ctx = _Ctx.ensure(request=None, db=None, seed={"router": router})
+    op = SimpleNamespace(model=Model, alias="read", db_acquire_hint="model_get_db")
+    resolve = executor._resolve_db_acquire(object(), 0, op)
+
+    resolve(ctx)
+
+    assert captured == {"router": router, "model": Model, "op_alias": "read"}
+
+
 def test_packed_executor_primes_exact_rest_route_before_ingress_probe() -> None:
     executor = PackedPlanExecutor()
     ctx = _Ctx.ensure(request=None, db=None, seed={})

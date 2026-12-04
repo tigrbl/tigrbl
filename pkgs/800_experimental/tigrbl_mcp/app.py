@@ -7,9 +7,9 @@ from uuid import UUID
 from mcp import types
 from mcp.server.lowlevel import Server
 from pydantic import BaseModel, ConfigDict, RootModel
-from tigrbl import TableBase, TigrblApp
+from tigrbl import Column, TableBase, TigrblApp
 from tigrbl.orm.mixins import GUIDPk
-from tigrbl.types import Column, String
+from tigrbl.types import String
 from tigrbl_core._spec import OpSpec
 
 from tigrbl_mcp import TigrblMCP
@@ -46,8 +46,8 @@ class Note(TableBase, GUIDPk):
     __tablename__ = "mcp_demo_note"
     __allow_unmapped__ = True
 
-    title = Column(String, nullable=False)
-    body = Column(String, nullable=False)
+    title = Column.make(storage=Column.S(type_=String, nullable=False))
+    body = Column.make(storage=Column.S(type_=String, nullable=False))
 
 
 def _mcp_policy(

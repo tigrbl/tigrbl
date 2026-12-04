@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from importlib import import_module, reload
+from importlib import import_module
+import subprocess
 import sys
 
 import pytest
@@ -38,17 +39,21 @@ def test_base_exports_include_requested_symbols(symbol: str, module_name: str) -
 
 @pytest.mark.parametrize(("symbol", "module_name"), _BASE_EXPORT_CASES)
 def test_base_exports_lazy_load_requested_symbols(symbol: str, module_name: str) -> None:
-    base = reload(import_module("tigrbl_base._base"))
-    sys.modules.pop(module_name, None)
-    base.__dict__.pop(symbol, None)
+    script = """
+from importlib import import_module
+import sys
 
-    assert module_name not in sys.modules
+symbol, module_name = sys.argv[1:]
+base = import_module("tigrbl_base._base")
+sys.modules.pop(module_name, None)
+base.__dict__.pop(symbol, None)
+assert module_name not in sys.modules
 
-    exported = getattr(base, symbol)
-
-    assert module_name in sys.modules
-    assert exported is getattr(sys.modules[module_name], symbol)
-    assert base.__dict__[symbol] is exported
+exported = getattr(base, symbol)
+assert exported is getattr(sys.modules[module_name], symbol)
+assert base.__dict__[symbol] is exported
+"""
+    subprocess.run([sys.executable, "-c", script, symbol, module_name], check=True)
 
 
 def test_base_exports_unknown_symbol_fails_closed() -> None:

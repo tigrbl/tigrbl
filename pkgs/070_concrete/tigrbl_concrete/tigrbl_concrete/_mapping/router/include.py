@@ -297,17 +297,19 @@ def include_model(
         except Exception:  # pragma: no cover - defensive import guard
             needs_remap = False
 
-    if needs_remap:
+    if needs_remap and getattr(model, "__tigrbl_cols__", None):
         try:  # pragma: no cover - defensive path exercised in tests
-            from ...table import Base
-            from ...table._base import _materialize_colspecs_to_sqla
+            from tigrbl_base._base._table_base import (
+                TableBase,
+                _materialize_colspecs_to_sqla,
+            )
 
             # Recreate mapped_column attributes from ColumnSpecs then map.
             # Prefer the model's own registry so classes survive external
             # ``TableBase.registry.dispose()`` calls in other tests.
             _materialize_colspecs_to_sqla(model)
             registry = getattr(model, "registry", None) or getattr(
-                Base, "registry", None
+                TableBase, "registry", None
             )
             if registry is not None:
                 registry.map_declaratively(model)
