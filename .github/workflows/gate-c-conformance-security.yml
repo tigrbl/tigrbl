@@ -5,10 +5,20 @@ on:
     branches: [master, main, "release/**"]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      use_sad_lewin:
+        description: Use Sad Lewin after the caller verifies the pull request
+        type: boolean
+        default: false
 
 jobs:
   gate-c-conformance-security:
-    runs-on: ${{ (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/docs/readme-standards-20261119' || (github.event_name == 'pull_request' && github.event.pull_request.number == 62 && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    runs-on: >-
+      ${{ ((github.event_name != 'pull_request' && github.ref == 'refs/heads/master') ||
+        (github.event_name == 'pull_request' && inputs.use_sad_lewin &&
+          github.event.pull_request.head.repo.full_name == github.repository)) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') ||
+        'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:

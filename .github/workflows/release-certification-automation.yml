@@ -2,6 +2,11 @@ name: Release Certification Automation
 
 on:
   workflow_call:
+    inputs:
+      use_sad_lewin:
+        description: Use Sad Lewin after the caller verifies the pull request
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -12,7 +17,12 @@ on:
 
 jobs:
   governance:
-    runs-on: ${{ (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/docs/readme-standards-20261119' || (github.event_name == 'pull_request' && github.event.pull_request.number == 62 && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    runs-on: >-
+      ${{ ((github.event_name != 'pull_request' && github.ref == 'refs/heads/master') ||
+        (github.event_name == 'pull_request' && inputs.use_sad_lewin &&
+          github.event.pull_request.head.repo.full_name == github.repository)) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') ||
+        'ubuntu-latest' }}
     env:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
@@ -43,7 +53,12 @@ jobs:
           -p no:cacheprovider
 
   next-target-python:
-    runs-on: ${{ (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/docs/readme-standards-20261119' || (github.event_name == 'pull_request' && github.event.pull_request.number == 62 && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    runs-on: >-
+      ${{ ((github.event_name != 'pull_request' && github.ref == 'refs/heads/master') ||
+        (github.event_name == 'pull_request' && inputs.use_sad_lewin &&
+          github.event.pull_request.head.repo.full_name == github.repository)) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') ||
+        'ubuntu-latest' }}
     needs: governance
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -96,7 +111,12 @@ jobs:
           -p no:cacheprovider
 
   evidence-lanes:
-    runs-on: ${{ (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/docs/readme-standards-20261119' || (github.event_name == 'pull_request' && github.event.pull_request.number == 62 && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    runs-on: >-
+      ${{ ((github.event_name != 'pull_request' && github.ref == 'refs/heads/master') ||
+        (github.event_name == 'pull_request' && inputs.use_sad_lewin &&
+          github.event.pull_request.head.repo.full_name == github.repository)) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') ||
+        'ubuntu-latest' }}
     needs: governance
     strategy:
       fail-fast: false
@@ -173,7 +193,12 @@ jobs:
         run: uv run --no-sync ${{ matrix.cmd }}
 
   bundle-dry-run:
-    runs-on: ${{ (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/docs/readme-standards-20261119' || (github.event_name == 'pull_request' && github.event.pull_request.number == 62 && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    runs-on: >-
+      ${{ ((github.event_name != 'pull_request' && github.ref == 'refs/heads/master') ||
+        (github.event_name == 'pull_request' && inputs.use_sad_lewin &&
+          github.event.pull_request.head.repo.full_name == github.repository)) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') ||
+        'ubuntu-latest' }}
     needs:
       - governance
     env:
@@ -223,7 +248,12 @@ jobs:
 
   release-publish:
     if: github.event_name == 'release'
-    runs-on: ${{ (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/docs/readme-standards-20261119' || (github.event_name == 'pull_request' && github.event.pull_request.number == 62 && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') || 'ubuntu-24.04' }}
+    runs-on: >-
+      ${{ ((github.event_name != 'pull_request' && github.ref == 'refs/heads/master') ||
+        (github.event_name == 'pull_request' && inputs.use_sad_lewin &&
+          github.event.pull_request.head.repo.full_name == github.repository)) &&
+        fromJSON('{"group":"public-shortlived","labels":"sad-lewin"}') ||
+        'ubuntu-latest' }}
     needs:
       - governance
       - bundle-dry-run
