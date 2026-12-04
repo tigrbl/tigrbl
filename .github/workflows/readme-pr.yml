@@ -1,5 +1,7 @@
 # Reusable validation workflows use the protected master refs authorized by the runner group.
 name: Pull request CI
+run-name: >-
+  Routing diagnostic • event=${{ github.event_name }} • same-repo=${{ github.event.pull_request.head.repo.full_name == github.repository }} • base=${{ github.event.pull_request.base.ref }} • member=${{ contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) }} • association-present=${{ github.event.pull_request.author_association != '' }} • actor-bot=${{ endsWith(github.actor, '[bot]') }}
 on:
   pull_request:
 permissions:
