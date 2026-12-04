@@ -146,7 +146,6 @@ async def test_websocket_realtime_ops_demo_dispatches_jsonrpc_over_websocket() -
     assert payload == {
         "jsonrpc": "2.0",
         "result": {
-            "id": None,
             "subscribed": True,
             "channel": "thread:alpha",
             "cursor": "msg-0",
@@ -250,16 +249,16 @@ async def test_websocket_realtime_ops_demo_fanout_between_clients() -> None:
     await subscriber_inbound.put({"type": "websocket.disconnect", "code": 1000})
     await subscriber_task
 
-    fanout = json.loads(subscriber_sent[2]["text"])
-    assert fanout == {
-        "jsonrpc": "2.0",
-        "method": "Thread.publish",
-        "params": {
-            "channel": "thread:alpha",
-            "event": {"id": "msg-2", "body": "hi"},
-        },
-    }
     publisher_ack = json.loads(publisher_sent[1]["text"])
+    fanout = json.loads(subscriber_sent[2]["text"])
+    assert fanout["jsonrpc"] == "2.0"
+    assert fanout["method"] == "Thread.publish"
+    params = fanout["params"]
+    assert params["channel"] == "thread:alpha"
+    assert params["event"] == {"id": "msg-2", "body": "hi"}
+    assert params["notification_id"].startswith("ntf_")
+    assert params["publication_id"] == publisher_ack["result"]["publication_id"]
+    assert params["published_at"]
     assert publisher_ack["result"]["published"] is True
     assert publisher_ack["result"]["delivered"] == 1
 

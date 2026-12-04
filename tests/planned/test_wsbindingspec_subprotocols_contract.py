@@ -1,11 +1,11 @@
-from tigrbl_core._spec.binding_spec import WsBindingSpec
+from tigrbl_core._spec.binding_spec import JsonRpcFramingSpec, WsBindingSpec
 
 
 def test_wsbindingspec_subprotocols_contract() -> None:
     spec = WsBindingSpec(
         proto="wss",
         path="/rpc",
-        framing="jsonrpc",
+        framing=JsonRpcFramingSpec(),
         subprotocols=("JSONRPC", "TIGRBL"),
     )
 

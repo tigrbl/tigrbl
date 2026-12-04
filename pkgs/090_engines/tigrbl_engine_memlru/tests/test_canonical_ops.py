@@ -13,37 +13,41 @@ from tigrbl_engine_memlru.lru import LRUCache
 from tigrbl_engine_memlru.session import LRUSession
 
 
-class CacheEntry(TableBase):
-    __tablename__ = "memlru_canonical_entries"
+@pytest.fixture(scope="module")
+def cache_entry():
+    class CacheEntry(TableBase):
+        __tablename__ = "memlru_canonical_entries"
 
-    key = Column(
-        storage=S(String, primary_key=True, nullable=False, autoincrement=False),
-        field=F(py_type=str),
-        io=IO(
-            in_verbs=("create", "read", "delete"),
-            out_verbs=("create", "read", "list"),
-        ),
-    )
-    value = Column(
-        storage=S(JSON, nullable=False),
-        field=F(py_type=object),
-        io=IO(in_verbs=("create",), out_verbs=("create", "read", "list")),
-    )
-    cost = Column(
-        storage=S(Float, nullable=True),
-        field=F(py_type=float),
-        io=IO(in_verbs=("create",), out_verbs=("create", "read", "list")),
-    )
+        key = Column(
+            storage=S(String, primary_key=True, nullable=False, autoincrement=False),
+            field=F(py_type=str),
+            io=IO(
+                in_verbs=("create", "read", "delete"),
+                out_verbs=("create", "read", "list"),
+            ),
+        )
+        value = Column(
+            storage=S(JSON, nullable=False),
+            field=F(py_type=object),
+            io=IO(in_verbs=("create",), out_verbs=("create", "read", "list")),
+        )
+        cost = Column(
+            storage=S(Float, nullable=True),
+            field=F(py_type=float),
+            io=IO(in_verbs=("create",), out_verbs=("create", "read", "list")),
+        )
+
+    return CacheEntry
 
 
-def test_public_schema_materializer_honors_column_io_directions() -> None:
+def test_public_schema_materializer_honors_column_io_directions(cache_entry) -> None:
     specs = tuple(
         OpSpec(alias=target, target=target)
         for target in ("create", "read", "delete", "clear")
     )
 
-    build_schemas(CacheEntry, specs)
-    schemas = Schema.collect(CacheEntry)
+    build_schemas(cache_entry, specs)
+    schemas = Schema.collect(cache_entry)
 
     assert set(schemas["create"]["in"].model_fields) == {"key", "value", "cost"}
     assert set(schemas["create"]["out"].model_fields) == {"key", "value", "cost"}
@@ -56,40 +60,40 @@ def test_public_schema_materializer_honors_column_io_directions() -> None:
 
 
 @pytest.mark.asyncio
-async def test_memlru_executes_canonical_record_operations() -> None:
+async def test_memlru_executes_canonical_record_operations(cache_entry) -> None:
     session = LRUSession(LRUCache(max_items=2))
 
     created = await create(
-        CacheEntry,
+        cache_entry,
         {"key": "alpha", "value": {"score": 1}, "cost": 2.0},
         session,
     )
     assert created.key == "alpha"
     assert created.value == {"score": 1}
 
-    fetched = await read(CacheEntry, "alpha", session)
+    fetched = await read(cache_entry, "alpha", session)
     assert fetched.key == "alpha"
     assert fetched.cost == 2.0
-    assert (await exists(CacheEntry, "alpha", session)) == {"exists": True}
-    assert (await count(model=CacheEntry, db=session)) == {"count": 1}
-    assert [row.key for row in await list(model=CacheEntry, db=session)] == [
+    assert (await exists(cache_entry, "alpha", session)) == {"exists": True}
+    assert (await count(model=cache_entry, db=session)) == {"count": 1}
+    assert [row.key for row in await list(model=cache_entry, db=session)] == [
         "alpha"
     ]
 
-    assert await delete(CacheEntry, "alpha", session) == {"deleted": 1}
+    assert await delete(cache_entry, "alpha", session) == {"deleted": 1}
     with pytest.raises(NoResultFound):
-        await read(CacheEntry, "alpha", session)
+        await read(cache_entry, "alpha", session)
 
 
 @pytest.mark.asyncio
-async def test_memlru_clear_and_engine_session_contract() -> None:
+async def test_memlru_clear_and_engine_session_contract(cache_entry) -> None:
     session = LRUSession(LRUCache(max_items=3))
     for key in ("alpha", "beta"):
-        await create(CacheEntry, {"key": key, "value": key}, session)
+        await create(cache_entry, {"key": key, "value": key}, session)
 
-    assert (await session.get(CacheEntry, "alpha")).value == "alpha"
-    assert await clear(model=CacheEntry, db=session) == {"deleted": 2}
-    assert await session.get(CacheEntry, "alpha") is None
+    assert (await session.get(cache_entry, "alpha")).value == "alpha"
+    assert await clear(model=cache_entry, db=session) == {"deleted": 2}
+    assert await session.get(cache_entry, "alpha") is None
 
     await session.close()
     with pytest.raises(RuntimeError, match="session is closed"):

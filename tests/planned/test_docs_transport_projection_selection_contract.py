@@ -1,4 +1,4 @@
-from tigrbl_core._spec.binding_spec import WsBindingSpec
+from tigrbl_core._spec.binding_spec import JsonRpcFramingSpec, WsBindingSpec
 from tigrbl_core._spec.docs_spec import DocsProjectionSpec
 from tigrbl_core._spec.op_spec import OpSpec
 from tigrbl_core._spec.path_spec import PathSpec
@@ -12,7 +12,7 @@ def test_docs_transport_projection_selection_contract() -> None:
             WsBindingSpec(
                 proto="wss",
                 path="/rpc",
-                framing="jsonrpc",
+                framing=JsonRpcFramingSpec(),
                 subprotocols=("jsonrpc",),
             ),
         ),

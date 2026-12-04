@@ -25,6 +25,9 @@ packages = ["tigrbl_trace_transport"]
 [tool.uv.sources]
 tigrbl-trace = { workspace = true }
 
+[tool.tigrbl]
+publish = false
+
 [tool.readme_standards]
 policy = "package-guide-v1"
 readme = "README.md"

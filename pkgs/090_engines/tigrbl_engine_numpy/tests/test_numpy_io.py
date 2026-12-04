@@ -12,24 +12,28 @@ from tigrbl.types import Mapped, String
 from tigrbl_engine_numpy import numpy_engine
 
 
-class _Widget(Table):
-    __tablename__ = "session_widgets"
+@pytest.fixture(scope="module")
+def widget_model():
+    class _Widget(Table):
+        __tablename__ = "session_widgets"
 
-    id: Mapped[str] = acol(
-        storage=S(type_=String(64), primary_key=True, nullable=False),
-        field=F(py_type=str),
-        io=IO(out_verbs=("read", "list")),
-    )
+        id: Mapped[str] = acol(
+            storage=S(type_=String(64), primary_key=True, nullable=False),
+            field=F(py_type=str),
+            io=IO(out_verbs=("read", "list")),
+        )
 
-    name: Mapped[str] = acol(
-        storage=S(type_=String(50), nullable=False),
-        field=F(py_type=str),
-        io=IO(
-            in_verbs=("create", "update", "replace"),
-            out_verbs=("read", "list"),
-            mutable_verbs=("create", "update", "replace"),
-        ),
-    )
+        name: Mapped[str] = acol(
+            storage=S(type_=String(50), nullable=False),
+            field=F(py_type=str),
+            io=IO(
+                in_verbs=("create", "update", "replace"),
+                out_verbs=("read", "list"),
+                mutable_verbs=("create", "update", "replace"),
+            ),
+        )
+
+    return _Widget
 
 
 def test_numpy_session_save_and_load_npy(tmp_path: Path) -> None:
@@ -161,7 +165,7 @@ def test_numpy_session_save_uses_atomic_replace(
 
 
 @pytest.mark.asyncio
-async def test_numpy_session_get_reuses_tracked_instance() -> None:
+async def test_numpy_session_get_reuses_tracked_instance(widget_model) -> None:
     ident = "fixed-id"
     _, session_factory = numpy_engine(
         mapping={
@@ -172,17 +176,17 @@ async def test_numpy_session_get_reuses_tracked_instance() -> None:
     )
     session = session_factory()
 
-    first = await session.get(_Widget, ident)
+    first = await session.get(widget_model, ident)
     assert first is not None
     first.name = "mutated"
 
-    second = await session.get(_Widget, ident)
+    second = await session.get(widget_model, ident)
     assert second is first
     assert second.name == "mutated"
 
 
 @pytest.mark.asyncio
-async def test_numpy_session_refresh_updates_tracked_instance() -> None:
+async def test_numpy_session_refresh_updates_tracked_instance(widget_model) -> None:
     ident = "fixed-id"
     engine, session_factory = numpy_engine(
         mapping={
@@ -193,13 +197,13 @@ async def test_numpy_session_refresh_updates_tracked_instance() -> None:
     )
     session = session_factory()
 
-    item = await session.get(_Widget, ident)
+    item = await session.get(widget_model, ident)
     assert item is not None
     item.name = "mutated"
 
     engine.catalog.rows[0]["name"] = "server"
     await session.refresh(item)
 
-    again = await session.get(_Widget, ident)
+    again = await session.get(widget_model, ident)
     assert again is item
     assert again.name == "server"

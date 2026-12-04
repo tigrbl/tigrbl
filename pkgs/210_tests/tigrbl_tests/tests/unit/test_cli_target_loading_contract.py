@@ -20,7 +20,12 @@ FIXTURE = (
     / "fixtures"
     / "cli_smoke_app.py"
 )
-FIXTURE_MODULE = "tests.fixtures.cli_smoke_app"
+FIXTURE_MODULE = "cli_smoke_app"
+
+
+@pytest.fixture(autouse=True)
+def fixture_module_on_import_path(monkeypatch):
+    monkeypatch.syspath_prepend(str(FIXTURE.parent))
 
 
 def test_resolve_target_accepts_positional_or_app_flag_and_rejects_mismatch() -> None:
