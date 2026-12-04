@@ -356,6 +356,9 @@ jobs:
       - prepare-release
       - ssot-release-closure
     uses: ./.github/workflows/branch-coverage.yml
+    permissions:
+      contents: read
+      pull-requests: read
     with:
       ref: ${{ needs.ssot-release-closure.outputs.commit_sha }}
       package_matrix: ${{ needs.prepare-release.outputs.python_validation_matrix }}
