@@ -1,5 +1,5 @@
-# Release and governance gates use reviewed immutable revisions.
-# Shared pytest validation runs on GitHub-hosted runners at the PR merge revision.
+# Reusable validation workflows use the protected master refs authorized by the runner group.
+# Resolve runner eligibility once using GitHub PR metadata.
 name: Pull request CI
 on:
   pull_request:
@@ -9,29 +9,86 @@ concurrency:
   group: pull-request-ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  runner-policy:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      use_sad_lewin: ${{ steps.resolve.outputs.use_sad_lewin }}
+    steps:
+      - id: resolve
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          trust=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            --jq '[.head.repo.full_name, .head.sha, .author_association] | join(":")') || trust=
+          case "$trust" in
+            "$GITHUB_REPOSITORY:$PR_HEAD_SHA:OWNER"|"$GITHUB_REPOSITORY:$PR_HEAD_SHA:MEMBER"|"$GITHUB_REPOSITORY:$PR_HEAD_SHA:COLLABORATOR")
+              echo 'use_sad_lewin=true' >> "$GITHUB_OUTPUT"
+              ;;
+          esac
   branch-coverage:
     uses: ./.github/workflows/branch-coverage.yml
   cli-smoke:
-    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   evidence-lanes:
-    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-b-surface-closure:
-    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-c-conformance-security:
-    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-d-reproducibility:
-    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-e-promotion:
-    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-runtime-boundary:
-    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   operator-surface:
-    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   policy-governance:
-    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   post-promotion-handoff:
-    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   release-certification-automation:
-    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@d09c40a493f085a1177192c909cf35e023f9eda3
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   readme-standards:
-    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@fa1eb218718b2b27d98ee2b7893d8c91bc0f8f55
+    needs: runner-policy
+    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@master
+    with:
+      use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
