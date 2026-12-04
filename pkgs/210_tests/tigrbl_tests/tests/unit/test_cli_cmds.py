@@ -223,6 +223,7 @@ def test_capabilities_command_smoke_outputs_commands_flags_servers_and_target() 
         "openrpc",
         "doctor",
         "capabilities",
+        "migrations",
     ]
     assert "--server" in payload["flags"]
     assert "--statsd-addr" in payload["flags"]

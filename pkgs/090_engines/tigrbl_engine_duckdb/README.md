@@ -219,6 +219,17 @@ Use the explicit `tigrbl_engine_duckdb` imports documented below and keep collab
 
 ---
 
+**Schema migrations**
+
+Writable local catalogs support transactional migration upgrade, downgrade,
+and failure recovery through `EngineSpec.migration_provider()`. Migration runners
+sharing a local file serialize planning and commit with a sidecar file lock.
+The migration transaction uses the live DuckDB file. Read-only, in-memory,
+and Quack configurations report these migration capabilities as unavailable.
+
+DuckDB owns file access across processes. Run migrations before the application
+takes a conflicting cross-process writer lock on the same catalog.
+
 ## Package Boundary
 
 ### What It Owns

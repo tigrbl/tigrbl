@@ -173,6 +173,16 @@ Use the explicit `tigrbl_engine_rom` imports documented below and keep collabora
 
 ---
 
+**Versioned ROM publication**
+
+Configure a local `publication_path` and the application `table` to publish ROM
+rows from a writable migration catalog. Use `EngineSpec.migration_provider()`
+to apply the table migration through the shared executor before creating the
+first session. The catalog commits the application schema, rows, and migration
+ledger together. Each ROM session reads one committed image and keeps it
+immutable for that session's lifetime. Embedded `rows` configuration continues
+to provide static ROM without migration capabilities.
+
 ## Package Boundary
 
 ### What It Owns

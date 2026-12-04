@@ -20,6 +20,7 @@ CORE_INSTALL_DIRS = [
     ROOT / 'pkgs' / '001_spec' / 'tigrbl_spec',
     ROOT / 'pkgs' / '020_base' / 'tigrbl_base',
     ROOT / 'pkgs' / '010_core' / 'tigrbl_core',
+    ROOT / 'pkgs' / '010_core' / 'tigrbl_migrations',
     ROOT / 'pkgs' / '997_deprecated_pending_migration' / 'tigrbl_canon',
     ROOT / 'pkgs' / '040_atoms' / 'tigrbl_atoms',
     ROOT / 'pkgs' / '045_kernel' / 'tigrbl_kernel',
@@ -243,6 +244,13 @@ def main() -> None:
         fixture = create_app_fixture(tmp)
         target = f'{fixture}:app'
         capabilities = cli_json(site, target, 'capabilities')
+        migration_help = run(
+            [sys.executable, '-m', 'tigrbl', 'migrations', '--help'],
+            cwd=tmp,
+            env=make_env(site),
+        ).stdout
+        if not all(command in migration_help for command in ('upgrade', 'downgrade', 'rollback')):
+            raise SystemExit('installed migration help is missing lifecycle commands')
         openapi = cli_json(site, target, 'openapi')
         openrpc = cli_json(site, target, 'openrpc')
         doctor = cli_json(site, target, 'doctor')
@@ -262,6 +270,7 @@ def main() -> None:
                 'flags': capabilities['flags'],
                 'servers': capabilities['servers'],
                 'app_title': capabilities['app']['title'],
+                'migration_help': True,
             },
             'openapi_version': openapi['openapi'],
             'openrpc_version': openrpc['openrpc'],

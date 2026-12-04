@@ -105,6 +105,11 @@ dev = [
     { name = "uvicorn" },
     { name = "websockets", specifier = ">=13" },
 ]
+migration-test = [
+    { name = "duckdb", specifier = ">=1.5.3" },
+    { name = "duckdb-engine", specifier = ">=0.17" },
+    { name = "filelock", specifier = ">=3.16,<4" },
+]
 
 [[package]]
 name = "aiobotocore"
@@ -969,6 +974,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/4e/d9/e66315807e41e69e7f6a1b42a162dada2f249c5f06ad3f1a95f84ab336ef/fastapi-0.136.0.tar.gz", hash = "sha256:cf08e067cc66e106e102d9ba659463abfac245200752f8a5b7b1e813de4ff73e", size = 396607, upload-time = "2026-04-16T11:47:13.623Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/26/a3/0bd5f0cdb0bbc92650e8dc457e9250358411ee5d1b65e42b6632387daf81/fastapi-0.136.0-py3-none-any.whl", hash = "sha256:8793d44ec7378e2be07f8a013cf7f7aa47d6327d0dfe9804862688ec4541a6b4", size = 117556, upload-time = "2026-04-16T11:47:11.922Z" },
+]
+
+[[package]]
+name = "filelock"
+version = "3.32.7"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/59/e19834834cb01a32febfbb0f8a23a9088088f5d45991824ff2bc3b5e8acb/filelock-3.32.7.tar.gz", hash = "sha256:37b8a3d9811b0f9aef7e5ec5c71bb320de52df51e6ca9bcd6f5ad81187660da7", size = 225154, upload-time = "2026-09-16T00:24:20.907Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/15/df/31098c5aeb4d966b553641472bd55fcf5fdfac953549894b8a765ba44e91/filelock-3.32.7-py3-none-any.whl", hash = "sha256:65ff0d0190ea42038b32bda4b77834fb05be2cad4c5b9b01aa4dfb3614536e52", size = 100157, upload-time = "2026-09-16T00:24:19.543Z" },
 ]
 
 [[package]]
@@ -3996,6 +4010,7 @@ dependencies = [
     { name = "tigrbl-concrete" },
     { name = "tigrbl-core" },
     { name = "tigrbl-kernel" },
+    { name = "tigrbl-migrations" },
     { name = "tigrbl-ops-oltp" },
     { name = "tigrbl-orm" },
     { name = "tigrbl-runtime" },
@@ -4073,6 +4088,7 @@ requires-dist = [
     { name = "tigrbl-concrete", editable = "pkgs/070_concrete/tigrbl_concrete" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-kernel", editable = "pkgs/045_kernel/tigrbl_kernel" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
     { name = "tigrbl-ops-oltp", editable = "pkgs/060_ops/tigrbl_ops_oltp" },
     { name = "tigrbl-orm", editable = "pkgs/030_orm/tigrbl_orm" },
     { name = "tigrbl-runtime", editable = "pkgs/050_runtime/tigrbl_runtime" },
@@ -4546,6 +4562,7 @@ source = { editable = "pkgs/090_engines/tigrbl_engine_duckdb" }
 dependencies = [
     { name = "duckdb" },
     { name = "duckdb-engine" },
+    { name = "filelock" },
     { name = "tigrbl" },
 ]
 
@@ -4568,6 +4585,7 @@ dev = [
 requires-dist = [
     { name = "duckdb", specifier = ">=1.5.3" },
     { name = "duckdb-engine", specifier = ">=0.17.0" },
+    { name = "filelock", specifier = ">=3.16,<4" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
 ]
 
@@ -4889,6 +4907,8 @@ source = { editable = "pkgs/090_engines/tigrbl_engine_pgsqli_wal" }
 dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "sqlalchemy" },
+    { name = "tigrbl-engine-postgres" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -4910,6 +4930,8 @@ dev = [
 requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1,<4.0" },
     { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
+    { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
@@ -5089,6 +5111,7 @@ version = "0.4.6.dev2"
 source = { editable = "pkgs/090_engines/tigrbl_engine_rom" }
 dependencies = [
     { name = "tigrbl" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -5101,7 +5124,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl", editable = "pkgs/080_facade/tigrbl" }]
+requires-dist = [
+    { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
+]
 
 [package.metadata.requires-dev]
 dev = [

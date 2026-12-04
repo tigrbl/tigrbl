@@ -1,10 +1,11 @@
 # pkgs/standards/tigrbl_core/tigrbl/_spec/engine_spec.py
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Optional, Mapping, Union, Any, Tuple
 from urllib.parse import urlsplit, urlunsplit
 
+from .migration_capabilities import MigrationCapabilities
 from .serde import SerdeMixin
 
 SessionFactory = Any
@@ -162,7 +163,9 @@ class EngineSpec(SerdeMixin):
             ):
                 return EngineSpec(kind="postgres", async_=True, dsn=s)
             # postgres sync
-            if s.startswith("postgresql://") or s.startswith("postgres://"):
+            if s.startswith((
+                "postgresql://", "postgres://", "postgresql+psycopg://", "postgresql+psycopg2://"
+            )):
                 return EngineSpec(kind="postgres", async_=False, dsn=s)
 
             # DuckDB accepts its quack URI as well as a direct database file.
@@ -292,6 +295,28 @@ class EngineSpec(SerdeMixin):
         )
 
     def supports(self) -> dict[str, Any]:
+        from .plugins import load_engine_plugins
+        from .registry import get_engine_registration
+
+        storage = self._storage_capabilities()
+        load_engine_plugins()
+        registration = get_engine_registration(self.kind or "")
+        advertise = getattr(registration, "migration_capabilities", None)
+        migrations = advertise(spec=self) if advertise is not None else MigrationCapabilities()
+        return {**storage, "migrations": asdict(migrations)}
+
+    def migration_provider(self):
+        from .plugins import load_engine_plugins
+        from .registry import get_engine_registration
+
+        load_engine_plugins()
+        registration = get_engine_registration(self.kind or "")
+        factory = getattr(registration, "migration_provider", None)
+        if factory is None:
+            raise ValueError(f"engine {self.kind!r} has no migration provider")
+        return factory(spec=self)
+
+    def _storage_capabilities(self) -> dict[str, Any]:
         """Return capability dictionary for this engine spec.
         For external kinds, consult the plugin registry if available.
         """

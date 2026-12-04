@@ -320,7 +320,7 @@ layer = "080_facade"
 order = 0
 path = "pkgs/080_facade/tigrbl"
 ecosystem = "pypi"
-dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_concrete", "tigrbl_core", "tigrbl_kernel", "tigrbl_ops_oltp", "tigrbl_orm", "tigrbl_runtime"]
+dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_concrete", "tigrbl_core", "tigrbl_kernel", "tigrbl_migrations", "tigrbl_ops_oltp", "tigrbl_orm", "tigrbl_runtime"]
 
 [[packages]]
 id = "tigrbl_engine_bigquery"
@@ -482,6 +482,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_pgsqli_wal"
 ecosystem = "pypi"
+dependencies = ["tigrbl_engine_postgres", "tigrbl_migrations"]
 
 [[packages]]
 id = "tigrbl_engine_postgres"
@@ -526,7 +527,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_rom"
 ecosystem = "pypi"
-dependencies = ["tigrbl"]
+dependencies = ["tigrbl", "tigrbl_migrations"]
 
 [[packages]]
 id = "tigrbl_engine_s3"

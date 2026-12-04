@@ -4,6 +4,7 @@ from typing import Any, Mapping, Tuple
 from urllib.parse import quote_plus
 
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 SessionFactory = sessionmaker
@@ -37,7 +38,7 @@ def build_postgres_wal_engine(
     dsn: str | None = None,
     **_,
 ) -> Tuple[Any, SessionFactory]:
-    url = _pg_url(mapping, dsn)
+    url = make_url(_pg_url(mapping, dsn))
     pool_size = int(
         (mapping or {}).get("pool_size") or getattr(spec, "pool_size", 10) or 10
     )
@@ -45,12 +46,15 @@ def build_postgres_wal_engine(
         (mapping or {}).get("max_overflow") or getattr(spec, "max", 20) or 20
     )
 
+    options = " ".join(url.normalized_query.get("options", ()))
     eng = create_engine(
         url,
         pool_size=pool_size,
         max_overflow=max_overflow,
         # psycopg3 supports keepalive via libpq; these defaults are reasonable for server-side WAL setups
-        connect_args={"options": "-c idle_in_transaction_session_timeout=60000"},
+        connect_args={
+            "options": f"{options} -c idle_in_transaction_session_timeout=60000".strip()
+        },
     )
 
     # Optional: set session characteristics on first connection (no server restarts)

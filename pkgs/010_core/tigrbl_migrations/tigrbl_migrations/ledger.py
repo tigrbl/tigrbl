@@ -40,6 +40,12 @@ DDL = (
         ownership_state VARCHAR(32) NOT NULL,
         updated_at VARCHAR(64) NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS tigrbl_migration_executions (
+        execution_id VARCHAR(64) PRIMARY KEY,
+        direction VARCHAR(16) NOT NULL,
+        initial_state TEXT NOT NULL,
+        outcome VARCHAR(16) NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS tigrbl_schema_execution_lock (
         lock_name VARCHAR(64) PRIMARY KEY,
         execution_id VARCHAR(64) NOT NULL,
@@ -51,7 +57,9 @@ DDL = (
 def _execute(connection: Any, sql: str, params: Any = None) -> Any:
     if hasattr(connection, "exec_driver_sql"):
         values = tuple(params or ())
-        paramstyle = getattr(getattr(connection, "dialect", None), "paramstyle", "qmark")
+        paramstyle = getattr(
+            getattr(connection, "dialect", None), "paramstyle", "qmark"
+        )
         if values and paramstyle in {"format", "pyformat"}:
             sql = sql.replace("?", "%s")
         elif values and paramstyle in {"numeric", "numeric_dollar"}:
@@ -82,9 +90,12 @@ class MigrationLedger:
         for ddl in DDL:
             _execute(self.connection, ddl)
 
-    def applied_revisions(self) -> set[str]:
-        self.bootstrap()
-        result = _execute(self.connection, "SELECT revision FROM tigrbl_schema_migrations")
+    def applied_revisions(self, *, bootstrap: bool = True) -> set[str]:
+        if bootstrap:
+            self.bootstrap()
+        result = _execute(
+            self.connection, "SELECT revision FROM tigrbl_schema_migrations"
+        )
         return {str(row[0]) for row in _rows(result)}
 
     def recorded_checksum(self, *, component: str, revision: str) -> str | None:
@@ -108,7 +119,9 @@ class MigrationLedger:
         if application_mode not in {"executed", "adopted", "transferred"}:
             raise LedgerError(f"invalid migration application mode: {application_mode}")
         checksum = migration.checksum()
-        prior = self.recorded_checksum(component=migration.component, revision=migration.revision)
+        prior = self.recorded_checksum(
+            component=migration.component, revision=migration.revision
+        )
         if prior is not None:
             if prior != checksum:
                 raise LedgerError(
@@ -132,7 +145,9 @@ class MigrationLedger:
             ),
         )
 
-    def record_component(self, manifest: StorageManifest, *, artifact_version: str) -> None:
+    def record_component(
+        self, manifest: StorageManifest, *, artifact_version: str
+    ) -> None:
         existing = _rows(
             _execute(
                 self.connection,
@@ -219,7 +234,9 @@ class MigrationLedger:
                 )
             )
             if not rows or str(rows[0][0]) != source:
-                raise OwnershipError(f"{source} does not own database object {object_id}")
+                raise OwnershipError(
+                    f"{source} does not own database object {object_id}"
+                )
         for object_id in object_ids:
             _execute(
                 self.connection,
@@ -228,6 +245,73 @@ class MigrationLedger:
                 "WHERE object_id = ? AND owner_component_id = ?",
                 (destination, revision, _now(), object_id, source),
             )
+
+    def snapshot(self) -> dict[str, list[list[Any]]]:
+        """Serializable migration state for failure reconciliation."""
+        return {
+            "revisions": [
+                list(row)
+                for row in _rows(
+                    _execute(
+                        self.connection,
+                        "SELECT component_id, revision, migration_checksum FROM tigrbl_schema_migrations "
+                        "ORDER BY component_id, revision",
+                    )
+                )
+            ],
+            "components": [
+                list(row)
+                for row in _rows(
+                    _execute(
+                        self.connection,
+                        "SELECT component_id, migration_head, manifest_digest, artifact_version "
+                        "FROM tigrbl_schema_components ORDER BY component_id",
+                    )
+                )
+            ],
+            "ownership": [
+                list(row)
+                for row in _rows(
+                    _execute(
+                        self.connection,
+                        "SELECT object_id, physical_name, owner_component_id, acquired_by_revision, ownership_state "
+                        "FROM tigrbl_schema_ownership ORDER BY object_id",
+                    )
+                )
+            ],
+        }
+
+    def revert_revision(self, migration: Migration) -> None:
+        checksum = self.recorded_checksum(
+            component=migration.component, revision=migration.revision
+        )
+        if checksum != migration.checksum():
+            raise LedgerError(
+                f"migration {migration.revision} checksum differs from the ledger"
+            )
+        _execute(
+            self.connection,
+            "DELETE FROM tigrbl_schema_migrations WHERE component_id = ? AND revision = ?",
+            (migration.component, migration.revision),
+        )
+
+    def reconcile_objects(self, manifest: StorageManifest) -> None:
+        desired = {item.id for item in manifest.objects}
+        rows = _rows(
+            _execute(
+                self.connection,
+                "SELECT object_id FROM tigrbl_schema_ownership WHERE owner_component_id = ?",
+                (manifest.component_id,),
+            )
+        )
+        for (object_id,) in rows:
+            if object_id not in desired:
+                _execute(
+                    self.connection,
+                    "DELETE FROM tigrbl_schema_ownership WHERE object_id = ? AND owner_component_id = ?",
+                    (object_id, manifest.component_id),
+                )
+        self.claim_objects(manifest, revision=manifest.migration_head)
 
     def acquire_lock(self, execution_id: str | None = None) -> str:
         execution_id = execution_id or str(uuid.uuid4())
@@ -239,7 +323,9 @@ class MigrationLedger:
                 (execution_id, _now()),
             )
         except Exception as exc:
-            raise LockError("another migration execution owns the database lock") from exc
+            raise LockError(
+                "another migration execution owns the database lock"
+            ) from exc
         return execution_id
 
     def release_lock(self, execution_id: str) -> None:

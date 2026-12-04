@@ -41,6 +41,7 @@ COMMAND_NAMES = (
     "openrpc",
     "doctor",
     "capabilities",
+    "migrations",
 )
 CLI_FLAG_NAMES = (
     "--server",
@@ -708,6 +709,9 @@ def _build_parser() -> argparse.ArgumentParser:
     add_target(sp, required=False)
     add_server_flags(sp)
 
+    from tigrbl_migrations.cli import configure as configure_migrations
+
+    configure_migrations(subparsers.add_parser("migrations", help="Manage schema migrations"))
     return parser
 
 
@@ -887,6 +891,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _handle_doctor(args)
             case "capabilities":
                 return _handle_capabilities(args)
+            case "migrations":
+                from tigrbl_migrations.cli import execute
+
+                return execute(args)
     except CLIError as exc:
         print(str(exc), file=sys.stderr)
         return 2

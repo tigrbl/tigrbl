@@ -544,6 +544,9 @@ class App(AppBase):
         if message.get("type") != "lifespan.startup":
             return
 
+        if getattr(self, "_has_startup_migrations", False):
+            self._migration_startup_pending = True
+
         lifespan_cm = getattr(self, "lifespan", None) or getattr(
             self, "lifespan_context", None
         )
@@ -565,6 +568,8 @@ class App(AppBase):
                 if hasattr(warmup_result, "__await__"):
                     await warmup_result
 
+            if getattr(self, "_migration_startup_pending", False):
+                self._migration_startup_pending = False
             await send({"type": "lifespan.startup.complete"})
         except Exception as exc:
             if ctx_manager is not None:

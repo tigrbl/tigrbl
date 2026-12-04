@@ -86,6 +86,20 @@ class KernelAsgiApp:
         if plan is None:
             plan = select_asgi_ingress(projection)
             scope["_tigrbl_asgi_ingress_plan"] = plan
+        if getattr(app, "_migration_startup_pending", False):
+            if plan.lifecycle is AsgiLifecycle.REQUEST:
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": 503,
+                        "headers": [(b"content-length", b"0")],
+                    }
+                )
+                await send({"type": "http.response.body", "body": b""})
+                return
+            if plan.lifecycle is AsgiLifecycle.WEBSOCKET_SESSION:
+                await send({"type": "websocket.close", "code": 1013})
+                return
         scope["app"] = app
         if plan.default_scheme and not scope.get("scheme"):
             scope = {**scope, "scheme": plan.default_scheme}

@@ -166,6 +166,14 @@ Use the explicit `tigrbl_engine_pgsqli_wal` imports documented below and keep co
 
 ---
 
+**Schema migrations**
+
+The `postgres_wal` and `sqlite_wal` provider registrations each migrate one
+database using its native transaction and ledger. SQLite opens the configured
+file with WAL enabled. PostgreSQL keeps synchronous commit enabled for the
+migration transaction. Both registrations are covered by the shared migration
+lifecycle test.
+
 ## Package Boundary
 
 ### What It Owns

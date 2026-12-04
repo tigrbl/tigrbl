@@ -5,6 +5,9 @@ from typing import Any
 from tigrbl.engine.registry import register_engine
 
 from .engine import ROMEngine
+from .migrations import Publication, PublishedROMEngine
+from .migrations import capabilities as migration_capabilities
+from .migrations import provider as migration_provider
 from .session import ROMSession
 
 
@@ -26,20 +29,29 @@ def build_rom(*, mapping=None, spec=None, dsn=None, **_: Any) -> tuple[object, o
     if dsn:
         raise ValueError("ROM engine accepts embedded mapping data, not a DSN")
     config = dict(mapping or {})
-    engine = ROMEngine(
-        rows=config.get("rows"),
-        primary_key=str(config.get("primary_key", "id")),
-        namespace=str(config.get("namespace", "default")),
-        spec=spec,
-    )
+    engine_args = {
+        "primary_key": str(config.get("primary_key", "id")),
+        "namespace": str(config.get("namespace", "default")),
+        "spec": spec,
+    }
+    if publication := Publication.from_mapping(config):
+        engine = PublishedROMEngine(publication, **engine_args)
+    else:
+        engine = ROMEngine(rows=config.get("rows"), **engine_args)
 
     def sessionmaker(session_spec=None) -> ROMSession:
-        return ROMSession(engine, spec=session_spec)
+        snapshot = (
+            engine.snapshot() if isinstance(engine, PublishedROMEngine) else engine
+        )
+        return ROMSession(snapshot, spec=session_spec)
 
     return engine, sessionmaker
 
 
 class _Registration:
+    migration_capabilities = staticmethod(migration_capabilities)
+    migration_provider = staticmethod(migration_provider)
+
     def build(self, *, mapping, spec, dsn):
         return build_rom(mapping=mapping, spec=spec, dsn=dsn)
 
