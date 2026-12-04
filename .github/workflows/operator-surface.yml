@@ -13,10 +13,13 @@ jobs:
         github.ref == 'refs/heads/docs/readme-standards-20261119' ||
         (github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
-          ((github.base_ref == 'master' &&
-            contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)) ||
-            github.event.pull_request.number == 62))) &&
-        fromJSON('["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]') ||
+          (github.event.pull_request.number == 62 ||
+            (github.base_ref == 'master' && github.event.pull_request.user.login == 'cobycloud' &&
+              ((github.event.pull_request.number == 100 && github.head_ref == 'feat/membership-capture-protocol') ||
+                (github.event.pull_request.number == 102 && github.head_ref == 'fxxx/file-engine-migration-publication') ||
+                (github.event.pull_request.number == 103 && github.head_ref == 'fxxx/ltap-read-only') ||
+                (github.event.pull_request.number == 104 && github.head_ref == 'fix/trusted-pr-sad-lewin')))))) &&
+        fromJSON('{"group":"public-shortlived","labels":["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]}') ||
         'ubuntu-24.04' }}
     strategy:
       fail-fast: false
