@@ -34,61 +34,61 @@ jobs:
     uses: ./.github/workflows/branch-coverage.yml
   cli-smoke:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   evidence-lanes:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-b-surface-closure:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-c-conformance-security:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-d-reproducibility:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-e-promotion:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   gate-runtime-boundary:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   operator-surface:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   policy-governance:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   post-promotion-handoff:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   release-certification-automation:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
   readme-standards:
     needs: runner-policy
-    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@refs/heads/master
+    uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.use_sad_lewin == 'true' }}
