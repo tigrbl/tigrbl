@@ -6,7 +6,7 @@ from hashlib import sha256
 from sqlalchemy import inspect, text
 from tigrbl_migrations import Backfill, MigrationError
 
-from .migrations import PostgresMigrationProvider, _MIGRATION_LOCK
+from ._migration_provider import PostgresMigrationProvider, _MIGRATION_LOCK
 
 
 def _identifier(value: str) -> str:
@@ -20,25 +20,39 @@ def start_backfill_capture(
     *,
     generation: int,
     table: str,
-    key: str,
+    key: str | tuple[str, ...],
     columns: tuple[str, ...],
+    active_writer: str | None = None,
 ) -> None:
     """Arm capture in the provider's current schema for one source table.
 
     Select only columns the projector needs. Its scan must use the same
-    primary-key text and object shape. Capture rejects legacy source writes
-    after cutover, so the active application must use a different write path.
+    primary-key text and object shape. Composite keys use PostgreSQL's text
+    representation of a JSON array. An optional distinct login role can
+    continue writing after cutover.
     """
     if not isinstance(backfill.provider, PostgresMigrationProvider):
         raise TypeError("automatic PostgreSQL capture requires its migration provider")
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,255}", backfill.job_id):
         raise ValueError("unsupported backfill job identifier")
     quoted_table = _identifier(table)
-    quoted_key = _identifier(key)
+    keys = (key,) if isinstance(key, str) else key
+    if not keys or len(set(keys)) != len(keys):
+        raise ValueError("capture requires distinct key columns")
+    quoted_keys = tuple(map(_identifier, keys))
+
+    def encoded_key(row):
+        values = ", ".join(f"{row}.{column}" for column in quoted_keys)
+        if len(quoted_keys) == 1:
+            return f"{values}::text"
+        return f"jsonb_build_array({values})::text"
+
+    old_key, new_key = encoded_key("OLD"), encoded_key("NEW")
+    active_role = _identifier(active_writer)[1:-1] if active_writer else ""
     if not columns or len(set(columns)) != len(columns):
         raise ValueError("select distinct payload columns")
     payload = ", ".join(f"'{column}', NEW.{_identifier(column)}" for column in columns)
-    identity = repr((backfill.job_id, table, key, columns, generation))
+    identity = repr((backfill.job_id, table, keys, columns, generation, active_role))
     prefix = "tigrbl_capture_" + sha256(identity.encode()).hexdigest()[:32]
     job = backfill.job_id
 
@@ -68,10 +82,12 @@ def start_backfill_capture(
             raise ValueError("capture requires a source outside the backfill ledger")
         connection.exec_driver_sql(f"LOCK TABLE {source} IN SHARE ROW EXCLUSIVE MODE")
         inspector = inspect(connection)
-        if inspector.get_pk_constraint(table, schema=schema)["constrained_columns"] != [
-            key
-        ]:
-            raise ValueError("capture requires a single-column source primary key")
+        if inspector.get_pk_constraint(table, schema=schema)[
+            "constrained_columns"
+        ] != list(keys):
+            raise ValueError(
+                "capture requires the source primary key in declared order"
+            )
         source_columns = {
             column["name"] for column in inspector.get_columns(table, schema=schema)
         }
@@ -80,35 +96,42 @@ def start_backfill_capture(
         connection.exec_driver_sql(f"""
             CREATE FUNCTION {function}() RETURNS trigger
             LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog AS $capture$
+            DECLARE
+                job_generation integer;
+                job_phase text;
             BEGIN
                 IF current_setting('transaction_isolation') <> 'read committed' THEN
                     RAISE EXCEPTION 'backfill writes require read committed isolation';
                 END IF;
                 PERFORM pg_advisory_xact_lock({_MIGRATION_LOCK}::bigint);
-                PERFORM 1 FROM {namespace}.tigrbl_backfills
-                    WHERE job_id = '{job}' AND generation = {int(generation)}
-                      AND phase = 'capturing';
-                IF NOT FOUND THEN
+                SELECT generation, phase INTO job_generation, job_phase
+                    FROM {namespace}.tigrbl_backfills WHERE job_id = '{job}';
+                IF TG_OP = 'TRUNCATE' THEN
+                    RAISE EXCEPTION 'cannot truncate a captured backfill source';
+                END IF;
+                IF job_phase = 'active' AND job_generation = {int(generation) + 1}
+                   AND session_user = '{active_role}' THEN
+                    RETURN NULL;
+                END IF;
+                IF job_generation IS DISTINCT FROM {int(generation)}
+                   OR job_phase IS DISTINCT FROM 'capturing' THEN
                     RAISE EXCEPTION 'backfill source generation is no longer writable';
                 END IF;
                 IF TG_LEVEL = 'STATEMENT' THEN
-                    IF TG_OP = 'TRUNCATE' THEN
-                        RAISE EXCEPTION 'cannot truncate a captured backfill source';
-                    END IF;
                     RETURN NULL;
                 END IF;
                 IF TG_OP = 'DELETE' OR
-                    (TG_OP = 'UPDATE' AND OLD.{quoted_key} IS DISTINCT FROM NEW.{quoted_key}) THEN
+                    (TG_OP = 'UPDATE' AND {old_key} IS DISTINCT FROM {new_key}) THEN
                     INSERT INTO {namespace}.tigrbl_backfill_changes
                         (job_id, row_key, payload, pending)
-                    VALUES ('{job}', OLD.{quoted_key}::text, 'null', 1)
+                    VALUES ('{job}', {old_key}, 'null', 1)
                     ON CONFLICT (job_id, row_key)
                     DO UPDATE SET payload = EXCLUDED.payload, pending = 1;
                 END IF;
                 IF TG_OP <> 'DELETE' THEN
                     INSERT INTO {namespace}.tigrbl_backfill_changes
                         (job_id, row_key, payload, pending)
-                    VALUES ('{job}', NEW.{quoted_key}::text,
+                    VALUES ('{job}', {new_key},
                             jsonb_build_object({payload})::text, 1)
                     ON CONFLICT (job_id, row_key)
                     DO UPDATE SET payload = EXCLUDED.payload, pending = 1;

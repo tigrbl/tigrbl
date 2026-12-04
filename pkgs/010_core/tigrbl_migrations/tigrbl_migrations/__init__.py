@@ -1,7 +1,7 @@
 """Public component schema migration contracts."""
 
 from .backfill import Backfill
-from .cutover import CutoverReceipt, activate
+from .cutover import CutoverReceipt, activate, activate_group, read_cutover_receipts
 from .composition import StorageComposition
 from .discovery import discover_components, discover_manifest, discover_migrations
 from .errors import ExecutionError, GraphError, LedgerError, LockError, ManifestError, MigrationError, OwnershipError
@@ -42,8 +42,10 @@ __all__ = [
     "StorageComposition",
     "StorageManifest",
     "activate",
+    "activate_group",
     "build_plan",
     "discover_components",
     "discover_manifest",
     "discover_migrations",
+    "read_cutover_receipts",
 ]
