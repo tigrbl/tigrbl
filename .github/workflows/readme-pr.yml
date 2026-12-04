@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   runner-policy:
-    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
+    uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@df21cd3207e7426cdec7b3735d4e3b94a37dbed6
     with:
       policy_only: true
   branch-coverage:
