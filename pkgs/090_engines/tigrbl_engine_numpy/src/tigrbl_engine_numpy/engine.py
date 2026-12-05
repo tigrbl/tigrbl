@@ -8,7 +8,7 @@ from typing import Any, Callable
 import numpy as np
 
 from .migrations import NumpyPublication
-from .session import NumpySession, PublishedNumpySession
+from .session import NumpySession, _PublishedNumpySession
 
 
 @dataclass
@@ -118,7 +118,7 @@ def numpy_engine(
             )
 
         def snapshot_session() -> NumpySession:
-            return PublishedNumpySession(load())
+            return _PublishedNumpySession(load())
 
         return load(), snapshot_session
 

@@ -581,7 +581,7 @@ class NumpySession(EngineSessionBase):
         return items
 
 
-class PublishedNumpySession(NumpySession):
+class _PublishedNumpySession(NumpySession):
     """Read-only session over one committed migration snapshot."""
 
     def __init__(self, engine: "NumpyEngine") -> None:
