@@ -5,6 +5,9 @@
 !/.codex/
 !/.github/
 !/.gitignore
+!/.release-plans/
+/.release-plans/*
+!/.release-plans/*.json
 !/.ssot/
 !/CODE_OF_CONDUCT.md
 !/CONTRIBUTING.md
