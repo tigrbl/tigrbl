@@ -11,6 +11,7 @@ from pyiceberg.catalog import Catalog
 from pyiceberg.exceptions import NoSuchTableError
 from pyiceberg.expressions import AlwaysTrue, And, EqualTo, GreaterThan
 from pyiceberg.table import StaticTable, Table
+from pyiceberg.table.snapshots import Operation
 from pyiceberg.types import IntegerType, LongType, StringType
 from tigrbl_core._spec.engine_op_capabilities import EngineOpBinding, EngineOpCapability
 from tigrbl_ops_ltap.contracts import (
@@ -18,12 +19,16 @@ from tigrbl_ops_ltap.contracts import (
     LIST_AT_SNAPSHOT,
     LIST_SNAPSHOTS,
     READ_AT_SNAPSHOT,
+    READ_CHANGES,
     AccessScope,
+    Change,
     HistoryView,
     PinnedRows,
+    PinnedChanges,
     ReadBudgetExceeded,
     Snapshot,
     SnapshotMissing,
+    UnsupportedChangeRange,
     ViewUnavailable,
 )
 
@@ -65,6 +70,7 @@ class IcebergReadProvider:
                 (GET_SNAPSHOT, self.snapshot),
                 (READ_AT_SNAPSHOT, self.read),
                 (LIST_AT_SNAPSHOT, self.rows),
+                (READ_CHANGES, self.changes),
             )
         )
 
@@ -211,6 +217,83 @@ class IcebergReadProvider:
             predicate = And(predicate, EqualTo(name, value))
         return key_type, projection, predicate
 
+    def changes(
+        self,
+        start: str,
+        end: str,
+        scope: AccessScope,
+        after: tuple[str, int | str] | None,
+        size: int,
+        expected_identity: str | None,
+    ) -> PinnedChanges:
+        table = self._load()
+        identity = str(table.metadata.table_uuid)
+        if expected_identity is not None and identity != expected_identity:
+            raise ViewUnavailable
+        lower = self._resolve_snapshot(table, start)
+        upper = self._resolve_snapshot(table, end)
+        commits = self._append_lineage(table, lower.snapshot_id, upper)
+        projections = [self._projection(table, snapshot, scope) for snapshot in commits]
+        if after is not None:
+            try:
+                offset = next(
+                    i
+                    for i, snapshot in enumerate(commits)
+                    if str(snapshot.snapshot_id) == after[0]
+                )
+            except StopIteration as exc:
+                raise ViewUnavailable from exc
+            commits = commits[offset:]
+            projections = projections[offset:]
+
+        items = []
+        for snapshot, (key_type, projection, predicate) in zip(
+            commits, projections, strict=True
+        ):
+            snapshot_id = str(snapshot.snapshot_id)
+            if after is not None and snapshot_id == after[0]:
+                if type(after[1]) is not key_type:
+                    raise ViewUnavailable
+                predicate = And(predicate, GreaterThan(self._row_key, after[1]))
+            scan = table.incremental_append_scan(
+                from_snapshot_id_exclusive=snapshot.parent_snapshot_id,
+                to_snapshot_id_inclusive=snapshot.snapshot_id,
+                row_filter=predicate,
+                selected_fields=projection,
+            )
+            remaining = size - len(items)
+            rows = nsmallest(
+                remaining + 1, self._scan_rows(scan, scope), key=lambda item: item[0]
+            )
+            if any(left[0] == right[0] for left, right in pairwise(rows)):
+                raise ViewUnavailable
+            items.extend(
+                ((snapshot_id, key), Change(snapshot_id=snapshot_id, item=row))
+                for key, row in rows[:remaining]
+            )
+            if len(items) == size:
+                break
+        return PinnedChanges(identity, tuple(items))
+
+    @staticmethod
+    def _append_lineage(table, lower_id, snapshot):
+        lineage = []
+        while snapshot.snapshot_id != lower_id:
+            if len(lineage) >= 100:
+                raise ReadBudgetExceeded
+            if (
+                snapshot.summary is None
+                or snapshot.summary.operation != Operation.APPEND
+            ):
+                raise UnsupportedChangeRange
+            lineage.append(snapshot)
+            if snapshot.parent_snapshot_id is None:
+                raise ViewUnavailable
+            snapshot = table.snapshot_by_id(snapshot.parent_snapshot_id)
+            if snapshot is None:
+                raise ViewUnavailable
+        return list(reversed(lineage))
+
     @staticmethod
     def _key_type(field):
         if isinstance(field.field_type, (IntegerType, LongType)):
@@ -222,12 +305,15 @@ class IcebergReadProvider:
     def _matching(
         self, table, snapshot, projection, predicate, scope
     ) -> Iterator[tuple[Any, dict]]:
+        scan = table.scan(
+            snapshot_id=snapshot.snapshot_id,
+            selected_fields=projection,
+            row_filter=predicate,
+        )
+        yield from self._scan_rows(scan, scope)
+
+    def _scan_rows(self, scan, scope) -> Iterator[tuple[Any, dict]]:
         try:
-            scan = table.scan(
-                snapshot_id=snapshot.snapshot_id,
-                selected_fields=projection,
-                row_filter=predicate,
-            )
             count = 0
             with scan.to_arrow_batch_reader() as batches:
                 for batch in batches:

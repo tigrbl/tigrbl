@@ -148,6 +148,14 @@ def mount_ltap(app, provider, resolve_scope):
 
 ### Configuration
 
+Set `expose_changes=True` when binding a table to expose
+`POST /orders/_ops/read_changes` and the JSON-RPC method `Order.read_changes`.
+The provider must advertise a compatible `ltap.read_changes` offer.
+Send `from_snapshot`, `to_snapshot`, and `mode="append_only"`. The lower
+bound is exclusive and the upper bound is inclusive. Reuse the same
+parameters and page size with each returned cursor. The scope resolver
+authorizes `ltap.read_changes` independently of historical row reads.
+
 Configure one provider per table ID, an application authorizer, and a scope resolver for row and column permissions.
 
 ### Error Handling

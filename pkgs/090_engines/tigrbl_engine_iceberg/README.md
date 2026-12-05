@@ -158,6 +158,11 @@ def orders_service(catalog, resolve_scope):
 
 ### Configuration
 
+The provider supports `append_only` changes across at most 100 contiguous
+commits. Results are ordered by commit lineage, then by the configured row
+key. A delete, overwrite, or other non-append operation in the interval
+fails the request. Each commit scan uses the configured row-count budget.
+
 Supply a catalog and an explicit table identifier, row key, projected field IDs, and optional scan budget.
 
 ### Error Handling

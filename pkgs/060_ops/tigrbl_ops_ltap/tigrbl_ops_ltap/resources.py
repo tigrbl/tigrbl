@@ -17,6 +17,9 @@ from .contracts import (
     LIST_AT_SNAPSHOT,
     LIST_SNAPSHOTS,
     READ_AT_SNAPSHOT,
+    READ_CHANGES,
+    ChangeList,
+    ChangePage,
     RowList,
     RowLookup,
     RowPage,
@@ -60,14 +63,26 @@ def operation_input(schema: type[BaseModel], ctx):
 
 
 def _operation(
-    service, name, namespace, alias, requirement, paths, request, result, table
+    service,
+    name,
+    namespace,
+    alias,
+    requirement,
+    paths,
+    request,
+    result,
+    table,
+    *,
+    method="GET",
 ):
     async def handle(ctx):
         payload = operation_input(request, ctx)
         response = await service.execute(requirement, payload, ctx, table=table)
         return response.model_dump(mode="json")
 
-    bindings = tuple(HttpRestBindingSpec("http.rest", ("GET",), path) for path in paths)
+    bindings = tuple(
+        HttpRestBindingSpec("http.rest", (method,), path) for path in paths
+    )
     return OpSpec(
         alias=alias,
         target="custom",
@@ -108,6 +123,7 @@ class LtapTable:
         name: str,
         path: str,
         namespace="ltap",
+        expose_changes: bool = False,
     ):
         service.require_table(table_id)
         operations = (
@@ -134,6 +150,21 @@ class LtapTable:
                 table_id,
             ),
         )
+        if expose_changes and service.supports_changes(table_id):
+            operations += (
+                _operation(
+                    service,
+                    name,
+                    namespace,
+                    "read_changes",
+                    READ_CHANGES,
+                    (path + "/_ops/read_changes",),
+                    ChangeList,
+                    ChangePage,
+                    table_id,
+                    method="POST",
+                ),
+            )
         return _resource(cls, name, namespace, operations)
 
 
