@@ -5090,7 +5090,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-core"
-version = "0.4.6.dev5"
+version = "0.4.6"
 source = { editable = "pkgs/010_core/tigrbl_core" }
 dependencies = [
     { name = "pydantic" },
@@ -5352,7 +5352,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-iceberg"
-version = "0.4.6.dev1"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_iceberg" }
 dependencies = [
     { name = "pyiceberg", extra = ["pyarrow"] },
@@ -6326,7 +6326,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-ltap"
-version = "0.4.6.dev1"
+version = "0.4.6"
 source = { editable = "pkgs/060_ops/tigrbl_ops_ltap" }
 dependencies = [
     { name = "pydantic" },

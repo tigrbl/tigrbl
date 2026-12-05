@@ -6,7 +6,7 @@
 <p align="center">PyIceberg provider for Tigrbl LTAP snapshot reads</p>
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-engine-iceberg/"><img alt="pypi: tigrbl-engine-iceberg" src="https://img.shields.io/pypi/v/tigrbl-engine-iceberg?labelColor=1E293B&amp;color=1D4ED8"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Source version: 0.4.6.dev1" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.6.dev1&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Source version: 0.4.6" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.6&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Layer: 090_engines" src="https://img.shields.io/static/v1?label=Layer&amp;message=090_engines&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
