@@ -381,6 +381,19 @@ async def test_registry_reader_loses_admission_without_releasing_in_flight_query
                     await reader.execute("SELECT id FROM records")
                 assert keeper.get_children(f"{root}/generations/{old}") == children
                 assert not keeper.exists(f"{root}/retiring/{old}")
+                # An unknown marker has no proof of the HTTP outcome.
+                orphan = f"{root}/generations/{old}/operation-unknown"
+                keeper.create(orphan)
+
+            # Closing reconciles the known-completed read using a fresh
+            # Keeper session. The unknown operation still blocks retirement.
+            assert keeper.get_children(f"{root}/generations/{old}") == [
+                "operation-unknown"
+            ]
+            assert any(
+                isinstance(result, NotEmptyError)
+                for result in _mark_retired(keeper, root, old)
+            )
         finally:
             if keeper.connected and keeper.exists(root):
                 keeper.delete(root, recursive=True)
@@ -413,3 +426,221 @@ async def test_shared_ledger_ownership_bootstrap_requires_dialect_support(clickh
                 ]
         finally:
             await admin.execute(f"DROP DATABASE {name} SYNC")
+
+
+def test_shared_lifecycle_with_clickhouse_generation_ledger(clickhouse):
+    import asyncio
+    import sqlite3
+    from contextlib import ExitStack, contextmanager
+
+    from kazoo.client import KazooClient
+
+    from tigrbl_engine_clickhouse._snapshot_ledger import (
+        LEDGER_TABLE,
+        open_generation_ledger,
+        stage_generation_ledger,
+    )
+    from tigrbl_migrations.composition import StorageComposition
+    from tigrbl_migrations.errors import LockError
+    from tigrbl_migrations.execution import MigrationExecutor
+    from tigrbl_migrations.manifests import DatabaseObject, StorageManifest
+    from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
+
+    keeper_port = int(os.environ["TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT"])
+    keeper_host = f"127.0.0.1:{keeper_port}"
+    root = f"/tigrbl_{uuid4().hex}"
+    username = f"tg_reader_{uuid4().hex}"
+
+    register()
+
+    @contextmanager
+    def open_direct(db="default"):
+        _, factory = EngineSpec.from_any({**clickhouse, "database": db}).build()
+        session = factory()
+        try:
+            yield session.client
+        finally:
+            asyncio.run(session.close())
+
+    class PrototypeStage:
+        def __init__(self, client):
+            self.client = client
+            self.ledger = None
+
+        def execute(self, sql):
+            if sql.upper().startswith("SELECT "):
+                return self.client.query(sql).result_rows
+            return self.client.command(sql)
+
+    class GenerationProvider:
+        lose_acknowledgment = False
+
+        @staticmethod
+        def ledger(stage):
+            return stage.ledger
+
+        @contextmanager
+        def transaction(self):
+            revision = _acquire(keeper, root)
+            published = False
+            try:
+                previous, _ = _read_head(keeper, f"{root}/head")
+                next_generation = new_generation()
+                with (
+                    open_direct(previous) as source,
+                    open_direct(next_generation) as destination,
+                ):
+                    tables = source.query("SHOW TABLES").result_rows
+                    for (name,) in tables:
+                        if name == LEDGER_TABLE:
+                            continue
+                        assert name.isidentifier()
+                        destination.command(f"CREATE TABLE {name} AS {previous}.{name}")
+                        destination.command(
+                            f"INSERT INTO {name} SELECT * FROM {previous}.{name}"
+                        )
+                    stage = PrototypeStage(destination)
+                    with open_generation_ledger(
+                        source if (LEDGER_TABLE,) in tables else None, stage
+                    ) as ledger:
+                        stage.ledger = ledger
+                        yield stage
+                        stage_generation_ledger(destination, ledger)
+                assert all(
+                    not isinstance(result, Exception)
+                    for result in _publish(keeper, root, revision, next_generation)
+                )
+                published = True
+                if self.lose_acknowledgment:
+                    self.lose_acknowledgment = False
+                    raise ConnectionError("ledger publication acknowledgment lost")
+            finally:
+                if not published:
+                    release = keeper.transaction()
+                    release.check(f"{root}/head", version=revision)
+                    release.delete(f"{root}/writer", version=0)
+                    release.commit()
+
+        @contextmanager
+        def inspect(self):
+            current, _ = _read_head(keeper, f"{root}/head")
+            with open_direct(current) as source:
+                tables = {row[0] for row in source.query("SHOW TABLES").result_rows}
+                stage = PrototypeStage(source)
+                with open_generation_ledger(
+                    source if LEDGER_TABLE in tables else None, stage
+                ) as ledger:
+                    stage.ledger = ledger
+                    tables.update(
+                        row[0]
+                        for row in ledger.connection.execute(
+                            "SELECT name FROM sqlite_master WHERE type='table'"
+                        )
+                    )
+                    yield stage, tables
+
+    with ExitStack() as resources:
+        keeper = KazooClient(hosts=keeper_host, timeout=5)
+        resources.callback(keeper.close)
+        resources.callback(keeper.stop)
+        keeper.start(timeout=5)
+        keeper.ensure_path(f"{root}/generations")
+        resources.callback(keeper.delete, root, recursive=True)
+        admin = resources.enter_context(open_direct())
+        admin.command(
+            f"CREATE USER {username} IDENTIFIED WITH no_password SETTINGS readonly=1"
+        )
+        resources.callback(admin.command, f"DROP USER IF EXISTS {username}")
+
+        def new_generation():
+            name = f"tg_ledger_{uuid4().hex}"
+            admin.command(f"CREATE DATABASE {name} ENGINE=Atomic")
+            resources.callback(admin.command, f"DROP DATABASE IF EXISTS {name} SYNC")
+            admin.command(f"GRANT SELECT ON {name}.* TO {username}")
+            keeper.create(f"{root}/generations/{name}")
+            return name
+
+        keeper.create(f"{root}/head", new_generation().encode())
+        provider = GenerationProvider()
+        reader_mapping = {
+            **clickhouse,
+            "username": username,
+            "password": "",
+            "publication_keeper_hosts": keeper_host,
+            "publication_keeper_path": root,
+        }
+
+        # READ and ledger checks go through the same registry-built session.
+        async def verify_reader(extra):
+            async with registry_session(reader_mapping) as reader:
+                tables = await reader.execute("SHOW TABLES")
+                assert (("migration_extra",) in tables) is extra
+                if extra:
+                    assert await reader.execute("SELECT id FROM migration_extra") == [
+                        (1,)
+                    ]
+                if (LEDGER_TABLE,) in tables:
+                    [(image,)] = await reader.execute(
+                        f"SELECT image FROM {LEDGER_TABLE}"
+                    )
+                    with open_generation_ledger(_ImageReader(image), None) as ledger:
+                        assert (
+                            "head" in ledger.applied_revisions(bootstrap=False)
+                        ) is extra
+
+        class _ImageReader:
+            def __init__(self, image):
+                self.result_rows = [(image,)]
+
+            def query(self, _sql):
+                return self
+
+        assert_transactional_migration_lifecycle(
+            provider, verify_artifact=lambda extra: asyncio.run(verify_reader(extra))
+        )
+        first = StorageManifest(
+            manifest_version="1.0.0",
+            component_id="test.first",
+            distribution="clickhouse-proof",
+            import_root="clickhouse_proof",
+            schema_contract="1.0.0",
+            migration_head="base",
+            migrations_package="clickhouse_proof.migrations",
+            objects=(DatabaseObject("table:first", "table", "unique_table"),),
+        )
+        from dataclasses import replace
+
+        second = replace(
+            first,
+            component_id="test.second",
+            objects=(DatabaseObject("table:second", "table", "unique_table"),),
+        )
+        before, _ = _read_head(keeper, f"{root}/head")
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE constraint failed"):
+            with provider.transaction() as stage:
+                stage.ledger.claim_objects(first, revision="base")
+                stage.ledger.claim_objects(second, revision="base")
+        assert _read_head(keeper, f"{root}/head")[0] == before
+
+        executor = MigrationExecutor(
+            provider, StorageComposition.from_manifests(first), (), {}
+        )
+        with provider.transaction() as stage:
+            stage.ledger.begin_execution(
+                "abandoned", "upgrade", stage.ledger.snapshot()
+            )
+        assert executor.status()["incomplete_executions"] == [
+            {"execution_id": "abandoned", "direction": "upgrade"}
+        ]
+        with pytest.raises(LockError, match="pending migration"):
+            with provider.transaction() as stage:
+                stage.ledger.begin_execution(
+                    "other", "downgrade", stage.ledger.snapshot()
+                )
+        provider.lose_acknowledgment = True
+        with pytest.raises(
+            ConnectionError, match="ledger publication acknowledgment lost"
+        ):
+            executor.rollback("abandoned")
+        assert executor.rollback("abandoned") == "rolled_back"
+        assert executor.status()["incomplete_executions"] == []

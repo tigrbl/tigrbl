@@ -28,9 +28,11 @@ def _commit_pin_transaction(transaction):
 class _GenerationReader(EngineSessionBase):
     _has_transaction_boundary = False
 
-    def __init__(self, engine, keeper, root):
+    def __init__(self, engine, keeper, root, open_keeper):
         super().__init__(EngineSessionSpec(read_only=True))
         self._keeper = keeper
+        self._open_keeper = open_keeper
+        self._completed_markers = set()
         self._lock = RLock()
         self._closed = False
         head = f"{root}/head"
@@ -99,9 +101,31 @@ class _GenerationReader(EngineSessionBase):
             try:
                 self._keeper.delete(marker)
             except KazooException:
-                # The result is complete. Leave uncertain cleanup to reconciliation.
-                pass
+                self._completed_markers.add(marker)
             return result
+
+    def _recover_completed_markers(self):
+        from kazoo.exceptions import KazooException, NoNodeError
+        from kazoo.handlers.threading import KazooTimeoutError
+
+        if not self._completed_markers:
+            return
+        try:
+            keeper = self._open_keeper()
+        except (KazooException, KazooTimeoutError):
+            return
+        try:
+            for marker in tuple(self._completed_markers):
+                try:
+                    keeper.delete(marker)
+                except NoNodeError:
+                    pass
+                except KazooException:
+                    continue
+                self._completed_markers.remove(marker)
+        finally:
+            keeper.stop()
+            keeper.close()
 
     async def _close_impl(self):
         with self._lock:
@@ -113,6 +137,7 @@ class _GenerationReader(EngineSessionBase):
             finally:
                 self._keeper.stop()
                 self._keeper.close()
+                self._recover_completed_markers()
 
 
 def publication_reader(engine, mapping):
@@ -136,7 +161,7 @@ def publication_reader(engine, mapping):
     from kazoo.client import KazooClient
     from kazoo.retry import KazooRetry
 
-    def open_session():
+    def open_keeper():
         keeper = KazooClient(
             hosts=hosts,
             timeout=5,
@@ -144,7 +169,16 @@ def publication_reader(engine, mapping):
         )
         try:
             keeper.start(timeout=5)
-            return _GenerationReader(engine, keeper, root)
+        except BaseException:
+            keeper.stop()
+            keeper.close()
+            raise
+        return keeper
+
+    def open_session():
+        keeper = open_keeper()
+        try:
+            return _GenerationReader(engine, keeper, root, open_keeper)
         except BaseException:
             keeper.stop()
             keeper.close()

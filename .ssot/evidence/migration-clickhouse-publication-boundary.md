@@ -69,3 +69,41 @@ Python environment.
 [ClickHouse transaction controls](https://clickhouse.com/docs/reference/statements/transactions) ·
 [Multi-table EXCHANGE behavior](https://clickhouse.com/docs/reference/statements/exchange#exchange-multiple-tables) ·
 [ClickHouse Keeper](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper)
+
+## Constrained ledger and execution sequencing
+
+A prototype provider stages the full SQLite migration ledger as an immutable
+single-row ClickHouse table in the same generation as schema and records.
+The provider applies migration callbacks to the ClickHouse staging database.
+The SQLite ledger retains its actual primary keys and ownership UNIQUE
+constraint. Both are sealed before the Keeper writer fence switches the
+published generation.
+
+The shared executor uses an optional transaction-scoped ledger factory. The
+default SQL path is retained. Execution intent, result, and pending state
+are stored through the ledger, and migration callbacks have an explicit
+application connection. The ClickHouse adapter allows only one pending
+execution per published generation. A failed duplicate physical ownership
+claim leaves the current generation untouched. An abandoned intent blocks
+the next execution and can be reconciled idempotently even if the caller
+loses the rollback publication acknowledgment.
+
+Against disposable ClickHouse 25.8.33.6 with embedded Keeper, the prototype
+passed the shared upgrade, downgrade, failed upgrade, failed downgrade,
+recovery, and reapply lifecycle. A normal registry reader saw the data
+and the constrained ledger image selected by the same pin. The reference
+regression selection covers the core suite and SQLite, DuckDB, CSV, XLSX,
+and ROM. The native PostgreSQL reference tests ran separately on disposable
+PostgreSQL 16.14.
+
+An operation whose HTTP result was confirmed before Keeper release failed
+can be reconciled through a fresh Keeper session while the originating
+process still has that confirmation. The regression proves that a marker
+with an unknown outcome still prevents retirement. Automatic cleanup
+requires durable, server-verifiable terminal evidence for the exact
+admitted query and protection against retries or requests that have yet to
+start. It also requires enforced generation scope for cross-database reads.
+The prototype covers its test table shapes. A production provider still
+needs fail-closed schema reconstruction and publication of the supported
+ClickHouse catalog subset. The registry keeps migration capability
+unsupported and automated retirement disabled.
