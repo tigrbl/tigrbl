@@ -376,6 +376,17 @@ Changes to `tigrbl_engine_numpy` follow the maintainer review process of [tigrbl
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
+Set `mapping["publication_path"]` to a dedicated local SQLite catalog file to
+enable versioned migrations. Run the first migration before opening a session.
+The executor applies SQLite-compatible revisions and commits the NumPy archive
+with the schema and ledger. The catalog projects the configured application
+table (default `records`) and derives column names from the committed schema.
+Use `pk` to select a unique, non-null key other than `id`.
+
+New read-only sessions load the committed snapshot. Open sessions keep their
+own copies. The catalog accepts SQLite null, integer, finite real, and text
+values. Direct arrays, file paths, and memmaps have no migration provider.
+
 ---
 
 ## License and Attribution

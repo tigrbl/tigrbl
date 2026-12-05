@@ -372,6 +372,17 @@ Changes to `tigrbl_engine_pandas` follow the maintainer review process of [tigrb
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
+Set `mapping["publication_path"]` to a dedicated local SQLite catalog file to
+enable versioned migrations. Run the initial migration before opening a session.
+The migration executor applies SQLite-compatible revisions and publishes the
+DataFrame snapshot alongside schema and ledger changes. New sessions read the
+current committed snapshot. Existing sessions keep their read-only copy.
+
+Each published application table needs a unique, non-null key, named `id` by
+default. Use `mapping["pks"]` to set a different column for a table. The snapshot
+preserves SQLite null, integer, real, and text values. The publisher rejects
+BLOB and non-finite real values. Embedded frames have no migration provider.
+
 ---
 
 ## License and Attribution

@@ -7,7 +7,8 @@ from typing import Any, Callable
 
 import numpy as np
 
-from .session import NumpySession
+from .migrations import NumpyPublication
+from .session import NumpySession, _PublishedNumpySession
 
 
 @dataclass
@@ -102,6 +103,24 @@ def numpy_engine(
         raise TypeError("mapping['table'] must be a non-empty string")
     if not isinstance(pk, str) or not pk:
         raise TypeError("mapping['pk'] must be a non-empty string")
+
+    publication = NumpyPublication.from_mapping(config)
+    if publication is not None:
+
+        def load() -> NumpyEngine:
+            columns, array = publication.snapshot()
+            array.flags.writeable = False
+            catalog = NumpyCatalog(
+                rows=_rows_from_array(array, columns), columns=columns, pk=pk
+            )
+            return NumpyEngine(
+                array=array, table=table, pk=pk, columns=columns, catalog=catalog
+            )
+
+        def snapshot_session() -> NumpySession:
+            return _PublishedNumpySession(load())
+
+        return load(), snapshot_session
 
     array = _resolve_array(config)
     inferred_cols = 1 if array.ndim <= 1 else int(array.shape[1])

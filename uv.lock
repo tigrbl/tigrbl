@@ -5263,6 +5263,7 @@ dependencies = [
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pandas", version = "3.0.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "tigrbl" },
+    { name = "tigrbl-engine-pandas" },
 ]
 
 [package.dev-dependencies]
@@ -5284,6 +5285,7 @@ dev = [
 requires-dist = [
     { name = "pandas", specifier = ">=2.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-engine-pandas", editable = "pkgs/090_engines/tigrbl_engine_pandas" },
 ]
 
 [package.metadata.requires-dev]
@@ -5619,6 +5621,7 @@ dependencies = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "numpy", version = "2.4.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "tigrbl" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -5634,6 +5637,7 @@ dev = [
 requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
@@ -5653,6 +5657,7 @@ dependencies = [
     { name = "pandas", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "pandas", version = "3.0.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "tigrbl" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -5674,6 +5679,7 @@ dev = [
 requires-dist = [
     { name = "pandas", specifier = ">=2.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
