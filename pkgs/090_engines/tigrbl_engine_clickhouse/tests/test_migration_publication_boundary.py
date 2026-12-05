@@ -1,0 +1,288 @@
+"""Real server boundaries for ClickHouse migration publication."""
+
+import os
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+import pytest
+from clickhouse_connect.driver.exceptions import DatabaseError
+
+from tigrbl_core._spec.engine_spec import EngineSpec
+from tigrbl_engine_clickhouse import register
+
+
+@pytest.fixture
+def clickhouse():
+    port = os.environ.get("TIGRBL_TEST_CLICKHOUSE_PORT")
+    if not port or os.environ.get("TIGRBL_TEST_CLICKHOUSE_DISPOSABLE") != "1":
+        pytest.skip("requires an explicitly disposable loopback ClickHouse server")
+    register()
+    return {
+        "kind": "clickhouse",
+        "host": "127.0.0.1",
+        "port": int(port),
+        "username": os.environ.get("TIGRBL_TEST_CLICKHOUSE_USER", "default"),
+        "password": os.environ.get("TIGRBL_TEST_CLICKHOUSE_PASSWORD", ""),
+    }
+
+
+@asynccontextmanager
+async def registry_session(mapping, database="default"):
+    spec = EngineSpec.from_any({**mapping, "database": database})
+    assert not spec.supports()["migrations"]["transactional_ddl"]
+    with pytest.raises(ValueError, match="no migration provider"):
+        spec.migration_provider()
+    _, factory = spec.build()
+    session = factory()
+    try:
+        yield session
+    finally:
+        await session.close()
+
+
+@pytest.mark.asyncio
+async def test_registry_rollback_keeps_cross_session_ddl_and_rows(clickhouse):
+    name = f"tg_native_{uuid4().hex}"
+    async with registry_session(clickhouse) as admin:
+        await admin.execute(f"CREATE DATABASE {name} ENGINE = Atomic")
+        try:
+            async with (
+                registry_session(clickhouse, name) as writer,
+                registry_session(clickhouse, name) as reader,
+            ):
+                await writer.begin()
+                assert writer.transaction_id is None
+                await writer.execute(
+                    "CREATE TABLE sample (id UInt64) ENGINE=MergeTree ORDER BY id"
+                )
+                await writer.execute("INSERT INTO sample VALUES (10)")
+                assert await reader.execute("SELECT id FROM sample") == [(10,)]
+                await writer.rollback()
+                assert await reader.execute("SHOW TABLES") == [("sample",)]
+                assert await reader.execute("SELECT id FROM sample") == [(10,)]
+                await writer.begin()
+                await writer.execute("DROP TABLE sample SYNC")
+                await writer.rollback()
+                assert await reader.execute("SHOW TABLES") == []
+        finally:
+            await admin.execute(f"DROP DATABASE {name} SYNC")
+
+
+@pytest.mark.asyncio
+async def test_experimental_server_transaction_rejects_ddl(clickhouse):
+    async with registry_session(clickhouse) as session:
+        session.client.command("BEGIN TRANSACTION")
+        try:
+            with pytest.raises(
+                DatabaseError,
+                match="Transactions are not supported for this type of query",
+            ):
+                await session.execute(
+                    f"CREATE TABLE tg_exp_{uuid4().hex} (id UInt64) ENGINE=MergeTree ORDER BY id"
+                )
+        finally:
+            session.client.command("ROLLBACK")
+
+
+@pytest.mark.asyncio
+async def test_multi_table_exchange_can_leave_schema_and_ledger_split(clickhouse):
+    name = f"tg_exchange_{uuid4().hex}"
+    async with registry_session(clickhouse) as admin:
+        await admin.execute(f"CREATE DATABASE {name} ENGINE=Atomic")
+        try:
+            async with (
+                registry_session(clickhouse, name) as writer,
+                registry_session(clickhouse, name) as reader,
+            ):
+                await writer.execute("CREATE TABLE records (id UInt64) ENGINE=Memory")
+                await writer.execute(
+                    "CREATE TABLE staged_records (id UInt64, label String) ENGINE=Memory"
+                )
+                await writer.execute(
+                    "CREATE TABLE migration_ledger (revision String) ENGINE=Memory"
+                )
+                await writer.execute("INSERT INTO records VALUES (1)")
+                await writer.execute("INSERT INTO staged_records VALUES (2, 'next')")
+                await writer.execute("INSERT INTO migration_ledger VALUES ('base')")
+
+                with pytest.raises(DatabaseError, match="UNKNOWN_TABLE|does not exist"):
+                    await writer.execute(
+                        "EXCHANGE TABLES records AND staged_records, "
+                        "migration_ledger AND missing_ledger"
+                    )
+                assert await reader.execute("SELECT * FROM records") == [(2, "next")]
+                assert await reader.execute(
+                    "SELECT revision FROM migration_ledger"
+                ) == [("base",)]
+        finally:
+            await admin.execute(f"DROP DATABASE {name} SYNC")
+
+
+def _read_head(client, path):
+    client.sync(path)
+    value, stat = client.get(path)
+    return value.decode(), stat.version
+
+
+def _acquire(client, root):
+    generation, revision = _read_head(client, f"{root}/head")
+    txn = client.transaction()
+    txn.create(f"{root}/writer", ephemeral=True)
+    txn.set_data(f"{root}/head", generation.encode(), version=revision)
+    results = txn.commit()
+    assert results[0] is True or results[0] == f"{root}/writer"
+    assert results[1].version == revision + 1
+    return revision + 1
+
+
+def _publish(client, root, revision, generation):
+    txn = client.transaction()
+    txn.check(f"{root}/writer", version=0)
+    txn.check(f"{root}/generations/{generation}", version=0)
+    txn.set_data(f"{root}/head", generation.encode(), version=revision)
+    txn.delete(f"{root}/writer", version=0)
+    return txn.commit()
+
+
+def _pin_head(client, root):
+    generation, revision = _read_head(client, f"{root}/head")
+    txn = client.transaction()
+    txn.check(f"{root}/head", version=revision)
+    txn.create(f"{root}/generations/{generation}/reader", ephemeral=True)
+    results = txn.commit()
+    assert all(not isinstance(result, Exception) for result in results)
+    return generation
+
+
+def _mark_retired(client, root, generation):
+    current, revision = _read_head(client, f"{root}/head")
+    assert generation != current
+    txn = client.transaction()
+    txn.check(f"{root}/head", version=revision)
+    txn.delete(f"{root}/generations/{generation}")
+    txn.create(f"{root}/retiring/{generation}")
+    return txn.commit()
+
+
+async def _stage(admin, name, revision, value, *, extra=False):
+    await admin.execute(f"CREATE DATABASE {name} ENGINE=Atomic")
+    column = ", label String DEFAULT 'published'" if extra else ""
+    await admin.execute(
+        f"CREATE TABLE {name}.records (id UInt64{column}) ENGINE=MergeTree ORDER BY id"
+    )
+    await admin.execute(f"INSERT INTO {name}.records (id) VALUES ({value})")
+    await admin.execute(
+        f"CREATE TABLE {name}.migration_ledger (revision String) ENGINE=MergeTree ORDER BY revision"
+    )
+    await admin.execute(f"INSERT INTO {name}.migration_ledger VALUES ('{revision}')")
+
+
+async def _check(reader, records, revision):
+    assert await reader.execute("SELECT * FROM records") == [records]
+    assert await reader.execute("SELECT revision FROM migration_ledger") == [
+        (revision,)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_keeper_fenced_publication_and_reader_retirement_boundary(clickhouse):
+    from kazoo.client import KazooClient
+    from kazoo.exceptions import BadVersionError, NotEmptyError
+
+    keeper_port = int(os.environ["TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT"])
+    root = f"/tigrbl_{uuid4().hex}"
+    previous, abandoned, next_generation = [f"tg_gen_{uuid4().hex}" for _ in range(3)]
+
+    def new_client():
+        client = KazooClient(hosts=f"127.0.0.1:{keeper_port}", timeout=4)
+        clients.append(client)
+        client.start(timeout=10)
+        return client
+
+    clients = []
+    async with registry_session(clickhouse) as admin:
+        owner = reader_pin = old_writer = None
+        username = f"tg_reader_{uuid4().hex}"
+        try:
+            owner, reader_pin, old_writer = (new_client() for _ in range(3))
+            owner.ensure_path(f"{root}/generations")
+            owner.ensure_path(f"{root}/retiring")
+            await admin.execute(
+                f"CREATE USER {username} IDENTIFIED WITH no_password SETTINGS readonly=1"
+            )
+            reader_mapping = {**clickhouse, "username": username, "password": ""}
+            for name, revision, value in (
+                (previous, "base", 1),
+                (abandoned, "abandoned", 2),
+                (next_generation, "head", 3),
+            ):
+                await _stage(admin, name, revision, value, extra=name != previous)
+                await admin.execute(f"GRANT SELECT ON {name}.* TO {username}")
+                owner.create(f"{root}/generations/{name}")
+            owner.create(f"{root}/head", previous.encode())
+            pinned = _pin_head(reader_pin, root)
+            assert pinned == previous
+            stale = _acquire(old_writer, root)
+
+            # Close the Keeper writer session before it publishes its candidate.
+            old_writer.stop()
+            old_writer.close()
+            assert _read_head(owner, f"{root}/head")[0] == previous
+            current = _acquire(owner, root)
+            assert current > stale
+            stale_result = _publish(new_client(), root, stale, abandoned)
+            assert any(isinstance(result, BadVersionError) for result in stale_result)
+            assert _read_head(owner, f"{root}/head")[0] == previous
+
+            async with registry_session(reader_mapping, pinned) as old_reader:
+                await _check(old_reader, (1,), "base")
+
+                def publish_with_lost_response():
+                    assert all(
+                        not isinstance(result, Exception)
+                        for result in _publish(owner, root, current, next_generation)
+                    )
+                    raise ConnectionError("publication acknowledgment lost")
+
+                with pytest.raises(ConnectionError, match="acknowledgment lost"):
+                    publish_with_lost_response()
+                # Reconcile by reading the durable pointer on an independent session.
+                published, after = _read_head(new_client(), f"{root}/head")
+                assert (published, after) == (next_generation, current + 1)
+                async with registry_session(reader_mapping, published) as new_reader:
+                    await _check(new_reader, (3, "published"), "head")
+                await _check(old_reader, (1,), "base")
+                assert any(
+                    isinstance(result, NotEmptyError)
+                    for result in _mark_retired(owner, root, previous)
+                )
+                assert not owner.exists(f"{root}/retiring/{previous}")
+
+                # Losing the independent coordination session leaves the HTTP
+                # session alive. A production adapter must couple these lifetimes.
+                reader_pin.stop()
+                reader_pin.close()
+                await _check(old_reader, (1,), "base")
+                assert all(
+                    not isinstance(result, Exception)
+                    for result in _mark_retired(owner, root, previous)
+                )
+                cleanup = new_client()
+                assert cleanup.exists(f"{root}/retiring/{previous}")
+                await admin.execute(f"DROP DATABASE IF EXISTS {previous} SYNC")
+                await admin.execute(f"DROP DATABASE IF EXISTS {previous} SYNC")
+                cleanup.delete(f"{root}/retiring/{previous}")
+                with pytest.raises(
+                    DatabaseError, match="UNKNOWN_DATABASE|UNKNOWN_TABLE|does not exist"
+                ):
+                    await old_reader.execute("SELECT * FROM records")
+            assert _read_head(cleanup, f"{root}/head")[0] == next_generation
+        finally:
+            if owner is not None and owner.connected:
+                owner.delete(root, recursive=True)
+            for client in clients:
+                client.stop()
+                client.close()
+            for name in (previous, abandoned, next_generation):
+                await admin.execute(f"DROP DATABASE IF EXISTS {name} SYNC")
+            await admin.execute(f"DROP USER IF EXISTS {username}")
