@@ -6326,7 +6326,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-ltap"
-version = "0.4.6.dev0"
+version = "0.4.6.dev1"
 source = { editable = "pkgs/060_ops/tigrbl_ops_ltap" }
 dependencies = [
     { name = "pydantic" },
