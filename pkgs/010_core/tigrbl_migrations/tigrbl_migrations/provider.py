@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .errors import LockError
+from .ledger import MigrationLedger
 
 
 class MigrationProvider(Protocol):
@@ -16,7 +17,25 @@ class MigrationProvider(Protocol):
         """Acquire the migration lock before reading metadata and hold it through commit."""
 
     def inspect(self) -> AbstractContextManager[tuple[Any | None, Sequence[str]]]:
-        """Return a read-only connection and the names of its migration metadata tables."""
+        """Return a read-only connection and its visible table names.
+
+        Ledger adapters include logical migration metadata names when they
+        store their records in a different physical representation.
+        """
+
+
+class MigrationLedgerProvider(MigrationProvider, Protocol):
+    def ledger(self, connection: Any) -> MigrationLedger:
+        """Return the ledger bound to the active provider transaction or inspection.
+
+        The provider owns the ledger's lifetime and publishes it with the
+        corresponding schema and data.
+        """
+
+
+def _ledger_for(provider: MigrationProvider, connection: Any) -> MigrationLedger:
+    factory = getattr(provider, "ledger", None)
+    return factory(connection) if callable(factory) else MigrationLedger(connection)
 
 
 def _sqlite_migration_authorizer(action, _first, _second, _database, _trigger):
