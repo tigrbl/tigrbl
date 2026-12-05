@@ -935,3 +935,266 @@ async def test_query_finish_observation_survives_owner_and_never_releases_marker
             for name in (generation, successor):
                 await admin.execute(f"DROP DATABASE IF EXISTS {name} SYNC")
             await admin.execute(f"DROP USER IF EXISTS {account}")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("crash_window", ["before_send", "after_send"])
+async def test_dispatch_claim_survives_credential_holder_death(
+    clickhouse, crash_window
+):
+    import asyncio
+    import json
+    import subprocess
+    import sys
+
+    from kazoo.client import KazooClient
+    from kazoo.exceptions import NoAuthError, NotEmptyError
+    from kazoo.security import make_acl, make_digest_acl
+
+    from tigrbl_engine_clickhouse._completion_evidence import observe_query_finish
+
+    keeper_host = f"127.0.0.1:{int(os.environ['TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT'])}"
+    root = f"/tigrbl_{uuid4().hex}"
+    generation, successor = (f"tg_gen_{uuid4().hex}" for _ in range(2))
+    account, password = f"tg_reader_{uuid4().hex}", uuid4().hex
+    keeper = KazooClient(hosts=keeper_host, timeout=5)
+    control_auth = uuid4().hex
+    worker_auth = uuid4().hex
+    control_acl = make_digest_acl("control", control_auth, all=True)
+    worker_acl = make_digest_acl("dispatch", worker_auth, read=True, write=True)
+    observe_acl = make_acl("world", "anyone", read=True)
+    enroll_acl = make_acl("world", "anyone", read=True, create=True)
+    sql = "SELECT toUInt8(id), sleep(2) FROM records WHERE id=1"
+    dispatcher_program = """
+import json
+import os
+import sys
+from kazoo.client import KazooClient
+from tigrbl_engine_clickhouse._read_dispatch import DispatchRejected, ReadDispatcher
+
+keeper = KazooClient(hosts=sys.argv[1], timeout=5)
+keeper.start(timeout=5)
+keeper.add_auth("digest", "dispatch:" + os.environ["TIGRBL_DISPATCH_KEEPER_TEST_AUTH"])
+root, host, port, generation, account, phase = sys.argv[2:]
+
+class InstrumentedDispatcher(ReadDispatcher):
+    def _open_request(self, admission, sql):
+        if phase == "before_send":
+            print("checkpoint " + admission.marker(root), file=sys.stderr, flush=True)
+            sys.stdin.readline()
+        http = super()._open_request(admission, sql)
+        if phase == "after_send":
+            print("checkpoint " + admission.marker(root), file=sys.stderr, flush=True)
+            sys.stdin.readline()
+        return http
+
+dispatcher = InstrumentedDispatcher(
+    keeper, root, host, int(port), generation, account,
+    os.environ["TIGRBL_DISPATCH_TEST_PASSWORD"], secure=False,
+)
+try:
+    request = json.loads(sys.stdin.readline())
+    try:
+        result = dispatcher.dispatch(request["marker"], request["sql"])
+    except DispatchRejected:
+        print(json.dumps({"rejected": True}), flush=True)
+    else:
+        print(json.dumps({"rows": result}), flush=True)
+finally:
+    keeper.stop()
+    keeper.close()
+"""
+
+    def process(phase):
+        # Only the worker subprocess receives the ClickHouse password.
+        return subprocess.Popen(
+            [
+                sys.executable,
+                "-u",
+                "-c",
+                dispatcher_program,
+                keeper_host,
+                root,
+                clickhouse["host"],
+                str(clickhouse["port"]),
+                generation,
+                account,
+                phase,
+            ],
+            env={
+                **os.environ,
+                "TIGRBL_DISPATCH_TEST_PASSWORD": password,
+                "TIGRBL_DISPATCH_KEEPER_TEST_AUTH": worker_auth,
+            },
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+
+    def request(marker, sql_text):
+        return json.dumps({"marker": marker, "sql": sql_text}) + "\n"
+
+    async def wait_checkpoint(worker):
+        while line := await asyncio.to_thread(worker.stderr.readline):
+            if line.startswith("checkpoint "):
+                return line.removeprefix("checkpoint ").strip()
+        pytest.fail("Dispatcher exited before reaching its requested crash point")
+
+    def replacement(marker):
+        with process("normal") as worker:
+            stdout, stderr = worker.communicate(request(marker, sql), timeout=10)
+            assert worker.returncode == 0, stderr
+            return json.loads(stdout)
+
+    keeper.start(timeout=5)
+    async with registry_session(clickhouse) as admin:
+        try:
+            for name in (generation, successor):
+                await _stage(admin, name, "base", 1)
+                keeper.ensure_path(f"{root}/generations/{name}")
+            keeper.ensure_path(f"{root}/retiring")
+            await admin.execute(
+                f"CREATE USER {account} IDENTIFIED WITH sha256_password BY '{password}' "
+                "SETTINGS readonly=1, log_queries=1, log_queries_probability=1, "
+                "cancel_http_readonly_queries_on_client_close=0"
+            )
+            await admin.execute(f"GRANT SELECT ON {generation}.* TO {account}")
+            keeper.create(f"{root}/head", generation.encode())
+            keeper.add_auth("digest", f"control:{control_auth}")
+            for path in (
+                root,
+                f"{root}/generations",
+                f"{root}/retiring",
+                f"{root}/head",
+            ):
+                keeper.set_acls(path, [control_acl, observe_acl])
+            keeper.set_acls(
+                f"{root}/generations/{generation}", [control_acl, enroll_acl]
+            )
+
+            with process(crash_window) as worker:
+
+                def dispatch(marker, sql_text):
+                    worker.stdin.write(request(marker, sql_text))
+                    worker.stdin.flush()
+                    line = worker.stdout.readline()
+                    if not line:
+                        raise ConnectionError(
+                            "dispatcher died before returning a result"
+                        )
+                    return json.loads(line)
+
+                mapping = {
+                    **clickhouse,
+                    "username": account,
+                    "password": "",
+                    "publication_keeper_hosts": keeper_host,
+                    "publication_keeper_path": root,
+                    "publication_reader_generation": generation,
+                    "publication_read_dispatch": dispatch,
+                    "publication_dispatch_marker_acl": [
+                        control_acl,
+                        worker_acl,
+                        observe_acl,
+                    ],
+                }
+                async with registry_session(mapping) as reader:
+                    reading = asyncio.create_task(
+                        asyncio.to_thread(asyncio.run, reader.execute(sql))
+                    )
+                    try:
+                        marker = await asyncio.wait_for(
+                            wait_checkpoint(worker), timeout=10
+                        )
+                        pending, _ = keeper.get(marker)
+                        initial = json.loads(pending)
+                        query_id = initial["admission"]["query_id"]
+                        assert initial["dispatch_claim"]
+                        with pytest.raises(NoAuthError):
+                            reader._keeper.set(marker, b"{}")
+                        with pytest.raises(NoAuthError):
+                            reader._keeper.delete(marker)
+                        if crash_window == "after_send":
+                            for _ in range(60):
+                                active = admin.client.query(
+                                    "SELECT count() FROM system.processes "
+                                    "WHERE query_id = {query_id:String}",
+                                    parameters={"query_id": query_id},
+                                ).result_rows
+                                if active == [(1,)]:
+                                    break
+                                await asyncio.sleep(0.025)
+                            else:
+                                pytest.fail(
+                                    "Claimed ClickHouse query never became active"
+                                )
+                        else:
+                            assert await asyncio.to_thread(replacement, marker) == {
+                                "rejected": True
+                            }
+                    finally:
+                        worker.kill()
+                        with pytest.raises(ConnectionError, match="dispatcher died"):
+                            await asyncio.wait_for(reading, timeout=10)
+
+            assert await asyncio.to_thread(replacement, marker) == {"rejected": True}
+            if crash_window == "before_send":
+                await admin.execute("SYSTEM FLUSH LOGS query_log")
+                assert not observe_query_finish(keeper, admin.client, marker)
+                assert keeper.get(marker)[0] == pending
+            else:
+                for _ in range(50):
+                    await admin.execute("SYSTEM FLUSH LOGS query_log")
+                    if observe_query_finish(keeper, admin.client, marker):
+                        break
+                    await asyncio.sleep(0.1)
+                else:
+                    pytest.fail("No bound completion after dispatcher died")
+                record = json.loads(keeper.get(marker)[0])
+                assert (
+                    record["query_finish"]["dispatch_claim"]
+                    == initial["dispatch_claim"]
+                )
+                assert admin.client.query(
+                    "SELECT count() FROM system.query_log WHERE type = 'QueryFinish' "
+                    "AND query_id = {query_id:String}",
+                    parameters={"query_id": query_id},
+                ).result_rows == [(1,)]
+
+            def complete(fresh_marker, sql_text):
+                with process("normal") as worker:
+                    stdout, stderr = worker.communicate(
+                        request(fresh_marker, sql_text), timeout=10
+                    )
+                    assert worker.returncode == 0, stderr
+                    return [tuple(row) for row in json.loads(stdout)["rows"]]
+
+            async with registry_session(
+                {**mapping, "publication_read_dispatch": complete}
+            ) as reader:
+                result = await asyncio.to_thread(
+                    asyncio.run, reader.execute("SELECT toUInt8(id) FROM records")
+                )
+                assert result == [(1,)]
+
+            fence = _acquire(keeper, root)
+            assert all(
+                not isinstance(result, Exception)
+                for result in _publish(keeper, root, fence, successor)
+            )
+            assert any(
+                isinstance(result, NotEmptyError)
+                for result in _mark_retired(keeper, root, generation)
+            )
+            assert keeper.exists(marker)
+        finally:
+            if keeper.connected and keeper.exists(root):
+                keeper.delete(root, recursive=True)
+            keeper.stop()
+            keeper.close()
+            for name in (generation, successor):
+                await admin.execute(f"DROP DATABASE IF EXISTS {name} SYNC")
+            await admin.execute(f"DROP USER IF EXISTS {account}")

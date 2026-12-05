@@ -10,6 +10,7 @@ from uuid import uuid4
 from tigrbl_base._base import EngineSessionBase
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 
+from ._completion_evidence import ReadAdmission
 from .session import ClickHouseSession
 
 
@@ -28,10 +29,23 @@ def _commit_pin_transaction(transaction):
 class _GenerationReader(EngineSessionBase):
     _has_transaction_boundary = False
 
-    def __init__(self, engine, keeper, root, open_keeper, expected_generation):
+    def __init__(
+        self,
+        engine,
+        keeper,
+        root,
+        open_keeper,
+        expected_generation,
+        dispatch,
+        marker_acl,
+    ):
         super().__init__(EngineSessionSpec(read_only=True))
         self._keeper = keeper
         self._open_keeper = open_keeper
+        self._root = root
+        self._dispatch = dispatch
+        self._marker_acl = marker_acl
+        self._username = engine.username
         self._completed_markers = set()
         self._lock = RLock()
         self._closed = False
@@ -45,6 +59,7 @@ class _GenerationReader(EngineSessionBase):
             raise PublicationPinError(
                 "ClickHouse reader credentials are scoped to a different generation"
             )
+        self._generation = generation
         self._generation_path = f"{root}/generations/{generation}"
         self._pin = f"{self._generation_path}/reader-{uuid4().hex}"
         acquire = keeper.transaction()
@@ -55,7 +70,7 @@ class _GenerationReader(EngineSessionBase):
         selected.database = generation
         selected.kwargs = {**engine.kwargs, "settings": {"readonly": 1}}
         self._session = ClickHouseSession(selected)
-        if expected_generation is not None:
+        if expected_generation is not None and dispatch is None:
             self._check_scoped_grants(selected.username, generation)
 
     def _check_scoped_grants(self, username, generation):
@@ -104,18 +119,28 @@ class _GenerationReader(EngineSessionBase):
         with self._lock:
             if self._closed:
                 raise PublicationPinError("ClickHouse publication reader is closed")
-            marker = f"{self._generation_path}/operation-{uuid4().hex}"
+            if self._dispatch is None:
+                marker = f"{self._generation_path}/operation-{uuid4().hex}"
+                payload = b""
+            else:
+                admission = ReadAdmission.for_query(
+                    self._generation, self._username, stmt
+                )
+                marker = admission.marker(self._root)
+                payload = admission.payload(reader_pin=self._pin)
             admit = self._keeper.transaction()
             admit.check(self._pin, version=0)
             # The persistent marker survives Keeper session expiry and blocks
             # retirement while ClickHouse completion is uncertain.
-            admit.create(marker)
+            admit.create(marker, payload, acl=self._marker_acl)
             try:
                 _commit_pin_transaction(admit)
             except KazooException as exc:
                 raise PublicationPinError(
                     "ClickHouse publication pin could not authorize a read"
                 ) from exc
+            if self._dispatch is not None:
+                return self._dispatch(marker, stmt)
             result = await self._session.execute(stmt)
             try:
                 self._keeper.delete(marker)
@@ -163,7 +188,14 @@ def publication_reader(engine, mapping):
     hosts = mapping.get("publication_keeper_hosts")
     root = mapping.get("publication_keeper_path")
     expected_generation = mapping.get("publication_reader_generation")
-    if hosts is None and root is None and expected_generation is None:
+    dispatch = mapping.get("publication_read_dispatch")
+    marker_acl = mapping.get("publication_dispatch_marker_acl")
+    if (
+        hosts is None
+        and root is None
+        and expected_generation is None
+        and dispatch is None
+    ):
         return None
     if (
         not isinstance(hosts, str)
@@ -187,6 +219,16 @@ def publication_reader(engine, mapping):
             "ClickHouse publication reader generation must be an ASCII identifier"
         )
 
+    if dispatch is not None and (
+        not callable(dispatch)
+        or expected_generation is None
+        or engine.password
+        or not marker_acl
+    ):
+        raise ValueError(
+            "ClickHouse dispatched reads require a generation, a marker ACL, and a credential-free caller"
+        )
+
     from kazoo.client import KazooClient
     from kazoo.retry import KazooRetry
 
@@ -208,7 +250,13 @@ def publication_reader(engine, mapping):
         keeper = open_keeper()
         try:
             return _GenerationReader(
-                engine, keeper, root, open_keeper, expected_generation
+                engine,
+                keeper,
+                root,
+                open_keeper,
+                expected_generation,
+                dispatch,
+                marker_acl,
             )
         except BaseException:
             keeper.stop()

@@ -170,3 +170,39 @@ provides no automatic marker deletion, generation cleanup, or migration
 capability.
 
 [ClickHouse query lifecycle events](https://clickhouse.com/blog/clickhouse-debugging-issues-with-system-tables)
+
+## Single-dispatch crash proof
+
+The experimental registry dispatch path enrolls the query ID, generation,
+database user, SQL digest and ephemeral pin in a durable marker. The
+dispatcher checks the pin and changes an unclaimed marker to a permanent
+claim in one version-checked Keeper transaction. It sends a single direct
+HTTP request only after that transaction succeeds. It keeps the claim
+through transport exceptions and does not allow another worker to adopt it.
+A retry from the reader receives a new admission and marker.
+
+In the disposable deployment, the registry caller had no ClickHouse
+password. A separate process held the generation-scoped ClickHouse
+credential and authenticated to Keeper with a separate dispatch identity.
+The operation marker gave the caller read access, and the generation
+parent gave the caller create access without child delete access. In both
+tests the caller was denied when it attempted to overwrite or delete the
+claimed marker.
+
+On ClickHouse 25.8.33.6 the test terminated the credential-holding process
+after the Keeper claim and before SQL dispatch, and again in a separate
+test after ClickHouse reported the admitted query in flight. A competing
+process and replacements were denied the existing claim. The pre-send
+case remained unknown. In the post-send case an independent observer
+bound the QueryFinish record to the stored dispatch claim. A fresh
+admission successfully returned rows in both tests. All claimed markers
+continued to block generation retirement. The complete ClickHouse, core,
+engine inventory, and reference selection passed 82 tests.
+
+The proof covers the configured one-node ClickHouse topology, separated
+Keeper permissions and a direct HTTP transport without automatic retries.
+Deploying this contract requires routing every permitted generation read
+through the credential holder, provisioning restrictive Keeper ACLs, and
+keeping the ClickHouse account private. Legacy markers and any claim
+without a bound terminal event remain unresolved. Automatic retirement
+and ClickHouse migration capability remain disabled.
