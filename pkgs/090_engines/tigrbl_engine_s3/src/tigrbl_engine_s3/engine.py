@@ -198,6 +198,17 @@ def s3_engine(
         spec=spec,
     )
 
+    from .migrations import options
+
+    if (publication_key := options(config)) is not None:
+        from .migrations import boto_provider
+        from .publication_session import _PublicationSession
+
+        engine._publication_provider = boto_provider(engine, publication_key)
+        return engine, lambda session_spec=None: _PublicationSession(
+            engine, engine._publication_provider, session_spec
+        )
+
     from .session import S3Session
 
     def session_factory(session_spec: Any = None) -> S3Session:

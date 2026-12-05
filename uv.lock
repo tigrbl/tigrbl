@@ -5938,6 +5938,7 @@ source = { editable = "pkgs/090_engines/tigrbl_engine_s3" }
 dependencies = [
     { name = "boto3" },
     { name = "tigrbl" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -5952,6 +5953,7 @@ dev = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.35.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
@@ -5969,6 +5971,7 @@ source = { editable = "pkgs/090_engines/tigrbl_engine_s3fs" }
 dependencies = [
     { name = "s3fs" },
     { name = "tigrbl" },
+    { name = "tigrbl-engine-s3" },
 ]
 
 [package.dev-dependencies]
@@ -5983,6 +5986,7 @@ dev = [
 requires-dist = [
     { name = "s3fs", specifier = ">=2024.6.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-engine-s3", editable = "pkgs/090_engines/tigrbl_engine_s3" },
 ]
 
 [package.metadata.requires-dev]

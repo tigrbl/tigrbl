@@ -7,7 +7,6 @@ from uuid import uuid4
 import boto3
 from botocore.exceptions import ClientError
 import pytest
-import s3fs
 
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_s3 import register as register_s3
@@ -45,6 +44,8 @@ def store(request):
             config = {"client": client}
             put = client.put_object
         else:
+            import s3fs
+
             register_s3fs()
             fs = s3fs.S3FileSystem(
                 key=access,
@@ -174,3 +175,146 @@ def test_abandoned_lock_is_a_provider_blocker(store, tmp_path):
             pytest.fail("a second writer started planning with an abandoned lock")
     assert probe.image()[1] == b"committed"
     assert client.head_object(Bucket=bucket, Key=_LOCK)["ContentLength"] == 9
+
+
+def _configured(spec):
+    return EngineSpec.from_any(
+        {
+            **spec.mapping,
+            "kind": spec.kind,
+            "publication_key": "published",
+        }
+    )
+
+
+def test_registered_publication_lifecycle_and_normal_reads(store):
+    from dataclasses import replace
+    from tigrbl_migrations import (
+        DatabaseObject,
+        Migration,
+        MigrationExecutor,
+        StorageComposition,
+        StorageManifest,
+    )
+    from tigrbl_migrations.errors import ExecutionError
+
+    default, _, _, _ = store
+    spec = _configured(default)
+    flags = spec.supports()["migrations"]
+    assert flags["transaction_mode"] == "versioned"
+    assert flags["upgrade"] and flags["downgrade"] and flags["rollback_on_failure"]
+    assert (
+        flags["transactional_ddl"]
+        and not flags["online_backfill"]
+        and not flags["cutover_barrier"]
+    )
+
+    provider = spec.migration_provider()
+    assert_transactional_migration_lifecycle(
+        EngineSpec.from_any(
+            {**spec.mapping, "publication_key": "lifecycle"}
+        ).migration_provider()
+    )
+
+    _, sessions = spec.build()
+    root = "test.s3.objects"
+    manifest = StorageManifest(
+        manifest_version="1.0.0",
+        component_id=root,
+        distribution="test-s3",
+        import_root="test_s3",
+        schema_contract="1.0.0",
+        migration_head="objects-1",
+        migrations_package="test_s3.migrations",
+        objects=(DatabaseObject("table:objects", "table", "objects"),),
+    )
+    base = StorageComposition.from_manifests(manifest)
+    head = StorageComposition.from_manifests(
+        replace(manifest, migration_head="objects-2")
+    )
+    fault = True
+
+    def create(db):
+        db.execute("CREATE TABLE objects (key TEXT PRIMARY KEY, value BLOB NOT NULL)")
+        db.execute("INSERT INTO objects VALUES (?, ?)", ("nested/key", b"old"))
+
+    def change(db):
+        db.execute("ALTER TABLE objects ADD COLUMN generation")
+        db.execute("UPDATE objects SET value=?, generation=2", (b"new",))
+        assert sessions().get_object("nested/key") == b"old"
+        if fault:
+            raise RuntimeError("injected publication failure")
+
+    def reverse(db):
+        db.execute("ALTER TABLE objects DROP COLUMN generation")
+        db.execute("UPDATE objects SET value=?", (b"old",))
+
+    first = Migration("objects-1", root, upgrade=create)
+    second = Migration(
+        "objects-2",
+        root,
+        parents=("objects-1",),
+        upgrade=change,
+        reversible=True,
+        downgrade=reverse,
+    )
+    versions = {root: "1.0.0"}
+    MigrationExecutor(provider, base, (first,), versions).upgrade(
+        acknowledge_forward_only=True
+    )
+    pinned = sessions()
+    assert pinned.get_object("nested/key") == b"old"
+    executor = MigrationExecutor(provider, head, (first, second), versions)
+    with pytest.raises(ExecutionError) as failed:
+        executor.upgrade()
+    assert isinstance(failed.value.__cause__, RuntimeError)
+    assert executor.rollback(failed.value.execution_id) == "rolled_back"
+    assert sessions().get_object("nested/key") == b"old"
+
+    fault = False
+    executor.upgrade()
+    session = sessions()
+    assert session.list_objects("nested") == ["nested/key"]
+    assert session.get_object("nested/key") == b"new"
+    assert pinned.get_object("nested/key") == b"old"
+    with pytest.raises(RuntimeError, match="read-only"):
+        session.put_object("other", b"")
+    executor.downgrade(base)
+    assert sessions().get_object("nested/key") == b"old"
+    executor.upgrade()
+    assert sessions().get_object("nested/key") == b"new"
+
+
+def test_abandoned_lease_recovers_and_fences_stale_publisher(store):
+    from time import monotonic, sleep
+
+    default, _, _, _ = store
+    spec = _configured(default)
+    stale = spec.migration_provider()
+    stale.lease_seconds = 1
+    with stale.transaction() as db:
+        db.execute("CREATE TABLE objects (key TEXT PRIMARY KEY, value BLOB NOT NULL)")
+        db.execute("INSERT INTO objects VALUES (?, ?)", ("key", b"committed"))
+    owned = stale._acquire()
+    old_tag, current, _ = stale._read()
+    assert current.fence == owned.fence
+    deadline = monotonic() + 6
+    while monotonic() < deadline:
+        _, _, server_time = stale._read()
+        if server_time >= owned.expires:
+            break
+        sleep(0.04)
+    else:
+        pytest.fail("lease did not expire according to the object store")
+    successor = spec.migration_provider()
+    with successor.transaction() as db:
+        db.execute("UPDATE objects SET value=?", (b"successor",))
+    before = successor._read()
+    assert before[1].fence == owned.fence + 1
+    with pytest.raises(LockError, match="writer fence"):
+        stale._commit(owned, owned.image)
+    with pytest.raises(LockError, match="generation changed"):
+        stale._write(old_tag, owned)
+    stale._release(owned)
+    assert successor._read()[:2] == before[:2]
+    assert spec.build()[1]().get_object("key") == b"successor"
