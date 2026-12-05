@@ -1,9 +1,13 @@
 from .engine import RedisEngine, redis_engine
+from .migrations import migration_capabilities, migration_provider
 from .session import RedisSession
 from .subscription_quotas import RedisSubscriptionQuotaStore
 
 
 class _Registration:
+    migration_capabilities = staticmethod(migration_capabilities)
+    migration_provider = staticmethod(migration_provider)
+
     def build(self, *, mapping, spec, dsn):
         return redis_engine(mapping=mapping, spec=spec, dsn=dsn)
 
@@ -13,7 +17,7 @@ class _Registration:
             "transactional": False,
             "async_native": False,
             "isolation_levels": set(),
-            "read_only_enforced": False,
+            "read_only_enforced": self.migration_capabilities(spec=spec).upgrade,
         }
 
 

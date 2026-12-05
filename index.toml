@@ -527,7 +527,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_redis"
 ecosystem = "pypi"
-dependencies = ["tigrbl", "tigrbl_ops_realtime"]
+dependencies = ["tigrbl", "tigrbl_migrations", "tigrbl_ops_realtime"]
 
 [[packages]]
 id = "tigrbl_engine_rediscachethrough"
