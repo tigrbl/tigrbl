@@ -135,3 +135,38 @@ restricted application schema. Wider catalog reconstruction, production
 credential provisioning and durable terminal evidence for unknown
 operations remain explicit prerequisites for enabling migration support
 or automated retirement.
+
+## Durable observations for unknown operations
+
+The next local probe records a persistent admission before sending the SQL
+request. It binds the operation marker to a query ID, generation, SQL
+digest, and database account. A separate observer queries the same
+ClickHouse server for a matching initial QueryFinish after the original
+HTTP connection and Keeper reader session have closed. It verifies the
+database, user, and digest before using a version-checked Keeper update to
+record the query-log host and finish timestamp. Another Keeper session can
+read that evidence after the observer closes.
+
+On disposable ClickHouse 25.8.33.6, the admitted query was visible in
+system.processes before disconnect. The application did not consume an
+HTTP result. The observer recorded the matching QueryFinish after
+flushing the query log. An admission with no dispatched request and a
+legacy marker without an admission identity both remained unknown.
+
+After that durable observation, the same account successfully submitted the
+same query and query ID a second time, over a separate connection.
+ClickHouse logged another QueryFinish. The observer refused to issue
+another receipt from the now ambiguous log history. The existing receipt
+remained an observation of one attempt. The operation marker, unsent
+admission, and legacy marker all continued to block retirement.
+
+The probe uses a single disposable ClickHouse node and direct HTTP.
+A production reclamation decision needs an enforceable replay fence across
+every permitted dispatch and retry path. It also needs trusted query-log
+coverage tied to the dispatched server and an attestation policy for
+missing or ambiguous terminal events. Existing markers without a bound
+dispatch identity cannot be adjudicated from the query log. The probe
+provides no automatic marker deletion, generation cleanup, or migration
+capability.
+
+[ClickHouse query lifecycle events](https://clickhouse.com/blog/clickhouse-debugging-issues-with-system-tables)

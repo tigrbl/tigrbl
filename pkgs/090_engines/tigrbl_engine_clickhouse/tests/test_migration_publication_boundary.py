@@ -779,3 +779,159 @@ async def test_reconstructs_scoped_generation_without_retiring_unknown_reads(
                 await admin.execute(f"DROP DATABASE IF EXISTS {generation} SYNC")
             for user in (source_user, target_user, wide_user):
                 await admin.execute(f"DROP USER IF EXISTS {user}")
+
+
+@pytest.mark.asyncio
+async def test_query_finish_observation_survives_owner_and_never_releases_marker(
+    clickhouse,
+):
+    import asyncio
+    import json
+    from contextlib import closing
+    from http.client import HTTPConnection
+    from urllib.parse import urlencode
+
+    from kazoo.client import KazooClient
+    from kazoo.exceptions import NotEmptyError
+
+    from tigrbl_engine_clickhouse._completion_evidence import (
+        ReadAdmission,
+        observe_query_finish,
+    )
+
+    keeper_host = f"127.0.0.1:{int(os.environ['TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT'])}"
+    root = f"/tigrbl_{uuid4().hex}"
+    generation, successor = (f"tg_gen_{uuid4().hex}" for _ in range(2))
+    account = f"tg_reader_{uuid4().hex}"
+    keeper = KazooClient(hosts=keeper_host, timeout=5)
+    intake = None
+    verifier = None
+    sql = "SELECT id, sleep(2) FROM records WHERE id=1"
+    admission = ReadAdmission.for_query(generation, account, sql)
+    marker = admission.marker(root)
+    legacy = f"{root}/generations/{generation}/operation-{uuid4().hex}"
+
+    def send(query_id):
+        http = HTTPConnection(clickhouse["host"], clickhouse["port"], timeout=6)
+        path = "/?" + urlencode(
+            {
+                "database": generation,
+                "query_id": query_id,
+                "wait_end_of_query": 1,
+            }
+        )
+        http.request("POST", path, body=sql, headers={"X-ClickHouse-User": account})
+        return http
+
+    keeper.start(timeout=5)
+    async with registry_session(clickhouse) as admin:
+        try:
+            for name in (generation, successor):
+                await _stage(admin, name, "base", 1)
+                keeper.ensure_path(f"{root}/generations/{name}")
+            keeper.ensure_path(f"{root}/retiring")
+            await admin.execute(
+                f"CREATE USER {account} IDENTIFIED WITH no_password "
+                "SETTINGS readonly=1, log_queries=1, log_queries_probability=1, "
+                "cancel_http_readonly_queries_on_client_close=0"
+            )
+            await admin.execute(f"GRANT SELECT ON {generation}.* TO {account}")
+            keeper.create(f"{root}/head", generation.encode())
+            mapping = {
+                **clickhouse,
+                "username": account,
+                "password": "",
+                "publication_keeper_hosts": keeper_host,
+                "publication_keeper_path": root,
+                "publication_reader_generation": generation,
+            }
+
+            async with registry_session(mapping) as reader:
+                enroll = keeper.transaction()
+                enroll.check(reader._pin, version=0)
+                enroll.create(marker, admission.payload())
+                never = ReadAdmission.for_query(generation, account, sql)
+                never_sent = never.marker(root)
+                enroll.create(never_sent, never.payload())
+                enroll.create(legacy)
+                assert all(
+                    not isinstance(result, Exception) for result in enroll.commit()
+                )
+                assert not observe_query_finish(keeper, admin.client, never_sent)
+                await admin.execute("SYSTEM FLUSH LOGS query_log")
+
+                intake = send(admission.query_id)
+                for _ in range(60):
+                    active = admin.client.query(
+                        "SELECT count() FROM system.processes WHERE query_id = {query_id:String}",
+                        parameters={"query_id": admission.query_id},
+                    ).result_rows
+                    if active == [(1,)]:
+                        break
+                    await asyncio.sleep(0.025)
+                else:
+                    pytest.fail(
+                        "ClickHouse did not observe the admitted query in flight"
+                    )
+                assert not observe_query_finish(keeper, admin.client, marker)
+                # The application drops the socket with no HTTP result, then
+                # closes its Keeper session and releases the ephemeral pin.
+                intake.close()
+                intake = None
+
+            verifier = KazooClient(hosts=keeper_host, timeout=5)
+            verifier.start(timeout=5)
+            for _ in range(50):
+                await admin.execute("SYSTEM FLUSH LOGS query_log")
+                if observe_query_finish(verifier, admin.client, marker):
+                    break
+                await asyncio.sleep(0.1)
+            else:
+                pytest.fail(
+                    "ClickHouse did not produce the bound QueryFinish observation"
+                )
+            verifier.stop()
+            verifier.close()
+            verifier = None
+
+            durable, _ = keeper.get(marker)
+            receipt = json.loads(durable)["query_finish"]
+            assert receipt["finished_at_us"] > 0 and receipt["hostname"]
+            assert not observe_query_finish(keeper, admin.client, never_sent)
+            assert not observe_query_finish(keeper, admin.client, legacy)
+
+            # Reusing the same ID after the first attempt ended is allowed.
+            # Its persisted receipt cannot prove that a retry will never run.
+            with closing(send(admission.query_id)) as replay:
+                assert replay.getresponse().read() == b"1\t0\n"
+            await admin.execute("SYSTEM FLUSH LOGS query_log")
+            assert not observe_query_finish(keeper, admin.client, marker)
+            assert keeper.get(marker)[0] == durable
+
+            fence = _acquire(keeper, root)
+            assert all(
+                not isinstance(result, Exception)
+                for result in _publish(keeper, root, fence, successor)
+            )
+            assert any(
+                isinstance(result, NotEmptyError)
+                for result in _mark_retired(keeper, root, generation)
+            )
+            assert (
+                keeper.exists(marker)
+                and keeper.exists(never_sent)
+                and keeper.exists(legacy)
+            )
+        finally:
+            if intake is not None:
+                intake.close()
+            if verifier is not None:
+                verifier.stop()
+                verifier.close()
+            if keeper.connected and keeper.exists(root):
+                keeper.delete(root, recursive=True)
+            keeper.stop()
+            keeper.close()
+            for name in (generation, successor):
+                await admin.execute(f"DROP DATABASE IF EXISTS {name} SYNC")
+            await admin.execute(f"DROP USER IF EXISTS {account}")
