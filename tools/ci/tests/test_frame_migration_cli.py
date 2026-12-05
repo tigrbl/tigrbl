@@ -8,6 +8,7 @@ import pytest
 
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_dataframe import register as register_dataframe
+from tigrbl_engine_numpy import register as register_numpy
 from tigrbl_engine_pandas import register as register_pandas
 from tigrbl_migrations import (
     DatabaseObject,
@@ -20,7 +21,12 @@ from tigrbl_migrations.cli import configure, execute
 
 
 @pytest.mark.parametrize(
-    "kind, register", [("dataframe", register_dataframe), ("pandas", register_pandas)]
+    "kind, register",
+    [
+        ("dataframe", register_dataframe),
+        ("numpy", register_numpy),
+        ("pandas", register_pandas),
+    ],
 )
 def test_frame_cli_recovers_and_reapplies(
     kind, register, tmp_path, monkeypatch, capsys
@@ -29,6 +35,7 @@ def test_frame_cli_recovers_and_reapplies(
     spec = EngineSpec.from_any(
         {
             "kind": kind,
+            "table": "migration_extra",
             "publication_path": tmp_path / "catalog.sqlite",
         }
     )
@@ -96,22 +103,27 @@ def test_frame_cli_recovers_and_reapplies(
         captured = capsys.readouterr()
         return json.loads(captured.out) if exit_code == 0 else captured.err
 
+    def published():
+        engine, sessions = spec.build()
+        if kind == "numpy":
+            return engine.columns, sessions().to_records()
+        frame = engine.tables["migration_extra"]
+        return list(frame.columns), frame.to_dict("records")
+
     run("upgrade", "--acknowledge-forward-only", factory="initial")
-    assert list(spec.build()[0].tables["migration_extra"].columns) == ["id"]
+    assert published()[0] == ["id"]
     assert "failed" in run("upgrade", exit_code=1)
     status = run("status")
     assert status["applied_revisions"] == ["one"]
-    assert list(spec.build()[0].tables["migration_extra"].columns) == ["id"]
+    assert published()[0] == ["id"]
     execution = status["incomplete_executions"][0]["execution_id"]
     assert run("rollback", "--execution", execution)["outcome"] == "rolled_back"
     fault = False
     assert run("upgrade")["revisions"] == ["two"]
-    assert spec.build()[0].tables["migration_extra"].to_dict("records") == [
-        {"id": 1, "note": "published"}
-    ]
+    assert published()[1] == [{"id": 1, "note": "published"}]
     assert run("downgrade", "--to", "frame_migration_cli_fixture:base")[
         "revisions"
     ] == ["two"]
-    assert list(spec.build()[0].tables["migration_extra"].columns) == ["id"]
+    assert published()[0] == ["id"]
     assert run("upgrade")["revisions"] == ["two"]
     assert run("status")["applied_revisions"] == ["one", "two"]
