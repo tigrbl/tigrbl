@@ -10,6 +10,7 @@ from pathlib import Path
 _REFERENCE_PROVIDERS = {
     "tigrbl_engine_csv": ("csv",),
     "tigrbl_engine_duckdb": ("duckdb",),
+    "tigrbl_engine_mariadb": ("mariadb",),
     "tigrbl_engine_pgsqli_wal": ("postgres_wal", "sqlite_wal"),
     "tigrbl_engine_postgres": ("postgres",),
     "tigrbl_engine_rom": ("rom",),
@@ -24,7 +25,6 @@ _PENDING_PROVIDER_STRATEGIES = {
     "tigrbl_engine_iceberg": "versioned snapshot catalog publication",
     "tigrbl_engine_inmemcache": "process-local state",
     "tigrbl_engine_inmemory": "process-local state",
-    "tigrbl_engine_mariadb": "versioned schema publication",
     "tigrbl_engine_membloom": "process-local state",
     "tigrbl_engine_memdedupe": "process-local state",
     "tigrbl_engine_memkv": "process-local state",

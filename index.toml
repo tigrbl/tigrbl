@@ -473,7 +473,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_mariadb"
 ecosystem = "pypi"
-dependencies = ["tigrbl"]
+dependencies = ["tigrbl", "tigrbl_migrations"]
 
 [[packages]]
 id = "tigrbl_engine_numpy"

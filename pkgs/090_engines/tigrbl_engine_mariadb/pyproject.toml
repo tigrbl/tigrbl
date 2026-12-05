@@ -11,9 +11,10 @@ license = "Apache-2.0"
 requires-python = ">=3.10,<3.15"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 dependencies = [
-  "SQLAlchemy>=2.0,<3.0",
+  "SQLAlchemy>=2.0.22,<3.0",
   "PyMySQL>=1.1,<2.0",
   "tigrbl>=0.4.5.dev4,<0.5",
+  "tigrbl_migrations>=0.4.6.dev2,<0.5",
 ]
 license-files = ["LICENSE", "NOTICE"]
 
@@ -30,6 +31,7 @@ dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.11", "readme-standards==0.1
 
 [tool.uv.sources]
 tigrbl = { workspace = true }
+tigrbl_migrations = { workspace = true }
 
 [tool.readme_standards]
 policy = "package-guide-v1"
