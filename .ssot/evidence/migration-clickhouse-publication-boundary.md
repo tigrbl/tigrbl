@@ -26,14 +26,35 @@ The normal registry built all ClickHouse sessions used by the tests.
   failed on its next query. The durable retirement marker was visible to a
   separate Keeper session, and the repeated drop was idempotent.
 
-The Keeper probe resolves the pointer in the test before constructing the
-existing registry session. Its ledger is a marker table. A production opt-in
-provider requires a registry-owned resolver, supported schema reconstruction,
-the shared migration ledger and complete executor lifecycle, and retirement
-that remains safe when an HTTP reader or in-flight query outlives its Keeper
-session. The tested scope is one ClickHouse server with embedded Keeper.
-No ClickHouse capability or inventory classification changes are supported by
-this boundary evidence.
+## Registry-owned reader follow-up
+
+The opt-in registry factory resolves the head and atomically acquires its
+ephemeral reader pin. Each read checks that pin and creates a persistent
+operation marker in a single Keeper transaction before issuing SQL. It
+releases the marker on a confirmed result and retains it when completion
+or release is uncertain. The public reader accepts read-query strings and
+uses a read-only ClickHouse client.
+
+A live test observed an admitted query in ClickHouse system.processes,
+closed its Keeper session, and verified that the operation marker still
+blocked retirement. The in-flight query completed. A second session with
+a server-side removed pin failed to authorize another read despite an
+open Keeper connection. The direct provider and its rollback boundaries
+remain covered separately.
+
+The actual shared MigrationExecutor stops during ledger bootstrap before
+running any migration. ClickHouse 25.8.33.6 returns error 62 on the
+`UNIQUE` constraint in `tigrbl_schema_ownership`. The package regression
+test runs that same bootstrap against a registry-built staging session.
+ClickHouse also needs ownership enforcement equivalent to the constraint
+before its shared upgrade, downgrade, rollback, and reapply can pass.
+
+The fenced writer and retirement logic remain test probes. The package
+reader exposes no reclamation API. Automatic retirement requires terminal
+reconciliation for durable operation markers, including abandoned
+requests, and an enforced scope for any cross-database query. Keeper pin
+expiry and an absent process-list entry alone do not establish that an
+admitted HTTP request has finished or cannot start.
 
 For reproduction, use disposable loopback ClickHouse and Keeper, configure the
 server's `zookeeper` endpoint and top-level `allow_experimental_transactions=1`,

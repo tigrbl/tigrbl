@@ -286,3 +286,130 @@ async def test_keeper_fenced_publication_and_reader_retirement_boundary(clickhou
             for name in (previous, abandoned, next_generation):
                 await admin.execute(f"DROP DATABASE IF EXISTS {name} SYNC")
             await admin.execute(f"DROP USER IF EXISTS {username}")
+
+
+@pytest.mark.asyncio
+async def test_registry_reader_loses_admission_without_releasing_in_flight_query(
+    clickhouse,
+):
+    import asyncio
+
+    from kazoo.client import KazooClient
+    from kazoo.exceptions import NotEmptyError
+
+    from tigrbl_engine_clickhouse._publication_reader import PublicationPinError
+
+    keeper_port = int(os.environ["TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT"])
+    keeper_host = f"127.0.0.1:{keeper_port}"
+    root, old, new = (f"tg_{uuid4().hex}" for _ in range(3))
+    root = "/" + root
+    username = f"tg_reader_{uuid4().hex}"
+    keeper = KazooClient(hosts=keeper_host, timeout=5)
+    keeper.start(timeout=5)
+    async with registry_session(clickhouse) as admin:
+        try:
+            keeper.ensure_path(f"{root}/generations")
+            keeper.ensure_path(f"{root}/retiring")
+            await admin.execute(
+                f"CREATE USER {username} IDENTIFIED WITH no_password SETTINGS readonly=1"
+            )
+            for generation in (old, new):
+                await _stage(admin, generation, "base", 1)
+                await admin.execute(f"GRANT SELECT ON {generation}.* TO {username}")
+                keeper.create(f"{root}/generations/{generation}")
+            keeper.create(f"{root}/head", old.encode())
+            mapping = {
+                **clickhouse,
+                "username": username,
+                "password": "",
+                "publication_keeper_hosts": keeper_host,
+                "publication_keeper_path": root,
+            }
+            async with registry_session(mapping) as reader:
+                assert reader.read_only
+                assert not hasattr(reader, "client")
+                with pytest.raises(TypeError, match="SQL string"):
+                    await reader.execute(lambda driver: driver)
+                assert await reader.execute("SELECT currentDatabase()") == [(old,)]
+                assert len(keeper.get_children(f"{root}/generations/{old}")) == 1
+                fence = _acquire(keeper, root)
+                assert all(
+                    not isinstance(result, Exception)
+                    for result in _publish(keeper, root, fence, new)
+                )
+                async with registry_session(mapping) as new_reader:
+                    assert await new_reader.execute("SELECT currentDatabase()") == [
+                        (new,)
+                    ]
+                    # The pin exists only in Keeper. An independent expiry
+                    # must also deny admission on a connected client.
+                    keeper.delete(new_reader._pin)
+                    assert new_reader._keeper.connected
+                    with pytest.raises(PublicationPinError, match="authorize a read"):
+                        await new_reader.execute("SELECT id FROM records")
+
+                token = uuid4().hex
+                query = f"SELECT id, sleep(2) FROM records WHERE id=1 /* {token} */"
+                running = asyncio.create_task(
+                    asyncio.to_thread(asyncio.run, reader.execute(query))
+                )
+                try:
+                    for _ in range(50):
+                        active = await admin.execute(
+                            "SELECT count() FROM system.processes WHERE query_id != currentQueryID() "
+                            f"AND position(query, '{token}') > 0"
+                        )
+                        if active == [(1,)]:
+                            break
+                        await asyncio.sleep(0.025)
+                    else:
+                        pytest.fail(
+                            "ClickHouse did not report the admitted query as in flight"
+                        )
+                    reader._keeper.stop()
+                    children = keeper.get_children(f"{root}/generations/{old}")
+                    assert len(children) == 1 and children[0].startswith("operation-")
+                    assert any(
+                        isinstance(result, NotEmptyError)
+                        for result in _mark_retired(keeper, root, old)
+                    )
+                    assert not running.done()
+                finally:
+                    assert await running == [(1, 0)]
+
+                with pytest.raises(PublicationPinError, match="authorize a read"):
+                    await reader.execute("SELECT id FROM records")
+                assert keeper.get_children(f"{root}/generations/{old}") == children
+                assert not keeper.exists(f"{root}/retiring/{old}")
+        finally:
+            if keeper.connected and keeper.exists(root):
+                keeper.delete(root, recursive=True)
+            keeper.stop()
+            keeper.close()
+            await admin.execute(f"DROP DATABASE IF EXISTS {old} SYNC")
+            await admin.execute(f"DROP DATABASE IF EXISTS {new} SYNC")
+            await admin.execute(f"DROP USER IF EXISTS {username}")
+
+
+@pytest.mark.asyncio
+async def test_shared_ledger_ownership_bootstrap_requires_dialect_support(clickhouse):
+    from tigrbl_migrations.ledger import MigrationLedger
+
+    name = f"tg_ledger_{uuid4().hex}"
+    async with registry_session(clickhouse) as admin:
+        await admin.execute(f"CREATE DATABASE {name} ENGINE=Atomic")
+        try:
+            async with registry_session(clickhouse, name) as stage:
+
+                class ClickHouseLedgerConnection:
+                    def execute(self, sql):
+                        return stage.client.command(sql)
+
+                with pytest.raises(DatabaseError, match=r"(?s)Code: 62.*UNIQUE"):
+                    MigrationLedger(ClickHouseLedgerConnection()).bootstrap()
+                assert await stage.execute("SHOW TABLES") == [
+                    ("tigrbl_schema_components",),
+                    ("tigrbl_schema_migrations",),
+                ]
+        finally:
+            await admin.execute(f"DROP DATABASE {name} SYNC")
