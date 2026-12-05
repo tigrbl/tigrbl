@@ -64,7 +64,7 @@ jobs:
       ${{
         github.repository == 'tigrbl/tigrbl' &&
         (github.ref == 'refs/heads/master' || inputs.prepare_on_sad_lewin) &&
-        fromJSON('{"group":"tigrbl-trusted","labels":["sad-lewin","shortlived","testing","trusted-public-ci","Linux","X64"]}') ||
+        fromJSON('{"group":"tigrbl-trusted","labels":["sad-lewin","Linux","X64"]}') ||
         'ubuntu-latest'
       }}
     needs:
