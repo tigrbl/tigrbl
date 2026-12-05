@@ -168,6 +168,17 @@ def s3fs_engine(
         spec=spec,
     )
 
+    from tigrbl_engine_s3.migrations import options
+
+    if (publication_key := options(config)) is not None:
+        from .migrations import fs_provider
+        from tigrbl_engine_s3.publication_session import _PublicationSession
+
+        engine._publication_provider = fs_provider(engine, publication_key)
+        return engine, lambda session_spec=None: _PublicationSession(
+            engine, engine._publication_provider, session_spec
+        )
+
     from .session import S3FSSession
 
     def session_factory(session_spec: Any = None) -> S3FSSession:

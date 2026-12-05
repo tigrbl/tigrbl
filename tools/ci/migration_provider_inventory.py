@@ -13,8 +13,15 @@ _REFERENCE_PROVIDERS = {
     "tigrbl_engine_pgsqli_wal": ("postgres_wal", "sqlite_wal"),
     "tigrbl_engine_postgres": ("postgres",),
     "tigrbl_engine_rom": ("rom",),
+    "tigrbl_engine_s3": ("s3",),
+    "tigrbl_engine_s3fs": ("s3fs",),
     "tigrbl_engine_sqlite": ("sqlite",),
     "tigrbl_engine_xlsx": ("xlsx",),
+}
+
+_SHARED_PROOFS = {
+    "tigrbl_engine_s3": "tools/ci/tests/test_object_migration_publication_probe.py",
+    "tigrbl_engine_s3fs": "tools/ci/tests/test_object_migration_publication_probe.py",
 }
 
 _PENDING_PROVIDER_STRATEGIES = {
@@ -37,8 +44,6 @@ _PENDING_PROVIDER_STRATEGIES = {
     "tigrbl_engine_pyspark": "transactional catalog publication",
     "tigrbl_engine_redis": "atomic namespace and ledger publication",
     "tigrbl_engine_rediscachethrough": "coordinated authoritative-store publication",
-    "tigrbl_engine_s3": "versioned object publication",
-    "tigrbl_engine_s3fs": "versioned object publication",
     "tigrbl_engine_snowflake": "versioned warehouse publication",
 }
 
@@ -57,7 +62,12 @@ def inventory(repository: Path) -> dict[str, list | dict[str, str]]:
 
     references = []
     for package, registrations in sorted(_REFERENCE_PROVIDERS.items()):
-        proof = packages[package] / "tests" / "test_migration_provider.py"
+        shared_proof = _SHARED_PROOFS.get(package)
+        proof = (
+            repository / shared_proof
+            if shared_proof
+            else packages[package] / "tests" / "test_migration_provider.py"
+        )
         if not proof.is_file():
             raise ValueError(f"registered migration proof is missing: {proof}")
         references.append(
