@@ -5352,7 +5352,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-iceberg"
-version = "0.4.6.dev0"
+version = "0.4.6.dev1"
 source = { editable = "pkgs/090_engines/tigrbl_engine_iceberg" }
 dependencies = [
     { name = "pyiceberg", extra = ["pyarrow"] },
