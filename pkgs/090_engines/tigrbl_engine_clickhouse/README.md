@@ -155,6 +155,23 @@ pip install tigrbl tigrbl_engine_clickhouse
 
 Configure `tigrbl_engine_clickhouse` through the APIs in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_clickhouse/src/tigrbl_engine_clickhouse/__init__.py); its [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_clickhouse/pyproject.toml) describes installation requirements, not an implicit service configuration. No additional package-global configuration contract is inferred from dependencies.
 
+The experimental read-only generation path uses the `publication` extra
+with `publication_keeper_hosts`, `publication_keeper_path`, and mapped
+ClickHouse HTTP connection fields. It expects an existing Keeper catalog
+with a `head` node and generation entries under `generations`. Each registry
+session resolves one generation and admits each SQL read through its Keeper
+pin. Use a read-only ClickHouse account and generation-relative queries.
+
+Set `publication_reader_generation` to bind the configured account to a
+specific generation. This mode accepts a single SELECT grant on that
+database and refuses new sessions if the published head changes. Provision
+a separate immutable account for each generation.
+
+The reader preserves an operation marker when it cannot confirm completion.
+This branch leaves automated retirement disabled and provides no migration
+provider. See the [ClickHouse publication evidence](../../../.ssot/evidence/migration-clickhouse-publication-boundary.md)
+for the ledger and recovery boundaries.
+
 ### Error Handling
 
 The inspected `tigrbl_engine_clickhouse` source raises `NotImplementedError`, `RuntimeError`. Handle these at the calling boundary and consult the implementation for the triggering conditions.

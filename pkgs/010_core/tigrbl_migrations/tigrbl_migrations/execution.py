@@ -9,10 +9,9 @@ from uuid import uuid4
 
 from .composition import StorageComposition
 from .errors import ExecutionError, LedgerError
-from .ledger import MigrationLedger, _execute, _rows
 from .migration import Migration, MigrationPlan
 from .orchestrator import MigrationOrchestrator
-from .provider import MigrationProvider
+from .provider import MigrationProvider, _ledger_for
 
 
 @dataclass(slots=True)
@@ -26,7 +25,7 @@ class MigrationExecutor:
         return MigrationOrchestrator(
             self.composition,
             self.migrations,
-            MigrationLedger(connection),
+            _ledger_for(self.provider, connection),
             self.artifact_versions,
         )
 
@@ -39,13 +38,7 @@ class MigrationExecutor:
                     self._runner(connection).ledger.applied_revisions(bootstrap=False)
                 )
             if "tigrbl_migration_executions" in tables:
-                incomplete = _rows(
-                    _execute(
-                        connection,
-                        "SELECT execution_id, direction FROM tigrbl_migration_executions "
-                        "WHERE outcome = 'pending' ORDER BY execution_id",
-                    )
-                )
+                incomplete = self._runner(connection).ledger.pending_executions()
             return {
                 "applied_revisions": revisions,
                 "incomplete_executions": [
@@ -92,21 +85,13 @@ class MigrationExecutor:
                 ledger = self._runner(connection).ledger
                 ledger.bootstrap()
                 before = ledger.snapshot()
-                _execute(
-                    connection,
-                    "INSERT INTO tigrbl_migration_executions "
-                    "(execution_id, direction, initial_state, outcome) VALUES (?, ?, ?, ?)",
-                    (execution_id, direction, json.dumps(before), "pending"),
-                )
+                ledger.begin_execution(execution_id, direction, before)
             with self.provider.transaction() as connection:
                 runner = self._runner(connection)
-                [(outcome,)] = _rows(
-                    _execute(
-                        connection,
-                        "SELECT outcome FROM tigrbl_migration_executions WHERE execution_id = ?",
-                        (execution_id,),
-                    )
-                )
+                recorded = runner.ledger.execution(execution_id)
+                if recorded is None:
+                    raise LedgerError("unknown migration execution")
+                _, outcome = recorded
                 if outcome != "pending":
                     raise LedgerError("migration execution was already resolved")
                 if target is not None and runner.ledger.snapshot() != before:
@@ -118,11 +103,7 @@ class MigrationExecutor:
                     )
                 else:
                     plan = runner.downgrade(target, execution_id=execution_id)
-                _execute(
-                    connection,
-                    "UPDATE tigrbl_migration_executions SET outcome = ? WHERE execution_id = ?",
-                    ("committed", execution_id),
-                )
+                runner.ledger.complete_execution(execution_id, "committed")
         except Exception as error:
             raise ExecutionError(execution_id, direction) from error
         return execution_id, plan
@@ -132,25 +113,15 @@ class MigrationExecutor:
         with self.provider.transaction() as connection:
             ledger = self._runner(connection).ledger
             ledger.bootstrap()
-            rows = _rows(
-                _execute(
-                    connection,
-                    "SELECT initial_state, outcome FROM tigrbl_migration_executions WHERE execution_id = ?",
-                    (execution_id,),
-                )
-            )
-            if not rows:
+            recorded = ledger.execution(execution_id)
+            if recorded is None:
                 raise LedgerError("unknown migration execution")
-            initial_state, outcome = rows[0]
+            initial_state, outcome = recorded
             if outcome in {"committed", "rolled_back"}:
                 return str(outcome)
             if ledger.snapshot() != json.loads(initial_state):
                 raise LedgerError(
                     "schema ledger or ownership changed after execution intent"
                 )
-            _execute(
-                connection,
-                "UPDATE tigrbl_migration_executions SET outcome = ? WHERE execution_id = ?",
-                ("rolled_back", execution_id),
-            )
+            ledger.complete_execution(execution_id, "rolled_back")
             return "rolled_back"
