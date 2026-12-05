@@ -9,7 +9,9 @@ from pathlib import Path
 
 _REFERENCE_PROVIDERS = {
     "tigrbl_engine_csv": ("csv",),
+    "tigrbl_engine_dataframe": ("dataframe",),
     "tigrbl_engine_duckdb": ("duckdb",),
+    "tigrbl_engine_pandas": ("pandas",),
     "tigrbl_engine_pgsqli_wal": ("postgres_wal", "sqlite_wal"),
     "tigrbl_engine_postgres": ("postgres",),
     "tigrbl_engine_rom": ("rom",),
@@ -20,7 +22,6 @@ _REFERENCE_PROVIDERS = {
 _PENDING_PROVIDER_STRATEGIES = {
     "tigrbl_engine_bigquery": "versioned warehouse publication",
     "tigrbl_engine_clickhouse": "versioned warehouse publication",
-    "tigrbl_engine_dataframe": "transactional catalog publication",
     "tigrbl_engine_iceberg": "versioned snapshot catalog publication",
     "tigrbl_engine_inmemcache": "process-local state",
     "tigrbl_engine_inmemory": "process-local state",
@@ -33,7 +34,6 @@ _PENDING_PROVIDER_STRATEGIES = {
     "tigrbl_engine_memqueue": "process-local state",
     "tigrbl_engine_memrate": "process-local state",
     "tigrbl_engine_numpy": "transactional catalog publication",
-    "tigrbl_engine_pandas": "transactional catalog publication",
     "tigrbl_engine_pyspark": "transactional catalog publication",
     "tigrbl_engine_redis": "atomic namespace and ledger publication",
     "tigrbl_engine_rediscachethrough": "coordinated authoritative-store publication",

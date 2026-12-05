@@ -16,7 +16,13 @@ except Exception:
             self.read_only = read_only
 
 
+from .migrations import FramePublication, ReadOnlyFrameSnapshot
 from .session import TransactionalDataFrameSession
+
+
+class _PublishedSession(ReadOnlyFrameSnapshot, TransactionalDataFrameSession):
+    pass
+
 
 # ---- Engine object: in-memory catalog of DataFrames + versions ----
 
@@ -59,6 +65,19 @@ def pandas_engine(
       - dsn: optional DSN (not used here)
     """
     m = dict(mapping or {})
+    publication = FramePublication.from_mapping(m)
+    if publication is not None:
+
+        def load() -> DataFrameCatalog:
+            return DataFrameCatalog(
+                tables=publication.snapshot(), pks=dict(publication.pks)
+            )
+
+        def snapshot_session() -> TransactionalDataFrameSession:
+            return _PublishedSession(load())
+
+        return load(), snapshot_session
+
     initial_tables = m.get("tables") or {}
     pks = m.get("pks") or {}
 
