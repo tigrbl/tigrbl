@@ -166,6 +166,33 @@ def by_id(rows: list[dict[str, Any]], entity_id: str) -> dict[str, Any] | None:
     return next((row for row in rows if row.get("id") == entity_id), None)
 
 
+def verify_published_closure(
+    registry: dict[str, Any], repo_root: Path, plan: dict[str, Any], scope: ReleaseScope
+) -> None:
+    release = by_id(registry.get("releases", []), scope.release_id)
+    if not release or release.get("status") != "published":
+        raise ValueError("reviewed SSOT release closure must already be published")
+    boundary = by_id(registry.get("boundaries", []), scope.boundary_id)
+    if (
+        release.get("boundary_id") != scope.boundary_id
+        or not boundary
+        or boundary.get("status") != "frozen"
+    ):
+        raise ValueError("reviewed SSOT release must retain its exact frozen boundary")
+    evidence = by_id(registry.get("evidence", []), scope.evidence_id)
+    if (
+        not evidence
+        or evidence.get("path") != scope.evidence_path
+        or evidence.get("status") != "passed"
+        or scope.evidence_id not in release.get("evidence_ids", [])
+    ):
+        raise ValueError("reviewed SSOT release must link its exact passed package evidence")
+    observed = read_json(repo_root / scope.evidence_path)
+    expected = evidence_payload(plan, scope, generated_at=observed["generated_at"])
+    if observed != expected:
+        raise ValueError("reviewed SSOT evidence does not match the package plan")
+
+
 def upsert_row(
     registry: dict[str, Any],
     section: str,
@@ -216,7 +243,7 @@ def refresh_registry(
             "lifecycle": {
                 "stage": "active",
                 "replacement_feature_ids": [],
-                "note": "Maintained by the publish workflow SSOT release closure job.",
+                "note": "Prepared in the release PR and verified by the publish workflow.",
             },
             "plan": {
                 "horizon": "current",
@@ -267,7 +294,7 @@ def refresh_registry(
         "tests": {
             "id": scope.test_id,
             "title": f"Publish workflow release closure for {scope.version}",
-            "body": "The GitHub Actions publish workflow performs this release closure.",
+            "body": "The release PR performs SSOT closure before the publish workflow verifies it.",
             "origin": "repo-local",
             "kind": "release-automation",
             "status": "passing",
@@ -401,7 +428,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--evidence-dir", type=Path, default=Path(".ssot/evidence"))
     parser.add_argument("--generated-at", default=None)
     parser.add_argument("--github-output", type=Path)
-    parser.add_argument("--write", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--write", action="store_true")
+    mode.add_argument("--require-published", action="store_true")
     args = parser.parse_args(argv)
 
     plan = read_json(args.summary)
@@ -411,6 +440,10 @@ def main(argv: list[str] | None = None) -> int:
         evidence_dir=args.evidence_dir,
     )
     _, repo_root, registry = load_registry(args.registry)
+    if args.require_published:
+        verify_published_closure(registry, repo_root, plan, scope)
+        print(json.dumps({"release_id": scope.release_id, "status": "published"}))
+        return 0
     release_before = by_id(registry.get("releases", []), scope.release_id)
     status_before = release_before.get("status", "absent") if release_before else "absent"
 

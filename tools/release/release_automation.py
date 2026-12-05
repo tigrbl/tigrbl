@@ -10,6 +10,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 
 try:
@@ -23,6 +24,8 @@ PYPROJECT_VERSION_RE = re.compile(r'(?m)^(version\s*=\s*)"([^"]+)"')
 PACKAGE_SPLIT_RE = re.compile(r"[\s,]+")
 PYTHON_VERSION_FLOOR = "0.4.0.dev1"
 PYPI_TRUSTED_PUBLISH_EXCLUDED = {}
+REVIEWED_PLANS_DIR = ".release-plans"
+COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 
 
 @dataclass(frozen=True)
@@ -220,6 +223,16 @@ def build_plan(
         if write_changes and replace_python_version(ROOT / project["path"], new_version):
             changed.append(project["path"])
 
+    ensure_all_versions_meet_floor(py_projects, py_releases)
+    return release_plan(semver, selected, py_releases, changed)
+
+
+def release_plan(
+    semver: str,
+    selected: set[str] | None,
+    py_releases: list[dict[str, str]],
+    changed: list[str],
+) -> dict[str, object]:
     all_releases = [
         {"kind": "pypi", "tag": f'{release["name"]}=={release["version"]}', **release}
         for release in py_releases
@@ -240,7 +253,6 @@ def build_plan(
     ]
 
     is_prerelease = any(Version.parse(release["version"]).dev is not None for release in all_releases)
-    ensure_all_versions_meet_floor(py_projects, py_releases)
 
     return {
         "semver": semver,
@@ -252,6 +264,82 @@ def build_plan(
         "github_releases": all_releases,
         "changed_files": sorted(set(changed)),
     }
+
+
+def check_prepared_plan(plan: dict) -> None:
+    selection = plan["package_selection"]
+    if selection == "all":
+        selected = None
+    elif isinstance(selection, list) and selection and len(selection) == len(set(selection)):
+        selected = set(selection)
+    else:
+        raise ValueError("reviewed package selection must be nonempty and unique")
+    projects = python_projects()
+    validate_package_selection(selected, projects)
+    projects = filter_projects(projects, selected)
+    planned = {row["name"]: row for row in plan["python"]}
+    if len(planned) != len(plan["python"]) or planned.keys() != {row["name"] for row in projects}:
+        raise ValueError("planned packages do not match the selected publishable manifests")
+
+    semver = plan["semver"]
+    releases = []
+    changed = []
+    for project in projects:
+        item = planned[project["name"]]
+        old = Version.parse(item["old_version"])
+        version = str(old.bump(semver))
+        ensure_allowed_target_version(project["name"], item["old_version"], version)
+        if project["version"] != version or item["version"] != version:
+            raise ValueError(f"reviewed version does not match manifest for {project['name']}")
+        releases.append({**project, "old_version": item["old_version"]})
+        if item["old_version"] != version:
+            changed.append(project["path"])
+    if plan != release_plan(semver, selected, releases, changed):
+        raise ValueError("release plan differs from the exact prepared manifests and targets")
+
+
+def source_tree_seal() -> str:
+    """Bind tracked build inputs independent of the review or squash commit ID."""
+    trees = git_output(["ls-tree", "HEAD"]).splitlines()
+    source = "\n".join(
+        entry
+        for entry in trees
+        if entry.split("\t", 1)[1] not in {".ssot", REVIEWED_PLANS_DIR}
+    )
+    return sha256(source.encode()).hexdigest()
+
+
+def seal_plan(summary: Path, output: Path) -> None:
+    if git_output(["status", "--porcelain", "--untracked-files=no"]):
+        raise ValueError("commit the prepared release source before sealing the plan")
+    plan = json.loads(read(summary))
+    check_prepared_plan(plan)
+    plan["review"] = {
+        "prepared_commit": git_output(["rev-parse", "HEAD"]),
+        "source_tree_sha256": source_tree_seal(),
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
+
+
+def verify_reviewed_plan(path: Path, *, reviewed_commit: str, output: Path) -> str:
+    if not COMMIT_RE.fullmatch(reviewed_commit) or git_output(["rev-parse", "HEAD"]) != reviewed_commit:
+        raise ValueError("checkout does not match the reviewed release commit")
+    if git_output(["status", "--porcelain", "--untracked-files=no"]):
+        raise ValueError("tracked files changed after checkout")
+    path = path.resolve()
+    if path.parent != ROOT / REVIEWED_PLANS_DIR or path.suffix != ".json":
+        raise ValueError("reviewed release plan must be a JSON file in .release-plans")
+    git_output(["ls-files", "--error-unmatch", "--", relative(path)])
+    reviewed = json.loads(read(path))
+    review = reviewed.pop("review")
+    if not COMMIT_RE.fullmatch(review["prepared_commit"]):
+        raise ValueError("invalid prepared source commit")
+    if review["source_tree_sha256"] != source_tree_seal():
+        raise ValueError("reviewed release inputs differ from the prepared source tree")
+    check_prepared_plan(reviewed)
+    output.write_text(json.dumps(reviewed, indent=2) + "\n", encoding="utf-8")
+    return review["prepared_commit"]
 
 
 def matrix_output(plan_path: Path, *, python_versions: str, output: Path | None) -> None:
@@ -507,6 +595,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     bump.add_argument("--write", action="store_true")
 
+    seal = subparsers.add_parser("seal-plan")
+    seal.add_argument("--summary", type=Path, required=True)
+    seal.add_argument("--output", type=Path, required=True)
+
+    reviewed = subparsers.add_parser("verify-reviewed-plan")
+    reviewed.add_argument("--plan", type=Path, required=True)
+    reviewed.add_argument("--reviewed-commit", required=True)
+    reviewed.add_argument("--summary", type=Path, required=True)
+    reviewed.add_argument("--github-output", type=Path)
+
     matrices = subparsers.add_parser("github-matrices")
     matrices.add_argument("--summary", type=Path, required=True)
     matrices.add_argument(
@@ -537,6 +635,17 @@ def main(argv: list[str] | None = None) -> int:
         plan = build_plan(args.semver, write_changes=args.write, packages=args.packages)
         args.summary.write_text(json.dumps(plan, indent=2) + "\n", encoding="utf-8")
         print(json.dumps(plan, indent=2))
+        return 0
+    if args.command == "seal-plan":
+        seal_plan(args.summary, args.output)
+        return 0
+    if args.command == "verify-reviewed-plan":
+        prepared_commit = verify_reviewed_plan(
+            args.plan, reviewed_commit=args.reviewed_commit, output=args.summary
+        )
+        if args.github_output:
+            with args.github_output.open("a", encoding="utf-8") as handle:
+                handle.write(f"prepared_commit={prepared_commit}\n")
         return 0
     if args.command == "github-matrices":
         matrix_output(
