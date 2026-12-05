@@ -13,8 +13,11 @@ from tigrbl_core._spec.engine_op_capabilities import require_engine_operation
 from tigrbl_typing.status.exceptions import HTTPException
 
 from .contracts import (
+    READ_CHANGES,
     REQUIREMENTS,
     AccessScope,
+    ChangeList,
+    ChangePage,
     Provider,
     ReadBudgetExceeded,
     RowList,
@@ -25,6 +28,7 @@ from .contracts import (
     SnapshotLookup,
     SnapshotMissing,
     SnapshotPage,
+    UnsupportedChangeRange,
     ViewUnavailable,
 )
 
@@ -38,6 +42,7 @@ class Continuation:
     identity: str
     pin: str
     after: tuple | int | str
+    change_range: tuple[str, str, str] | None = None
 
 
 class CursorStore:
@@ -91,6 +96,13 @@ class LtapService:
                 item.capability_id: require_engine_operation(bindings, item)
                 for item in REQUIREMENTS
             }
+            if any(binding.capability.satisfies(READ_CHANGES) for binding in bindings):
+                self._handlers[table][READ_CHANGES.capability_id] = (
+                    require_engine_operation(bindings, READ_CHANGES)
+                )
+
+    def supports_changes(self, table: str) -> bool:
+        return READ_CHANGES.capability_id in self._handlers[table]
 
     def require_table(self, table: str) -> None:
         if table not in self._handlers:
@@ -128,6 +140,10 @@ class LtapService:
                 return RowResult(snapshot_id=pinned.snapshot_id, item=pinned.rows[0][1])
 
             cursor = self._continuation(request, table, action, scope)
+            if isinstance(request, ChangeList):
+                return await self._changes(
+                    handler, request, table, action, scope, cursor
+                )
             if isinstance(request, SnapshotList):
                 return await self._history(
                     handler, request, table, action, scope, cursor
@@ -148,6 +164,10 @@ class LtapService:
         except ReadBudgetExceeded as exc:
             raise HTTPException(
                 status_code=503, detail="LTAP read budget exceeded"
+            ) from exc
+        except UnsupportedChangeRange as exc:
+            raise HTTPException(
+                status_code=422, detail="Change range is not supported in this mode"
             ) from exc
 
     def _continuation(self, request, table, action, scope):
@@ -171,7 +191,10 @@ class LtapService:
         view = await to_thread(handler, cursor.pin if cursor else None)
         if cursor and cursor.identity != view.table_identity:
             raise ViewUnavailable
-        key = lambda snapshot: (snapshot.committed_at, snapshot.snapshot_id)
+
+        def key(snapshot):
+            return snapshot.committed_at, snapshot.snapshot_id
+
         ordered = sorted(view.items, key=key, reverse=True)
         if cursor:
             ordered = [item for item in ordered if key(item) < cursor.after]
@@ -222,4 +245,44 @@ class LtapService:
             )
         return RowPage(
             snapshot_id=view.snapshot_id, items=[row for _, row in items], cursor=token
+        )
+
+    async def _changes(self, handler, request, table, action, scope, cursor):
+        change_range = (request.from_snapshot, request.to_snapshot, request.mode)
+        if cursor and cursor.change_range != change_range:
+            raise ViewUnavailable
+        if request.mode != "append_only":
+            raise HTTPException(status_code=422, detail="Unsupported change mode")
+        view = await to_thread(
+            handler,
+            request.from_snapshot,
+            request.to_snapshot,
+            scope,
+            cursor.after if cursor else None,
+            request.page_size + 1,
+            cursor.identity if cursor else None,
+        )
+        if cursor and view.table_identity != cursor.identity:
+            raise ViewUnavailable
+        items = view.items[: request.page_size]
+        token = None
+        if len(view.items) > request.page_size:
+            token = self._cursors.issue(
+                Continuation(
+                    action,
+                    table,
+                    scope,
+                    request.page_size,
+                    view.table_identity,
+                    request.to_snapshot,
+                    items[-1][0],
+                    change_range,
+                )
+            )
+        return ChangePage(
+            from_snapshot=request.from_snapshot,
+            to_snapshot=request.to_snapshot,
+            mode=request.mode,
+            items=[item for _, item in items],
+            cursor=token,
         )

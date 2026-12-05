@@ -152,7 +152,7 @@ the integration tests above.
 | Work | Acceptance starting point |
 | --- | --- |
 | Pinned analytical queries | Extend the same selector semantics to `aggregate` and `group_by`. Define bounded aggregation, projection and policy behavior. Assess snapshot resource count, exists and analytics separately. |
-| Change reads | Define bounded `(from_snapshot, to_snapshot]` reads, distinguish per-commit and net modes, and bind cursors to endpoints and mode. Test history gaps. |
+| Change reads | The append-only tranche covers bounded `(from_snapshot, to_snapshot]` ranges. Full per-commit and net modes still need provider contracts and proof. |
 | Snapshot references and tags | Add list/create/drop, protective retention rules, reference identity and idempotency. |
 | Rollback | Require atomic compare-and-set on `expected_head`, a retained eligible target, and conflict results for racing commits. |
 | Retention | Provide dry-run and revalidate current head, protected references and active read guarantees at application time. Decide cleanup ownership and client behavior when history disappears. |
