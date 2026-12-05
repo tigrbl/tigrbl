@@ -1,6 +1,6 @@
 """Real MariaDB feasibility probe for an opt-in versioned catalog.
 
-The disposable schema clone only supports plain InnoDB fixture tables. This
+The disposable schema clone validates a restricted InnoDB subset. This
 probe deliberately does not install or advertise a migration provider.
 """
 
@@ -16,6 +16,11 @@ from sqlalchemy.exc import DBAPIError
 
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_mariadb import register
+from tigrbl_engine_mariadb._generation import (
+    UnsupportedCatalog,
+    clone_generation,
+    validate_generation,
+)
 from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
@@ -78,26 +83,9 @@ class _CatalogProbe:
             engine = create_engine(self.admin.url.set(database=candidate))
             try:
                 with engine.connect() as staging:
-                    tables = (
-                        staging.exec_driver_sql(
-                            "SELECT TABLE_NAME FROM information_schema.TABLES "
-                            "WHERE TABLE_SCHEMA=%s ORDER BY TABLE_NAME",
-                            (previous,),
-                        )
-                        .scalars()
-                        .all()
-                    )
-                    for table in tables:
-                        # Fixture names are generated or defined by the shared test.
-                        assert table.replace("_", "").isalnum()
-                        staging.exec_driver_sql(
-                            f"CREATE TABLE `{table}` LIKE `{previous}`.`{table}`"
-                        )
-                        staging.exec_driver_sql(
-                            f"INSERT INTO `{table}` SELECT * FROM `{previous}`.`{table}`"
-                        )
-                    staging.commit()
+                    clone_generation(staging, previous, candidate)
                     yield staging
+                    validate_generation(staging, candidate)
                     staging.commit()
                 with self.admin.begin() as grants:
                     grants.exec_driver_sql(
@@ -164,7 +152,7 @@ def catalog():
             with admin.begin() as db:
                 db.exec_driver_sql("DROP USER IF EXISTS %s@%s", (reader, "%"))
                 db.exec_driver_sql(f"DROP DATABASE IF EXISTS `{authority}`")
-                for generation in probe.generations:
+                for generation in reversed(probe.generations):
                     db.exec_driver_sql(f"DROP DATABASE IF EXISTS `{generation}`")
         finally:
             admin.dispose()
@@ -228,34 +216,113 @@ def test_stale_generation_cannot_replace_new_pointer(catalog):
         asyncio.run(reader.close())
 
 
-def test_table_like_clone_does_not_preserve_foreign_key(catalog):
+def test_generation_reconstructs_foreign_keys_indexes_and_defaults(catalog):
+    with catalog.transaction() as staging:
+        staging.exec_driver_sql(
+            "CREATE TABLE parent (tenant INT, id INT, PRIMARY KEY (tenant, id)) ENGINE=InnoDB"
+        )
+        staging.exec_driver_sql(
+            "CREATE TABLE child (id INT AUTO_INCREMENT PRIMARY KEY, tenant INT NOT NULL, "
+            "parent_id INT, label VARCHAR(20) DEFAULT 'fixture', score INT DEFAULT 7, "
+            "INDEX ix_label_score (label, score), CONSTRAINT fk_probe "
+            "FOREIGN KEY (tenant, parent_id) REFERENCES parent(tenant, id) "
+            "ON DELETE CASCADE ON UPDATE RESTRICT) ENGINE=InnoDB"
+        )
+        staging.exec_driver_sql("INSERT INTO parent VALUES (1, 3)")
+        staging.exec_driver_sql("INSERT INTO child (tenant, parent_id) VALUES (1, 3)")
+        staging.exec_driver_sql("ALTER TABLE child AUTO_INCREMENT=20")
+    original = catalog.session()
+    try:
+        with catalog.transaction() as staging:
+            staging.exec_driver_sql(
+                "INSERT INTO child (tenant, parent_id) VALUES (1, 3)"
+            )
+            assert staging.exec_driver_sql(
+                "SELECT id FROM child ORDER BY id"
+            ).scalars().all() == [1, 20]
+            with pytest.raises(DBAPIError, match="foreign key constraint"):
+                staging.exec_driver_sql(
+                    "INSERT INTO child (tenant, parent_id) VALUES (9, 3)"
+                )
+        current = catalog.session()
+        try:
+            assert _query(original, "SELECT id FROM child") == [(1,)]
+            assert _query(
+                current, "SELECT id, label, score FROM child ORDER BY id"
+            ) == [(1, "fixture", 7), (20, "fixture", 7)]
+            schema = _query(current, "SELECT DATABASE()")[0][0]
+            refs = _query(
+                current,
+                "SELECT REFERENCED_TABLE_SCHEMA, REFERENCED_COLUMN_NAME "
+                "FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() "
+                "AND CONSTRAINT_NAME='fk_probe' ORDER BY ORDINAL_POSITION",
+            )
+            assert refs == [(schema, "tenant"), (schema, "id")]
+            index = _query(
+                current,
+                "SELECT COLUMN_NAME FROM information_schema.STATISTICS "
+                "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='child' AND INDEX_NAME='ix_label_score' "
+                "ORDER BY SEQ_IN_INDEX",
+            )
+            assert index == [("label",), ("score",)]
+        finally:
+            asyncio.run(current.close())
+    finally:
+        asyncio.run(original.close())
+
+    with catalog.transaction() as staging:
+        staging.exec_driver_sql("DELETE FROM parent WHERE tenant=1 AND id=3")
+        assert staging.exec_driver_sql("SELECT COUNT(*) FROM child").scalar_one() == 0
+
+
+def test_generation_rejects_cross_generation_fk_before_publication(catalog):
+    with catalog.transaction() as staging:
+        staging.exec_driver_sql(
+            "CREATE TABLE parent (id INT PRIMARY KEY) ENGINE=InnoDB"
+        )
+    with catalog.admin.connect() as db:
+        before = catalog._head(db)
+    with pytest.raises(UnsupportedCatalog, match="within the generation"):
+        with catalog.transaction() as staging:
+            staging.exec_driver_sql(
+                f"CREATE TABLE child (id INT PRIMARY KEY, parent_id INT, "
+                f"CONSTRAINT fk_external FOREIGN KEY (parent_id) REFERENCES `{before[1]}`.parent(id))"
+            )
+    with catalog.admin.connect() as db:
+        assert catalog._head(db) == before
+
+
+def test_generation_rejects_unsupported_views_before_publication(catalog):
+    with catalog.admin.connect() as db:
+        before = catalog._head(db)
+    with pytest.raises(UnsupportedCatalog, match="ordinary InnoDB"):
+        with catalog.transaction() as staging:
+            staging.exec_driver_sql("CREATE VIEW unsupported_view AS SELECT 1 AS value")
+    with catalog.admin.connect() as db:
+        assert catalog._head(db) == before
+
+
+def test_generation_rejects_orphaned_rows_before_publication(catalog):
     with catalog.transaction() as staging:
         staging.exec_driver_sql(
             "CREATE TABLE parent (id INT PRIMARY KEY) ENGINE=InnoDB"
         )
         staging.exec_driver_sql(
             "CREATE TABLE child (id INT PRIMARY KEY, parent_id INT, "
-            "CONSTRAINT fk_probe FOREIGN KEY (parent_id) REFERENCES parent(id)) ENGINE=InnoDB"
+            "CONSTRAINT fk_orphans FOREIGN KEY (parent_id) REFERENCES parent(id)) ENGINE=InnoDB"
         )
-    original = catalog.session()
+        staging.exec_driver_sql("INSERT INTO child VALUES (1, NULL)")
+    with catalog.admin.connect() as db:
+        before = catalog._head(db)
+    with pytest.raises(UnsupportedCatalog, match="staged rows violate"):
+        with catalog.transaction() as staging:
+            staging.exec_driver_sql("SET SESSION foreign_key_checks=0")
+            staging.exec_driver_sql("INSERT INTO child VALUES (2, 99)")
+            staging.exec_driver_sql("SET SESSION foreign_key_checks=1")
+    with catalog.admin.connect() as db:
+        assert catalog._head(db) == before
+    reader = catalog.session()
     try:
-        assert (
-            _query(original, "SHOW CREATE TABLE child")[0][1].find("FOREIGN KEY") >= 0
-        )
+        assert _query(reader, "SELECT id, parent_id FROM child") == [(1, None)]
     finally:
-        asyncio.run(original.close())
-    with pytest.raises(_IncompleteClone), catalog.transaction() as staging:
-        definition = staging.exec_driver_sql("SHOW CREATE TABLE child").one()[1]
-        assert "FOREIGN KEY" not in definition
-        # This deliberately proves a fixture clone limitation without publishing
-        # the incomplete generation.
-        raise _IncompleteClone
-    current = catalog.session()
-    try:
-        assert "FOREIGN KEY" in _query(current, "SHOW CREATE TABLE child")[0][1]
-    finally:
-        asyncio.run(current.close())
-
-
-class _IncompleteClone(Exception):
-    pass
+        asyncio.run(reader.close())
