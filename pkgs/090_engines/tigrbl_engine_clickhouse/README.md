@@ -162,6 +162,11 @@ with a `head` node and generation entries under `generations`. Each registry
 session resolves one generation and admits each SQL read through its Keeper
 pin. Use a read-only ClickHouse account and generation-relative queries.
 
+Set `publication_reader_generation` to bind the configured account to a
+specific generation. This mode accepts a single SELECT grant on that
+database and refuses new sessions if the published head changes. Provision
+a separate immutable account for each generation.
+
 The reader preserves an operation marker when it cannot confirm completion.
 This branch leaves automated retirement disabled and provides no migration
 provider. See the [ClickHouse publication evidence](../../../.ssot/evidence/migration-clickhouse-publication-boundary.md)

@@ -28,7 +28,7 @@ def _commit_pin_transaction(transaction):
 class _GenerationReader(EngineSessionBase):
     _has_transaction_boundary = False
 
-    def __init__(self, engine, keeper, root, open_keeper):
+    def __init__(self, engine, keeper, root, open_keeper, expected_generation):
         super().__init__(EngineSessionSpec(read_only=True))
         self._keeper = keeper
         self._open_keeper = open_keeper
@@ -41,6 +41,10 @@ class _GenerationReader(EngineSessionBase):
         generation = value.decode("ascii")
         if not generation.isidentifier() or not generation.isascii():
             raise PublicationPinError("Invalid ClickHouse publication generation")
+        if expected_generation is not None and generation != expected_generation:
+            raise PublicationPinError(
+                "ClickHouse reader credentials are scoped to a different generation"
+            )
         self._generation_path = f"{root}/generations/{generation}"
         self._pin = f"{self._generation_path}/reader-{uuid4().hex}"
         acquire = keeper.transaction()
@@ -51,6 +55,21 @@ class _GenerationReader(EngineSessionBase):
         selected.database = generation
         selected.kwargs = {**engine.kwargs, "settings": {"readonly": 1}}
         self._session = ClickHouseSession(selected)
+        if expected_generation is not None:
+            self._check_scoped_grants(selected.username, generation)
+
+    def _check_scoped_grants(self, username, generation):
+        try:
+            client = self._session.client
+            grants = [row[0] for row in client.query("SHOW GRANTS").result_rows]
+            if grants != [f"GRANT SELECT ON {generation}.* TO {username}"]:
+                raise PublicationPinError(
+                    "ClickHouse generation reader requires exactly one generation SELECT grant"
+                )
+        except BaseException:
+            if self._session._client is not None:
+                self._session._client.close()
+            raise
 
     def apply_spec(self, spec):
         super().apply_spec(replace(spec or EngineSessionSpec(), read_only=True))
@@ -143,7 +162,8 @@ class _GenerationReader(EngineSessionBase):
 def publication_reader(engine, mapping):
     hosts = mapping.get("publication_keeper_hosts")
     root = mapping.get("publication_keeper_path")
-    if hosts is None and root is None:
+    expected_generation = mapping.get("publication_reader_generation")
+    if hosts is None and root is None and expected_generation is None:
         return None
     if (
         not isinstance(hosts, str)
@@ -156,6 +176,15 @@ def publication_reader(engine, mapping):
     ):
         raise ValueError(
             "ClickHouse publication reads require Keeper hosts, a catalog path, and a mapped HTTP endpoint"
+        )
+
+    if expected_generation is not None and (
+        not isinstance(expected_generation, str)
+        or not expected_generation.isascii()
+        or not expected_generation.isidentifier()
+    ):
+        raise ValueError(
+            "ClickHouse publication reader generation must be an ASCII identifier"
         )
 
     from kazoo.client import KazooClient
@@ -178,7 +207,9 @@ def publication_reader(engine, mapping):
     def open_session():
         keeper = open_keeper()
         try:
-            return _GenerationReader(engine, keeper, root, open_keeper)
+            return _GenerationReader(
+                engine, keeper, root, open_keeper, expected_generation
+            )
         except BaseException:
             keeper.stop()
             keeper.close()

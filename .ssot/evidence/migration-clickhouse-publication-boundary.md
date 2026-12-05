@@ -107,3 +107,31 @@ The prototype covers its test table shapes. A production provider still
 needs fail-closed schema reconstruction and publication of the supported
 ClickHouse catalog subset. The registry keeps migration capability
 unsupported and automated retirement disabled.
+
+## Canonical schema and generation-scoped read slice
+
+The next local slice preflights all ordinary source tables in a disposable
+Atomic database before creating any staged table. The supported grammar
+covers local MergeTree tables with UInt64 and String columns, literal
+defaults, a simple ordering column and the standard index granularity.
+It compares canonical source and clone definitions before copying rows
+with synchronous inserts. An external view and an expression default
+both failed before the staging database acquired any tables. The current
+Keeper head and an unknown operation marker survived both rejections.
+
+The scoped reader option binds the configured ClickHouse account to the
+expected generation and checks for exactly that database's SELECT grant.
+The live test used a separate account for each generation. Native
+ClickHouse permissions denied qualified reads in both directions, including
+a read through a CTE. A broader account and a new session using stale
+generation credentials both failed closed. The old pinned reader kept its
+old rows while the new reader saw the canonical clone, copied rows, and
+a default applied to a new row. The unknown operation marker continued
+to block retirement after the old session closed.
+
+This slice assumes trusted, immutable source tables during cloning and
+database grants for the lifetime of each scoped account. It covers a
+restricted application schema. Wider catalog reconstruction, production
+credential provisioning and durable terminal evidence for unknown
+operations remain explicit prerequisites for enabling migration support
+or automated retirement.

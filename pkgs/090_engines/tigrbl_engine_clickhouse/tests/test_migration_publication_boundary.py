@@ -644,3 +644,138 @@ def test_shared_lifecycle_with_clickhouse_generation_ledger(clickhouse):
             executor.rollback("abandoned")
         assert executor.rollback("abandoned") == "rolled_back"
         assert executor.status()["incomplete_executions"] == []
+
+
+@pytest.mark.asyncio
+async def test_reconstructs_scoped_generation_without_retiring_unknown_reads(
+    clickhouse,
+):
+    from kazoo.client import KazooClient
+    from kazoo.exceptions import NotEmptyError
+
+    from tigrbl_engine_clickhouse._generation_schema import (
+        UnsupportedGenerationSchema,
+        reconstruct_generation,
+    )
+    from tigrbl_engine_clickhouse._publication_reader import PublicationPinError
+
+    keeper_host = f"127.0.0.1:{int(os.environ['TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT'])}"
+    keeper = KazooClient(hosts=keeper_host, timeout=5)
+    root = f"/tigrbl_{uuid4().hex}"
+    source, target, unsafe, rejected = (f"tg_gen_{uuid4().hex}" for _ in range(4))
+    source_user, target_user, wide_user = (f"tg_reader_{uuid4().hex}" for _ in range(3))
+    keeper.start(timeout=5)
+    async with registry_session(clickhouse) as admin:
+        try:
+            keeper.ensure_path(f"{root}/generations")
+            keeper.ensure_path(f"{root}/retiring")
+            for name in (source, target, unsafe, rejected):
+                await admin.execute(f"CREATE DATABASE {name} ENGINE=Atomic")
+            for name in (source, target):
+                keeper.create(f"{root}/generations/{name}")
+            for user in (source_user, target_user, wide_user):
+                await admin.execute(
+                    f"CREATE USER {user} IDENTIFIED WITH no_password SETTINGS readonly=1"
+                )
+            for generation, user in (
+                (source, source_user),
+                (target, target_user),
+                (source, wide_user),
+                (target, wide_user),
+            ):
+                await admin.execute(f"GRANT SELECT ON {generation}.* TO {user}")
+
+            await admin.execute(
+                f"CREATE TABLE {source}.records (id UInt64, label String DEFAULT 'copied') "
+                "ENGINE=MergeTree ORDER BY id"
+            )
+            await admin.execute(f"INSERT INTO {source}.records (id) VALUES (1)")
+            await admin.execute(
+                f"CREATE TABLE {unsafe}.a_supported (id UInt64) ENGINE=MergeTree ORDER BY id"
+            )
+            await admin.execute(
+                f"CREATE VIEW {unsafe}.z_unsafe AS SELECT id FROM {source}.records"
+            )
+            keeper.create(f"{root}/head", source.encode())
+            unknown = f"{root}/generations/{source}/operation-unknown"
+            keeper.create(unknown)
+
+            def scoped(user, generation):
+                return {
+                    **clickhouse,
+                    "username": user,
+                    "password": "",
+                    "publication_keeper_hosts": keeper_host,
+                    "publication_keeper_path": root,
+                    "publication_reader_generation": generation,
+                }
+
+            with pytest.raises(
+                PublicationPinError, match="exactly one generation SELECT grant"
+            ):
+                async with registry_session(scoped(wide_user, source)):
+                    pytest.fail("A wider database entitlement was accepted")
+
+            async with registry_session(scoped(source_user, source)) as old_reader:
+                with pytest.raises(UnsupportedGenerationSchema, match="z_unsafe"):
+                    reconstruct_generation(admin.client, unsafe, rejected)
+                assert await admin.execute(f"SHOW TABLES FROM {rejected}") == []
+                await admin.execute(f"DROP VIEW {unsafe}.z_unsafe")
+                await admin.execute(
+                    f"ALTER TABLE {unsafe}.a_supported ADD COLUMN label String DEFAULT toString(id)"
+                )
+                with pytest.raises(UnsupportedGenerationSchema, match="a_supported"):
+                    reconstruct_generation(admin.client, unsafe, rejected)
+                assert await admin.execute(f"SHOW TABLES FROM {rejected}") == []
+                assert _read_head(keeper, f"{root}/head")[0] == source
+                assert keeper.exists(unknown)
+
+                reconstruct_generation(admin.client, source, target)
+                await admin.execute(f"INSERT INTO {target}.records (id) VALUES (2)")
+                fence = _acquire(keeper, root)
+                assert all(
+                    not isinstance(result, Exception)
+                    for result in _publish(keeper, root, fence, target)
+                )
+                with pytest.raises(
+                    PublicationPinError, match="scoped to a different generation"
+                ):
+                    async with registry_session(scoped(source_user, source)):
+                        pytest.fail("A stale generation credential was accepted")
+
+                async with registry_session(scoped(target_user, target)) as reader:
+                    assert await reader.execute(
+                        "SELECT id, label FROM records ORDER BY id"
+                    ) == [
+                        (1, "copied"),
+                        (2, "copied"),
+                    ]
+                    with pytest.raises(
+                        DatabaseError, match="ACCESS_DENIED|Not enough privileges"
+                    ):
+                        await reader.execute(
+                            f"WITH hidden AS (SELECT id FROM {source}.records) SELECT * FROM hidden"
+                        )
+                assert await old_reader.execute("SELECT id, label FROM records") == [
+                    (1, "copied")
+                ]
+                with pytest.raises(
+                    DatabaseError, match="ACCESS_DENIED|Not enough privileges"
+                ):
+                    await old_reader.execute(f"SELECT id FROM {target}.records")
+
+            assert keeper.exists(unknown)
+            assert any(
+                isinstance(result, NotEmptyError)
+                for result in _mark_retired(keeper, root, source)
+            )
+            assert not keeper.exists(f"{root}/retiring/{source}")
+        finally:
+            if keeper.connected and keeper.exists(root):
+                keeper.delete(root, recursive=True)
+            keeper.stop()
+            keeper.close()
+            for generation in (source, target, unsafe, rejected):
+                await admin.execute(f"DROP DATABASE IF EXISTS {generation} SYNC")
+            for user in (source_user, target_user, wide_user):
+                await admin.execute(f"DROP USER IF EXISTS {user}")
