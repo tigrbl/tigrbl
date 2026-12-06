@@ -1,12 +1,12 @@
 [project]
 name = "tigrbl-ops-ltap"
-version = "0.4.6.dev0"
+version = "0.4.6"
 description = "Read-only lake table and snapshot operations for Tigrbl"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["pydantic>=2.10,<3", "tigrbl-core", "tigrbl-typing"]
+dependencies = ["pydantic>=2.10,<3", "tigrbl-core>=0.4.6.dev5", "tigrbl-typing"]
 
 [tool.uv.sources]
 tigrbl-core = { workspace = true }
@@ -31,7 +31,7 @@ notice_file = "NOTICE"
 
 [tool.readme_standards.distributions.pypi]
 name = "tigrbl-ops-ltap"
-published = false
+published = true
 
 [tool.readme_standards.examples.quick_start]
 source = "docs/readme/quick_start.py"

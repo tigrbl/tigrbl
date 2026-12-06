@@ -88,7 +88,8 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'push' || inputs.workspace) }}
     runs-on: >-
       ${{ github.repository == 'tigrbl/tigrbl' &&
-        (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
+        ((github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+        needs.runner-policy.outputs.trusted == 'true') &&
         fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -130,9 +131,26 @@ jobs:
       - name: Install workspace and test dependencies
         run: uv sync --locked --all-packages --group dev --group migration-test
 
-      - name: Run monorepo pytest with branch coverage
+      - name: Configure migration test PostgreSQL connection
+        shell: bash
         env:
-          TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN: ${{ runner.environment == 'self-hosted' && format('postgresql+psycopg2://{0}', env.SAD_LEWIN_POSTGRES_ADDRESS) || format('postgresql+psycopg2://tigrbl:test-only@127.0.0.1:{0}/tigrbl', job.services.postgres.ports['5432']) }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+          HOSTED_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            : "${SAD_LEWIN_POSTGRES_ADDRESS:?Sad Lewin PostgreSQL did not provide an address}"
+            address="$SAD_LEWIN_POSTGRES_ADDRESS"
+          else
+            if [[ ! "$HOSTED_POSTGRES_PORT" =~ ^[0-9]+$ ]]; then
+              echo "::error::The GitHub-hosted PostgreSQL service did not provide a port"
+              exit 1
+            fi
+            address="tigrbl:test-only@127.0.0.1:$HOSTED_POSTGRES_PORT/tigrbl"
+          fi
+          printf 'TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN=postgresql+psycopg2://%s\n' "$address" >> "$GITHUB_ENV"
+
+      - name: Run monorepo pytest with branch coverage
         run: >-
           uv run --locked --no-sync python -m pytest -q
           -k "$PYTEST_FILTER"
