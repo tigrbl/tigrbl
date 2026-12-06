@@ -80,23 +80,31 @@ Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigr
 #### uv
 
 <!-- readme-standards:begin installation.uv -->
-This is a source-only workspace or test harness, not an installable distribution. From its checkout, synchronize the declared environment:
+`tigrbl-mcp` is not declared published. From the source checkout:
 
 ```bash
-uv sync
+uv pip install .
 ```
 <!-- readme-standards:end installation.uv -->
 
 #### pip
 
 <!-- readme-standards:begin installation.pip -->
-This is a source-only workspace or test harness, not an installable distribution. Use the uv checkout workflow above; this installer does not install the harness itself.
+`tigrbl-mcp` is not declared published. From the source checkout:
+
+```bash
+python -m pip install .
+```
 <!-- readme-standards:end installation.pip -->
 
 #### Poetry
 
 <!-- readme-standards:begin installation.poetry -->
-This is a source-only workspace or test harness, not an installable distribution. Use the uv checkout workflow above; this installer does not install the harness itself.
+`tigrbl-mcp` is not declared published. From a separate Poetry project, replace the path with your checkout:
+
+```bash
+poetry add /path/to/tigrbl-mcp
+```
 <!-- readme-standards:end installation.poetry -->
 
 ### Quick Start
