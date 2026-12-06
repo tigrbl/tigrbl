@@ -10,6 +10,7 @@ ALLOWED_ROOT_ENTRIES = {
     ".codex",
     ".github",
     ".gitignore",
+    ".release-plans",
     ".ssot",
     "CODE_OF_CONDUCT.md",
     "CONTRIBUTING.md",
