@@ -6,7 +6,7 @@
 <p align="center">Experimental low-level MCP SDK integration for Tigrbl operations.</p>
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-mcp/"><img alt="pypi: tigrbl-mcp unpublished" src="https://img.shields.io/static/v1?label=pypi&amp;message=tigrbl-mcp%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml"><img alt="Source version: 0.1.0" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.1.0&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml"><img alt="Source version: 0.4.0" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.0&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml"><img alt="Layer: 800_experimental" src="https://img.shields.io/static/v1?label=Layer&amp;message=800_experimental&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/README.md#lifecycle-and-migration"><img alt="Lifecycle: experimental" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=experimental&amp;labelColor=1E293B&amp;color=6D28D9"></a>
@@ -69,6 +69,8 @@ experimental integrations do not imply production support for every transport.
 
 ## Getting Started
 
+To integrate with an existing Tigrbl app, declare the MCP exposure policy on each operation, initialize the app, and call `TigrblMCP.derive(definition, app)`. Supply tool factories that preserve the authorization requirements of the app. Use `run_stdio()` for stdio or `asgi_app("streamable-http")` for HTTP. Enable lifespan for the returned ASGI app and apply application authentication when serving it remotely.
+
 ### Prerequisites
 
 Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml) declares runtime dependencies including `mcp`, `tigrbl`, `tigrbl-core`, `uvicorn`. Use the source-checkout workflow for this workspace or test harness.
@@ -78,23 +80,31 @@ Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigr
 #### uv
 
 <!-- readme-standards:begin installation.uv -->
-This is a source-only workspace or test harness, not an installable distribution. From its checkout, synchronize the declared environment:
+`tigrbl-mcp` is not declared published. From the source checkout:
 
 ```bash
-uv sync
+uv pip install .
 ```
 <!-- readme-standards:end installation.uv -->
 
 #### pip
 
 <!-- readme-standards:begin installation.pip -->
-This is a source-only workspace or test harness, not an installable distribution. Use the uv checkout workflow above; this installer does not install the harness itself.
+`tigrbl-mcp` is not declared published. From the source checkout:
+
+```bash
+python -m pip install .
+```
 <!-- readme-standards:end installation.pip -->
 
 #### Poetry
 
 <!-- readme-standards:begin installation.poetry -->
-This is a source-only workspace or test harness, not an installable distribution. Use the uv checkout workflow above; this installer does not install the harness itself.
+`tigrbl-mcp` is not declared published. From a separate Poetry project, replace the path with your checkout:
+
+```bash
+poetry add /path/to/tigrbl-mcp
+```
 <!-- readme-standards:end installation.poetry -->
 
 ### Quick Start
@@ -390,7 +400,7 @@ uv sync --project pkgs/800_experimental/tigrbl_mcp
 | Project | `tigrbl-mcp` |
 | Python requirement | `>=3.10,<3.15` |
 | Python range | 3.10 \| 3.11 \| 3.12 \| 3.13 \| 3.14 |
-| Source/import surface | `tigrbl_mcp.py` |
+| Source/import surface | `tigrbl_mcp/__init__.py` |
 
 Supported Python versions: 3.10 | 3.11 | 3.12 | 3.13 | 3.14.
 

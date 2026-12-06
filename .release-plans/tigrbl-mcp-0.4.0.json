@@ -1,0 +1,39 @@
+{
+  "semver": "finalize",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-mcp"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-mcp",
+      "version": "0.4.0",
+      "path": "pkgs/800_experimental/tigrbl_mcp/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-mcp",
+      "version": "0.4.0",
+      "path": "pkgs/800_experimental/tigrbl_mcp/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-mcp==0.4.0",
+      "name": "tigrbl-mcp",
+      "version": "0.4.0",
+      "path": "pkgs/800_experimental/tigrbl_mcp/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "8117c749d8f9fe1ee9a74c5ee876f05b5b25fac1",
+    "source_tree_sha256": "5a01111562327af5c9e462a4f8dc5139a54a6a7f767773368ca22a97c2d9f2b9"
+  }
+}
