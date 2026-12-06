@@ -2,13 +2,41 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tools.release.ssot_release_closure import (
     build_scope,
+    evidence_payload,
     materialize_missing_tmp_evidence,
     refresh_registry,
     release_version,
+    verify_published_closure,
     write_json_if_changed,
 )
+
+
+def test_verify_reviewed_ssot_requires_exact_published_proof(tmp_path):
+    plan = _plan()
+    scope = build_scope(
+        plan,
+        prepared_commit="ab4923ed1d278ea87b44f63c1896d74a6affbc4a",
+        evidence_dir=Path(".ssot/evidence"),
+    )
+    registry = {}
+    refresh_registry(registry, plan, scope)
+    with pytest.raises(ValueError, match="must already be published"):
+        verify_published_closure(registry, tmp_path, plan, scope)
+
+    registry["releases"][0]["status"] = "published"
+    receipt = tmp_path / scope.evidence_path
+    evidence = evidence_payload(plan, scope, generated_at="2026-12-05T00:00:00Z")
+    write_json_if_changed(receipt, evidence)
+    verify_published_closure(registry, tmp_path, plan, scope)
+
+    evidence["prepared_commit"] = "0" * 40
+    write_json_if_changed(receipt, evidence)
+    with pytest.raises(ValueError, match="does not match the package plan"):
+        verify_published_closure(registry, tmp_path, plan, scope)
 
 
 def _plan(version: str = "0.4.4.dev2") -> dict[str, object]:
