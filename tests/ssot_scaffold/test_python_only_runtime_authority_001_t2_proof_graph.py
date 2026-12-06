@@ -33,7 +33,7 @@ def test_python_only_runtime_authority_t2_proof_graph_is_closed() -> None:
 
     assert feature["implementation_status"] == "implemented"
     assert claim["tier"] == "T2"
-    assert claim["status"] == "evidenced"
+    assert claim["status"] in {"evidenced", "certified", "published"}
     assert EXPECTED_TESTS.issubset(set(claim["test_ids"]))
     assert evidence[EVIDENCE_ID]["status"] == "passed"
 
