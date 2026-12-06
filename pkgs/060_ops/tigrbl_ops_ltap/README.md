@@ -5,8 +5,8 @@
 <p align="center"><strong>tigrbl-ops-ltap</strong></p>
 <p align="center">Read-only lake table and snapshot operations for Tigrbl</p>
 <p align="center">
-<a href="https://pypi.org/project/tigrbl-ops-ltap/"><img alt="pypi: tigrbl-ops-ltap unpublished" src="https://img.shields.io/static/v1?label=pypi&amp;message=tigrbl-ops-ltap%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Source version: 0.4.6.dev0" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.6.dev0&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://pypi.org/project/tigrbl-ops-ltap/"><img alt="pypi: tigrbl-ops-ltap" src="https://img.shields.io/pypi/v/tigrbl-ops-ltap?labelColor=1E293B&amp;color=1D4ED8"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Source version: 0.4.6" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.6&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Layer: 060_ops" src="https://img.shields.io/static/v1?label=Layer&amp;message=060_ops&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
@@ -14,7 +14,7 @@
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/NOTICE"><img alt="Notice: attribution" src="https://img.shields.io/static/v1?label=Notice&amp;message=attribution&amp;labelColor=1E293B&amp;color=86198F"></a>
 </p>
 <p align="center">
-<a href="https://pypi.org/project/tigrbl-ops-ltap/"><img alt="pypi downloads: tigrbl-ops-ltap: unpublished" src="https://img.shields.io/static/v1?label=pypi%20downloads&amp;message=tigrbl-ops-ltap%3A%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
+<a href="https://pypi.org/project/tigrbl-ops-ltap/"><img alt="Monthly PyPI downloads: tigrbl-ops-ltap" src="https://img.shields.io/pypi/dm/tigrbl-ops-ltap?labelColor=1E293B&amp;color=0E7490"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/README.md"><img alt="README hits: tigrbl-ops-ltap" src="https://hits.sh/github.com/tigrbl/tigrbl/pkgs/060_ops/tigrbl_ops_ltap/README.md.svg?label=README%20hits&amp;labelColor=1E293B&amp;color=0E7490"></a>
 </p>
 <p align="center">
@@ -78,30 +78,24 @@ Use Python 3.10 through 3.14 and synchronize dependencies from the workspace roo
 #### uv
 
 <!-- readme-standards:begin installation.uv -->
-`tigrbl-ops-ltap` is not declared published. From the source checkout:
-
 ```bash
-uv pip install .
+uv add tigrbl-ops-ltap
 ```
 <!-- readme-standards:end installation.uv -->
 
 #### pip
 
 <!-- readme-standards:begin installation.pip -->
-`tigrbl-ops-ltap` is not declared published. From the source checkout:
-
 ```bash
-python -m pip install .
+python -m pip install tigrbl-ops-ltap
 ```
 <!-- readme-standards:end installation.pip -->
 
 #### Poetry
 
 <!-- readme-standards:begin installation.poetry -->
-`tigrbl-ops-ltap` is not declared published. From a separate Poetry project, replace the path with your checkout:
-
 ```bash
-poetry add /path/to/tigrbl-ops-ltap
+poetry add tigrbl-ops-ltap
 ```
 <!-- readme-standards:end installation.poetry -->
 

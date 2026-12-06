@@ -5,8 +5,8 @@
 <p align="center"><strong>tigrbl-engine-iceberg</strong></p>
 <p align="center">PyIceberg provider for Tigrbl LTAP snapshot reads</p>
 <p align="center">
-<a href="https://pypi.org/project/tigrbl-engine-iceberg/"><img alt="pypi: tigrbl-engine-iceberg unpublished" src="https://img.shields.io/static/v1?label=pypi&amp;message=tigrbl-engine-iceberg%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Source version: 0.4.6.dev0" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.6.dev0&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://pypi.org/project/tigrbl-engine-iceberg/"><img alt="pypi: tigrbl-engine-iceberg" src="https://img.shields.io/pypi/v/tigrbl-engine-iceberg?labelColor=1E293B&amp;color=1D4ED8"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Source version: 0.4.6" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.6&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Layer: 090_engines" src="https://img.shields.io/static/v1?label=Layer&amp;message=090_engines&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
@@ -14,7 +14,7 @@
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/NOTICE"><img alt="Notice: attribution" src="https://img.shields.io/static/v1?label=Notice&amp;message=attribution&amp;labelColor=1E293B&amp;color=86198F"></a>
 </p>
 <p align="center">
-<a href="https://pypi.org/project/tigrbl-engine-iceberg/"><img alt="pypi downloads: tigrbl-engine-iceberg: unpublished" src="https://img.shields.io/static/v1?label=pypi%20downloads&amp;message=tigrbl-engine-iceberg%3A%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
+<a href="https://pypi.org/project/tigrbl-engine-iceberg/"><img alt="Monthly PyPI downloads: tigrbl-engine-iceberg" src="https://img.shields.io/pypi/dm/tigrbl-engine-iceberg?labelColor=1E293B&amp;color=0E7490"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/README.md"><img alt="README hits: tigrbl-engine-iceberg" src="https://hits.sh/github.com/tigrbl/tigrbl/pkgs/090_engines/tigrbl_engine_iceberg/README.md.svg?label=README%20hits&amp;labelColor=1E293B&amp;color=0E7490"></a>
 </p>
 <p align="center">
@@ -75,30 +75,24 @@ Use Python 3.10 through 3.14 and synchronize dependencies from the workspace roo
 #### uv
 
 <!-- readme-standards:begin installation.uv -->
-`tigrbl-engine-iceberg` is not declared published. From the source checkout:
-
 ```bash
-uv pip install .
+uv add tigrbl-engine-iceberg
 ```
 <!-- readme-standards:end installation.uv -->
 
 #### pip
 
 <!-- readme-standards:begin installation.pip -->
-`tigrbl-engine-iceberg` is not declared published. From the source checkout:
-
 ```bash
-python -m pip install .
+python -m pip install tigrbl-engine-iceberg
 ```
 <!-- readme-standards:end installation.pip -->
 
 #### Poetry
 
 <!-- readme-standards:begin installation.poetry -->
-`tigrbl-engine-iceberg` is not declared published. From a separate Poetry project, replace the path with your checkout:
-
 ```bash
-poetry add /path/to/tigrbl-engine-iceberg
+poetry add tigrbl-engine-iceberg
 ```
 <!-- readme-standards:end installation.poetry -->
 
