@@ -78,7 +78,7 @@ Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigr
 #### uv
 
 <!-- readme-standards:begin installation.uv -->
-This is a source-only workspace or test harness, not an installable distribution. From its checkout, synchronize the declared environment:
+The release candidate installs from the package checkout. From its checkout, synchronize the declared environment:
 
 ```bash
 uv sync
@@ -88,14 +88,30 @@ uv sync
 #### pip
 
 <!-- readme-standards:begin installation.pip -->
-This is a source-only workspace or test harness, not an installable distribution. Use the uv checkout workflow above; this installer does not install the harness itself.
+The release candidate installs from the package checkout. Use the uv checkout workflow above; this installer does not install the harness itself.
 <!-- readme-standards:end installation.pip -->
 
 #### Poetry
 
 <!-- readme-standards:begin installation.poetry -->
-This is a source-only workspace or test harness, not an installable distribution. Use the uv checkout workflow above; this installer does not install the harness itself.
+The release candidate installs from the package checkout. Use the uv checkout workflow above; this installer does not install the harness itself.
 <!-- readme-standards:end installation.poetry -->
+
+### Add MCP to an existing app
+
+After initializing a Tigrbl app, use its operations marked with
+`extra={"mcp": {"expose": True}}` to create the service:
+
+```python
+from tigrbl_mcp import TigrblMCP
+
+service = TigrblMCP.from_app(app, name="my-app")
+mcp_http = service.asgi_app("streamable-http")
+```
+
+Serve the returned ASGI application with its lifespan enabled, or run
+`await service.run_stdio()` for subprocess clients. Apply authorization at
+the MCP transport boundary before exposing the endpoint.
 
 ### Quick Start
 

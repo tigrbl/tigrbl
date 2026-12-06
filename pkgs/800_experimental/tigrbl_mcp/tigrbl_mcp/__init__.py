@@ -16,7 +16,7 @@ from starlette.types import Receive, Scope, Send
 from tigrbl import TigrblApp
 from tigrbl.factories.app import deriveApp
 
-from catalog import TigrblMcpTool, build_tool_catalog
+from .catalog import TigrblMcpTool, build_tool_catalog
 
 
 ToolFactory = Callable[[TigrblApp], Callable[..., Any]]
@@ -136,6 +136,37 @@ class TigrblMCP:
         for surface in definition.surfaces:
             surface(mcp, app)
         return service
+
+    @classmethod
+    def from_app(
+        cls,
+        app: TigrblApp,
+        *,
+        name: str,
+        instructions: str = "",
+        version: str = "0.1.0",
+        surfaces: Sequence[SurfaceProvider] = (),
+    ) -> TigrblMCP:
+        """Expose the MCP-enabled operations of an initialized app over its RPC API."""
+
+        def rpc_tool(tool: TigrblMcpTool) -> ToolFactory:
+            def bind(app: TigrblApp):
+                async def invoke(**arguments: Any) -> Any:
+                    return await app.rpc_call(tool.table_name, tool.op_alias, arguments)
+
+                return invoke
+
+            return bind
+
+        definition = cls.define(
+            name=name,
+            instructions=instructions,
+            version=version,
+            tables=tuple(app.tables.values()),
+            tools={tool.name: rpc_tool(tool) for tool in build_tool_catalog(app)},
+            surfaces=surfaces,
+        )
+        return cls.derive(definition, app)
 
     def provide(self) -> Server[Any, Any]:
         """Provide the derived low-level SDK server; this is not a constructor."""

@@ -280,3 +280,17 @@ async def test_official_sdk_client_connects_over_real_stdio() -> None:
         "read_note",
         "list_notes",
     ]
+
+
+
+@pytest.mark.asyncio
+async def test_existing_app_projects_configured_operations_through_rpc() -> None:
+    app = _initialized_app_for_sync_test()
+    service = TigrblMCP.from_app(app, name="notes")
+    async with create_connected_server_and_client_session(service.provide()) as client:
+        assert {tool.name for tool in (await client.list_tools()).tools} == {
+            "create_note", "read_note", "list_notes"
+        }
+        result = await client.call_tool("create_note", {"title": "Portable", "body": "Existing app"})
+        assert result.isError is False
+        assert result.structuredContent["title"] == "Portable"
