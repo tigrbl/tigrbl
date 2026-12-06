@@ -16,7 +16,7 @@ from starlette.types import Receive, Scope, Send
 from tigrbl import TigrblApp
 from tigrbl.factories.app import deriveApp
 
-from catalog import TigrblMcpTool, build_tool_catalog
+from .catalog import TigrblMcpTool, build_tool_catalog
 
 
 ToolFactory = Callable[[TigrblApp], Callable[..., Any]]

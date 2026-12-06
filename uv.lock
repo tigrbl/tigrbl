@@ -6223,9 +6223,10 @@ dev = [
 [[package]]
 name = "tigrbl-mcp"
 version = "0.1.0"
-source = { virtual = "pkgs/800_experimental/tigrbl_mcp" }
+source = { editable = "pkgs/800_experimental/tigrbl_mcp" }
 dependencies = [
     { name = "mcp" },
+    { name = "starlette" },
     { name = "tigrbl" },
     { name = "tigrbl-core" },
     { name = "uvicorn" },
@@ -6241,6 +6242,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "mcp", specifier = ">=1.28,<2" },
+    { name = "starlette", specifier = ">=0.27,<2" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "uvicorn", specifier = ">=0.30" },

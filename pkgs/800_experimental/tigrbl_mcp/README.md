@@ -69,6 +69,8 @@ experimental integrations do not imply production support for every transport.
 
 ## Getting Started
 
+To integrate with an existing Tigrbl app, declare the MCP exposure policy on each operation, initialize the app, and call `TigrblMCP.derive(definition, app)`. Supply tool factories that preserve the authorization requirements of the app. Use `run_stdio()` for stdio or `asgi_app("streamable-http")` for HTTP. Enable lifespan for the returned ASGI app and apply application authentication when serving it remotely.
+
 ### Prerequisites
 
 Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml) declares runtime dependencies including `mcp`, `tigrbl`, `tigrbl-core`, `uvicorn`. Use the source-checkout workflow for this workspace or test harness.
@@ -390,7 +392,7 @@ uv sync --project pkgs/800_experimental/tigrbl_mcp
 | Project | `tigrbl-mcp` |
 | Python requirement | `>=3.10,<3.15` |
 | Python range | 3.10 \| 3.11 \| 3.12 \| 3.13 \| 3.14 |
-| Source/import surface | `tigrbl_mcp.py` |
+| Source/import surface | `tigrbl_mcp/__init__.py` |
 
 Supported Python versions: 3.10 | 3.11 | 3.12 | 3.13 | 3.14.
 
