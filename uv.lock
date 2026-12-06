@@ -6222,7 +6222,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-mcp"
-version = "0.1.0"
+version = "0.4.0"
 source = { editable = "pkgs/800_experimental/tigrbl_mcp" }
 dependencies = [
     { name = "mcp" },

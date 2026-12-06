@@ -84,7 +84,7 @@ def test_finalize_all_excludes_packages_marked_unpublishable() -> None:
     assert "tigrbl" in names
     assert "tigrbl-examples" in names
     assert "tigrbl-equivalence-contracts" not in names
-    assert "tigrbl-mcp" not in names
+    assert "tigrbl-mcp" in {release["name"] for release in plan["pypi"]}
 
 
 def test_selected_release_ignores_unselected_local_versions(monkeypatch) -> None:
