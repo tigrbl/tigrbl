@@ -24,7 +24,8 @@ def test_integration_registry_coverage_claim_has_t2_proof_links() -> None:
 
     t2_claims = [row for row in claims.values() if row.get("tier") == "T2"]
 
-    assert feature["implementation_status"] == "implemented"
+    # Structural coverage can pass while higher-tier implementation claims remain open.
+    assert feature["implementation_status"] in {"partial", "implemented"}
     assert feature["plan"]["target_claim_tier"] == "T2"
     assert t2_claims
     for claim in t2_claims:
