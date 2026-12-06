@@ -11,9 +11,10 @@ def test_compiled_route_handler_has_spec_and_structural_claim():
     feature = features["feat:compiled-route-handler-execution"]
     claim = claims["clm:compiled-route-handler-execution.t0"]
 
-    assert feature["implementation_status"] == "implemented"
+    # Structural coverage can pass while higher-tier implementation claims remain open.
+    assert feature["implementation_status"] in {"partial", "implemented"}
     assert "spc:1155" in feature["spec_ids"]
     assert "adr:1203" in specs["spc:1155"]["adr_ids"]
     assert claim["id"] in feature["claim_ids"]
     assert claim["tier"] == "T0"
-    assert claim["status"] == "implemented"
+    assert claim["status"] in {"implemented", "evidenced", "certified", "published"}
