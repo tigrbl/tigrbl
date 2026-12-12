@@ -6,14 +6,13 @@ import pytest
 
 from tigrbl_atoms.atoms.transport.completion_fence import observe_http_completion
 from tigrbl_atoms.atoms.session.websocket import WebSocket
-from tigrbl_runtime.channel import (
-
+from tigrbl_atoms.atoms.transport.asgi import (
+    send_transport_via_channel,
     build_asgi_channel,
     complete_channel,
     normalize_exchange,
     prepare_channel_context,
 )
-from tigrbl_runtime.channel.asgi import send_transport_via_channel
 from tigrbl_runtime.executors.types import _Ctx
 from tigrbl_typing.channel import OpChannel
 from tigrbl_typing.gw.raw import GwRawEnvelope
@@ -126,7 +125,7 @@ def test_runtime_websocket_replays_buffered_receive_message() -> None:
 
 
 def test_runtime_does_not_own_socket_types():
-    import tigrbl_runtime.channel as channel
+    import tigrbl_runtime as channel
     assert not hasattr(channel, "RuntimeWebSocket")
     assert not hasattr(channel, "RuntimeWebSocketRoute")
 

@@ -145,3 +145,25 @@ __all__ = [
     "select_webtransport_hooks",
     "webtransport_event_metadata",
 ]
+
+
+_PROTOCOL_SPECIFIC_TOKENS = {
+    "h2",
+    "h3",
+    "http2",
+    "http3",
+    "quic",
+    "end_stream",
+    "goaway",
+    "rst_stream",
+    "reset_stream",
+    "stop_sending",
+    "half_closed",
+    "websocket.closing",
+    "tcp.reset",
+}
+
+
+def contains_transport_terms(*values: str) -> bool:
+    lowered = " ".join(values).lower()
+    return any(token in lowered for token in _PROTOCOL_SPECIFIC_TOKENS)

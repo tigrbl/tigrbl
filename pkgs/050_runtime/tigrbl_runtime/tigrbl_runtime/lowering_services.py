@@ -11,14 +11,12 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from tigrbl_kernel.callbacks import callback_hook_phases, compile_callback_attempt
     from tigrbl_kernel.opview_compiler import compile_opview_from_specs
-    from tigrbl_kernel.protocol_chains.websocket import (
-        build_websocket_jsonrpc_session_handler,
-    )
+    from tigrbl_kernel import trace
     from tigrbl_kernel.trace import trace_bound_hook
 
 __all__ = [
     "compile_opview_from_specs",
-    "build_websocket_jsonrpc_session_handler",
+    "trace",
     "callback_hook_phases",
     "compile_callback_attempt",
     "trace_bound_hook",
@@ -30,12 +28,10 @@ def __getattr__(name: str) -> Any:
         from tigrbl_kernel.opview_compiler import compile_opview_from_specs
 
         return compile_opview_from_specs
-    if name == "build_websocket_jsonrpc_session_handler":
-        from tigrbl_kernel.protocol_chains.websocket import (
-            build_websocket_jsonrpc_session_handler,
-        )
+    if name == "trace":
+        from tigrbl_kernel import trace
 
-        return build_websocket_jsonrpc_session_handler
+        return trace
     if name == "callback_hook_phases":
         from tigrbl_kernel.callbacks import callback_hook_phases
 

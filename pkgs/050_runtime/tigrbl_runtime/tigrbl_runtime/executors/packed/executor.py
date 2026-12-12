@@ -1,8 +1,18 @@
 from __future__ import annotations
 
 from tigrbl_atoms.types import PHASE_SEQUENCE
+from tigrbl_kernel.packed_selectors import PackedSelectors
 
-from ._shared import *
+from ._shared import (
+    Any,
+    ClassVar,
+    ExecutorBase,
+    KernelPlan,
+    Mapping,
+    PackedKernel,
+    _CompiledParamPlan,
+    _Ctx,
+)
 from .batch import _PackedBatchMixin
 from .hot_access import _PackedHotAccessMixin
 from .input_extract import _PackedInputExtractMixin
@@ -41,8 +51,7 @@ class PackedPlanExecutor(
         self._program_segments_cache: dict[
             tuple[int, int], tuple[tuple[int, ...], tuple[int, ...]]
         ] = {}
-        self._request_program_cache: dict[tuple[int, str, str], int] = {}
-        self._templated_route_cache: dict[int, tuple[tuple[str, Any, int], ...]] = {}
+        self.selectors = PackedSelectors()
         self._opview_cache: dict[tuple[int, int], Any] = {}
         self._segment_steps_cache: dict[int, tuple[tuple[int, ...], ...]] = {}
         self._segment_runners_cache: dict[int, tuple[Any, ...]] = {}
@@ -52,16 +61,6 @@ class PackedPlanExecutor(
         self._program_runner_cache: dict[tuple[int, ...], Any] = {}
         self._program_runner_mode_cache: dict[tuple[int, int, int], Any] = {}
         self._db_acquire_cache: dict[tuple[int, int], Any] = {}
-        self._hot_exact_route_cache: dict[int, Mapping[int, tuple[int, int]]] = {}
-        self._hot_exact_route_verify_cache: dict[
-            int, Mapping[int, Mapping[int, tuple[tuple[str, int], ...]]]
-        ] = {}
-        self._hot_exact_jsonrpc_cache: dict[
-            int, Mapping[str, Mapping[str, tuple[int, str, str]]]
-        ] = {}
-        self._hot_exact_websocket_route_cache: dict[
-            int, Mapping[tuple[str, str], int]
-        ] = {}
         self._param_shape_decode_strategy_cache: dict[
             tuple[int, int, int], tuple[int, tuple[tuple[int, str, int, int], ...]]
         ] = {}
@@ -69,6 +68,7 @@ class PackedPlanExecutor(
             tuple[int, int, int], _CompiledParamPlan
         ] = {}
         self._model_row_serializer_cache: dict[type[Any], tuple[str, ...]] = {}
+
     def _build_python_packed_executor(self, packed: PackedKernel):
         async def _executor(kernel: Any, env: Any, ctx: _Ctx, plan: KernelPlan) -> None:
             del kernel

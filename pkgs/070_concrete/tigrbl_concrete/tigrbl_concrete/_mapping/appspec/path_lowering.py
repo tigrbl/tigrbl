@@ -217,7 +217,8 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
         from tigrbl_concrete._mapping.websocket import (
             register_runtime_websocket_route,
         )
-        from tigrbl_concrete._runtime_services import (
+        from tigrbl_concrete._runtime_services import trace
+        from tigrbl_atoms.atoms.session.jsonrpc import (
             build_websocket_jsonrpc_session_handler,
         )
 
@@ -248,6 +249,7 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                     setattr(router, "__realtime_broker__", broker)
                 handler_step = build_websocket_jsonrpc_session_handler(
                     router,
+                    trace=trace,
                     realtime_broker=broker,
                 )
                 register_runtime_websocket_route(

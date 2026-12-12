@@ -136,12 +136,6 @@ class _HotTemp(dict[str, Any]):
             return _LAZY_MISSING
         if key in {"route", "dispatch", "egress"}:
             return _HotNamespaceDict(key, self)
-        if key == "jsonrpc_request_id":
-            if hot.dispatch_jsonrpc_request_id is not None:
-                return hot.dispatch_jsonrpc_request_id
-            envelope = hot.dispatch_rpc_envelope or hot.route_rpc_envelope
-            if envelope is not None and "id" in envelope:
-                return envelope["id"]
         if key == "compiled_in_values_ready" and hot.compiled_input_ready:
             return True
         if key == "in_values":
@@ -168,15 +162,14 @@ class _HotTemp(dict[str, Any]):
             return [dict(error) for error in hot.compiled_in_errors]
         if key == "in_coerced" and hot.compiled_in_coerced:
             return hot.compiled_in_coerced
-        return _LAZY_MISSING
+        return hot.envelope_value("temp", key, _LAZY_MISSING)
 
     def __setitem__(self, key: str, value: Any) -> None:
         value = self._wrap_namespace(key, value)
         dict.__setitem__(self, key, value)
-        if key == "jsonrpc_request_id":
-            hot = self._hot_ctx()
-            if hot is not None:
-                hot.dispatch_jsonrpc_request_id = value
+        hot = self._hot_ctx()
+        if hot is not None:
+            hot.set_envelope_value("temp", key, value)
 
     def update(self, *args: Any, **kwargs: Any) -> None:
         for mapping in args:
@@ -224,10 +217,9 @@ class _HotTemp(dict[str, Any]):
 
     def __delitem__(self, key: str) -> None:
         dict.__delitem__(self, key)
-        if key == "jsonrpc_request_id":
-            hot = self._hot_ctx()
-            if hot is not None:
-                hot.dispatch_jsonrpc_request_id = None
+        hot = self._hot_ctx()
+        if hot is not None:
+            hot.set_envelope_value("temp", key, None)
 
 
 __all__ = [

@@ -27,13 +27,13 @@ def test_runtime_executor_methods_remain_runtime_owned() -> None:
 def test_lowering_services_preserve_kernel_function_identity() -> None:
     from tigrbl_runtime.lowering_services import (
         compile_opview_from_specs,
-        build_websocket_jsonrpc_session_handler,
+        trace,
     )
     from tigrbl_kernel.opview_compiler import compile_opview_from_specs as compile_owner
-    from tigrbl_kernel.protocol_chains.websocket import build_websocket_jsonrpc_session_handler as websocket_owner
+    from tigrbl_kernel import trace as trace_owner
 
     assert compile_opview_from_specs is compile_owner
-    assert build_websocket_jsonrpc_session_handler is websocket_owner
+    assert trace is trace_owner
 
 
 def test_lowering_services_reject_unknown_names() -> None:

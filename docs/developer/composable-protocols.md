@@ -6,9 +6,18 @@ This guide covers the Python implementation of the [protocol proposal](../propos
 
 Declare a session as an operation with a binding and a handler such as WebSocketSession from tigrbl. Mounting a router prefixes the operation bindings. Inspect those bindings through the route operations table. The separate websocket_routes registry and RuntimeWebSocket adapter have been removed.
 
-The kernel links bindings and compiles runners. Ingress atoms read the ASGI scope and select a chain. Transport atoms consume ASGI events. Session atoms negotiate, run message chains and release stream factories. The runtime forwards the ASGI inputs and executes the selected plan. A direct unary endpoint receives the original scope including headers and extensions. The optional SessionRoutes adapter passes a child scope with isolated state to the downstream app.
+The kernel links bindings, compiles runners and maintains route indexes. Replacing a plan invalidates its indexes. Ingress atoms read the ASGI scope and select a chain. Transport atoms consume ASGI events. Session atoms negotiate, run message chains and release stream factories. The runtime forwards the ASGI inputs and executes the selected plan. A direct unary endpoint receives the original scope including headers and extensions. The optional SessionRoutes adapter passes a child scope with isolated state to the downstream app.
 
 The tigrbl_codecs linker uses concrete providers including tigrbl_codec_bytes, tigrbl_codec_text, tigrbl_codec_json and tigrbl_codec_jsonrpc. The JSON-RPC codec validates envelopes. The tigrbl_protocol_jsonrpc package builds protocol results and errors. Choose StreamRecordFramingSpec for raw chunks in a RecordSpec and StreamFramingSpec for legacy HTTP streaming bindings.
+
+### Migrating internal imports
+
+| Previous runtime surface | Owner |
+|---|---|
+| tigrbl_runtime.channel and tigrbl_runtime.channel.asgi | tigrbl_atoms.atoms.transport.asgi |
+| tigrbl_runtime.channel.capabilities | tigrbl_kernel.opchannel_capabilities |
+| tigrbl_runtime.lowering_services.build_websocket_jsonrpc_session_handler | tigrbl_atoms.atoms.session.jsonrpc with an explicit trace service, or the kernel protocol chain factory |
+| Executor route caches and protocol selection methods | tigrbl_kernel.packed_selectors.PackedSelectors and tigrbl_atoms.atoms.ingress.route |
 
 ## Choosing a binding
 

@@ -10,6 +10,9 @@ REMOVED_RUNTIME_SHIMS = (
     "tigrbl_runtime.webhooks",
     "tigrbl_runtime.transactions",
     "tigrbl_runtime.channel.state",
+    "tigrbl_runtime.channel.asgi",
+    "tigrbl_runtime.channel.capabilities",
+    "tigrbl_runtime.runtime.channel",
     "tigrbl_runtime.executors.helpers",
     "tigrbl_runtime.executors.loop_regions",
     "tigrbl_runtime.protocol.anchors",
@@ -79,12 +82,12 @@ def test_runtime_package_source_does_not_consume_runtime_shims() -> None:
 
 
 def test_packed_executor_private_helpers_delegate_to_owner_packages() -> None:
-    from tigrbl_kernel.packed_access import http_method_id, stable_name_hash64
+    from tigrbl_kernel.packed_access import stable_name_hash64
     from tigrbl_runtime.executors import packed
     from tigrbl_runtime.executors.packed import PackedPlanExecutor
 
     assert not hasattr(packed, "_DirectWebSocketUnary")
-    assert PackedPlanExecutor._http_method_id("POST") == http_method_id("POST")
+    assert not hasattr(PackedPlanExecutor, "_http_method_id")
     assert PackedPlanExecutor._stable_name_hash64("/items") == stable_name_hash64(
         "/items"
     )

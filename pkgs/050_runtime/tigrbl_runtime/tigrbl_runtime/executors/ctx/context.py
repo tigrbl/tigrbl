@@ -16,8 +16,7 @@ from typing import (
     runtime_checkable,
 )
 
-AsyncSession = Session = Any  # type: ignore[assignment]
-
+from tigrbl_atoms.atoms.ingress.envelopes import parsed_payload
 from tigrbl_atoms.types import BaseCtx
 from tigrbl_base._base import AttrDict
 
@@ -28,6 +27,8 @@ from .hot import (
     HotCtx,
 )
 
+
+AsyncSession = Session = Any  # type: ignore[assignment]
 
 @runtime_checkable
 class Request(Protocol):
@@ -165,13 +166,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         if name == "payload":
             value = hot.route_payload
             if value is None:
-                parsed = hot.parsed_json
-                if isinstance(parsed, dict) and parsed.get("jsonrpc") == "2.0":
-                    params = parsed.get("params")
-                    if isinstance(params, (Mapping, list)):
-                        value = params
-                elif isinstance(parsed, (Mapping, list)):
-                    value = parsed
+                value = parsed_payload(hot.parsed_json)
             if value is None:
                 value = _ensure_hot_in_values_view(hot)
             if value is None:

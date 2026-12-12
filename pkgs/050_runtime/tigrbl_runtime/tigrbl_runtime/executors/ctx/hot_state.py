@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping as ABCMapping
+from tigrbl_atoms.atoms.ingress.envelopes import EnvelopeState
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -9,7 +10,7 @@ _LAZY_MISSING = object()
 
 
 @dataclass(slots=True)
-class HotCtx:
+class HotCtx(EnvelopeState):
     scope_type: str = ""
     method: str = ""
     path: str = ""
@@ -28,8 +29,6 @@ class HotCtx:
     dispatch_binding_selector: str = ""
     dispatch_channel_protocol: str = ""
     dispatch_channel_selector: str = ""
-    dispatch_jsonrpc_request_id: Any = None
-    dispatch_rpc_method: str | None = None
     egress_sent: bool = False
     content_type: str = ""
     status_code: int = 200
@@ -40,16 +39,12 @@ class HotCtx:
     raw_query_string: bytes = b""
     body_view: memoryview | None = None
     body_bytes: bytes | None = None
-    parsed_json: Any = None
-    parsed_json_loaded: bool = False
     body_hashed_items: dict[int, Any] | None = None
     header_hashed_pairs: tuple[tuple[int, bytes], ...] | None = None
     query_hashed_spans: tuple[tuple[int, int, int, int], ...] | None = None
     path_params: dict[str, Any] | None = None
     route_payload: dict[str, Any] | None = None
     route_path_params: dict[str, Any] | None = None
-    route_rpc_envelope: dict[str, Any] | None = None
-    dispatch_rpc_envelope: dict[str, Any] | None = None
     egress_transport_response: dict[str, Any] | None = None
     slot_values: list[Any] | None = None
     slot_present: bytearray | None = None

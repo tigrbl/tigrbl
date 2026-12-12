@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from tigrbl_atoms.atoms.ingress.program import resolve_ingress
+from tigrbl_atoms.atoms.ingress.binding_inputs import validate_operation
+from tigrbl_atoms.atoms.transport.asgi import responses
 
 from tigrbl_kernel.trace import (
     AtomTrace,
@@ -17,10 +19,8 @@ from ._shared import (
     PackedKernel,
     SimpleNamespace,
     _Ctx,
-    _TRANSPORT_KIND_JSONRPC,
     inspect,
 )
-
 
 
 class _PackedExecuteMixin:
@@ -32,7 +32,6 @@ class _PackedExecuteMixin:
         packed: PackedKernel,
         execution: OperationTrace | None = None,
     ) -> None:
-        _send_json, _send_transport_response = self._resolve_transport_senders()
         StatusDetailError, create_standardized_error = self._resolve_error_helpers()
 
         temp = getattr(ctx, "temp", None)
@@ -61,9 +60,7 @@ class _PackedExecuteMixin:
         direct_session = callable(getattr(hot_op_plan, "direct_session_runner", None))
 
         if program_id >= len(plan.opmeta):
-            await _send_json(
-                env, 404, {"detail": "No runtime operation matched request."}
-            )
+            await responses.unmatched(env)
             return
         if hot_op_plan is not None:
             ctx.model = hot_op_plan.model
@@ -88,10 +85,7 @@ class _PackedExecuteMixin:
         acquire_db = None
         batch_policy = self._batch_policy_mapping(hot_op_plan)
         batch_enabled = bool(batch_policy.get("enabled", False))
-        if (
-            not direct_session
-            and getattr(ctx, "_raw_db", None) is None
-        ):
+        if not direct_session and getattr(ctx, "_raw_db", None) is None:
             try:
                 acquire_db = self._resolve_db_acquire(plan, program_id, hot_op_plan)
                 ctx.temp["batch_db_acquire"] = acquire_db
@@ -103,7 +97,9 @@ class _PackedExecuteMixin:
                         ctx.db = db
                     ctx.owns_tx = True
                     if getattr(self.runtime, "trace_sink", None) is not None:
-                        ctx.temp["_trace_transaction_baseline"] = transaction_history(db)
+                        ctx.temp["_trace_transaction_baseline"] = transaction_history(
+                            db
+                        )
                         ctx.temp["_trace_flush_baseline"] = transaction_history(
                             db, event_source="flush_events"
                         )
@@ -135,17 +131,7 @@ class _PackedExecuteMixin:
                 )
 
             try:
-                if hot.transport_kind_id == _TRANSPORT_KIND_JSONRPC and isinstance(
-                    hot.parsed_json, dict
-                ):
-                    opview = getattr(ctx, "opview", None)
-                    schema_in = getattr(opview, "schema_in", None)
-                    field_names = tuple(getattr(schema_in, "fields", ()) or ())
-                    if field_names:
-                        self._reject_jsonrpc_wrapper_keys(
-                            hot.parsed_json.get("params", {}),
-                            field_names=field_names,
-                        )
+                validate_operation(ctx, hot)
                 await self._resolve_program_runner(
                     packed,
                     program_id,
@@ -176,12 +162,8 @@ class _PackedExecuteMixin:
                 if execution is not None:
                     execution.finish("failed")
                 status_code = int(getattr(exc, "status_code", 500) or 500)
-                payload = self._jsonrpc_error_payload(ctx, status_code, detail)
-                await _send_json(
-                    env,
-                    200 if payload is not None else status_code,
-                    payload or {"detail": detail},
-                    headers=getattr(exc, "headers", None),
+                await responses.failure(
+                    env, ctx, status_code, detail, headers=getattr(exc, "headers", None)
                 )
                 return
             except Exception as exc:
@@ -221,17 +203,13 @@ class _PackedExecuteMixin:
                             if status_code == 409
                             else "Persistence constraint failed"
                         )
-                payload = self._jsonrpc_error_payload(
+                await responses.failure(
+                    env,
                     ctx,
                     status_code,
                     detail,
-                    sanitize_detail=persistence_error,
-                )
-                await _send_json(
-                    env,
-                    200 if payload is not None else status_code,
-                    payload or {"detail": detail},
                     headers=getattr(std, "headers", None),
+                    sanitize_detail=persistence_error,
                 )
                 return
 
@@ -239,16 +217,7 @@ class _PackedExecuteMixin:
                 execution.finish("ok")
             if direct_session:
                 return
-            if isinstance(temp, dict) and temp.get("_tigrbl_hot_direct_create") is True:
-                status = int(getattr(ctx, "status_code", 201) or 201)
-                payload = self._serialize_model_row(getattr(ctx, "result", None))
-                await _send_json(env, status, payload)
-                return
-            if hot.route_short_circuit and hot.egress_transport_response:
-                await _send_transport_response(env, ctx)
-                return
-
-            await _send_transport_response(env, ctx)
+            await responses.success(env, ctx, self._serialize_model_row)
         finally:
             if callable(release_db):
                 try:
@@ -280,7 +249,9 @@ class _PackedExecuteMixin:
         sink = getattr(runtime, "trace_sink", None)
         scope = getattr(env, "scope", None)
         execution = (
-            OperationTrace() if sink is not None and isinstance(scope, Mapping) else None
+            OperationTrace()
+            if sink is not None and isinstance(scope, Mapping)
+            else None
         )
         if execution is not None and getattr(runtime, "trace_atoms", False):
             execution.atoms = AtomTrace()
@@ -290,10 +261,10 @@ class _PackedExecuteMixin:
         finally:
             if execution is not None:
                 execution.finish("failed")
-                hot = base_ctx.temp.get("hot_ctx")
                 record_execution(
-                    sink, scope, base_ctx,
-                    jsonrpc=getattr(hot, "transport_kind_id", None) == _TRANSPORT_KIND_JSONRPC,
+                    sink,
+                    scope,
+                    base_ctx,
                     owned_session=getattr(base_ctx, "_raw_db", None),
                     execution=execution,
                 )

@@ -26,7 +26,7 @@ def _managed_websocket(app, broker):
         handler_step=handler,
         framing="jsonrpc",
     )
-    return _scope("websocket", "/socket")
+    return {**_scope("websocket", "/socket"), "subprotocols": ["jsonrpc"]}
 
 
 def _scope(protocol, path, session_id="session-1"):

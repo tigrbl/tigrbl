@@ -1,11 +1,26 @@
 from __future__ import annotations
 
-from tigrbl_atoms.atoms.dispatch.binding_parse import (
-    parse_rest_request_json,
-    rest_request_json_policy,
+from tigrbl_atoms.atoms.ingress.binding_inputs import (
+    prepare_request,
+    input_payload,
+    invalid_input,
 )
-
-from ._shared import *
+from ._shared import (
+    Any,
+    HotCtx,
+    Mapping,
+    PackedKernel,
+    _Ctx,
+    _DECODE_STRATEGY_BODY_ONLY_MAPPING,
+    _DECODE_STRATEGY_BODY_ONLY_SINGLE_FIELD,
+    _DECODE_STRATEGY_GENERIC_HASHED,
+    _PARAM_SOURCE_BODY,
+    _PARAM_SOURCE_HEADER,
+    _PARAM_SOURCE_PATH,
+    _PARAM_SOURCE_QUERY,
+    _atom_compiled_lookup_name,
+    _atom_publish_compiled_slots,
+)
 
 
 class _PackedInputExtractMixin:
@@ -80,7 +95,11 @@ class _PackedInputExtractMixin:
                     body_only = False
                     break
                 field_name = field_names[slot_id]
-                field_meta = by_field.get(field_name, {}) if isinstance(by_field, Mapping) else {}
+                field_meta = (
+                    by_field.get(field_name, {})
+                    if isinstance(by_field, Mapping)
+                    else {}
+                )
                 rows.append(
                     (
                         slot_id,
@@ -128,102 +147,24 @@ class _PackedInputExtractMixin:
         hot.transport_kind_id = self._resolve_program_transport_kind_id(
             packed, program_id, hot_op_plan
         )
-        raw_scope = hot.raw_scope or {}
-        if hot.raw_headers is None:
-            hot.raw_headers = self._coerce_header_pairs(raw_scope)
-        if not hot.content_type:
-            hot.content_type = self._content_type_from_raw_headers(hot.raw_headers or ())
-        if not hot.raw_query_string:
-            query_string = raw_scope.get("query_string", b"")
-            if isinstance(query_string, (bytes, bytearray)):
-                hot.raw_query_string = bytes(query_string)
-        if hot.path_params is None and hot.route_path_params is not None:
-            hot.path_params = hot.route_path_params
-        request = self._ensure_hot_request(ctx, hot)
-        hot.transport_kind_id = self._active_transport_kind(hot, hot.transport_kind_id)
-        plan = getattr(ctx, "kernel_plan", None)
-        policy = None
-        if hot.transport_kind_id == _TRANSPORT_KIND_REST:
-            if packed.rest_exact_route_to_program.get((hot.method, hot.path)) == program_id:
-                policy = getattr(plan, "rest_exact_request_json", {}).get(
-                    hot.dispatch_binding_selector
-                )
-            else:
-                policy = rest_request_json_policy(
-                    plan, hot.dispatch_binding_protocol, hot.dispatch_binding_selector
-                )
-        if policy is not None:
-            body_bytes = await self._ensure_body_bytes(ctx, hot)
-            if ctx.temp.get("hot", {}).get("strict_json_policy") != policy:
-                hot.parsed_json = parse_rest_request_json(
-                    body_bytes, hot.content_type, policy
-                )
-                hot.parsed_json_loaded = True
-            if param_shape_id < 0 and isinstance(hot.parsed_json, dict):
-                hot.route_payload = hot.parsed_json
+        await prepare_request(self, ctx, hot, packed, program_id, param_shape_id)
         if param_shape_id < 0:
-            method = str(hot.method or "").upper()
-            if policy is not None or method not in {"GET", "HEAD", "OPTIONS"}:
-                body_bytes = await self._ensure_body_bytes(ctx, hot)
-                if request is not None and body_bytes is not None and hasattr(request, "body"):
-                    request.body = body_bytes
-                if policy is None and body_bytes and "json" in hot.content_type:
-                    try:
-                        parsed = json.loads(body_bytes)
-                    except Exception:
-                        parsed = None
-                    hot.parsed_json = parsed
-                    hot.parsed_json_loaded = True
-                    if hot.transport_kind_id == _TRANSPORT_KIND_JSONRPC and isinstance(parsed, dict):
-                        hot.route_rpc_envelope = parsed
-                        params = parsed.get("params", {})
-                        hot.route_payload = params if isinstance(params, dict) else None
-                    elif isinstance(parsed, dict):
-                        hot.route_payload = parsed
             return
-        body_bytes = await self._ensure_body_bytes(ctx, hot)
-        if request is not None and body_bytes is not None and hasattr(request, "body"):
-            request.body = body_bytes
-        if hot.transport_kind_id in {_TRANSPORT_KIND_REST, _TRANSPORT_KIND_JSONRPC}:
-            if not hot.parsed_json_loaded:
-                parsed = None
-                if body_bytes and "json" in hot.content_type:
-                    try:
-                        parsed = json.loads(body_bytes)
-                    except Exception:
-                        parsed = None
-                hot.parsed_json = parsed
-                hot.parsed_json_loaded = True
-
-        if hot.transport_kind_id == _TRANSPORT_KIND_JSONRPC and isinstance(hot.parsed_json, dict):
-            rpc_envelope = hot.parsed_json
-            hot.route_rpc_envelope = rpc_envelope
-            hot.dispatch_rpc_envelope = rpc_envelope
-            hot.dispatch_jsonrpc_request_id = rpc_envelope.get("id")
-            method = rpc_envelope.get("method")
-            hot.dispatch_rpc_method = method if isinstance(method, str) else None
-
-        plan = self._resolve_compiled_param_plan(ctx, packed, program_id, param_shape_id)
+        plan = self._resolve_compiled_param_plan(
+            ctx, packed, program_id, param_shape_id
+        )
         if not plan.descriptor_plans:
             return
 
-        body_payload = hot.parsed_json
-        if hot.transport_kind_id == _TRANSPORT_KIND_JSONRPC and isinstance(body_payload, dict):
-            body_payload = body_payload.get("params", {})
-        if hot.transport_kind_id == _TRANSPORT_KIND_JSONRPC and plan.field_names:
-            self._reject_jsonrpc_wrapper_keys(
-                body_payload,
-                field_names=plan.field_names,
-            )
+        body_payload = input_payload(hot, plan)
         body_mapping = body_payload if isinstance(body_payload, dict) else None
         if body_mapping is not None and plan.reserved_input_keys:
             reserved_body_keys = sorted(
                 key for key in body_mapping if key in plan.reserved_input_keys
             )
             if reserved_body_keys:
-                raise HTTPException(
-                    status_code=_status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=[
+                raise invalid_input(
+                    [
                         {
                             "field": key,
                             "code": "extra_forbidden",
@@ -252,7 +193,11 @@ class _PackedInputExtractMixin:
                     coerced = self._decode_scalar(value, decoder_id)
                 except Exception:
                     coerced = value
-                if max_length > 0 and isinstance(coerced, str) and len(coerced) > max_length:
+                if (
+                    max_length > 0
+                    and isinstance(coerced, str)
+                    and len(coerced) > max_length
+                ):
                     coerced = coerced[:max_length]
                 slot_values[slot_id] = coerced
                 slot_present[slot_id] = 1
@@ -277,7 +222,11 @@ class _PackedInputExtractMixin:
                     coerced = self._decode_scalar(value, decoder_id)
                 except Exception:
                     coerced = value
-                if max_length > 0 and isinstance(coerced, str) and len(coerced) > max_length:
+                if (
+                    max_length > 0
+                    and isinstance(coerced, str)
+                    and len(coerced) > max_length
+                ):
                     coerced = coerced[:max_length]
                 slot_values[slot_id] = coerced
                 slot_present[slot_id] = 1
@@ -310,7 +259,11 @@ class _PackedInputExtractMixin:
             if row.source_mask & _PARAM_SOURCE_BODY and body_mapping is not None:
                 if row.lookup_name in body_mapping:
                     found, value = True, body_mapping[row.lookup_name]
-            if not found and row.source_mask & _PARAM_SOURCE_PATH and path_mapping is not None:
+            if (
+                not found
+                and row.source_mask & _PARAM_SOURCE_PATH
+                and path_mapping is not None
+            ):
                 if row.lookup_name in path_mapping:
                     found, value = True, path_mapping[row.lookup_name]
             if not found and row.source_mask & _PARAM_SOURCE_QUERY:
@@ -325,7 +278,11 @@ class _PackedInputExtractMixin:
                 coerced = self._decode_scalar(value, row.decoder_id)
             except Exception:
                 coerced = value
-            if row.max_length > 0 and isinstance(coerced, str) and len(coerced) > row.max_length:
+            if (
+                row.max_length > 0
+                and isinstance(coerced, str)
+                and len(coerced) > row.max_length
+            ):
                 coerced = coerced[: row.max_length]
             slot_values[slot_id] = coerced
             slot_present[slot_id] = 1

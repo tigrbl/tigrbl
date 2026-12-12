@@ -1,6 +1,8 @@
 """Ingress continuations select a program or finish a protocol response."""
 
 import json
+from . import route, jsonrpc_batch
+from ..transport import asgi
 from collections.abc import Mapping
 from .identity import invocation_identity
 from .asgi import select_asgi_operation_miss
@@ -9,29 +11,29 @@ from ..transport.asgi._asgi_jsonrpc import _jsonrpc_error_payload
 
 async def select_program(services, ctx, env, plan, packed, hot):
     if hot.scope_type == "webtransport":
-        return services._prime_webtransport_program(ctx, env, plan, packed)
+        return route.prime_webtransport_program(services, ctx, env, plan, packed)
     program_id = services._require_program_id_from_ctx(ctx)
     if program_id >= 0:
         return program_id
     if hot.scope_type == "http":
-        program_id = services._prime_exact_route_program(ctx, env, packed)
+        program_id = route.prime_exact_route_program(services, ctx, env, packed)
         if program_id < 0:
-            program_id = await services._prime_exact_jsonrpc_program(
-                ctx, env, plan, packed
+            program_id = await route.prime_exact_jsonrpc_program(
+                services, ctx, env, plan, packed
             )
     elif hot.scope_type == "websocket":
-        program_id = services._prime_exact_channel_program(ctx, env, plan, packed)
+        program_id = route.prime_exact_channel_program(services, ctx, env, plan, packed)
     return program_id
 
 
 async def resolve_ingress(services, ctx, env, plan, packed, hot):
     temp = ctx.temp
-    _send_json, _send_transport_response = services._resolve_transport_senders()
+    _send_json, _send_transport_response = asgi.channel_senders()
     StatusDetailError, _ = services._resolve_error_helpers()
     if (
         hot.scope_type == "http"
         and str(hot.method or "").upper() == "POST"
-        and services._resolve_jsonrpc_endpoint_for_path(ctx, hot)
+        and route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     ):
         request = services._ensure_hot_request(ctx, hot)
         body_bytes = await services._ensure_body_bytes(ctx, hot)
@@ -73,7 +75,7 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             await _send_json(
                 env,
                 200,
-                await services._execute_jsonrpc_batch(ctx, hot, hot.parsed_json),
+                await jsonrpc_batch.execute_batch(ctx, hot, hot.parsed_json),
             )
             return
 

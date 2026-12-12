@@ -6,7 +6,8 @@ from typing import Any, Mapping, MutableMapping, Optional, Union
 from tigrbl_atoms.atoms.sys._db import _in_transaction
 from tigrbl_atoms.types import build_error_ctx, error_phase_for, select_error_edge
 from tigrbl_kernel.helpers import _g, _run_chain
-from tigrbl_typing.status import create_standardized_error, to_rpc_error_payload
+from tigrbl_typing.status import create_standardized_error
+from tigrbl_atoms.atoms.ingress.envelopes import prepare_error_builders, has_error_response
 
 from ..config.constants import CTX_SKIP_PERSIST_FLAG
 from ._invoke_support import (
@@ -54,10 +55,7 @@ async def _invoke(
     skip_ingress: bool = bool(ctx.get("skip_ingress"))
     skip_egress: bool = bool(ctx.get("skip_egress"))
     skip_post_commit: bool = bool(ctx.get("skip_post_commit"))
-    if not callable(ctx.get("rpc_error_builder")):
-        ctx["rpc_error_builder"] = lambda exc: to_rpc_error_payload(
-            create_standardized_error(exc)
-        )
+    prepare_error_builders(ctx)
 
     existed_tx_before = _in_transaction(db) if db is not None else False
 
@@ -177,10 +175,9 @@ async def _invoke(
         if fallback is not None:
             ctx["result"] = fallback
 
+    temp = ctx.get("temp") if isinstance(ctx, Mapping) else None
     serializer = ctx.get("response_serializer")
     current_result = ctx.get("result")
-    temp = ctx.get("temp") if isinstance(ctx, Mapping) else None
-    rpc_error = temp.get("rpc_error") if isinstance(temp, Mapping) else None
     response_state = getattr(ctx, "response", None)
     if current_result is None and response_state is not None:
         current_result = getattr(response_state, "result", None)
@@ -189,7 +186,7 @@ async def _invoke(
 
     current_result = _unwrap_ctx_result(current_result)
 
-    if isinstance(rpc_error, Mapping):
+    if has_error_response(ctx):
         ctx["result"] = None
     elif callable(serializer):
         try:

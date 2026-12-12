@@ -130,3 +130,49 @@ def _snapshot_webtransport_trace(app: Any, state: dict[str, Any]) -> None:
         if not isinstance(snapshots, list):
             snapshots = app._webtransport_trace_snapshots = []
         snapshots.append(list(trace))
+
+
+async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
+    """Run the selected invocation between channel ingress and completion."""
+    from .identity import prepare_transport_identity
+    from ..transport import asgi
+    from ..transport.completion_fence import observe_http_completion
+
+    scope = getattr(env, "scope", None)
+    if isinstance(scope, dict):
+        identity = prepare_transport_identity(scope)
+        state = scope.get("state", {})
+        batch_item = (
+            state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
+        )
+        if isinstance(batch_item, dict):
+            identity.update(batch_item)
+        temp = ctx.get("temp")
+        if isinstance(temp, dict) and identity:
+            temp["identity"] = identity
+    skip_channel_prelude = bool(
+        impl.should_skip_channel_prelude(
+            runtime=services,
+            env=env,
+            ctx=ctx,
+            plan=plan,
+            packed_plan=packed_plan,
+        )
+    )
+    with observe_http_completion(env) as http_completion:
+        try:
+            if not skip_channel_prelude:
+                await asgi.prepare_channel_context(env, ctx)
+            result = await impl.invoke(
+                runtime=services,
+                env=env,
+                ctx=ctx,
+                plan=plan,
+                packed_plan=packed_plan,
+            )
+        finally:
+            if http_completion is not None:
+                await asgi.complete_channel(env, ctx, http_completion=http_completion)
+    if http_completion is None and not skip_channel_prelude:
+        await asgi.complete_channel(env, ctx)
+    return result

@@ -4,9 +4,11 @@ role: execute_compiled_kernel_plans_only
 owns:
   - compiled_kernel_plan_execution
   - runtime_context_compatibility
-  - declared_carrier_lifecycle_bridge
+  - asgi_input_forwarding
 
 does_not_own:
+  - protocol_route_caches
+  - session_adapters
   - route_matching_semantics
   - protocol_error_policy
   - jsonrpc_or_rest_envelope_policy
@@ -29,9 +31,6 @@ allowed_runtime_files:
   - lowering_services.py
   - __init__.py
   - callbacks.py
-  - channel/__init__.py
-  - channel/asgi.py
-  - channel/capabilities.py
   - config/__init__.py
   - config/constants.py
   - executors/__init__.py
@@ -65,7 +64,6 @@ allowed_runtime_files:
   - runtime/__init__.py
   - runtime/_typing_aliases.py
   - runtime/base.py
-  - runtime/channel.py
   - runtime/exceptions.py
   - runtime/hook_types.py
   - runtime/response.py

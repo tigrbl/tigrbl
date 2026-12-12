@@ -92,7 +92,6 @@ def reject_wrapper_keys(payload: Any, *, field_names: tuple[str, ...]) -> None:
 
 
 async def execute_batch(
-    self,
     ctx: Any,
     hot: Any,
     batch_payload: list[Any],

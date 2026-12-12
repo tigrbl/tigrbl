@@ -5,6 +5,11 @@ from collections.abc import Mapping
 from typing import Any
 import json
 from tigrbl_core.config.constants import __JSONRPC_DEFAULT_ENDPOINT_MAPPINGS__
+from ...transport_kinds import (
+    TRANSPORT_KIND_CHANNEL,
+    TRANSPORT_KIND_JSONRPC,
+    TRANSPORT_KIND_REST,
+)
 from .identity import invocation_identity, webtransport_lane_identity
 
 
@@ -23,7 +28,7 @@ def prime_webtransport_program(
     if not isinstance(message, Mapping):
         return -1
 
-    selection = services.select_stream_program(
+    selection = services.selectors.select_stream_program(
         plan,
         path=hot.path,
         message=message,
@@ -91,9 +96,9 @@ def prime_webtransport_program(
     hot.dispatch_channel_protocol = "webtransport"
     hot.dispatch_channel_selector = hot.path
     hot.transport_kind_id = (
-        services.kind_jsonrpc
+        TRANSPORT_KIND_JSONRPC
         if selection.rpc_envelope is not None
-        else services.kind_channel
+        else TRANSPORT_KIND_CHANNEL
     )
     temp["program_id"] = program_id
     temp.setdefault("route", {}).update(
@@ -127,11 +132,13 @@ def prime_exact_channel_program(
     if hot.scope_type not in {"websocket", "webtransport"} or not hot.path:
         return -1
     if hot.scope_type == "websocket" and hot.protocol:
-        program_id = services.select_exact_session(plan, packed, hot.protocol, hot.path)
+        program_id = services.selectors.exact_session(
+            plan, packed, hot.protocol, hot.path
+        )
     else:
         program_id = -1
     if program_id < 0:
-        program_id = services._resolve_program_id_from_channel(ctx, plan)
+        program_id = _resolve_program_id_from_channel(ctx, plan)
     if program_id < 0:
         return -1
     temp = getattr(ctx, "temp", None)
@@ -163,14 +170,14 @@ def prime_exact_channel_program(
         hot.dispatch_channel_protocol = hot.route_protocol or route_protocol
     if not hot.dispatch_channel_selector:
         hot.dispatch_channel_selector = hot.route_selector or route_selector
-    hot.transport_kind_id = services.kind_channel
+    hot.transport_kind_id = TRANSPORT_KIND_CHANNEL
     ctx.path = hot.path
     temp["program_id"] = program_id
     return program_id
 
 
 def resolve_jsonrpc_endpoint_for_path(services, ctx: Any, hot: Any) -> str | None:
-    path = services._normalize_jsonrpc_mount_path(hot.path)
+    path = services.selectors.normalize_jsonrpc_mount_path(hot.path)
     for owner_key in ("router", "app"):
         owner = getattr(ctx, owner_key, None)
         if owner is None and hasattr(ctx, "get"):
@@ -183,7 +190,7 @@ def resolve_jsonrpc_endpoint_for_path(services, ctx: Any, hot: Any) -> str | Non
             if isinstance(endpoint, str) and endpoint:
                 return endpoint
     for endpoint, mapped_path in __JSONRPC_DEFAULT_ENDPOINT_MAPPINGS__.items():
-        if path == services._normalize_jsonrpc_mount_path(str(mapped_path)):
+        if path == services.selectors.normalize_jsonrpc_mount_path(str(mapped_path)):
             return str(endpoint)
     return None
 
@@ -199,7 +206,7 @@ async def prime_exact_jsonrpc_program(
     if hot.scope_type != "http" or str(hot.method or "").upper() != "POST":
         return -1
 
-    endpoint = services._resolve_jsonrpc_endpoint_for_path(ctx, hot)
+    endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     if not endpoint:
         return -1
 
@@ -225,7 +232,7 @@ async def prime_exact_jsonrpc_program(
     if not isinstance(rpc_method, str) or not rpc_method:
         return -1
 
-    routes = services._resolve_hot_exact_jsonrpc_routes(plan)
+    routes = services.selectors.jsonrpc_routes(plan)
     endpoint_bucket = routes.get(endpoint)
     if not isinstance(endpoint_bucket, Mapping):
         return -1
@@ -253,7 +260,7 @@ async def prime_exact_jsonrpc_program(
     hot.dispatch_rpc_envelope = rpc_envelope
     params = rpc_envelope.get("params")
     hot.route_payload = params if isinstance(params, dict) else None
-    hot.transport_kind_id = services.kind_jsonrpc
+    hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
 
     temp = getattr(ctx, "temp", None)
     if isinstance(temp, dict):
@@ -270,9 +277,7 @@ def prime_exact_route_program(services, ctx: Any, env: Any, packed: Any) -> int:
     hot = services._ensure_hot_ctx(ctx, env)
     if hot.scope_type != "http" or not hot.method or not hot.path:
         return -1
-    program_id = services._resolve_program_id_from_exact_route(
-        packed, hot.method, hot.path
-    )
+    program_id = services.selectors.exact_route(packed, hot.method, hot.path)
     if program_id < 0:
         return -1
 
@@ -301,9 +306,52 @@ def prime_exact_route_program(services, ctx: Any, env: Any, packed: Any) -> int:
         hot.dispatch_binding_protocol = hot.route_protocol or hot.protocol
     if not hot.dispatch_binding_selector:
         hot.dispatch_binding_selector = hot.route_selector or hot.selector
-    hot.transport_kind_id = services.kind_rest
+    hot.transport_kind_id = TRANSPORT_KIND_REST
 
     ctx.method = hot.method
     ctx.path = hot.path
     temp["program_id"] = program_id
     return program_id
+
+
+def _resolve_program_id_from_channel(
+    ctx: Any,
+    plan: Any,
+) -> int:
+    channel = ctx.get("channel")
+    protocol = getattr(channel, "protocol", None)
+    path = getattr(channel, "path", None)
+    if not (isinstance(protocol, str) and isinstance(path, str) and path):
+        return -1
+
+    bucket = plan.proto_indices.get(protocol)
+    if not isinstance(bucket, Mapping):
+        return -1
+    exact_bucket = bucket.get("exact")
+    if isinstance(exact_bucket, Mapping):
+        maybe = exact_bucket.get(path)
+        if isinstance(maybe, int):
+            return maybe
+    templated_bucket = bucket.get("templated")
+    if isinstance(templated_bucket, list):
+        for entry in templated_bucket:
+            if not isinstance(entry, Mapping):
+                continue
+            pattern = entry.get("pattern")
+            meta_index = entry.get("meta_index")
+            if hasattr(pattern, "match") and isinstance(meta_index, int):
+                matched = pattern.match(path)
+                if matched is not None:
+                    channel = ctx.get("channel")
+                    if channel is not None:
+                        channel.path_params = matched.groupdict()
+                    temp = getattr(ctx, "temp", None)
+                    if isinstance(temp, dict):
+                        temp.setdefault("dispatch", {})["path_params"] = (
+                            matched.groupdict()
+                        )
+                        temp.setdefault("route", {})["path_params"] = (
+                            matched.groupdict()
+                        )
+                    return meta_index
+    return -1

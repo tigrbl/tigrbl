@@ -379,3 +379,51 @@ def resolve_webtransport_program(
 def normalize_jsonrpc_mount_path(path: str) -> str:
     normalized = str(path or "").rstrip("/")
     return normalized or "/"
+
+
+class PackedSelectors:
+    """Keep derived route indexes bounded to the current plan per executor.
+
+    Selectors are synchronous. Retain the owning objects alongside id-keyed
+    indexes so recompilation cannot reuse an index from a retired plan.
+    """
+
+    normalize_jsonrpc_mount_path = staticmethod(normalize_jsonrpc_mount_path)
+    select_stream_program = staticmethod(resolve_webtransport_program)
+
+    def __init__(self):
+        self._plan = self._packed = None
+        self._routes: ExactRouteCache = {}
+        self._verify: ExactRouteVerifyCache = {}
+        self._sessions: ExactWebSocketCache = {}
+        self._rpc: ExactJsonRpcCache = {}
+
+    def exact_route(self, packed, method, path):
+        self._bind_packed(packed)
+        return resolve_program_id_from_exact_route(
+            packed, method, path, self._routes, self._verify
+        )
+
+    def _bind_packed(self, packed):
+        if self._packed is not packed:
+            self._routes.clear()
+            self._verify.clear()
+            self._sessions.clear()
+            self._packed = packed
+
+    def _bind_plan(self, plan):
+        if self._plan is not plan:
+            self._sessions.clear()
+            self._rpc.clear()
+            self._plan = plan
+
+    def exact_session(self, plan, packed, protocol, path):
+        self._bind_plan(plan)
+        self._bind_packed(packed)
+        return resolve_program_id_from_exact_websocket(
+            plan, packed, protocol, path, self._sessions
+        )
+
+    def jsonrpc_routes(self, plan):
+        self._bind_plan(plan)
+        return resolve_hot_exact_jsonrpc_routes(plan, self._rpc)

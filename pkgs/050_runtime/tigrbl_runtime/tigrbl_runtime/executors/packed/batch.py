@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 
-from tigrbl_atoms.atoms.ingress import jsonrpc_batch
-
+from tigrbl_atoms.atoms.ingress.scope_dispatch import direct_program
 from ._shared import (
     Any,
     KernelPlan,
@@ -13,14 +12,7 @@ from ._shared import (
 )
 
 
-
 class _PackedBatchMixin:
-    @classmethod
-    def _resolve_transport_senders(cls):
-        from tigrbl_runtime.channel import channel_senders
-
-        return channel_senders()
-
     def should_skip_channel_prelude(
         self,
         *,
@@ -31,24 +23,16 @@ class _PackedBatchMixin:
         packed_plan: Any | None = None,
     ) -> bool:
         del runtime
-        if not isinstance(plan, KernelPlan) or not isinstance(packed_plan, PackedKernel):
+        if not isinstance(plan, KernelPlan) or not isinstance(
+            packed_plan, PackedKernel
+        ):
             return False
-        scope = getattr(env, "scope", {}) or {}
-        from tigrbl_atoms.atoms.ingress.scope_dispatch import exact_session_program
-        program_id = exact_session_program(
-            scope, lambda protocol, path: self.select_exact_session(
-                plan, packed_plan, protocol, path
-            )
+        selected = direct_program(
+            getattr(env, "scope", None) or {}, plan, packed_plan, self.selectors
         )
-        if program_id < 0:
+        if selected is None:
             return False
-        hot_op_plan = (
-            packed_plan.hot_op_plans[program_id]
-            if program_id < len(getattr(packed_plan, "hot_op_plans", ()))
-            else None
-        )
-        if not callable(getattr(hot_op_plan, "direct_session_runner", None)):
-            return False
+        program_id, hot_op_plan = selected
         if isinstance(ctx, Mapping):
             temp = ctx.get("temp")
             if not isinstance(temp, dict):
@@ -162,7 +146,3 @@ class _PackedBatchMixin:
         from tigrbl_typing.status.utils import is_persistence_exception
 
         return is_persistence_exception(exc)
-
-    _jsonrpc_error_payload = staticmethod(jsonrpc_batch.error_payload)
-    _reject_jsonrpc_wrapper_keys = staticmethod(jsonrpc_batch.reject_wrapper_keys)
-    _execute_jsonrpc_batch = jsonrpc_batch.execute_batch
