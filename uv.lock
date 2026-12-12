@@ -63,17 +63,18 @@ members = [
     "tigrbl-mcp",
     "tigrbl-migrations",
     "tigrbl-model",
+    "tigrbl-ops-control",
     "tigrbl-ops-ltap",
     "tigrbl-ops-olap",
     "tigrbl-ops-oltp",
     "tigrbl-ops-realtime",
+    "tigrbl-ops-stream",
     "tigrbl-ops-webtransport",
     "tigrbl-orm",
     "tigrbl-protocols",
     "tigrbl-runtime",
     "tigrbl-spec",
     "tigrbl-subprotocol-agentbus",
-    "tigrbl-subprotocol-graphql-transport-ws",
     "tigrbl-subprotocol-haptics",
     "tigrbl-subprotocol-moqt",
     "tigrbl-subprotocol-mqtt",
@@ -4899,7 +4900,9 @@ dependencies = [
     { name = "tigrbl-core" },
     { name = "tigrbl-kernel" },
     { name = "tigrbl-migrations" },
+    { name = "tigrbl-ops-control" },
     { name = "tigrbl-ops-oltp" },
+    { name = "tigrbl-ops-stream" },
     { name = "tigrbl-orm" },
     { name = "tigrbl-runtime" },
 ]
@@ -4913,9 +4916,6 @@ cbor = [
 ]
 fixed = [
     { name = "tigrbl-codec-fixed" },
-]
-graphql-transport-ws = [
-    { name = "tigrbl-subprotocol-graphql-transport-ws" },
 ]
 gunicorn = [
     { name = "gunicorn" },
@@ -5008,12 +5008,13 @@ requires-dist = [
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-kernel", editable = "pkgs/045_kernel/tigrbl_kernel" },
     { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
+    { name = "tigrbl-ops-control", editable = "pkgs/060_ops/tigrbl_ops_control" },
     { name = "tigrbl-ops-oltp", editable = "pkgs/060_ops/tigrbl_ops_oltp" },
+    { name = "tigrbl-ops-stream", editable = "pkgs/060_ops/tigrbl_ops_stream" },
     { name = "tigrbl-orm", editable = "pkgs/030_orm/tigrbl_orm" },
     { name = "tigrbl-runtime", editable = "pkgs/050_runtime/tigrbl_runtime" },
     { name = "tigrbl-runtime", extras = ["numba"], marker = "extra == 'numba'", editable = "pkgs/050_runtime/tigrbl_runtime" },
     { name = "tigrbl-subprotocol-agentbus", marker = "extra == 'agentbus'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus" },
-    { name = "tigrbl-subprotocol-graphql-transport-ws", marker = "extra == 'graphql-transport-ws'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_graphql_transport_ws" },
     { name = "tigrbl-subprotocol-haptics", marker = "extra == 'haptics'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_haptics" },
     { name = "tigrbl-subprotocol-moqt", marker = "extra == 'moqt'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt" },
     { name = "tigrbl-subprotocol-mqtt", marker = "extra == 'mqtt'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt" },
@@ -5025,7 +5026,7 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'servers'" },
     { name = "uvicorn", marker = "extra == 'uvicorn'" },
 ]
-provides-extras = ["mqtt", "moqt", "haptics", "graphql-transport-ws", "agentbus", "protobuf", "msgpack", "fixed", "cbor", "numba", "postgres", "templates", "servers", "uvicorn", "tigrcorn", "hypercorn", "gunicorn", "tests"]
+provides-extras = ["mqtt", "moqt", "haptics", "agentbus", "protobuf", "msgpack", "fixed", "cbor", "numba", "postgres", "templates", "servers", "uvicorn", "tigrcorn", "hypercorn", "gunicorn", "tests"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -6577,6 +6578,17 @@ dev = [
 ]
 
 [[package]]
+name = "tigrbl-ops-control"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/060_ops/tigrbl_ops_control" }
+dependencies = [
+    { name = "tigrbl-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
+
+[[package]]
 name = "tigrbl-ops-ltap"
 version = "0.4.6"
 source = { editable = "pkgs/060_ops/tigrbl_ops_ltap" }
@@ -6675,6 +6687,17 @@ dev = [
     { name = "readme-standards", marker = "python_full_version >= '3.11'", specifier = "==0.1.3" },
     { name = "ruff", specifier = ">=0.9" },
 ]
+
+[[package]]
+name = "tigrbl-ops-stream"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/060_ops/tigrbl_ops_stream" }
+dependencies = [
+    { name = "tigrbl-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
 
 [[package]]
 name = "tigrbl-ops-webtransport"
@@ -6814,21 +6837,16 @@ version = "0.1.0.dev1"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus" }
 dependencies = [
     { name = "tigrbl-core" },
+    { name = "tigrbl-ops-control" },
+    { name = "tigrbl-ops-stream" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
-
-[[package]]
-name = "tigrbl-subprotocol-graphql-transport-ws"
-version = "0.1.0.dev1"
-source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_graphql_transport_ws" }
-dependencies = [
-    { name = "tigrbl-core" },
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-ops-control", editable = "pkgs/060_ops/tigrbl_ops_control" },
+    { name = "tigrbl-ops-stream", editable = "pkgs/060_ops/tigrbl_ops_stream" },
 ]
-
-[package.metadata]
-requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
 
 [[package]]
 name = "tigrbl-subprotocol-haptics"
@@ -6837,12 +6855,16 @@ source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_haptics" }
 dependencies = [
     { name = "tigrbl-codec-fixed" },
     { name = "tigrbl-core" },
+    { name = "tigrbl-ops-control" },
+    { name = "tigrbl-ops-stream" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "tigrbl-codec-fixed", editable = "pkgs/011_codecs/tigrbl_codec_fixed" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-ops-control", editable = "pkgs/060_ops/tigrbl_ops_control" },
+    { name = "tigrbl-ops-stream", editable = "pkgs/060_ops/tigrbl_ops_stream" },
 ]
 
 [[package]]
@@ -6851,10 +6873,14 @@ version = "0.1.0.dev1"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt" }
 dependencies = [
     { name = "tigrbl-core" },
+    { name = "tigrbl-ops-stream" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-ops-stream", editable = "pkgs/060_ops/tigrbl_ops_stream" },
+]
 
 [[package]]
 name = "tigrbl-subprotocol-mqtt"
@@ -6862,10 +6888,14 @@ version = "0.1.0.dev1"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt" }
 dependencies = [
     { name = "tigrbl-core" },
+    { name = "tigrbl-ops-control" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-ops-control", editable = "pkgs/060_ops/tigrbl_ops_control" },
+]
 
 [[package]]
 name = "tigrbl-tests"

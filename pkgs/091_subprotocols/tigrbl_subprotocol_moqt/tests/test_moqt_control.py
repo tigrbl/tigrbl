@@ -25,3 +25,12 @@ def test_wire_vectors_and_setup():
         ControlReader(limit=32).feed(b"\x01\x00")
     with pytest.raises(ValueError):
         ControlReader(limit=32).feed(wire[:2] + b"\x21")
+
+
+def test_managed_stream_aborts_truncated_record():
+    from tigrbl_subprotocol_moqt.control import control_stream
+
+    stream = control_stream(limit=128)
+    with pytest.raises(ValueError, match="truncated"):
+        stream.feed(vi64(SETUP), final=True)
+    assert stream.closed and not stream.reader.pending

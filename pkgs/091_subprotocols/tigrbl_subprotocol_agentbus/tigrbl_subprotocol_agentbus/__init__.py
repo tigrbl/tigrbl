@@ -1,7 +1,10 @@
 import json
 from dataclasses import dataclass
 
+import tigrbl_ops_control as control
+from tigrbl_ops_stream import StreamOperations
 from tigrbl_core._spec import (
+    DispatchSpec,
     ApplicationProtocolSpec,
     BytesCodecSpec,
     DatagramFramingSpec,
@@ -78,8 +81,29 @@ def _session():
 class AgentBusProtocolSpec(ApplicationProtocolSpec):
     name: str = "agentbus"
     version: str = "1"
+    dispatch: DispatchSpec = control.dispatch_spec()
     session: ProtocolSessionSpec = _session()
 
 
 def registration():
     return SubprotocolSpec("agentbus.v1", AgentBusProtocolSpec())
+
+
+async def receive_control(factories, stream_id, data, *, invoke=None, final=False):
+    """Process decoded control records only on the negotiated control stream."""
+    if factories.plan.protocol.name != "agentbus":
+        raise ValueError("wrong application protocol")
+    spec = factories.plan.protocol.dispatch
+
+    async def dispatch(record):
+        if invoke is None:
+            return control.dispatch(spec, record)
+        return await invoke(control.resolve(spec, record), record)
+
+    return await StreamOperations(factories).receive(
+        stream_id,
+        data,
+        role="control",
+        final=final,
+        dispatch=dispatch,
+    )

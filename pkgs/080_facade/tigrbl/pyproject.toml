@@ -61,6 +61,8 @@ dependencies = [
     "tigrbl-runtime>=0.4.6.dev1",
     "tigrbl-atoms>=0.4.5.dev5",
     "tigrbl-kernel>=0.4.5.dev5",
+    "tigrbl-ops-control",
+    "tigrbl-ops-stream",
     "tigrbl-ops-oltp",
     "pydantic>=2.0.0",
     "sqlalchemy>=2.0",
@@ -86,7 +88,6 @@ tigrbl = "tigrbl.cli:console_main"
 mqtt = ["tigrbl-subprotocol-mqtt"]
 moqt = ["tigrbl-subprotocol-moqt"]
 haptics = ["tigrbl-subprotocol-haptics"]
-graphql-transport-ws = ["tigrbl-subprotocol-graphql-transport-ws"]
 agentbus = ["tigrbl-subprotocol-agentbus"]
 protobuf = ["tigrbl-codec-protobuf"]
 msgpack = ["tigrbl-codec-msgpack"]
@@ -127,10 +128,11 @@ tests = [
 ]
 
 [tool.uv.sources]
+"tigrbl-ops-control" = { workspace = true }
+"tigrbl-ops-stream" = { workspace = true }
 "tigrbl-subprotocol-mqtt" = { workspace = true }
 "tigrbl-subprotocol-moqt" = { workspace = true }
 "tigrbl-subprotocol-haptics" = { workspace = true }
-"tigrbl-subprotocol-graphql-transport-ws" = { workspace = true }
 "tigrbl-subprotocol-agentbus" = { workspace = true }
 "tigrbl-codec-protobuf" = { workspace = true }
 "tigrbl-codec-msgpack" = { workspace = true }

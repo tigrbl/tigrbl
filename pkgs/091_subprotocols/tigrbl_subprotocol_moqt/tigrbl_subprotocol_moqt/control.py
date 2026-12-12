@@ -1,5 +1,7 @@
 """Draft 23 sections 8.1 and 9.1. Bodies stay opaque until message validation."""
 
+from tigrbl_ops_stream import StreamReader
+
 SETUP = 0x2F00
 
 
@@ -62,3 +64,11 @@ class ControlReader:
         if final and self.pending:
             raise ValueError("truncated control message")
         return out
+
+    def abort(self):
+        self.pending.clear()
+
+
+def control_stream(*, limit):
+    """One managed reader per control stream, including terminal failure cleanup."""
+    return StreamReader(ControlReader(limit=limit))

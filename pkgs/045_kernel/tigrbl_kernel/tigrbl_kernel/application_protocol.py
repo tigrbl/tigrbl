@@ -92,7 +92,7 @@ def link_session(binding, capabilities: BindingCapabilities) -> SessionPlans:
             except ValueError as e:
                 raise ValueError(f"{binding.path}[{name}]: {e}") from e
 
-        if protocol.name in ("mqtt", "graphql-transport-ws") and proto not in (
+        if protocol.name == "mqtt" and proto not in (
             "ws",
             "wss",
         ):

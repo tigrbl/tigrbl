@@ -1,6 +1,11 @@
 """Minimal MQTT 5 clean-start, no properties, QoS 0 server session."""
 
+from tigrbl_ops_control import ping
+
 from . import PacketReader
+
+
+_HEARTBEAT_PACKETS = {"pong": b"\xd0\x00"}
 
 
 def _take(data):
@@ -48,7 +53,8 @@ class MqttSession:
                 self.client = client
                 responses.append(bytes.fromhex("20050000022400"))
             elif packet == b"\xc0\x00":
-                responses.append(b"\xd0\x00")
+                reply = ping({})
+                responses.append(_HEARTBEAT_PACKETS[reply["type"]])
             elif packet == b"\xe0\x00":
                 self.closed = True
             elif packet[0] == 48:

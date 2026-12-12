@@ -70,8 +70,64 @@ Call an extension's `registration()` and pass the returned mapping in the bindin
 |---|---|---|
 | agentbus | Session roles, control and work records, upload and artifact streams, legacy envelope helpers | Integrate the existing browser and agent runtime with role announcements, cancellation and fanout |
 | haptics | Binary pulse layout, control stream and 16-byte datagram plan | Browser encoder, device policy, peer qualification and migration of legacy JSON patterns |
-| graphql-transport-ws | JSON records, initialization and subscription ID state | Executor integration, deadlines, authentication, independent client |
 | mqtt | Binary packet assembly and limited MQTT 5 clean-session QoS 0 handling | Broker delivery, keep-alive scheduling, broader MQTT support and independent client |
 | moqt | Draft 23 token, vi64, bounded control records and first-SETUP ordering | Full setup, track requests, media objects, subscriptions, flow control and peer qualification. Linking is deliberately unavailable. |
 
 All extensions are experimental. Enabling an extra makes its provider available. It does not add routes or change live wire formats. Do not claim conformance from registration or local round trips alone.
+
+## Application control and stream operations
+
+Layer 060 supplies two packages. Use `from tigrbl import ops` for the public
+factories. Both produce internal custom operations with persistence skipped
+and HTTP, RPC and method exposure disabled.
+
+| Factory | Supported operations |
+|---|---|
+| `ops.control(name, hooks=())` | ack, nack, ping, pong, error |
+| `ops.stream(name, hooks=())` | reserve, attach, cancel, expire, feed, release |
+
+AgentBus and haptics use length-prefixed JSON on their control stream.
+After admission, pass bytes from an attached control stream to the extension.
+This example binds a hook to the ping handler.
+
+```python
+from tigrbl import Table, bind, ops
+from tigrbl_core._spec.hook_spec import HookSpec
+from tigrbl_core._spec.hook_types import HookPhase
+from tigrbl_runtime.executors.kernel_executor import invoke_op
+from tigrbl_subprotocol_agentbus import receive_control
+
+class Controls(Table):
+    ping = ops.control("ping", hooks=(HookSpec(HookPhase.PRE_HANDLER, audit_ping),))
+    pong = ops.control("pong")
+    ack = ops.control("ack")
+    nack = ops.control("nack")
+    error = ops.control("error")
+
+bind(Controls)
+
+async def handle_control(scope, stream_id, data, final=False):
+    async def invoke(alias, payload):
+        return await invoke_op(
+            model=Controls, alias=alias, ctx={"scope": scope, "payload": payload}
+        )
+
+    return await receive_control(
+        scope["state"]["tigrbl.factories"], stream_id, data, invoke=invoke, final=final
+    )
+```
+
+Supply your own `audit_ping(ctx)` before defining the class. Passing `invoke`
+runs the bound operation lifecycle. Omitting it calls the shared handlers directly
+without hooks. The helper returns results in record order and never sends them.
+Only a ping needs a pong reply. Check correlation ownership and outcome policy
+in the application before updating delivery state. A transport ACK alone cannot
+establish application acceptance or persistence.
+
+Stream operations use the session's existing factory registry with monotonic
+deadlines. Invoke them with trusted arguments. Send physical open and close
+commands through the WebTransport binding. An expired reservation may still need
+a late physical stream closed. MQTT maps application ping to PINGRESP and keeps
+its own packet rules. MOQT uses a managed control reader for cleanup while
+retaining its draft parser and existing linking restriction. WebSocket control
+frames and QUIC acknowledgements stay with the carrier.

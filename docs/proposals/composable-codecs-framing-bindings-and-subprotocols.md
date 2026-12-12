@@ -438,10 +438,9 @@ Use the distribution pattern of `090_engines` with protocol-specific registratio
 | tigrbl-subprotocol-agentbus | AgentBusProtocolSpec | WT, legacy route and proposed `agentbus.v1` | Existing browser invocation and independent work streams |
 | tigrbl-subprotocol-haptics | HapticsProtocolSpec | WT, legacy JSON and proposed `haptics.v1` | Equivalent pulse and acknowledgement across two peers |
 | tigrbl-subprotocol-moqt | MoqtProtocolSpec | WT, pinned draft token | Independent publish/subscribe and object delivery |
-| tigrbl-subprotocol-graphql-transport-ws | GraphQLTransportWsProtocolSpec | WS(S), `graphql-transport-ws` | Independent client subscription and completion |
 | tigrbl-subprotocol-mqtt | MqttProtocolSpec | WS(S), `mqtt` | Independent MQTT 5 client handshake and bounded QoS 0 exchange |
 
-These five are the named initial packages. Additional media or application protocols require their own named wire contract and evidence. AgentBus and Haptics tokens are local proposals. Do not advertise a version until the corresponding peers implement the mapping.
+These four are the named initial packages. Additional media or application protocols require their own named wire contract and evidence. AgentBus and Haptics tokens are local proposals. Do not advertise a version until the corresponding peers implement the mapping.
 
 ### Common package contract
 
@@ -474,17 +473,13 @@ For the proposed binary profile, document sequence, time units, actuator ID, int
 
 Pin [MOQT draft 23](https://datatracker.ietf.org/doc/html/draft-ietf-moq-transport-23) for the first experimental mapping and use its matching `moqt-23` identifier. Re-evaluate the peer's supported revision before release. Keep setup, requests, track namespaces, subscriptions, groups, subgroups, fetches, object headers, ordering and datagram behavior in the extension. Follow the pinned stream types and integer encodings. Do not wrap MOQT objects in the generic Tigrbl length prefix. Model unsupported features explicitly. Test independent peer setup, subscription, object delivery, cancellation, version mismatch and flow-control exhaustion. Publish a feature matrix before claiming conformance.
 
-### GraphQL over WebSocket
-
-Follow the [graphql-transport-ws protocol](https://github.com/enisdenjo/graphql-ws/blob/master/PROTOCOL.md). Use WS text JSON, initialization deadline, connection acknowledgement, ping/pong, subscribe, next, error and complete. Multiplex by operation ID. Keep initialization authorization independent of operation authorization. Attach a GraphQL executor through a provider. Test duplicate IDs, invalid ordering, disconnect cleanup, client completion during emission and simultaneous subscriptions. Keep older `graphql-ws` wire semantics separate.
-
 ### MQTT over WebSocket
 
 Pin [MQTT 5.0, section 6](https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901288) and use binary WS data with the `mqtt` token. Parse MQTT fixed headers and Remaining Length incrementally across WS messages, allowing multiple packets in one message. Negotiate the MQTT protocol level inside CONNECT. Support CONNECT/CONNACK, PINGREQ/PINGRESP, DISCONNECT and a documented QoS 0 publish/subscribe subset first. Explicitly gate retention, persistence, QoS 1/2, authentication modes and broker features. Test fragmented packets, invalid lengths, keep-alive expiry, packet limits and client disconnect. A subset must be labeled as such.
 
 ### Extension release rule
 
-Each wheel must install and uninstall independently of the main suite. Publish exact dependency ranges, wire revisions, target support, round-trip vectors, interoperability versions and documented exclusions. Test the main suite with no extensions, one extension and all five enabled. An unavailable optional provider must affect only plans that require it.
+Each wheel must install and uninstall independently of the main suite. Publish exact dependency ranges, wire revisions, target support, round-trip vectors, interoperability versions and documented exclusions. Test the main suite with no extensions, one extension and all four enabled. An unavailable optional provider must affect only plans that require it.
 
 ## 14. Compatibility and public imports
 
@@ -546,7 +541,7 @@ Each wave produces a separately reviewable change with evidence. Promote settled
 | 4 | Centralize paths, profiles, public imports, facade, docs, clients and named RPC handling | Route diff reviewed, omitted/explicit cases and conflicts verified | Pin legacy routing profile and previous client manifest |
 | 5 | Version tigr-asgi-contract, then qualify Tigrcorn, then enable Tigrbl negotiation and stream effects | Generated model parity, handshake and physical stream tests across version pairs | Disable unsupported capability advertisements, retain legacy paths |
 | 6 | Migrate AgentBus and Haptics behind explicit versioned mappings | Browser-to-server interoperability plus retained legacy demo tests | Route new sessions to old mapping and drain existing sessions |
-| 7 | Add pinned MOQT, GraphQL transport WS and MQTT packages independently | Per-package peer tests, documented subsets and rejected cases | Remove affected registration after draining sessions |
+| 7 | Add pinned MOQT and MQTT packages independently | Per-package peer tests, documented subsets and rejected cases | Remove affected registration after draining sessions |
 | 8 | Qualify native targets, publish migrations and decide compatibility sunset | Link reports, rebuilt clients, release matrix and rollback rehearsal | Retain prior wheels, graph readers and known-good descriptors |
 
 Before any default switch, produce a dry-run migration report listing app/route, old and new path, protocol token, effective record format, required extras, unsupported targets, affected clients and suggested explicit overrides. A change to default paths, persisted identity or accepted wire formats needs release notes and an explicit compatibility policy. Keep live sessions pinned to their linked revision. Do not replay side effects to compare old and new plans. Compare pure transforms and captured fixtures offline.

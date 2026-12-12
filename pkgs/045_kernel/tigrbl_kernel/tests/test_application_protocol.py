@@ -205,15 +205,13 @@ def test_invalid_factory():
         link_session(WebTransportBindingSpec(protocol=protocol), CAPS)
 
 
-@pytest.mark.parametrize(
-    "name", ["agentbus", "haptics", "graphql_transport_ws", "moqt", "mqtt"]
-)
+@pytest.mark.parametrize("name", ["agentbus", "haptics", "moqt", "mqtt"])
 def test_extension(name):
     ext = pytest.importorskip("tigrbl_subprotocol_" + name)
     mapping = ext.registration()
     binding = (
         WsBindingSpec("wss", subprotocols=(mapping,))
-        if name in ("mqtt", "graphql_transport_ws")
+        if name == "mqtt"
         else WebTransportBindingSpec(subprotocols=(mapping,))
     )
     assert type(binding).from_json(binding.to_json()) == binding
@@ -236,14 +234,6 @@ def test_extension(name):
     if name == "agentbus":
         obj = dict(kind="hello", session_id="s", stream_id="1", body={})
         assert ext.decode_legacy(ext.encode_legacy(obj)) == obj
-    if name == "graphql_transport_ws":
-        session = ext.GraphQLSession()
-        assert session.receive({"type": "connection_init"}) == {
-            "type": "connection_ack"
-        }
-        session.receive(dict(type="subscribe", id="1"))
-        with pytest.raises(ValueError, match="4409"):
-            session.receive(dict(type="subscribe", id="1"))
 
 
 @pytest.mark.asyncio
@@ -392,3 +382,91 @@ def test_immutable_registry_and_carrier_token_grammar():
         )
     with pytest.raises(ValueError):
         WebTransportBindingSpec(subprotocols=("unmapped",))
+
+
+@pytest.mark.parametrize("name", ["agentbus", "haptics"])
+@pytest.mark.asyncio
+async def test_application_control_stream(name):
+    from tigrbl_kernel.stream_factory import StreamFactories
+    from tigrbl_ops_stream import StreamOperations
+
+    ext = pytest.importorskip("tigrbl_subprotocol_" + name)
+    mapping = ext.registration()
+    binding = WebTransportBindingSpec(subprotocols=(mapping,))
+    plan = link_session(binding, CAPS).select([mapping.token])
+    state = StreamFactories(plan)
+    ops = StreamOperations(state, clock=lambda: 10)
+    ops.reserve("a", "control", "first", initiator="client")
+    ops.attach("a", 0)
+    wire = plan.records["control"].encode({"type": "ping", "id": "123"})
+    assert await ext.receive_control(state, 0, wire[:2]) == []
+    assert await ext.receive_control(state, 0, wire[2:], final=True) == [
+        {"type": "pong", "correlation_id": "123"}
+    ]
+    assert not state.active
+    from tigrbl import Table, bind, ops as declarations
+    from tigrbl_core._spec.hook_spec import HookSpec
+    from tigrbl_core._spec.hook_types import HookPhase
+    from tigrbl_runtime.executors.kernel_executor import invoke_op
+
+    seen = []
+
+    class Controls(Table):
+        ping = declarations.control(
+            "ping",
+            hooks=(
+                HookSpec(
+                    HookPhase.PRE_HANDLER, lambda ctx: seen.append(ctx["payload"]["id"])
+                ),
+            ),
+        )
+
+    bind(Controls)
+
+    async def invoke(alias, payload):
+        return await invoke_op(model=Controls, alias=alias, ctx={"payload": payload})
+
+    ops.reserve("hook", "control", "bound", initiator="client")
+    ops.attach("hook", 12)
+    assert await ext.receive_control(state, 12, wire, invoke=invoke, final=True) == [
+        {"type": "pong", "correlation_id": "123"}
+    ]
+    assert seen == ["123"]
+    ops.reserve("b", "control", "second", initiator="client")
+    ops.attach("b", 4)
+    with pytest.raises(ValueError, match="unknown control"):
+        await ext.receive_control(
+            state, 4, plan.records["control"].encode({"type": "close_session"})
+        )
+    assert not state.active
+    if name == "agentbus":
+        ops.reserve("c", "work", "work", initiator="client")
+        ops.attach("c", 8)
+        with pytest.raises(ValueError, match="control stream"):
+            await ext.receive_control(state, 8, wire)
+        assert 8 in state.active
+        ops.release(8)
+
+
+@pytest.mark.asyncio
+async def test_explicit_session_ops():
+    from tigrbl import ops
+    from tigrbl_kernel.stream_factory import StreamFactories
+
+    ext = pytest.importorskip("tigrbl_subprotocol_agentbus")
+    mapping = ext.registration()
+    binding = WebTransportBindingSpec(subprotocols=(mapping,))
+    plan = link_session(binding, CAPS).select([mapping.token])
+    a, b = StreamFactories(plan), StreamFactories(plan)
+    reserve = ops.stream("reserve")
+    ctx = {
+        "scope": {"state": {"tigrbl.factories": a}},
+        "payload": dict(
+            request_id="r", role="control", instance="main", initiator="client"
+        ),
+    }
+    await reserve.handler(ctx)
+    assert "r" in a.pending and not b.pending
+    await ops.stream("cancel").handler({**ctx, "payload": {"request_id": "r"}})
+    assert not a.pending
+    assert (await ops.control("ping").handler({"payload": {}})) == {"type": "pong"}

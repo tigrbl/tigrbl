@@ -306,6 +306,24 @@ ecosystem = "pypi"
 dependencies = ["tigrbl_typing"]
 
 [[packages]]
+id = "tigrbl_ops_control"
+name = "tigrbl-ops-control"
+layer = "060_ops"
+order = 0
+path = "pkgs/060_ops/tigrbl_ops_control"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core"]
+
+[[packages]]
+id = "tigrbl_ops_stream"
+name = "tigrbl-ops-stream"
+layer = "060_ops"
+order = 0
+path = "pkgs/060_ops/tigrbl_ops_stream"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core"]
+
+[[packages]]
 id = "tigrbl_ops_webtransport"
 name = "tigrbl-ops-webtransport"
 layer = "060_ops"
@@ -329,7 +347,7 @@ layer = "080_facade"
 order = 0
 path = "pkgs/080_facade/tigrbl"
 ecosystem = "pypi"
-dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_concrete", "tigrbl_core", "tigrbl_kernel", "tigrbl_migrations", "tigrbl_ops_oltp", "tigrbl_orm", "tigrbl_runtime"]
+dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_concrete", "tigrbl_core", "tigrbl_kernel", "tigrbl_migrations", "tigrbl_ops_control", "tigrbl_ops_oltp", "tigrbl_ops_stream", "tigrbl_orm", "tigrbl_runtime"]
 
 [[packages]]
 id = "tigrbl_engine_bigquery"
