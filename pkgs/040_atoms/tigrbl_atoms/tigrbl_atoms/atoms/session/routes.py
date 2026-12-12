@@ -1,10 +1,12 @@
 """Negotiate a linked session and release its stream factories on exit."""
 
+from tigrbl_atoms.protocol_scope import scope_type
+
 from .stream_factory import StreamFactories
 
 
 async def dispatch_session(plans, app, scope, receive, send):
-    family = scope["type"]
+    family = scope_type(scope)
     if family not in ("websocket", "webtransport"):
         return await app(scope, receive, send)
     ws = family == "websocket"

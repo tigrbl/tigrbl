@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from importlib.util import find_spec
 import os
 import sys
 from pathlib import Path
@@ -20,6 +21,8 @@ from tigrbl_ops_realtime import InMemoryRealtimeBroker, WebTransportRealtimeSink
 
 
 def _install_adjacent_tigrcorn_sources() -> None:
+    if os.getenv("TIGRBL_CONFORMANCE") == "1":
+        return  # Use the installed peer revision, even beside another checkout.
     root = Path(__file__).resolve()
     for parent in root.parents:
         repo_parent = parent.parent
@@ -36,7 +39,6 @@ def _install_adjacent_tigrcorn_sources() -> None:
     pytest.skip("adjacent tigrcorn checkout is required for this bridge test", allow_module_level=True)
 
 
-from importlib.util import find_spec
 
 if find_spec("tigrcorn_contract") is None:
     _install_adjacent_tigrcorn_sources()

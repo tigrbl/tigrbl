@@ -515,7 +515,7 @@
                                      ]
                      },
                      {
-                         "path":  "tigrbl_core._spec.binding_spec:derive_session_metadata_for_framing",
+                         "path":  "tigrbl_core._spec.bindings.profiles:derive_session_metadata_for_framing",
                          "owner":  "core",
                          "verb":  "derive",
                          "form":  "function",
@@ -529,7 +529,7 @@
                                      ]
                      },
                      {
-                         "path":  "tigrbl_core._spec.binding_spec:derive_websocket_subprotocols",
+                         "path":  "tigrbl_core._spec.bindings.profiles:derive_websocket_subprotocols",
                          "owner":  "core",
                          "verb":  "derive",
                          "form":  "function",
@@ -543,7 +543,7 @@
                                      ]
                      },
                      {
-                         "path":  "tigrbl_core._spec.binding_spec:derive_websocket_subprotocol_for_framing",
+                         "path":  "tigrbl_core._spec.bindings.profiles:derive_websocket_subprotocol_for_framing",
                          "owner":  "core",
                          "verb":  "derive",
                          "form":  "function",

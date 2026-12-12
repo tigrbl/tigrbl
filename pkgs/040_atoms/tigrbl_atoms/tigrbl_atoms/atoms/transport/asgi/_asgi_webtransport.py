@@ -239,6 +239,13 @@ async def _receive_webtransport_session_messages(
         session_plan = WebTransportSessionPlan()
         shared_state["session_plan"] = session_plan
 
+    if "lane_defaults" not in shared_state:
+        from ...session.webtransport_selection import lane_defaults
+        plan = ctx.get("kernel_plan")
+        if getattr(plan, "proto_indices", None) is not None:
+            session_plan.lane_defaults = lane_defaults(plan, env.scope["path"])
+            shared_state["lane_defaults"] = session_plan.lane_defaults
+
     def _ensure_session(message: Mapping[str, Any]) -> WebTransportSessionState | None:
         nonlocal session
         session_id = message.get("session_id") or _webtransport_scope_session_id(env)

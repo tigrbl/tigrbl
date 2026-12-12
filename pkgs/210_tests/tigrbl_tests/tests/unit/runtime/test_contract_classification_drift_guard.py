@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,10 @@ from tigrbl_kernel.contract_classification import (
 
 
 def _contract_rows() -> list[dict[str, object]]:
+    source = os.getenv("TIGR_ASGI_CONTRACT_ROOT")
+    if source:
+        path = Path(source) / "contract/event_classification.yaml"
+        return list(yaml.safe_load(path.read_text(encoding="utf-8"))["event_classifications"])
     current = Path(__file__).resolve()
     for parent in current.parents:
         candidate = parent.parent / "tigr-asgi-contracts" / "contract" / "event_classification.yaml"

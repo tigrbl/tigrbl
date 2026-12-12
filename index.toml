@@ -33,6 +33,30 @@ same_layer_dependencies = "allowed"
 allowed_dependency_layers = ["000_typing", "001_spec", "002_model"]
 
 [[layers]]
+id = "011_codecs"
+order = 11
+path = "pkgs/011_codecs"
+description = "Serialization codec contracts, linking and providers."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["010_core"]
+
+[[layers]]
+id = "012_framing"
+order = 12
+path = "pkgs/012_framing"
+description = "Record boundaries and incremental decoding."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["010_core", "011_codecs"]
+
+[[layers]]
+id = "013_protocols"
+order = 13
+path = "pkgs/013_protocols"
+description = "Application protocol linking and JSON-RPC envelopes."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["011_codecs"]
+
+[[layers]]
 id = "020_base"
 order = 20
 path = "pkgs/020_base"
@@ -54,7 +78,7 @@ order = 40
 path = "pkgs/040_atoms"
 description = "Execution steps for ingress, validation, storage, transactions, and egress."
 same_layer_dependencies = "allowed"
-allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "020_base", "030_orm"]
+allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "011_codecs", "012_framing", "013_protocols", "020_base", "030_orm"]
 
 [[layers]]
 id = "045_kernel"
@@ -86,7 +110,7 @@ order = 70
 path = "pkgs/070_concrete"
 description = "Concrete app, router, table, and column implementations and their binding machinery."
 same_layer_dependencies = "allowed"
-allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "020_base", "030_orm", "040_atoms", "045_kernel", "050_runtime", "060_ops"]
+allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "012_framing", "020_base", "030_orm", "040_atoms", "045_kernel", "050_runtime", "060_ops"]
 
 [[layers]]
 id = "080_facade"
@@ -103,6 +127,14 @@ path = "pkgs/090_engines"
 description = "Engine providers, drivers, and adapters, including PostgreSQL and SQLite."
 same_layer_dependencies = "allowed"
 allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "020_base", "030_orm", "040_atoms", "045_kernel", "050_runtime", "060_ops", "070_concrete", "080_facade"]
+
+[[layers]]
+id = "091_subprotocols"
+order = 91
+path = "pkgs/091_subprotocols"
+description = "Optional application subprotocol declarations and implementations."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["010_core", "011_codecs", "060_ops"]
 
 [[layers]]
 id = "110_backend"
@@ -218,6 +250,222 @@ path = "pkgs/010_core/tigrbl_migrations"
 ecosystem = "pypi"
 
 [[packages]]
+id = "tigrbl_codecs"
+name = "tigrbl-codecs"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codecs"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_jsonrpc", "tigrbl_codec_text", "tigrbl_codec_bytes", "tigrbl_codec_json", "tigrbl_core"]
+
+[[packages]]
+id = "tigrbl_codec_bytes"
+name = "tigrbl-codec-bytes"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_bytes"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_codec_cbor"
+name = "tigrbl-codec-cbor"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_cbor"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_codec_fixed"
+name = "tigrbl-codec-fixed"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_fixed"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_codec_json"
+name = "tigrbl-codec-json"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_json"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_text"]
+
+[[packages]]
+id = "tigrbl_codec_jsonrpc"
+name = "tigrbl-codec-jsonrpc"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_jsonrpc"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_json", "tigrbl_codec_bytes"]
+
+[[packages]]
+id = "tigrbl_codec_msgpack"
+name = "tigrbl-codec-msgpack"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_msgpack"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_codec_protobuf"
+name = "tigrbl-codec-protobuf"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_protobuf"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_codec_text"
+name = "tigrbl-codec-text"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_text"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_bytes"]
+
+[[packages]]
+id = "tigrbl_framing"
+name = "tigrbl-framing"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_app_frame", "tigrbl_framing_base", "tigrbl_framing_datagram", "tigrbl_framing_delimiter", "tigrbl_framing_fixed_size", "tigrbl_framing_length_prefixed", "tigrbl_framing_multipart", "tigrbl_framing_ndjson", "tigrbl_framing_sse", "tigrbl_framing_stream", "tigrbl_framing_varint_length", "tigrbl_framing_whole_message"]
+
+[[packages]]
+id = "tigrbl_framing_app_frame"
+name = "tigrbl-framing-app-frame"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_app_frame"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_base"
+name = "tigrbl-framing-base"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_base"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_framing_datagram"
+name = "tigrbl-framing-datagram"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_datagram"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_delimiter"
+name = "tigrbl-framing-delimiter"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_delimiter"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_fixed_size"
+name = "tigrbl-framing-fixed-size"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_fixed_size"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_length_prefixed"
+name = "tigrbl-framing-length-prefixed"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_length_prefixed"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_multipart"
+name = "tigrbl-framing-multipart"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_multipart"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_bytes", "tigrbl_codecs", "tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_ndjson"
+name = "tigrbl-framing-ndjson"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_ndjson"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_json", "tigrbl_codec_text", "tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_sse"
+name = "tigrbl-framing-sse"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_sse"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_stream"
+name = "tigrbl-framing-stream"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_stream"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_varint_length"
+name = "tigrbl-framing-varint-length"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_varint_length"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_whole_message"
+name = "tigrbl-framing-whole-message"
+layer = "012_framing"
+order = 0
+path = "pkgs/012_framing/tigrbl_framing_whole_message"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_protocols"
+name = "tigrbl-protocols"
+layer = "013_protocols"
+order = 0
+path = "pkgs/013_protocols/tigrbl_protocols"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_jsonrpc", "tigrbl_protocol_jsonrpc"]
+
+[[packages]]
+id = "tigrbl_protocol_jsonrpc"
+name = "tigrbl-protocol-jsonrpc"
+layer = "013_protocols"
+order = 0
+path = "pkgs/013_protocols/tigrbl_protocol_jsonrpc"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_jsonrpc"]
+
+[[packages]]
 id = "tigrbl_base"
 name = "tigrbl-base"
 layer = "020_base"
@@ -244,7 +492,7 @@ layer = "040_atoms"
 order = 0
 path = "pkgs/040_atoms/tigrbl_atoms"
 ecosystem = "pypi"
-dependencies = ["tigrbl_core", "tigrbl_typing"]
+dependencies = ["tigrbl_codecs", "tigrbl_core", "tigrbl_framing", "tigrbl_protocols", "tigrbl_typing"]
 
 [packages.metadata.tigrbl.legacy_dependency_exceptions]
 tigrbl_ops_olap = "Existing atom test/runtime coupling predates this layer index and must be removed separately."
@@ -339,7 +587,7 @@ layer = "070_concrete"
 order = 0
 path = "pkgs/070_concrete/tigrbl_concrete"
 ecosystem = "pypi"
-dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_core", "tigrbl_ops_olap", "tigrbl_ops_oltp", "tigrbl_ops_realtime", "tigrbl_ops_webtransport", "tigrbl_runtime", "tigrbl_typing"]
+dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_core", "tigrbl_framing", "tigrbl_ops_olap", "tigrbl_ops_oltp", "tigrbl_ops_realtime", "tigrbl_ops_webtransport", "tigrbl_runtime", "tigrbl_typing"]
 
 [[packages]]
 id = "tigrbl"
@@ -609,6 +857,42 @@ order = 0
 path = "pkgs/090_engines/tigrbl_engine_xlsx"
 ecosystem = "pypi"
 dependencies = ["tigrbl", "tigrbl_migrations"]
+
+[[packages]]
+id = "tigrbl_subprotocol_agentbus"
+name = "tigrbl-subprotocol-agentbus"
+layer = "091_subprotocols"
+order = 0
+path = "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus"
+ecosystem = "pypi"
+dependencies = ["tigrbl_ops_stream", "tigrbl_ops_control", "tigrbl_core"]
+
+[[packages]]
+id = "tigrbl_subprotocol_haptics"
+name = "tigrbl-subprotocol-haptics"
+layer = "091_subprotocols"
+order = 0
+path = "pkgs/091_subprotocols/tigrbl_subprotocol_haptics"
+ecosystem = "pypi"
+dependencies = ["tigrbl_ops_stream", "tigrbl_ops_control", "tigrbl_core", "tigrbl_codec_fixed"]
+
+[[packages]]
+id = "tigrbl_subprotocol_moqt"
+name = "tigrbl-subprotocol-moqt"
+layer = "091_subprotocols"
+order = 0
+path = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt"
+ecosystem = "pypi"
+dependencies = ["tigrbl_ops_stream", "tigrbl_core"]
+
+[[packages]]
+id = "tigrbl_subprotocol_mqtt"
+name = "tigrbl-subprotocol-mqtt"
+layer = "091_subprotocols"
+order = 0
+path = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt"
+ecosystem = "pypi"
+dependencies = ["tigrbl_ops_control", "tigrbl_core"]
 
 [[packages]]
 id = "tigrbl_client"

@@ -490,7 +490,7 @@ def build_app(db_path: str | Path | None = None) -> TigrblApp:
             ],
             "bidirectional_streams": [
                 {
-                    "id": "bidi-1",
+                    "id": ctx.get("channel_message", {}).get("stream_id", "bidi-1"),
                     "direction": "bidirectional",
                     "message": payload.get("message", "demo-bidirectional"),
                 }
@@ -509,6 +509,8 @@ def build_app(db_path: str | Path | None = None) -> TigrblApp:
         tigrbl_binding=WebTransportBindingSpec(
             proto="webtransport",
             path="/transport/session",
+            profile="bidi_stream",
+            inner_framing=TextFramingSpec(),
         ),
         tigrbl_exchange="bidirectional_stream",
     )

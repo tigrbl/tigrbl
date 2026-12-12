@@ -274,3 +274,15 @@ MQTT maps application ping to PINGRESP and keeps its own packet rules. MOQT
 uses a managed control reader while retaining its draft parser and existing
 linking restriction. WebSocket control frames and QUIC acknowledgements stay
 with the carrier.
+
+## Cross-repository verification
+
+The [protocol conformance suite](../../pkgs/210_tests/tigrbl_tests/tests/conformance/README.md)
+runs Tigrbl on Tigrcorn with a matching tigr-asgi-contract build. It exercises
+independent clients, Chrome, protocol negotiation, wire formats and rejection paths.
+
+For raw WebTransport streams without event framing, a compiled text or bytes
+binding treats FIN as the end of a single payload. The session permits up to
+3 MiB of pending raw data across those streams. A reset discards that stream's
+pending bytes. A datagram preserves its own boundary. RPC operations continue
+to use their declared control records.

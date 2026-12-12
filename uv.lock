@@ -5239,12 +5239,12 @@ dev = [
 
 [[package]]
 name = "tigrbl-codec-bytes"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_bytes" }
 
 [[package]]
 name = "tigrbl-codec-cbor"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_cbor" }
 dependencies = [
     { name = "cbor2" },
@@ -5255,12 +5255,12 @@ requires-dist = [{ name = "cbor2", specifier = ">=6.1" }]
 
 [[package]]
 name = "tigrbl-codec-fixed"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_fixed" }
 
 [[package]]
 name = "tigrbl-codec-json"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_json" }
 dependencies = [
     { name = "tigrbl-codec-text" },
@@ -5271,7 +5271,7 @@ requires-dist = [{ name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrb
 
 [[package]]
 name = "tigrbl-codec-jsonrpc"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_jsonrpc" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -5286,7 +5286,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-codec-msgpack"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_msgpack" }
 dependencies = [
     { name = "msgpack" },
@@ -5297,7 +5297,7 @@ requires-dist = [{ name = "msgpack", specifier = ">=1.0" }]
 
 [[package]]
 name = "tigrbl-codec-protobuf"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_protobuf" }
 dependencies = [
     { name = "protobuf" },
@@ -5308,7 +5308,7 @@ requires-dist = [{ name = "protobuf", specifier = ">=5.29" }]
 
 [[package]]
 name = "tigrbl-codec-text"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_text" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -5319,7 +5319,7 @@ requires-dist = [{ name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigr
 
 [[package]]
 name = "tigrbl-codecs"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codecs" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -6494,7 +6494,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-framing"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6531,7 +6531,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-app-frame"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_app_frame" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6546,12 +6546,12 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-base"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_base" }
 
 [[package]]
 name = "tigrbl-framing-datagram"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_datagram" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6566,7 +6566,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-delimiter"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_delimiter" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6581,7 +6581,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-fixed-size"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_fixed_size" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6596,7 +6596,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-length-prefixed"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_length_prefixed" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6611,7 +6611,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-multipart"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_multipart" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -6630,7 +6630,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-ndjson"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_ndjson" }
 dependencies = [
     { name = "tigrbl-codec-json" },
@@ -6649,7 +6649,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-sse"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_sse" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6664,7 +6664,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-stream"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_stream" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6679,7 +6679,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-varint-length"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_varint_length" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6694,7 +6694,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-whole-message"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_whole_message" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6850,7 +6850,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-control"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/060_ops/tigrbl_ops_control" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6961,7 +6961,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-stream"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/060_ops/tigrbl_ops_stream" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7026,7 +7026,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-protocol-jsonrpc"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/013_protocols/tigrbl_protocol_jsonrpc" }
 dependencies = [
     { name = "tigrbl-codec-jsonrpc" },
@@ -7037,7 +7037,7 @@ requires-dist = [{ name = "tigrbl-codec-jsonrpc", editable = "pkgs/011_codecs/ti
 
 [[package]]
 name = "tigrbl-protocols"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/013_protocols/tigrbl_protocols" }
 dependencies = [
     { name = "tigrbl-codec-jsonrpc" },
@@ -7127,7 +7127,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-subprotocol-agentbus"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7144,7 +7144,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-haptics"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_haptics" }
 dependencies = [
     { name = "tigrbl-codec-fixed" },
@@ -7163,7 +7163,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-moqt"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7178,7 +7178,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-mqtt"
-version = "0.1.0.dev1"
+version = "0.4.0.dev1"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt" }
 dependencies = [
     { name = "tigrbl-core" },

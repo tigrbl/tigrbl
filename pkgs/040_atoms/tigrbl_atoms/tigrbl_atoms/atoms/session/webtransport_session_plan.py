@@ -42,6 +42,9 @@ class WebTransportSessionPlan:
     pending: deque[dict[str, Any]] = field(default_factory=deque)
     control_decoders: dict[str, WebTransportRecordDecoder] = field(default_factory=dict)
 
+    lane_defaults: dict[str, str] = field(default_factory=dict)
+    partial: dict[str, bytearray] = field(default_factory=dict)
+    buffered: int = 0
     closed_streams: set[str] = field(default_factory=set)
     termination: SessionTermination = field(default_factory=SessionTermination)
 
@@ -159,6 +162,9 @@ class WebTransportSessionPlan:
     def pop_pending(self) -> dict[str, Any]:
         return self.pending.popleft()
 
+    def _discard_partial(self, stream_id: str) -> None:
+        self.buffered -= len(self.partial.pop(stream_id, b""))
+
     def project_receive(self, message: Mapping[str, Any]) -> None:
         event = dict(message)
         event_type = event.get("type")
@@ -167,11 +173,39 @@ class WebTransportSessionPlan:
             if stream_id in self.closed_streams:
                 return
             self.control_decoders.pop(stream_id, None)
+            self._discard_partial(stream_id)
         elif (
             event_type == "webtransport.stream.receive"
             and stream_id in self.closed_streams
         ):
             return
+        if event.get("framing") is None:
+            if (
+                event_type == "webtransport.datagram.receive"
+                and "datagram" in self.lane_defaults
+            ):
+                event["framing"] = self.lane_defaults["datagram"]
+            if event_type == "webtransport.stream.receive":
+                lane = (
+                    "bidi_stream"
+                    if event.get("stream_direction", "bidi") == "bidi"
+                    else "unidi_client_stream"
+                )
+                if lane in self.lane_defaults:
+                    # A text/bytes binding without record delimiters ends at FIN.
+                    raw = event.get("data", event.get("bytes", b""))
+                    if self.buffered + len(raw) > 3 * 1024 * 1024:
+                        self._discard_partial(stream_id)
+                        raise ValueError("WebTransport session buffer limit exceeded")
+                    if raw:
+                        self.partial.setdefault(stream_id, bytearray()).extend(raw)
+                        self.buffered += len(raw)
+                    if event.get("more") is True:
+                        return
+                    event["data"] = bytes(self.partial.get(stream_id, b""))
+                    self._discard_partial(stream_id)
+                    event.pop("bytes", None)
+                    event["framing"] = self.lane_defaults[lane]
         if (
             event_type != "webtransport.stream.receive"
             or str(event.get("stream_direction") or "bidi") != "bidi"
@@ -216,6 +250,8 @@ class WebTransportSessionPlan:
             self.pending.append(projected)
 
     def close(self) -> None:
+        self.partial.clear()
+        self.buffered = 0
         self.pending.clear()
         self.control_decoders.clear()
         self.closed_streams.clear()
