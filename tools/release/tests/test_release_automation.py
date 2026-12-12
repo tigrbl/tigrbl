@@ -415,3 +415,7 @@ def test_pypi_only_skips_github(tmp_path, monkeypatch):
     monkeypatch.setattr(release_automation, "github_release_exists", pytest.fail)
     monkeypatch.setattr(release_automation, "url_exists", lambda url: False)
     release_automation.validate_release_targets(plan, github=False, pypi=True)
+
+def test_declared_preserves_first_release_version():
+    assert str(Version.parse("0.4.0.dev1").bump("declared")) == "0.4.0.dev1"
+    assert str(Version.parse("0.4.7").bump("declared")) == "0.4.7"

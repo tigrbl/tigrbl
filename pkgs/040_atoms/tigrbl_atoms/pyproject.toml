@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-atoms"
-version = "0.4.6.dev3"
+version = "0.4.7"
 description = "Runtime atom package for Tigrbl stages, phases, typed contexts, event anchors, protocol execution, and composable pipeline algebra."
 readme = "README.md"
 license = "Apache-2.0"
@@ -50,14 +50,14 @@ requires-python = ">=3.10,<3.15"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl-protocols",
-    "tigrbl-framing",
-    "tigrbl-codecs",
-    "tigrbl-ops-oltp",
+    "tigrbl-protocols>=0.4.0.dev1",
+    "tigrbl-framing>=0.4.0.dev1",
+    "tigrbl-codecs>=0.4.0.dev1",
+    "tigrbl-ops-oltp>=0.4.7",
     "tigrbl-ops-olap",
     "tigrbl-ops-realtime",
-    "tigrbl-ops-webtransport",
-    "tigrbl-core>=0.4.5.dev6",
+    "tigrbl-ops-webtransport>=0.4.7",
+    "tigrbl-core>=0.4.7",
     "tigrbl-typing",
     "jinja2>=3.1",
     "sqlalchemy>=2.0",

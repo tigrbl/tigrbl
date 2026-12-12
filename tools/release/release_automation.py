@@ -59,6 +59,8 @@ class Version:
         elif segment in {"z", "dev"}:
             segment = "dev"
 
+        if segment == "declared":
+            return self
         if segment == "finalize":
             if self.dev is None:
                 return self
@@ -581,12 +583,12 @@ def main(argv: list[str] | None = None) -> int:
     bump = subparsers.add_parser("bump")
     bump.add_argument(
         "--semver",
-        choices=["minor", "patch", "dev", "x", "y", "z", "finalize"],
+        choices=["minor", "patch", "dev", "x", "y", "z", "finalize", "declared"],
         required=True,
         help=(
             "Canonical bump names are minor, patch, and dev for "
             "w.x.y.devZ workflow versions; "
-            "finalize removes the dev suffix. "
+            "finalize removes the dev suffix, declared preserves the manifest version. "
             "Legacy aliases x/y/z are also accepted."
         ),
     )

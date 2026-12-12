@@ -56,4 +56,5 @@ def test_runtime_requires_published_webtransport_kernel_and_atom_apis():
     requirements = {item.name: item for item in map(Requirement, manifest["project"]["dependencies"])}
     for name in ("tigrbl-kernel", "tigrbl-atoms"):
         assert Version("0.4.5.dev4") not in requirements[name].specifier
-        assert Version("0.4.5.dev5") in requirements[name].specifier
+        assert Version("0.4.6") not in requirements[name].specifier
+        assert Version("0.4.7") in requirements[name].specifier

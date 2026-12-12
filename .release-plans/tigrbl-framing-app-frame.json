@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": true,
+  "package_selection": [
+    "tigrbl-framing-app-frame"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-framing-app-frame",
+      "version": "0.4.0.dev1",
+      "path": "pkgs/012_framing/tigrbl_framing_app_frame/pyproject.toml",
+      "old_version": "0.4.0.dev1"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-framing-app-frame",
+      "version": "0.4.0.dev1",
+      "path": "pkgs/012_framing/tigrbl_framing_app_frame/pyproject.toml",
+      "old_version": "0.4.0.dev1"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-app-frame==0.4.0.dev1",
+      "name": "tigrbl-framing-app-frame",
+      "version": "0.4.0.dev1",
+      "path": "pkgs/012_framing/tigrbl_framing_app_frame/pyproject.toml",
+      "old_version": "0.4.0.dev1"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "d48270609eb5ed734eee40649e8347a4ad737ef1",
+    "source_tree_sha256": "7f3ca7df8eb1fc31e5b521ae1f48b21c7ca7d49a3bb4a13de183c1efba84dbb6"
+  }
+}

@@ -244,3 +244,13 @@ def test_materialize_missing_tmp_evidence_leaves_existing_artifact(
 
     assert materialize_missing_tmp_evidence(registry, tmp_path) == []
     assert target.read_text(encoding="utf-8") == '{"existing":true}'
+
+def test_declared_plans_with_matching_version_and_commit_have_unique_scopes():
+    plan = _plan()
+    plan["semver"] = "declared"
+    first = build_scope(plan, prepared_commit="a" * 40, evidence_dir=Path("evidence"))
+    plan["python"][0]["name"] = "second"
+    second = build_scope(plan, prepared_commit="a" * 40, evidence_dir=Path("evidence"))
+    assert first.release_id != second.release_id
+    assert first.evidence_path != second.evidence_path
+    assert first.version != second.version

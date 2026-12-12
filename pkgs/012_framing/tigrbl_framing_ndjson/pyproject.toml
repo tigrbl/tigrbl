@@ -10,10 +10,10 @@ readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license = "Apache-2.0"
 dependencies = [
-    "tigrbl-codec-json",
-    "tigrbl-codec-text",
-    "tigrbl-core",
-    "tigrbl-framing-base",
+    "tigrbl-codec-json>=0.4.0.dev1",
+    "tigrbl-codec-text>=0.4.0.dev1",
+    "tigrbl-core>=0.4.7",
+    "tigrbl-framing-base>=0.4.0.dev1",
 ]
 
 [tool.uv.sources]

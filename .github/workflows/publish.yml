@@ -258,6 +258,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    environment: pypi-${{ matrix.package }}
     name: Publish PyPI package (${{ matrix.package }})
     if: ${{ inputs.pypi && needs.prepare-release.result == 'success' && needs.prepare-release.outputs.has_pypi == 'true' && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
