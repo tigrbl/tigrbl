@@ -757,6 +757,11 @@ def _websocket_adapter(step):
     if step is None:
         return None
     binding = step.__tigrbl_route_binding__
+    from tigrbl_atoms.atoms.transport.websocket_records import owns_socket_records
+
+    op = getattr(step, "__tigrbl_declared_op__", None)
+    if owns_socket_records(binding, getattr(op, "handler", None)):
+        return None
     if binding.proto in ("ws", "wss") and framing_kind(binding.framing) == "text":
         return (
             binding.path,
@@ -777,6 +782,10 @@ def _direct_operation(step):
         return None
     binding = step.__tigrbl_route_binding__
     if getattr(binding, "stream_factory", None) is not None:
+        return step
+    from tigrbl_atoms.atoms.transport.websocket_records import owns_socket_records
+
+    if owns_socket_records(binding, getattr(step.__tigrbl_declared_op__, "handler", None)):
         return step
     if (
         binding.proto in ("http.rest", "https.rest")

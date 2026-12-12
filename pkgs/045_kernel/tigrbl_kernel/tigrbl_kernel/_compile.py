@@ -428,6 +428,21 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         continue
                     selector = binding.path
                     route_metadata = _route_metadata_for_binding(binding)
+                    if (
+                        isinstance(binding, WsBindingSpec)
+                        and binding.lifetime is not None
+                    ):
+                        from tigrbl_atoms.atoms.transport.websocket_records import (
+                            link_socket_records,
+                            owns_socket_records,
+                        )
+
+                        if owns_socket_records(binding, sp.handler):
+                            if binding.lifetime != "record" and sp.persist != "skip":
+                                raise ValueError(
+                                    "long-lived handlers require persist='skip'"
+                                )
+                            route_metadata.update(link_socket_records(binding))
                     if binding.proto == "webtransport" and getattr(
                         binding, "stream_factory", None
                     ):

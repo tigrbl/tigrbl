@@ -89,11 +89,12 @@ def event(data, sid=4, more=True):
     )
 
 
-async def exchange(app, plan, lifetime, counts, n, *, separate=False):
+async def exchange(app, plan, lifetime, counts, n, *, separate=False, wires=None):
     counts.update(operations=0, records=0, sessions=0, streams=0, replies=0)
     sent = []
-    values = [f"probe-{i:010}" for i in range(n)]
-    wires = [plan.encode(value) for value in values]
+    if wires is None:
+        values = [f"probe-{i:010}" for i in range(n)]
+        wires = [plan.encode(value) for value in values]
     gate = asyncio.Event()
     streams = set()
 

@@ -185,6 +185,22 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
         try:
             if not skip_channel_prelude:
                 await asgi.prepare_channel_context(env, ctx)
+                if isinstance(scope, dict) and kind == "websocket":
+                    from .websocket_records import dispatch_socket, socket_route
+
+                    row = socket_route(plan, ctx["channel"])
+                    if row is not None:
+
+                        async def execute(current):
+                            return await impl.invoke(
+                                runtime=services,
+                                env=env,
+                                ctx=current,
+                                plan=plan,
+                                packed_plan=packed_plan,
+                            )
+
+                        return await dispatch_socket(env, ctx, row, execute)
             result = await impl.invoke(
                 runtime=services,
                 env=env,

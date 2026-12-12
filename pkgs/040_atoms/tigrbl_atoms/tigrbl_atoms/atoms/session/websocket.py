@@ -27,6 +27,8 @@ class WebSocketSession:
                 f"WebSocket session {op.alias!r} requires one WsBindingSpec"
             )
         binding = op.bindings[0]
+        if getattr(binding, "record", None) is not None:
+            raise ValueError("use an operation handler for a WebSocket RecordSpec")
         if not binding.path.startswith("/"):
             raise ValueError(
                 f"WebSocket session {op.alias!r} requires an absolute path"

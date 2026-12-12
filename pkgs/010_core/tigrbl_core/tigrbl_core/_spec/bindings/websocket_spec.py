@@ -5,6 +5,9 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from ..framing import FramingSpec, JsonRpcFramingSpec, TextFramingSpec
+from ..operation_lifetime import OperationLifetime
+from ..serialization import BytesCodecSpec, TextCodecSpec
+from ..framing import RecordSpec, WholeMessageFramingSpec
 from ..protocols import ApplicationProtocolSpec, NegotiationSpec, SubprotocolSpec
 from ..serde import SerdeMixin
 from .exchange import Exchange
@@ -101,8 +104,9 @@ class WebSocketBindingSpec(SerdeMixin):
 
 @dataclass(frozen=True, slots=True)
 class WsBindingSpec(SerdeMixin):
-    lifetime: Literal["session", "record"] | None = field(default=None, kw_only=True)
-    proto: Literal["ws", "wss"]
+    lifetime: OperationLifetime | None = field(default=None, kw_only=True)
+    record: RecordSpec | None = field(default=None, kw_only=True)
+    proto: Literal["ws", "wss"] = "ws"
     path: str | None = None
     subprotocols: tuple[str | SubprotocolSpec, ...] = ()
     profile: Literal["websocket"] = "websocket"
@@ -115,12 +119,6 @@ class WsBindingSpec(SerdeMixin):
     negotiation: NegotiationSpec | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
-        if self.lifetime not in (None, "session", "record"):
-            raise ValueError("invalid WebSocket operation lifetime")
-        if self.lifetime is not None and (self.lifetime == "record") != (
-            getattr(self.framing, "kind", None) == "jsonrpc"
-        ):
-            raise ValueError("record lifetime requires a JSON-RPC WebSocket binding")
         object.__setattr__(self, "path", resolve_binding_path(self.proto, self.path))
         if self.protocol is not None and not isinstance(
             self.protocol, ApplicationProtocolSpec
@@ -165,3 +163,37 @@ class WsBindingSpec(SerdeMixin):
         object.__setattr__(self, "subprotocols", subprotocols)
         object.__setattr__(self, "exchange", exchange)
         object.__setattr__(self, "framing", framing)
+
+        protocol_record = getattr(self.protocol, "record", None)
+        if protocol_record is not None:
+            if self.record is not None and self.record != protocol_record:
+                raise ValueError("conflicting WebSocket record declarations")
+            object.__setattr__(self, "record", protocol_record)
+        if self.lifetime is None and self.record is None:
+            return
+        lifetime = OperationLifetime(
+            self.lifetime if self.lifetime is not None else "record"
+        )
+        if lifetime not in (
+            OperationLifetime.SESSION,
+            OperationLifetime.STREAM,
+            OperationLifetime.RECORD,
+        ):
+            raise ValueError("invalid WebSocket operation lifetime")
+        object.__setattr__(self, "lifetime", lifetime)
+        if framing.kind == "jsonrpc":
+            if lifetime != "record" or self.record is not None:
+                raise ValueError("JSON-RPC owns its WebSocket record binding")
+            return
+        if lifetime == "session" and self.record is None:
+            return
+        if framing.kind not in ("text", "bytes", "binary"):
+            raise ValueError("use a text or byte carrier for WebSocket records")
+        if self.record is None:
+            object.__setattr__(self, "record", self.native_record())
+        elif not isinstance(self.record, RecordSpec):
+            raise TypeError("expected a WebSocket RecordSpec")
+
+    def native_record(self):
+        codec = TextCodecSpec() if self.framing.kind == "text" else BytesCodecSpec()
+        return RecordSpec(codec, WholeMessageFramingSpec())

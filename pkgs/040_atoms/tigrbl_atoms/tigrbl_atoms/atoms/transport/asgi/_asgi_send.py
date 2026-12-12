@@ -302,6 +302,9 @@ async def send_transport_via_channel(env: Any, ctx: Any) -> None:
                     await stream.send(payload)
             else:
                 await _send_webtransport_payload(env, ctx, payload)
+        elif (stream := ctx.get("_record_stream")) is not None:
+            if payload is not None:
+                await stream.send(payload)
         else:
             await _send_session_payload(
                 env,
