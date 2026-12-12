@@ -89,7 +89,9 @@ class WebTransportBindings:
             or len({row["factory"].stream.name for row in self.owned.values()})
             != len(rows)
             or len(rows) > 1
-            and any(row["lifetime"] == "session" for row, _ in rows)
+            and any(
+                row["lifetime"] == "session" or row.get("exclusive") for row, _ in rows
+            )
         ):
             raise ValueError("ambiguous stream ownership at this path")
         self.by_lane = {}

@@ -150,6 +150,7 @@ class WebTransportBindingSpec(SerdeMixin):
     record: RecordSpec | None = field(default=None, kw_only=True)
     stream_factory: StreamFactorySpec | None = field(default=None, kw_only=True)
     queue_capacity: int = field(default=16, kw_only=True)
+    exclusive_receive: bool = field(default=False, kw_only=True)
 
     protocol: ApplicationProtocolSpec | None = field(default=None, kw_only=True)
     negotiation: NegotiationSpec | None = field(default=None, kw_only=True)
@@ -189,6 +190,10 @@ class WebTransportBindingSpec(SerdeMixin):
             )
         if type(self.queue_capacity) is not int or self.queue_capacity < 1:
             raise ValueError("queue_capacity must be positive")
+        if type(self.exclusive_receive) is not bool or (
+            self.exclusive_receive and self.lifetime not in ("session", "stream")
+        ):
+            raise ValueError("exclusive receive requires a session or stream owner")
         legacy_boundary = (self.lifetime == "datagram" and lane == "datagram") or (
             self.lifetime == "record"
             and lane == "bidi_stream"
@@ -238,10 +243,12 @@ class WebTransportBindingSpec(SerdeMixin):
                     ),
                     initiator="client",
                     creation="per_invocation",
-                    max_concurrent=16,
+                    max_concurrent=1 if self.exclusive_receive else 16,
                 )
             if (
                 not isinstance(factory, StreamFactorySpec)
+                or self.exclusive_receive
+                and factory.max_concurrent != 1
                 or factory.initiator != "client"
                 or factory.stream.direction != direction
                 or self.record is not None

@@ -171,6 +171,7 @@ def session_payload_events(
 
 def webtransport_payload_event(
     *,
+    encode_record=encode_jsonrpc_record,
     base: Mapping[str, Any],
     payload: Any,
 ) -> dict[str, Any]:
@@ -210,7 +211,7 @@ def webtransport_payload_event(
                     raise TypeError(
                         "persistent WebTransport control bytes must encode a JSON object"
                     )
-                out["data"] = encode_jsonrpc_record(response)
+                out["data"] = encode_record(response)
             out["framing"] = "jsonrpc"
         elif persistent_control and isinstance(payload, str):
             response = json.loads(payload)
@@ -218,7 +219,7 @@ def webtransport_payload_event(
                 raise TypeError(
                     "persistent WebTransport control text must encode a JSON object"
                 )
-            out["data"] = encode_jsonrpc_record(response)
+            out["data"] = encode_record(response)
             out["framing"] = "jsonrpc"
         elif isinstance(payload, (bytes, bytearray)):
             out["data"] = bytes(payload)
@@ -230,7 +231,7 @@ def webtransport_payload_event(
                 response = payload
             elif request_id is not None:
                 response = {"jsonrpc": "2.0", "id": request_id, "result": payload}
-            out["data"] = encode_jsonrpc_record(response)
+            out["data"] = encode_record(response)
             out["framing"] = "jsonrpc"
         else:
             out["data"] = json.dumps(

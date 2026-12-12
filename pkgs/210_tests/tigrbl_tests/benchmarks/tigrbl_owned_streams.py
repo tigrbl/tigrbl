@@ -127,7 +127,9 @@ async def exchange(app, plan, lifetime, counts, n, *, separate=False, wires=None
     await asyncio.wait_for(app(scope(), receive, send), 5)
     counts.update(streams=len(streams), replies=len(sent))
     assert counts == dict(
-        operations=n if lifetime == "record" or separate else 1,
+        operations=n
+        if lifetime == "record" or (separate and lifetime == "stream")
+        else 1,
         sessions=1,
         streams=n if separate else 1,
         records=n,

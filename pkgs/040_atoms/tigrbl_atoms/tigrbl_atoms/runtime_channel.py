@@ -241,6 +241,9 @@ class WebTransportLaneState:
     send_closed: bool = False
     chunks_received: int = 0
     chunks_sent: int = 0
+    rpc_projection: dict[str, object] | None = field(
+        default=None, repr=False, compare=False
+    )
 
 
 @dataclass(slots=True)
@@ -266,6 +269,19 @@ class WebTransportSessionState:
         payload: dict[str, Any] | None = None,
         projection: Mapping[str, object] | None = None,
     ) -> dict[str, object]:
+        self.advance_event(
+            event=event, channel=channel, payload=payload, projection=projection
+        )
+        return self.snapshot()
+
+    def advance_event(
+        self,
+        *,
+        event: str,
+        channel: str,
+        payload: dict[str, Any] | None = None,
+        projection: Mapping[str, object] | None = None,
+    ) -> None:
         if self.closed and event != "webtransport.close":
             raise ValueError("WebTransport session is closed")
         payload = dict(payload or {})
@@ -288,7 +304,6 @@ class WebTransportSessionState:
             self._apply_datagram_event(payload)
         else:
             raise ValueError(f"unsupported WebTransport family {family!r}")
-        return self.snapshot()
 
     def project_event(
         self,

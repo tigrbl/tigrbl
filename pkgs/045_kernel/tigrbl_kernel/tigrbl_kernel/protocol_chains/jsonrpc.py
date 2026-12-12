@@ -27,7 +27,7 @@ from tigrbl_atoms.atoms.transport.asgi_channel import (
     disconnect_presentation_hub,
     disconnect_realtime_broker,
 )
-from tigrbl_core._spec import JsonCodecSpec, RecordSpec, WholeMessageFramingSpec
+from tigrbl_core._spec.framing import JsonRpcFramingSpec
 from tigrbl_typing.status.converters import http_exc_to_rpc
 from tigrbl_typing.status.exceptions import HTTPException
 
@@ -202,7 +202,7 @@ def build_websocket_jsonrpc_session_handler(
 ) -> Any:
     """Build a record-driven WebSocket JSON-RPC session handler step."""
 
-    record = RecordPlan.link(RecordSpec(JsonCodecSpec(), WholeMessageFramingSpec()))
+    record = RecordPlan.link(JsonRpcFramingSpec().record())
     if resolve is None:
         # Standalone handler callers supply their own operation adapter.
         def resolve(ctx, method, **_):

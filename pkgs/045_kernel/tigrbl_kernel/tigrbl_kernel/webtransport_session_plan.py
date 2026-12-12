@@ -39,7 +39,7 @@ class WebTransportSessionPlan(WebTransportReader):
         app = scope["app"]
 
         def close_lanes() -> None:
-            for key in ("_bound_hooks", "_hook_routes", "_trace_events"):
+            for key in ("_bound_hooks", "_hook_routes", "_trace_events", "_rpc_writer"):
                 state.pop(key, None)
             self.close()
             session = state.get("session")

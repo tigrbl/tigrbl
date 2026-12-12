@@ -264,3 +264,93 @@ async def test_socket_secure_template(ws):
     app = ws.build("record", counts, proto="wss", path="/ws/{room}")
     sent = await drive(app, dict(ws.scope(), scheme="wss", path="/ws/blue"), b"hi")
     assert sent[-1] == {"type": "websocket.send", "text": "hi"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("deps", [False, True])
+async def test_raw_record_compiler_keeps_hooks_and_dependencies(ws, deps, monkeypatch):
+    from tigrbl_core._spec.hook_spec import HookSpec
+    from tigrbl_core._spec.hook_types import HookPhase
+    from tigrbl_kernel import _build
+
+    seen = []
+    runners = []
+    original = _build._compose_raw_operation
+
+    def capture(steps):
+        result = original(steps)
+        if result is not None:
+            runners.append(result)
+        return result
+
+    monkeypatch.setattr(_build, "_compose_raw_operation", capture)
+
+    async def dependency():
+        seen.append("dependency")
+
+    def before(ctx):
+        seen.append((ctx.phase, ctx.record))
+
+    async def after(ctx):
+        seen.append((ctx.phase, ctx.result))
+
+    async def handle(ctx):
+        seen.append((ctx.phase, ctx.record))
+        return ctx.record.upper()
+
+    app = ws.build(
+        "record",
+        dict(operations=0),
+        handler=handle,
+        deps=(dependency,) if deps else (),
+        hooks=(
+            HookSpec(phase=HookPhase.PRE_HANDLER, fn=before),
+            HookSpec(phase=HookPhase.POST_HANDLER, fn=after),
+        ),
+    )
+    sent = await drive(app, ws.scope(), b"a", b"b")
+    assert [msg["text"] for msg in sent[1:]] == ["A", "B"]
+    expected = []
+    for value in ["a", "b"]:
+        if deps:
+            expected.append("dependency")
+        expected.extend(
+            [
+                ("PRE_HANDLER", value),
+                ("HANDLER", value),
+                ("POST_HANDLER", value.upper()),
+            ]
+        )
+    assert seen == expected
+    assert runners
+
+
+@pytest.mark.asyncio
+async def test_raising_hook_never_runs_handler_or_sends_result(ws):
+    from tigrbl_core._spec.hook_spec import HookSpec
+    from tigrbl_core._spec.hook_types import HookPhase
+
+    async def fail(ctx):
+        raise ValueError("broken pre-hook")
+
+    counts = dict(operations=0)
+    app = ws.build(
+        "record", counts, hooks=(HookSpec(phase=HookPhase.PRE_HANDLER, fn=fail),)
+    )
+    sent = AsyncMock()
+    with pytest.raises(RuntimeError, match="stream operation failed"):
+        await app(
+            ws.scope(),
+            AsyncMock(
+                side_effect=[
+                    {"type": "websocket.connect"},
+                    {"type": "websocket.receive", "text": "a"},
+                ]
+            ),
+            sent,
+        )
+    assert counts["operations"] == 0
+    assert [call.args[0]["type"] for call in sent.await_args_list] == [
+        "websocket.accept",
+        "websocket.close",
+    ]

@@ -457,6 +457,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             factory=binding.stream_factory,
                             record_plan=RecordPlan.link(binding.record),
                             capacity=binding.queue_capacity,
+                            exclusive=binding.exclusive_receive,
                         )
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
                         meta_index

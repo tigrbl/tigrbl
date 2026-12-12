@@ -42,6 +42,20 @@ class JsonRpcFramingSpec(FramingSpec):
     kind: Literal["jsonrpc"] = "jsonrpc"
     required_subprotocol: str | None = "jsonrpc"
 
+    def record(
+        self, boundary=None, *, max_record_bytes=3 * 1024 * 1024, ensure_ascii=False
+    ):
+        """Compose the application envelope with a JSON carrier and record boundary."""
+        from ..serialization import JsonCodecSpec
+        from .record_spec import RecordSpec
+        from .whole_message_spec import WholeMessageFramingSpec
+
+        return RecordSpec(
+            JsonCodecSpec(ensure_ascii=ensure_ascii),
+            WholeMessageFramingSpec() if boundary is None else boundary,
+            max_record_bytes=max_record_bytes,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class NdjsonFramingSpec(FramingSpec):

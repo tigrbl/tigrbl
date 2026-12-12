@@ -28,6 +28,42 @@ from tigrbl_atoms.runtime_channel import WebTransportSessionState
 from tigrbl_typing.channel import OpChannel
 
 
+def project_payload(session, kind, channel, payload):
+    """Only reuse metadata for the canonical client-initiated RPC stream shape."""
+    stable = (
+        session is not None
+        and kind in ("webtransport.stream.receive", "webtransport.stream.send")
+        and payload.get("framing") == "jsonrpc"
+        and payload.get("stream_direction") == "bidi"
+        and payload.get("stream_initiator", "client") == "client"
+        and type(payload.get("stream_id")) in (str, int)
+        and payload["stream_id"] != ""
+        and type(payload.get("more")) is bool
+        and "datagram_id" not in payload
+        and "lane_id" not in payload
+        and "stream_ordinal" not in payload
+        and "stream_id_width" not in payload
+    )
+    if stable:
+        lane = session.streams.get(str(payload["stream_id"]))
+        if lane is not None and lane.rpc_projection is not None:
+            session._validate_session_id(payload)
+            if lane.receive_closed if channel == "receive" else lane.send_closed:
+                raise ValueError("WebTransport stream direction closed")
+            session.advance_stream(lane, kind, channel, payload)
+            return lane.rpc_projection
+    projection = validate_webtransport_event_payload(
+        event=kind, channel=channel, payload=payload
+    )
+    if session is not None:
+        session.advance_event(
+            event=kind, channel=channel, payload=payload, projection=projection
+        )
+        if stable:
+            session.streams[str(payload["stream_id"])].rpc_projection = projection
+    return projection
+
+
 def _webtransport_scope_state(env: Any) -> dict[str, Any]:
     scope = getattr(env, "scope", None)
     return webtransport_scope_state(scope) if isinstance(scope, dict) else {}
@@ -286,9 +322,11 @@ async def _receive_webtransport_session_messages(
             return session
         state.setdefault("session_id", session_id)
         existing_session = shared_state.get("session")
-        if isinstance(
-            existing_session, WebTransportSessionState
-        ) and existing_session.session_id == str(session_id):
+        if isinstance(existing_session, WebTransportSessionState):
+            if existing_session.session_id != str(session_id):
+                raise ValueError(
+                    "WebTransport payload session_id does not match session"
+                )
             session = existing_session
         elif session is None:
             session = WebTransportSessionState(session_id=str(session_id))
@@ -331,10 +369,8 @@ async def _receive_webtransport_session_messages(
             "webtransport.datagram.receive",
         }:
             payload = {**message, "session_id": state.get("session_id")}
-            projection = validate_webtransport_event_payload(
-                event=message_type,
-                channel="receive",
-                payload=payload,
+            projection = project_payload(
+                current_session, message_type, "receive", payload
             )
         metadata = _trace_webtransport_event(
             shared_state,
@@ -369,13 +405,6 @@ async def _receive_webtransport_session_messages(
         if projection is not None:
             state["event_projection"] = dict(projection)
             ctx["channel_event_projection"] = dict(projection)
-            if current_session is not None:
-                current_session.apply_event(
-                    event=message_type,
-                    channel="receive",
-                    payload=payload,
-                    projection=projection,
-                )
             queue.append(message)
             for key in (
                 "session_id",

@@ -145,3 +145,47 @@ async def test_decoded_stream_entry_keeps_request_and_validated_input(monkeypatc
     await ladder.exchange(app, "wt_persistent", count=3)
     assert seen == [1, 2, 3]
     assert decoded == [True] * 3
+
+
+@pytest.mark.asyncio
+async def test_persistent_rpc_binds_writer_and_operation_once(monkeypatch):
+    from unittest.mock import Mock, patch
+    from tigrbl_atoms.atoms.framing import webtransport_records as framing
+    from tigrbl_kernel.packed_access import BoundOperation
+    from tigrbl_atoms.runtime_channel import WebTransportSessionState
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    import tigrbl_execution_ladder as ladder
+
+    writer = Mock(wraps=framing.bind_jsonrpc_writer)
+    resolve = Mock(wraps=BoundOperation.resolve)
+    monkeypatch.setattr(BoundOperation, "resolve", resolve)
+    monkeypatch.setattr(framing, "bind_jsonrpc_writer", writer)
+    app = ladder.build_app()
+    with patch.object(
+        WebTransportSessionState,
+        "snapshot",
+        side_effect=AssertionError("unused snapshot"),
+    ):
+        await ladder.exchange(app, "wt_persistent", count=8)
+    # The benchmark constructs eight client requests via the standalone helper.
+    assert writer.call_count == 9
+    assert resolve.call_count == 1
+    await ladder.exchange(app, "ws_persistent", count=8)
+    assert resolve.call_count == 2
+
+
+def test_rpc_frame_composition():
+    from tigrbl_core._spec.framing import (
+        JsonRpcFramingSpec,
+        LengthPrefixedFramingSpec,
+        WholeMessageFramingSpec,
+    )
+    from tigrbl_atoms.atoms.framing.records import RecordPlan
+    from tigrbl_atoms.atoms.framing import encode_jsonrpc_record
+
+    payload = {"jsonrpc": "2.0", "method": "echo", "id": 2}
+    spec = JsonRpcFramingSpec()
+    assert isinstance(spec.record().framing, WholeMessageFramingSpec)
+    plan = RecordPlan.link(spec.record(LengthPrefixedFramingSpec()))
+    assert plan.encode(payload) == encode_jsonrpc_record(payload)

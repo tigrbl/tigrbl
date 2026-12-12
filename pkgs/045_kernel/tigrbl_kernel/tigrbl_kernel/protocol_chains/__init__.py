@@ -86,7 +86,9 @@ def bind_session_handler(
             index = row["meta_index"]
             meta = plan.opmeta[index]
             link = ctx.get("link_operation")
-            linked = link(plan.packed, index) if link else None
+            from ..packed_access import BoundOperation
+
+            linked = BoundOperation.resolve(plan,index,link)
             table = getattr(meta.model, "__table__", None)
             columns = tuple(table.primary_key.columns) if table is not None else ()
             key = columns[0].name if len(columns) == 1 else None

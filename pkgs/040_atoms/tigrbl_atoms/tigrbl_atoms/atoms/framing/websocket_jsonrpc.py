@@ -45,7 +45,10 @@ async def decode(ctx: Any, *, record=None) -> Any:
     else:
         body = _websocket_body(state.get("message"), "websocket.jsonrpc")
         raw = body.encode("utf-8") if isinstance(body, str) else body
-        (data,) = deframe(record.new_framer(), raw, final=True)
+        reader = state.get("_record_reader")
+        if reader is None:
+            reader = state["_record_reader"] = record.new_framer()
+        (data,) = deframe(reader, raw, final=True)
         payload = decode_envelope(deserialize(record.codec, data))
     state["decoded"] = payload
     return payload
@@ -57,9 +60,12 @@ async def encode(ctx: Any, *, record=None) -> Any:
         outbound = encode_frame("websocket.jsonrpc", state.get("response"))
     else:
         data = serialize(record.codec, encode_envelope(state["response"]))
+        writer = state.get("_record_writer")
+        if writer is None:
+            writer = state["_record_writer"] = record.new_framer()
         outbound = {
             "type": "websocket.send",
-            "text": frame(record.new_framer(), data).decode("utf-8"),
+            "text": frame(writer, data).decode("utf-8"),
         }
     state["outbound"] = outbound
     return outbound

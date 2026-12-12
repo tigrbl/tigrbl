@@ -190,8 +190,15 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
 
                     row = socket_route(plan, ctx["channel"])
                     if row is not None:
+                        bind = getattr(impl, "bind_scope", None)
+                        create = (
+                            bind(env) if bind and row["lifetime"] == "record" else None
+                        )
 
                         async def execute(current):
+                            if create:
+                                temp = current["temp"]
+                                temp["hot_ctx"] = create(temp)
                             return await impl.invoke(
                                 runtime=services,
                                 env=env,
@@ -282,11 +289,21 @@ class KernelAsgiApp:
             await prepare(ctx)
             return ctx
 
+        from .packed_access import BoundOperation
+
+        links = {}
+        link = getattr(impl, "link_operation", None)
+
         async def execute(ctx, message):
             temp = ctx["temp"]
             hot = create(temp)
             selection = bindings.select(message)
             project_webtransport_program(ctx, env, temp, hot, message, selection)
+            if selection.rpc_envelope is not None and selection.program_id >= 0:
+                index = selection.program_id
+                if index not in links:
+                    links[index] = BoundOperation.resolve(plan, index, link)
+                temp["_bound_operation"] = links[index]
             temp["hot_ctx"] = hot
             await impl.invoke(
                 runtime=services,

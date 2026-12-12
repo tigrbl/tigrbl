@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 import zlib
 
@@ -21,6 +22,26 @@ DIRECT_INVOKE_STEP = 0
 DIRECT_INVOKE_RUN = 1
 DIRECT_INVOKE_RUN_WITH_NONE = 2
 DIRECT_INVOKE_RUN_WITH_DEP = 3
+
+
+@dataclass(frozen=True, slots=True)
+class BoundOperation:
+    """Session-local operation link. Invocation context and cleanup are never cached."""
+
+    packed: PackedKernel
+    index: int
+    runner: Any
+
+    @classmethod
+    def resolve(cls, plan, index, link):
+        if link is None:
+            return None
+        runner = link(plan.packed, index)
+        return None if runner is None else cls(plan.packed, index, runner)
+
+    async def __call__(self, ctx, *, phase=None):
+        await self.runner(ctx, phase=phase)
+
 
 def link_direct_operation(owner, model, alias):
     """Select only an unambiguous operation supported by the configured executor."""

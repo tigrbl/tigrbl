@@ -9,7 +9,7 @@ from time import perf_counter_ns
 from tigrbl import OpSpec, TigrblApp, WsBindingSpec
 
 
-def build(lifetime, counts, *, record=None, handler=None, hooks=(), **options):
+def build(lifetime, counts, *, record=None, handler=None, hooks=(), deps=(), **options):
     async def echo(ctx):
         counts["operations"] += 1
         if handler:
@@ -36,6 +36,7 @@ def build(lifetime, counts, *, record=None, handler=None, hooks=(), **options):
                 handler=echo,
                 bindings=(binding,),
                 hooks=hooks,
+                deps=deps,
             ),
         )
     )
@@ -100,6 +101,7 @@ async def measure(
     hook=False,
     separate=False,
     wt=False,
+    exclusive=False,
 ):
     from tigrbl_core._spec.hook_spec import HookSpec
     from tigrbl_core._spec.hook_types import HookPhase
@@ -122,7 +124,9 @@ async def measure(
             values = [{"count": i} for i in range(items)]
         values = [plan.encode(value) for value in values]
     if wt:
-        app, plan = transport.echo_app(lifetime, counts, record=record, hooks=hooks)
+        app, plan = transport.echo_app(
+            lifetime, counts, record=record, hooks=hooks, exclusive_receive=exclusive
+        )
     else:
         app = build(lifetime, counts, record=record, hooks=hooks)
     samples = []
@@ -246,6 +250,16 @@ async def main():
         for wt in (False, True):
             name = ("wt_" if wt else "ws_") + lifetime + "_length"
             await measure(name, lifetime, *size, record=text, wt=wt)
+    for lifetime in ("session", "stream"):
+        await measure(
+            "wt_" + lifetime + "_exclusive",
+            lifetime,
+            *size,
+            record=text,
+            wt=True,
+            exclusive=True,
+        )
+    await measure("wt_record_hook", "record", *size, record=text, wt=True, hook=True)
     if args.binary:
         from tigrbl_stream_controls import binary_cases
 

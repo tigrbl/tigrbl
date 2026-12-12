@@ -464,3 +464,78 @@ async def test_common_stream_capabilities(bench):
         yield dict(type="webtransport.disconnect", session_id="s")
 
     await app(bench.scope(), events().__anext__, AsyncMock())
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lifetime", ["session", "stream"])
+@pytest.mark.parametrize("separate", [False, True])
+async def test_exclusive_carrier(bench, lifetime, separate):
+    counts = {}
+    app, plan = bench.echo_app(lifetime, counts, exclusive_receive=True)
+    await bench.exchange(app, plan, lifetime, counts, 5, separate=separate)
+
+
+def test_exclusive_requires_long_lived_owner():
+    record = spec.RecordSpec(spec.TextCodecSpec(), spec.LengthPrefixedFramingSpec())
+    with pytest.raises(ValueError):
+        spec.WebTransportBindingSpec(
+            profile="bidi_stream", record=record, exclusive_receive=True
+        )
+    binding = spec.WebTransportBindingSpec(
+        profile="bidi_stream", record=record, lifetime="stream", exclusive_receive=True
+    )
+    assert binding.stream_factory.max_concurrent == 1
+    assert spec.WebTransportBindingSpec.from_dict(binding.to_dict()) == binding
+
+
+@pytest.mark.asyncio
+async def test_exclusive_receive_rejects_interleaved_streams(bench):
+    app, plan = bench.echo_app(
+        "stream", dict(operations=0, records=0), exclusive_receive=True
+    )
+    scope = bench.scope()
+    with pytest.raises(RuntimeError, match="stream operation failed") as error:
+        await app(
+            scope,
+            AsyncMock(
+                side_effect=[
+                    dict(type="webtransport.connect", session_id="s"),
+                    bench.event(plan.encode("a")),
+                    bench.event(plan.encode("b"), 8),
+                ]
+            ),
+            AsyncMock(),
+        )
+    assert "exclusive" in str(error.value.__context__)
+    assert "tigrbl.factories" not in scope["state"]
+
+
+@pytest.mark.asyncio
+async def test_exclusive_reads_inline_and_reset_releases_owner(bench):
+    tasks = []
+
+    async def consume(ctx):
+        tasks.append(asyncio.current_task())
+        async for item in ctx.stream:
+            await ctx.stream.send(item)
+
+    app, plan = bench.echo_app(
+        "stream", dict(operations=0), handler=consume, exclusive_receive=True
+    )
+
+    async def events():
+        yield dict(type="webtransport.connect", session_id="s")
+        yield bench.event(plan.encode("a"))
+        tasks.append(asyncio.current_task())
+        yield dict(
+            type="webtransport.stream.reset", session_id="s", stream_id=4, code=1
+        )
+        yield bench.event(plan.encode("b"), 8, False)
+        yield dict(type="webtransport.disconnect", session_id="s")
+
+    sent = AsyncMock()
+    await app(bench.scope(), events().__anext__, sent)
+    assert len(tasks) == 3 and len(set(tasks)) == 1
+    assert [
+        c.args[0]["stream_id"] for c in sent.await_args_list if c.args[0].get("data")
+    ] == [4, 8]

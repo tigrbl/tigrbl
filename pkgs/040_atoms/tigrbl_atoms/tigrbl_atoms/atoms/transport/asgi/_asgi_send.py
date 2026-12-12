@@ -17,6 +17,7 @@ from tigrbl_atoms.runtime_channel import WebTransportSessionState
 
 from ._asgi_webtransport import (
     _run_webtransport_hooks,
+    project_payload,
     _trace_webtransport_event,
     _webtransport_scope_session_id,
     _webtransport_scope_state,
@@ -92,17 +93,7 @@ async def _send_session_payload(
 async def emit_stream_event(session, shared_state, ctx, send, event):
     projection = None
     if isinstance(session, WebTransportSessionState):
-        projection = validate_webtransport_event_payload(
-            event=str(event.get("type")),
-            channel="send",
-            payload=event,
-        )
-        session.apply_event(
-            event=str(event.get("type")),
-            channel="send",
-            payload=event,
-            projection=projection,
-        )
+        projection = project_payload(session, str(event.get("type")), "send", event)
     metadata = _trace_webtransport_event(
         shared_state,
         direction="send",
@@ -203,7 +194,7 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         await send(accept)
         shared_state["accepted"] = True
         if isinstance(session, WebTransportSessionState):
-            session.apply_event(
+            session.advance_event(
                 event="webtransport.accept",
                 channel="send",
                 payload={"session_id": session_id},
@@ -233,7 +224,17 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                 elif isinstance(raw_queue, list):
                     del raw_queue[:consumed]
         else:
-            event = _webtransport_payload_event(base=base, payload=payload)
+            if base.get("framing") == "jsonrpc" or "jsonrpc_request_id" in base:
+                from ...framing.webtransport_records import bind_jsonrpc_writer
+
+                writer = shared_state.get("_rpc_writer")
+                if writer is None:
+                    writer = shared_state["_rpc_writer"] = bind_jsonrpc_writer()
+                event = _webtransport_payload_event(
+                    base=base, payload=payload, encode_record=writer
+                )
+            else:
+                event = _webtransport_payload_event(base=base, payload=payload)
             await emit_stream_event(session, shared_state, ctx, send, event)
     close_after_response = bool(
         shared_state.get("close_after_response") or shared_state.get("disconnected")
@@ -248,7 +249,7 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         if session_id is not None:
             close["session_id"] = session_id
         if isinstance(session, WebTransportSessionState):
-            session.apply_event(
+            session.advance_event(
                 event="webtransport.close", channel="send", payload=close
             )
         metadata = _trace_webtransport_event(

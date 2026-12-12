@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from tigrbl_kernel.ingress import resolve_ingress
+from tigrbl_kernel.packed_access import BoundOperation
 from tigrbl_atoms.atoms.ingress.binding_inputs import validate_operation
 from tigrbl_atoms.atoms.transport.asgi import responses
 
@@ -89,7 +90,7 @@ class _PackedExecuteMixin:
         acquire_db = None
         if (
             not direct_session
-            and direct is None
+            and (direct is None or getattr(direct, "__tigrbl_requires_acquire__", False))
             and not temp.get("_long_lived")
             and getattr(ctx, "_raw_db", None) is None
         ):
@@ -143,11 +144,20 @@ class _PackedExecuteMixin:
                     ctx.phase = "HANDLER"
                     await direct(ctx)
                 else:
-                    await self._resolve_program_runner(
-                        packed,
-                        program_id,
-                        hot_op_plan,
-                    )(ctx)
+                    bound = temp.get("_bound_operation")
+                    if (
+                        isinstance(bound, BoundOperation)
+                        and bound.packed is packed
+                        and bound.index == program_id
+                        and execution is None
+                    ):
+                        await bound(ctx)
+                    else:
+                        await self._resolve_program_runner(
+                            packed,
+                            program_id,
+                            hot_op_plan,
+                        )(ctx)
             except StatusDetailError as exc:
                 if temp.get("session_failure") is exc:
                     raise

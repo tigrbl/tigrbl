@@ -22,6 +22,8 @@ class StreamInbox:
     def __init__(self, capacity):
         self.capacity = capacity
         self._pending = deque()
+        self.pull = None
+        self._reading = False
         self._waiter = None
         self._slot = _EMPTY
         self.ended = False
@@ -30,8 +32,15 @@ class StreamInbox:
         return self
 
     async def __anext__(self):
-        if self._waiter is not None:
+        if self._waiter is not None or self._reading:
             raise RuntimeError("concurrent stream reads")
+        if self.pull is not None and self._slot is _EMPTY and not self.ended:
+            self._reading = True
+            try:
+                while self._slot is _EMPTY and not self.ended:
+                    await self.pull()
+            finally:
+                self._reading = False
         if self._slot is _EMPTY:
             if self.ended:
                 raise StopAsyncIteration
@@ -69,6 +78,7 @@ class StreamInbox:
             self._slot = _EMPTY
             self._pending.clear()
         self.ended = True
+        self.pull = None
         self._wake()
 
 
@@ -114,6 +124,8 @@ class RecordStream(StreamInbox, BoundStream):
         self.stream_id = event["stream_id"]
         self.bidi = event.get("stream_direction", "bidi") == "bidi"
         self.factories = factories
+        self.flow = factories.states[self.stream_id]
+        self.feed = factories.active[self.stream_id][1].feed
         self.lane = self.session.streams[str(self.stream_id)]
         self.projection = dict(ctx["channel_event_projection"])
         # Optional lane annotations belong to the individual event.
@@ -153,7 +165,7 @@ class RecordStream(StreamInbox, BoundStream):
             projection = validate_webtransport_event_payload(
                 event=kind, channel="receive", payload=event
             )
-            self.session.apply_event(
+            self.session.advance_event(
                 event=kind, channel="receive", payload=event, projection=projection
             )
         self.shared["last_event_type"] = kind
@@ -189,8 +201,12 @@ class RecordStream(StreamInbox, BoundStream):
         await self.env.send(event)
 
     async def send(self, value):
-        state = self.factories.states.get(self.stream_id)
-        if state is None or state.send_finished:
+        state = self.flow
+        if (
+            self.closed
+            or state.send_finished
+            or state is not self.factories.states.get(self.stream_id)
+        ):
             raise RuntimeError("stream closed")
         if not self.bidi:
             raise RuntimeError("stream is receive-only")
