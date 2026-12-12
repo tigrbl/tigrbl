@@ -205,6 +205,8 @@ _EXPORTS.update({
     "LengthPrefixedFramingSpec": "framing",
     "MessagePackCodecSpec": "serialization",
     "MultipartFramingSpec": "framing",
+    "MultipartLimitsSpec": "framing",
+    "MultipartPartSpec": "framing",
     "NegotiationSpec": "protocols",
     "PortableSpecs": "portable",
     "ProtobufCodecSpec": "serialization",

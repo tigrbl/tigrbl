@@ -45,12 +45,12 @@ Install `tigrbl-framing` for the built-in registry and all providers. A provider
 | `tigrbl_framing_length_prefixed` | `LengthPrefixedFramingSpec` | Configurable prefix width and byte order |
 | `tigrbl_framing_varint_length` | `VarintLengthFramingSpec` | ULEB128 or QUIC lengths |
 | `tigrbl_framing_delimiter` | `DelimiterFramingSpec` | Split on a byte sequence |
-| `tigrbl_framing_multipart` | `MultipartFramingSpec`, `MultipartFormDataFramingSpec` | Whole-body form-data parts with names, headers and binary content |
+| `tigrbl_framing_multipart` | `MultipartFramingSpec`, `MultipartFormDataFramingSpec` | Incremental multipart trees with named leaf codecs |
 | `tigrbl_framing_ndjson` | `NdjsonFramingSpec` | Encode and decode complete sequences of JSON lines |
 | `tigrbl_framing_sse` | `SseFramingSpec` | Encode event fields. Concrete event streams use the multiline event encoder |
 | `tigrbl_framing_app_frame` | `AppFrameFramingSpec` | Versioned binary frames with a kind, flags and an incremental decoder |
 
-The first seven providers support `RecordPlan`. The plan links once, then creates a fresh framer for each reader. The existing `Framer(spec)` API delegates to these same providers. For structured formats use `link_framing` directly. Check `capabilities.supports_decode` before decoding. The app-frame adapter also exposes `new_decoder()`.
+The first seven providers support `RecordPlan`. The plan links once, then creates a fresh framer for each reader. The existing `Framer(spec)` API delegates to these same providers. For structured formats use `link_framing` directly. Check `capabilities.supports_decode` before decoding. The multipart and app-frame adapters also expose `new_decoder()`.
 
 ```python
 from tigrbl_core._spec import MultipartFramingSpec
@@ -61,7 +61,66 @@ wire = form.encode({"parts": [{"name": "title", "content": "Report"}]})
 assert form.decode(wire)["parts"][0]["content"] == b"Report"
 ```
 
-The legacy `encode_multipart` and `decode_multipart` functions take the boundary from each payload. A linked `MultipartFramingSpec` requires matching boundaries. Callers still choose how to serialize part contents and enforce an overall request size limit. The provider buffers the full body.
+### Incremental and nested multipart
+
+`MultipartPartSpec` matches a part's disposition name. The linker resolves each declared codec once. All matching occurrences use that codec, in wire order. An undeclared leaf stays as bytes even when its header says `application/json`. To require a particular media type, set `content_type` on the part rule. A nested rule takes a child `MultipartFramingSpec` in place of a codec.
+
+```python
+from tigrbl import (
+    BytesCodecSpec, JsonCodecSpec, TextCodecSpec,
+    MultipartFramingSpec, MultipartLimitsSpec, MultipartPartSpec,
+)
+from tigrbl_framing import link_framing
+
+attachments = MultipartFramingSpec(
+    media_type="multipart/mixed",
+    parts=(
+        MultipartPartSpec("caption", codec=TextCodecSpec()),
+        MultipartPartSpec("image", codec=BytesCodecSpec()),
+    ),
+)
+spec = MultipartFramingSpec(
+    parts=(
+        MultipartPartSpec("metadata", codec=JsonCodecSpec(),
+                          content_type="application/json", max_bytes=4096),
+        MultipartPartSpec("attachments", multipart=attachments),
+    ),
+    limits=MultipartLimitsSpec(max_parts=12, max_depth=2),
+)
+form = link_framing(spec)
+wire = form.encode({"parts": [
+    {"name": "metadata", "content": {"id": 42}},
+    {"name": "attachments", "parts": [
+        {"name": "caption", "content": "Sensor image"},
+        {"name": "image", "filename": "capture.bin", "content": b"\x00\xff"},
+    ]},
+]})
+
+reader = form.new_decoder(content_type=wire["content_type"])
+body = wire["body"]
+parts = []
+for offset in range(0, len(body), 17):
+    parts.extend(reader.feed(body[offset:offset + 17]))
+parts.extend(reader.finish())
+assert parts[0]["content"] == {"id": 42}
+assert parts[1]["parts"][1]["content"] == b"\x00\xff"
+```
+
+Create one reader per body. With a fixed boundary, `new_decoder()` needs no argument. Otherwise pass the incoming `content_type` or `boundary`. Encoding generates a boundary for each container when none is supplied. Conflicting or reused ancestor boundaries fail validation. The compatibility helpers `encode_multipart` and `decode_multipart` still accept whole payloads with per-message boundaries.
+
+`feed` returns completed top-level parts. A leaf buffers until its delimiter arrives so the codec can decode the full value. Child readers parse nested bytes as they arrive and collect completed children under the parent's `parts` key. Encoding, `decode` and the HTTP request form helpers still materialize complete bodies. Use the incremental reader directly for streaming sources.
+
+Call `finish()` or pass `final=True` on the last feed to detect truncation. Call `abort()` when abandoning a reader. A failed, finished or aborted reader is closed. For an async iterable of byte chunks, `async for part in reader.iter_parts(chunks)` handles completion and cleanup. If you stop iteration early, close the generator with `contextlib.aclosing`. Previously emitted parts cannot be recalled if a later part fails validation.
+
+Default limits apply to encoding and decoding. The root counts as depth one. Nested containers count as parts and contribute their wire bytes to the enclosing part limit. Counts include all descendants. A per-part `max_bytes` can tighten the inherited limit. Exceeding a limit raises `MultipartLimitError`, a `ValueError` subclass. These limits apply to wire sizes and do not bound the memory expansion of decoded application values.
+
+| Limit | Default |
+|---|---|
+| Total body | 64 MiB |
+| Individual part body | 16 MiB |
+| Headers per part | 16 KiB |
+| Parts across the tree | 1,024 |
+| Depth | 8 |
 
 ## A record on a byte stream
 

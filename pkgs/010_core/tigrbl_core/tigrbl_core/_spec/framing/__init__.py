@@ -20,6 +20,8 @@ from .delimiter_spec import DelimiterFramingSpec as DelimiterFramingSpec
 from .fixed_size_spec import FixedSizeFramingSpec as FixedSizeFramingSpec
 from .length_prefixed_spec import LengthPrefixedFramingSpec as LengthPrefixedFramingSpec
 from .multipart_spec import MultipartFramingSpec as MultipartFramingSpec
+from .multipart_spec import MultipartLimitsSpec as MultipartLimitsSpec
+from .multipart_spec import MultipartPartSpec as MultipartPartSpec
 from .record_framing_spec import RecordFramingSpec as RecordFramingSpec
 from .record_spec import RecordSpec as RecordSpec
 from .registry import FramingRegistrySpec as FramingRegistrySpec

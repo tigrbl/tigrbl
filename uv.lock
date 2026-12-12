@@ -6615,6 +6615,7 @@ version = "0.1.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing_multipart" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
+    { name = "tigrbl-codecs" },
     { name = "tigrbl-core" },
     { name = "tigrbl-framing-base" },
 ]
@@ -6622,6 +6623,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" },
+    { name = "tigrbl-codecs", editable = "pkgs/011_codecs/tigrbl_codecs" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
 ]

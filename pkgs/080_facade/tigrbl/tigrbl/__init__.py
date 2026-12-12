@@ -439,6 +439,8 @@ _PROTOCOL_SPECS = (
     "LengthPrefixedFramingSpec",
     "MessagePackCodecSpec",
     "MultipartFramingSpec",
+    "MultipartLimitsSpec",
+    "MultipartPartSpec",
     "NegotiationSpec",
     "PortableSpecs",
     "ProtobufCodecSpec",

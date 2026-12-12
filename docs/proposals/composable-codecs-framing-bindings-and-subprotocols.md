@@ -166,7 +166,7 @@ For Protobuf, ship a validated descriptor bundle or resolve one by digest during
 | FixedSizeFramingSpec | Positive byte count. Buffer a trailing partial record until more bytes or terminal truncation. |
 | StreamRecordFramingSpec | Stream of chunks with a final marker. Expose bytes incrementally to a streaming consumer. Bound any whole-stream aggregation explicitly. |
 | DatagramFramingSpec | One record per datagram. Enforce the minimum of peer, carrier and application limits including headers. No implicit fragmentation. |
-| MultipartFramingSpec | Boundary from content type or encoder, part metadata, total bytes, part size and count limits. Keep file bodies as bytes. |
+| MultipartFramingSpec | Incremental parsing with fixed or per-body boundaries. MultipartPartSpec selects a leaf codec or a nested layout by name. MultipartLimitsSpec bounds wire bytes, headers, part count and depth. Undeclared leaves remain bytes. |
 
 A framer creates fresh decoder state per stream and direction. `frame(payload)` emits record bytes or chunks. `feed(chunk)` yields zero or more complete records. `finish()` drains permitted final data or reports truncation. `abort()` discards pending bytes exactly once. Message and datagram adapters provide explicit boundaries. Empty payload, EOF, cancellation and reset are distinct inputs.
 
