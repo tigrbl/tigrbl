@@ -1,0 +1,83 @@
+"""Per-session state for compiled stream factories. I/O stays with the carrier."""
+
+from dataclasses import dataclass, field
+
+from tigrbl_atoms.atoms.framing.records import RecordReader
+
+from .application_protocol import ProtocolPlan
+
+
+@dataclass(frozen=True, slots=True)
+class Reservation:
+    role: str
+    instance: str
+    deadline: float
+
+
+@dataclass(slots=True)
+class StreamFactories:
+    """Serialize transitions on the owner's event loop. Time is monotonic."""
+
+    plan: ProtocolPlan
+    pending: dict[str, Reservation] = field(default_factory=dict, init=False)
+    active: dict[str, tuple[Reservation, RecordReader]] = field(
+        default_factory=dict, init=False
+    )
+    closed: bool = field(default=False, init=False)
+
+    def reserve(self, request_id, role, instance, *, initiator, now):
+        if self.closed:
+            raise ValueError("session closed")
+        factory = self.plan.factories[role]
+        if initiator != factory.initiator:
+            raise ValueError("wrong initiator")
+        if request_id in self.pending:
+            old = self.pending[request_id]
+            if (old.role, old.instance) != (role, instance):
+                raise ValueError("request conflict")
+            return old
+        owners = (*self.pending.values(), *(v[0] for v in self.active.values()))
+        if any(r.role == role and r.instance == instance for r in owners):
+            raise ValueError("duplicate instance")
+        if sum(r.role == role for r in owners) >= factory.max_concurrent:
+            raise ValueError("stream limit reached")
+        item = Reservation(role, instance, now + factory.open_timeout_ms / 1000)
+        self.pending[request_id] = item
+        return item
+
+    def cancel(self, request_id):
+        self.pending.pop(request_id, None)
+
+    def expire(self, now):
+        expired = tuple(k for k, v in self.pending.items() if v.deadline <= now)
+        for key in expired:
+            self.cancel(key)
+        return expired
+
+    def attach(self, request_id, stream_id, *, now):
+        """The caller closes late physical allocations if attachment fails."""
+        item = self.pending.pop(request_id, None)
+        if item is None or item.deadline <= now:
+            raise ValueError("unknown or expired open")
+        if stream_id in self.active:
+            raise ValueError("duplicate physical stream")
+        self.active[stream_id] = (item, self.plan.records[item.role].reader())
+
+    def feed(self, stream_id, payload, *, final=False):
+        _, reader = self.active[stream_id]
+        try:
+            return reader.feed(payload, final=final)
+        except Exception:
+            self.release(stream_id)
+            raise
+
+    def release(self, stream_id):
+        item = self.active.pop(stream_id, None)
+        if item:
+            item[1].framer.abort()
+
+    def close(self):
+        self.closed = True
+        self.pending.clear()
+        for stream_id in tuple(self.active):
+            self.release(stream_id)

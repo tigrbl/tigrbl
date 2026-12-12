@@ -168,6 +168,7 @@ class TigrblApp(_App):
         app = cls(
             **diagnostics,
             engine=spec.engine,
+            ops=spec.ops,
             jsonrpc_prefix=spec.jsonrpc_prefix,
             system_prefix=spec.system_prefix,
             title=spec.title,
@@ -221,6 +222,7 @@ class TigrblApp(_App):
         *,
         engine: EngineCfg | None = None,
         routers: Sequence[Any] | None = None,
+        ops: Sequence[OpSpec] = (),
         mount_system: bool | None = None,
         profile: str | None = None,
         jsonrpc_prefix: str | None = None,
@@ -246,7 +248,7 @@ class TigrblApp(_App):
         if lifespan is not None:
             self.LIFESPAN = lifespan
             asgi_kwargs["lifespan"] = lifespan
-        super().__init__(engine=engine, **asgi_kwargs)
+        super().__init__(engine=engine, ops=ops, **asgi_kwargs)
         self._authn = None
         self._allow_anon = True
         self._authorize = None
@@ -336,6 +338,7 @@ class TigrblApp(_App):
             initial_routers.extend(list(routers))
         if initial_routers:
             self.include_routers(initial_routers)
+        super()._lower_declared_app_ops()
         self._base_routes = list(self.routes)
 
         declared_table_models = []
@@ -356,6 +359,10 @@ class TigrblApp(_App):
             and self.__class__.__name__ not in self._table_registry
         ):
             self.include_table(self.__class__)
+
+    def _lower_declared_app_ops(self) -> None:
+        # TigrblApp installs declarations after replacing the base app registries.
+        return
 
     def _has_local_op_declarations(self) -> bool:
         """Return True when the app subclass declares op_alias/op_ctx operations."""
@@ -887,51 +894,6 @@ class TigrblApp(_App):
 
     def build_json_schema_bundle(self) -> Dict[str, Any]:
         return _build_json_schema_bundle(self)
-
-    def websocket(self, path: str, **kwargs: Any) -> Callable[[Any], Any]:
-        def _decorator(handler: Any) -> Any:
-            from tigrbl_concrete.system.docs.runtime_ops import (
-                register_runtime_websocket_route,
-            )
-
-            full_path = path if path.startswith("/") else f"/{path}"
-            normalized_path = full_path.rstrip("/") or "/"
-            pattern, param_names = compile_path(normalized_path)
-            route_name = kwargs.get("name", getattr(handler, "__name__", "websocket"))
-            framing = kwargs.get("framing", "text")
-            self.websocket_routes.append(
-                WebSocketRoute(
-                    path_template=normalized_path,
-                    pattern=pattern,
-                    param_names=param_names,
-                    handler=handler,
-                    name=route_name,
-                    protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                    exchange=str(
-                        kwargs.get("exchange", "bidirectional_stream")
-                    ),
-                    framing=str(framing),
-                    summary=kwargs.get("summary"),
-                    description=kwargs.get("description"),
-                    tags=kwargs.get("tags"),
-                )
-            )
-            register_runtime_websocket_route(
-                self,
-                path=normalized_path,
-                alias=route_name,
-                endpoint=handler,
-                protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                exchange=str(kwargs.get("exchange", "bidirectional_stream")),
-                framing=framing,
-                subprotocols=tuple(kwargs.get("subprotocols", ())),
-            )
-            bump = getattr(self, "_bump_runtime_plan_revision", None)
-            if callable(bump):
-                bump()
-            return handler
-
-        return _decorator
 
     def mount_openapi(
         self,

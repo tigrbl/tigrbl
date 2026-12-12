@@ -6,7 +6,7 @@ from .asgi import (
     prepare_channel_context,
     websocket_adapter,
 )
-from .websocket import RuntimeWebSocket, RuntimeWebSocketRoute
+from .websocket import RuntimeWebSocket, RuntimeWebSocketRoute, WebSocketSession
 
 __all__ = [
     "build_asgi_channel",
@@ -16,5 +16,6 @@ __all__ = [
     "prepare_channel_context",
     "RuntimeWebSocket",
     "RuntimeWebSocketRoute",
+    "WebSocketSession",
     "websocket_adapter",
 ]

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
-from typing import Any
+from inspect import isawaitable
+from typing import Any, Callable
 
 from tigrbl_typing.channel import OpChannel
 
@@ -20,6 +21,34 @@ class RuntimeWebSocketRoute:
     summary: str | None = None
     description: str | None = None
     tags: list[str] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class WebSocketSession:
+    """Adapt a socket callback to a runtime operation handler."""
+
+    endpoint: Callable[..., Any]
+
+    def __post_init__(self) -> None:
+        if not callable(self.endpoint):
+            raise TypeError("WebSocketSession requires a callable endpoint")
+
+    async def __call__(self, ctx: Any) -> None:
+        from ._asgi_completion import websocket_adapter
+
+        channel = ctx.get("channel")
+        if channel is None:
+            raise RuntimeError("runtime websocket step requires channel context")
+        websocket = websocket_adapter(channel)
+        ctx["websocket"] = websocket
+        result = self.endpoint(websocket)
+        if isawaitable(result):
+            result = await result
+        if result is not None:
+            ctx.result = result
+            temp = ctx.get("temp")
+            if isinstance(temp, dict):
+                temp.setdefault("egress", {})["result"] = result
 
 
 class RuntimeWebSocket:

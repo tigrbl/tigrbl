@@ -183,6 +183,48 @@ _EXPORTS = {
     "resolve_exposure_policy": "exposure_policy",
 }
 
+_EXPORTS.update({
+    "ApplicationProtocolSpec": "protocols",
+    "BindingCapabilities": "bindings",
+    "BytesCodecSpec": "serialization",
+    "CborCodecSpec": "serialization",
+    "CodecCapabilities": "serialization",
+    "CodecSpec": "serialization",
+    "CorrelationSpec": "protocols",
+    "DatagramFramingSpec": "framing",
+    "DelimiterFramingSpec": "framing",
+    "DispatchSpec": "protocols",
+    "EnvelopeSpec": "protocols",
+    "FixedLayoutCodecSpec": "serialization",
+    "FixedLayoutFieldSpec": "serialization",
+    "FixedSizeFramingSpec": "framing",
+    "JsonCodecSpec": "serialization",
+    "JsonRpcProtocolSpec": "protocols",
+    "LengthPrefixedFramingSpec": "framing",
+    "MessagePackCodecSpec": "serialization",
+    "MultipartFramingSpec": "framing",
+    "NegotiationSpec": "protocols",
+    "PortableSpecs": "portable",
+    "ProtobufCodecSpec": "serialization",
+    "ProtocolDatagramSpec": "protocols",
+    "ProtocolMessageSpec": "protocols",
+    "ProtocolSessionSpec": "protocols",
+    "ProtocolStreamSpec": "protocols",
+    "RecordFramingSpec": "framing",
+    "RecordSpec": "framing",
+    "RestProtocolSpec": "protocols",
+    "SseProtocolSpec": "protocols",
+    "StreamFactorySpec": "protocols",
+    "StreamFramingSpec": "framing",
+    "SubprotocolSpec": "protocols",
+    "TextCodecSpec": "serialization",
+    "VarintLengthFramingSpec": "framing",
+    "WholeMessageFramingSpec": "framing",
+    "resolve_binding_path": "bindings",
+})
+_EXPORTS["CodecRegistrySpec"] = "serialization"
+_EXPORTS["FramingRegistrySpec"] = "framing"
+_EXPORTS["ProtocolRegistrySpec"] = "protocols"
 __all__ = list(_EXPORTS)
 
 

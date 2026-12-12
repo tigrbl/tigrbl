@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from tigrbl import TigrblApp, WebTransportBindingSpec
+from tigrbl import OpSpec, TigrblApp, WebSocketSession, WebTransportBindingSpec, WsBindingSpec
 from tigrbl_atoms import protocol_scope
 from tigrbl_core._spec import TextFramingSpec
 from tigrbl_kernel import asgi_dispatch
@@ -122,16 +122,30 @@ async def test_http_dispatch_reuses_projection_for_tracing_and_completion(
 
 @pytest.mark.asyncio
 async def test_websocket_dispatch_reuses_projection_for_session(monkeypatch):
-    app = TigrblApp()
-    calls = _instrument_handoff(monkeypatch, app)
     seen = []
 
-    @app.websocket("/socket")
     async def socket(websocket):
         await websocket.accept()
         seen.append(await websocket.receive_text())
         await websocket.send_text("echo:" + seen[-1])
         await websocket.close(code=1000)
+
+    app = TigrblApp(
+        ops=(
+            OpSpec(
+                alias="socket",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/socket", framing=TextFramingSpec()),),
+                handler=WebSocketSession(socket),
+            ),
+        ),
+    )
+    calls = _instrument_handoff(monkeypatch, app)
 
     scope = GuardedScope(type="websocket", path="/socket", headers=[], query_string=b"")
     sent = await _call(

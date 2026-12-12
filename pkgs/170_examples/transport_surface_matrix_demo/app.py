@@ -17,6 +17,7 @@ from tigrbl import (
     StreamingResponse,
     TableBase,
     TigrblApp,
+    WebSocketSession,
     WebTransportBindingSpec,
     WsBindingSpec,
 )
@@ -250,12 +251,137 @@ def build_demo_matrix() -> list[dict[str, str]]:
 
 def build_app(db_path: str | Path | None = None) -> TigrblApp:
     path = Path(db_path) if db_path is not None else _demo_db_path()
+    async def ws_echo(ws) -> None:
+        await ws.accept()
+        text = await ws.receive_text()
+        await ws.send_text(f"ws:{text}")
+        await ws.close(code=1000)
+
+    async def wss_echo(ws) -> None:
+        await ws.accept()
+        text = await ws.receive_text()
+        await ws.send_text(f"wss:{text}")
+        await ws.close(code=1000)
+
+    async def wss_jsonrpc(ws) -> None:
+        if "jsonrpc" not in _websocket_offered_subprotocols(ws):
+            await ws.close(code=_JSONRPC_PROTOCOL_CLOSE_CODE)
+            return
+        await ws.accept(subprotocol="jsonrpc")
+        try:
+            text = await ws.receive_text()
+        except RuntimeError:
+            await ws.close(code=1000)
+            return
+        try:
+            request = json.loads(text or "")
+        except Exception:
+            await ws.close(code=_JSONRPC_PROTOCOL_CLOSE_CODE)
+            return
+        if not isinstance(request, dict):
+            await _send_jsonrpc_error(
+                ws,
+                None,
+                -32600,
+                "Invalid Request",
+                detail="JSON-RPC request must be an object.",
+            )
+            return
+        request_id = request.get("id")
+        if request.get("jsonrpc") != "2.0":
+            await _send_jsonrpc_error(
+                ws,
+                request_id,
+                -32600,
+                "Invalid Request",
+                detail="jsonrpc must equal '2.0'.",
+            )
+            return
+        if "id" not in request:
+            await _send_jsonrpc_error(
+                ws,
+                None,
+                -32600,
+                "Invalid Request",
+                detail="id is required for the demo request-response rail.",
+            )
+            return
+        method = request.get("method")
+        if method != "demo.echo":
+            await _send_jsonrpc_error(
+                ws,
+                request_id,
+                -32601,
+                "Method not found",
+                detail="Only demo.echo is supported on this demo rail.",
+            )
+            return
+        params = request.get("params")
+        if params is not None and not isinstance(params, dict):
+            await _send_jsonrpc_error(
+                ws,
+                request_id,
+                -32602,
+                "Invalid params",
+                detail="params must be an object when present.",
+            )
+            return
+        payload = {
+            "jsonrpc": "2.0",
+            "id": request_id,
+            "result": {
+                "method": method,
+                "params": params,
+                "transport": "wss-jsonrpc",
+            },
+        }
+        await ws.send_text(json.dumps(payload, separators=(",", ":")))
+        await ws.close(code=1000)
+
     app = TigrblApp(
         title="Tigrbl Transport Surface Matrix Demo",
         version="0.1.0",
         description="Repo-owned matrix demo for REST, JSON-RPC, stream, SSE, websocket, mTLS, and WebTransport transport surfaces.",
         engine=sqlitef(str(path), async_=False),
         mount_system=False,
+        ops=(
+            OpSpec(
+                alias="ws_echo",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/ws/echo", framing=TextFramingSpec()),),
+                handler=WebSocketSession(ws_echo),
+                extra={"summary": "WebSocket text echo"},
+            ),
+            OpSpec(
+                alias="wss_echo",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="wss", path="/wss/echo", framing=TextFramingSpec()),),
+                handler=WebSocketSession(wss_echo),
+                extra={"summary": "Secure WebSocket text echo"},
+            ),
+            OpSpec(
+                alias="wss_jsonrpc",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="wss", path="/wss/jsonrpc", framing=JsonRpcFramingSpec()),),
+                handler=WebSocketSession(wss_jsonrpc),
+                extra={"summary": "Secure WebSocket JSON-RPC echo"},
+            ),
+        ),
     )
     app.include_table(DemoItem)
     app.initialize()
@@ -333,101 +459,6 @@ def build_app(db_path: str | Path | None = None) -> TigrblApp:
         tigrbl_exchange="event_stream",
     )
 
-    @app.websocket("/ws/echo", proto="ws", framing=TextFramingSpec(), summary="WebSocket text echo")
-    async def ws_echo(ws) -> None:
-        await ws.accept()
-        text = await ws.receive_text()
-        await ws.send_text(f"ws:{text}")
-        await ws.close(code=1000)
-
-    @app.websocket("/wss/echo", proto="wss", framing=TextFramingSpec(), summary="Secure WebSocket text echo")
-    async def wss_echo(ws) -> None:
-        await ws.accept()
-        text = await ws.receive_text()
-        await ws.send_text(f"wss:{text}")
-        await ws.close(code=1000)
-
-    @app.websocket(
-        "/wss/jsonrpc",
-        proto="wss",
-        framing=JsonRpcFramingSpec(),
-        subprotocols=("jsonrpc",),
-        summary="Secure WebSocket JSON-RPC echo",
-    )
-    async def wss_jsonrpc(ws) -> None:
-        if "jsonrpc" not in _websocket_offered_subprotocols(ws):
-            await ws.close(code=_JSONRPC_PROTOCOL_CLOSE_CODE)
-            return
-        await ws.accept(subprotocol="jsonrpc")
-        try:
-            text = await ws.receive_text()
-        except RuntimeError:
-            await ws.close(code=1000)
-            return
-        try:
-            request = json.loads(text or "")
-        except Exception:
-            await ws.close(code=_JSONRPC_PROTOCOL_CLOSE_CODE)
-            return
-        if not isinstance(request, dict):
-            await _send_jsonrpc_error(
-                ws,
-                None,
-                -32600,
-                "Invalid Request",
-                detail="JSON-RPC request must be an object.",
-            )
-            return
-        request_id = request.get("id")
-        if request.get("jsonrpc") != "2.0":
-            await _send_jsonrpc_error(
-                ws,
-                request_id,
-                -32600,
-                "Invalid Request",
-                detail="jsonrpc must equal '2.0'.",
-            )
-            return
-        if "id" not in request:
-            await _send_jsonrpc_error(
-                ws,
-                None,
-                -32600,
-                "Invalid Request",
-                detail="id is required for the demo request-response rail.",
-            )
-            return
-        method = request.get("method")
-        if method != "demo.echo":
-            await _send_jsonrpc_error(
-                ws,
-                request_id,
-                -32601,
-                "Method not found",
-                detail="Only demo.echo is supported on this demo rail.",
-            )
-            return
-        params = request.get("params")
-        if params is not None and not isinstance(params, dict):
-            await _send_jsonrpc_error(
-                ws,
-                request_id,
-                -32602,
-                "Invalid params",
-                detail="params must be an object when present.",
-            )
-            return
-        payload = {
-            "jsonrpc": "2.0",
-            "id": request_id,
-            "result": {
-                "method": method,
-                "params": params,
-                "transport": "wss-jsonrpc",
-            },
-        }
-        await ws.send_text(json.dumps(payload, separators=(",", ":")))
-        await ws.close(code=1000)
 
     @app.get(
         "/mtls/echo",

@@ -24,6 +24,7 @@ def lower_appspec_routers(app: Any, spec: Any) -> None:
     for router_spec in routers:
         router = TigrblRouter(
             engine=getattr(router_spec, "engine", None),
+            ops=router_spec.ops,
             jsonrpc_prefix=getattr(spec, "jsonrpc_prefix", "/rpc"),
             system_prefix=getattr(spec, "system_prefix", "/system"),
             execution_backend=getattr(spec, "execution_backend", None),
@@ -213,7 +214,7 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                 _resolver.register_router_engine_name(materialized_router, engine_name)
 
     if websocket_jsonrpc_tables:
-        from tigrbl_concrete.system.docs.runtime_ops import (
+        from tigrbl_concrete._mapping.websocket import (
             register_runtime_websocket_route,
         )
         from tigrbl_concrete._runtime_services import (

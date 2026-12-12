@@ -12,13 +12,12 @@ from tigrbl_concrete._concrete import engine_resolver as _resolver
 from tigrbl_core._spec.app_spec import _seqify
 from tigrbl_core._spec.binding_spec import Exchange, TransportBindingSpec
 from tigrbl_core._spec.engine_spec import EngineCfg
-from tigrbl_core._spec.op_spec import TxScope
+from tigrbl_core._spec.op_spec import OpSpec, TxScope
 from ._table_registry import TableRegistry
 from ._httpx import ensure_httpx_sync_transport
 from ._route import (
     Route,
     add_route as _add_route_impl,
-    compile_path,
     include_router_routes as _include_router_impl,
     merge_tags,
     normalize_prefix,
@@ -107,6 +106,7 @@ class Router(RouterBase):
         tags: list[str] | None = None,
         dependencies: list[Any] | None = None,
         include_docs: bool = False,
+        ops: Sequence[OpSpec] = (),
     ) -> None:
         self.title = title
         self.version = version
@@ -139,7 +139,7 @@ class Router(RouterBase):
         self.tags = list(
             _seqify(tags if tags is not None else getattr(self, "TAGS", ()))
         )
-        self.ops = _seqify(getattr(self, "OPS", ()))
+        self.ops = (*_seqify(getattr(self, "OPS", ())), *ops)
         self.schemas = SimpleNamespace()
         self.hooks = SimpleNamespace()
         self.security_deps = _seqify(getattr(self, "SECURITY_DEPS", ()))
@@ -297,8 +297,17 @@ class Router(RouterBase):
         return merge_tags(self.tags, tags)
 
     def include_router(self, router: Any, *, prefix: str | None = None) -> Any:
+        from tigrbl_concrete._mapping.websocket import websocket_session_ops
+
         routed = getattr(router, "router", router)
         _include_router_impl(self, routed, prefix=prefix or "")
+        mount_prefix = normalize_prefix(
+            prefix if prefix is not None else getattr(routed, "prefix", "")
+        )
+        sessions = websocket_session_ops(
+            getattr(routed, "ops", ()) or (), prefix=mount_prefix
+        )
+        self.ops = (*self.ops, *sessions)
         self._bump_runtime_plan_revision()
         return router
 
@@ -346,48 +355,6 @@ class Router(RouterBase):
     def build_json_schema_bundle(self) -> dict[str, Any]:
         from tigrbl_concrete.system.docs.json_schema import _build_json_schema_bundle
         return _build_json_schema_bundle(self)
-
-    def websocket(self, path: str, **kwargs: Any) -> Callable[[Any], Any]:
-        def _decorator(handler: Any) -> Any:
-            from tigrbl_concrete.system.docs.runtime_ops import (
-                register_runtime_websocket_route,
-            )
-
-            full_path = path if path.startswith("/") else f"/{path}"
-            normalized_path = full_path.rstrip("/") or "/"
-            pattern, param_names = compile_path(normalized_path)
-            route_name = kwargs.get("name", getattr(handler, "__name__", "websocket"))
-            framing = kwargs.get("framing", "text")
-            self.websocket_routes.append(
-                WebSocketRoute(
-                    path_template=normalized_path,
-                    pattern=pattern,
-                    param_names=param_names,
-                    handler=handler,
-                    name=route_name,
-                    protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                    exchange=str(
-                        kwargs.get("exchange", "bidirectional_stream")
-                    ),
-                    framing=str(framing),
-                    summary=kwargs.get("summary"),
-                    description=kwargs.get("description"),
-                    tags=kwargs.get("tags"),
-                )
-            )
-            register_runtime_websocket_route(
-                self,
-                path=normalized_path,
-                alias=route_name,
-                endpoint=handler,
-                protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                exchange=str(kwargs.get("exchange", "bidirectional_stream")),
-                framing=framing,
-                subprotocols=tuple(kwargs.get("subprotocols", ())),
-            )
-            self._bump_runtime_plan_revision()
-            return handler
-        return _decorator
 
     def __call__(self, *args: Any, **kwargs: Any):
         del args, kwargs

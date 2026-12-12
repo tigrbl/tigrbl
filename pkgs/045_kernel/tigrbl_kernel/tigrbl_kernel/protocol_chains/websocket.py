@@ -356,6 +356,9 @@ def _session_rpc_context(
         rpc_ctx["correlation_id"] = identity["correlation_id"]
     if session_ctx is None:
         return rpc_ctx
+    app = _ctx_get(session_ctx, "app")
+    if app is not None:
+        rpc_ctx["app"] = app
     request = _ctx_get(session_ctx, "request")
     if request is not None:
         rpc_ctx["request"] = request
@@ -543,6 +546,12 @@ def build_websocket_jsonrpc_session_handler(
         hub = getattr(app, "__presentation_hub__", None)
         termination = SessionTermination()
         try:
+            scope = ctx.get("scope") or getattr(channel, "scope", None)
+            if isinstance(scope, Mapping) and subprotocol is not None and subprotocol not in (scope.get("subprotocols") or ()):
+                await _websocket_transport.close(ctx, code=1008)
+                if isinstance(getattr(channel, "state", None), dict):
+                    channel.state["transport_sent"] = True
+                return
             await _websocket_transport.accept(ctx, subprotocol=subprotocol)
             channel_state = getattr(channel, "state", None)
             if isinstance(channel_state, dict):
@@ -587,6 +596,7 @@ def build_websocket_jsonrpc_session_handler(
         "__tigrbl_atom_name__",
         "websocket.jsonrpc.session",
     )
+    _websocket_jsonrpc_session.__tigrbl_inner_rpc_router__ = router
     return _websocket_jsonrpc_session
 
 

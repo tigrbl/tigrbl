@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from tigrbl_core._spec.bindings.projection import protocol_metadata
 from tigrbl_core._spec.binding_spec import (
     BytesFramingSpec,
     derive_websocket_subprotocol_for_framing,
@@ -102,6 +103,8 @@ def compile_binding_protocol_plan(op_id: str, binding: Any) -> dict[str, object]
             _binding_get(binding, "path", _binding_get(binding, "endpoint", "/rpc"))
             or "/rpc"
         )
+        if rpc_path == "default":
+            rpc_path = "/rpc"
         validate_binding_profile_exchange(
             binding_kind=kind,
             exchange=str(_binding_get(binding, "exchange") or "request_response"),
@@ -192,7 +195,10 @@ def compile_binding_protocol_plan(op_id: str, binding: Any) -> dict[str, object]
         framing = framing_spec_obj.kind
         framing_kind = framing
         framing_spec = framing_spec_obj.__class__.__name__
-        subprotocols = tuple(str(item).lower() for item in (_binding_get(binding, "subprotocols", ()) or ()))
+        subprotocols = tuple(
+            item.token if hasattr(item, "token") else str(item).lower()
+            for item in (_binding_get(binding, "subprotocols", ()) or ())
+        )
         websocket_subprotocol = derive_websocket_subprotocol_for_framing(framing_spec_obj)
         validate_binding_profile_exchange(
             binding_kind="wss" if kind == "wss" else "ws",
@@ -442,6 +448,7 @@ def compile_binding_protocol_plan(op_id: str, binding: Any) -> dict[str, object]
             plan["inner_framing_spec"] = framing_spec_name(inner_framing)
     if resume_policy.enabled:
         plan["resume_policy"] = resume_policy.as_dict()
+    plan.update(protocol_metadata(binding))
     return plan
 
 

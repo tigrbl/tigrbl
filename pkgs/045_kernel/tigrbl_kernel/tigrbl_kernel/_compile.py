@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import Any, Mapping
 
 from tigrbl_atoms import StepFn
+from tigrbl_core._spec.bindings.projection import protocol_metadata
 from tigrbl_core._spec.binding_spec import (
     HttpJsonRpcProtocolBindingSpec,
     HttpRestBindingSpec,
@@ -101,6 +102,7 @@ def _route_metadata_for_binding(binding: Any) -> dict[str, Any]:
         if inner_framing is not None:
             metadata["inner_framing_kind"] = str(inner_framing)
             metadata["inner_framing_spec"] = framing_spec_name(inner_framing)
+    metadata.update(protocol_metadata(binding))
     return metadata
 
 
@@ -321,7 +323,10 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         "method",
                         getattr(binding, "rpc_method", None),
                     )
-                    selector = f"{rpc_path}:{rpc_method}"
+                    # RPC operation identity uses the named endpoint, while the
+                    # URL index uses its resolved connection path.
+                    endpoint = getattr(binding, "endpoint", None) or rpc_path
+                    selector = f"{endpoint}:{rpc_method}"
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
                         meta_index
                     )
@@ -333,7 +338,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                     )
                     endpoint_bucket = proto_bucket.setdefault(
                         "endpoints", {}
-                    ).setdefault(rpc_path, {})
+                    ).setdefault(endpoint, {})
                     proto_bucket[rpc_method] = meta_index
                     row = {
                         "meta_index": meta_index,

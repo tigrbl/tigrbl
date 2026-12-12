@@ -540,7 +540,8 @@ def _token_from_binding(
         op_target=str(op.target),
         binding_kind=binding_kind,
         protocol_kind=binding_kind,
-        path=str(getattr(binding, "path", "") or ""),
+        # RPC tokens select by method. The binding carries the connection URL.
+        path="" if isinstance(binding, HttpJsonRpcBindingSpec) else str(getattr(binding, "path", "") or ""),
         methods=tuple(
             str(method).upper() for method in getattr(binding, "methods", ()) or ()
         ),

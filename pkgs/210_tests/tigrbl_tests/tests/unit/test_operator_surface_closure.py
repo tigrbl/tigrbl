@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from tigrbl import OpSpec, WebSocketSession, WsBindingSpec
 from tigrbl_concrete._concrete._event_stream_response import EventStreamResponse
 from tigrbl_concrete._concrete._request import Request
 from tigrbl_concrete._concrete._response import Response
@@ -35,17 +36,33 @@ async def _collect_asgi_messages(app: Any, scope: dict[str, Any], inbound: list[
 @pytest.mark.asyncio
 async def test_docs_surfaces_include_json_schema_specs_and_static_mount(tmp_path: Path) -> None:
     app = TigrblApp(title="Operator Surface Docs")
-    router = TigrblRouter()
+
+    async def echo_socket(ws):
+        await ws.accept()
+        await ws.close()
+
+    router = TigrblRouter(
+        ops=(
+            OpSpec(
+                alias="echo_socket",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/ws/echo"),),
+                handler=WebSocketSession(echo_socket),
+                extra={"summary": "Echo socket"},
+            ),
+        ),
+    )
+
     mount_openapi(app)
     mount_swagger(app)
     mount_openrpc(app)
     mount_lens(app)
     mount_json_schema(app)
-
-    @router.websocket("/ws/echo", summary="Echo socket")
-    async def echo_socket(ws):
-        await ws.accept()
-        await ws.close()
 
     app.include_router(router)
 
@@ -181,14 +198,28 @@ async def test_streaming_and_sse_surfaces_emit_multiple_asgi_body_messages() -> 
 @pytest.mark.asyncio
 async def test_websocket_surface_accepts_receives_and_sends_text() -> None:
     app = TigrblApp(title="Operator Surface WS")
-    router = TigrblRouter()
 
-    @router.websocket("/ws/echo")
     async def echo(ws):
         await ws.accept()
         text = await ws.receive_text()
         await ws.send_text(f"echo:{text}")
         await ws.close()
+
+    router = TigrblRouter(
+        ops=(
+            OpSpec(
+                alias="echo",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/ws/echo"),),
+                handler=WebSocketSession(echo),
+            ),
+        ),
+    )
 
     app.include_router(router)
 
@@ -212,12 +243,26 @@ async def test_websocket_surface_accepts_receives_and_sends_text() -> None:
 
 def test_websocket_routes_register_concrete_bindings_with_prefixed_paths() -> None:
     app = TigrblApp(title="Operator Surface WS Prefix")
-    router = TigrblRouter()
 
-    @router.websocket("/echo", framing="jsonrpc")
     async def echo(ws):
         await ws.accept()
         await ws.close()
+
+    router = TigrblRouter(
+        ops=(
+            OpSpec(
+                alias="echo",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/echo", framing=JsonRpcFramingSpec()),),
+                handler=WebSocketSession(echo),
+            ),
+        ),
+    )
 
     app.include_router(router, prefix="/ws")
 

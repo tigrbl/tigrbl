@@ -15,7 +15,7 @@ from tigrbl_concrete._concrete import engine_resolver as _resolver
 from tigrbl_core._spec.app_spec import AppSpec
 from tigrbl_core._spec.binding_spec import Exchange, TransportBindingSpec
 from tigrbl_core._spec.engine_spec import EngineCfg
-from tigrbl_core._spec.op_spec import TxScope
+from tigrbl_core._spec.op_spec import OpSpec, TxScope
 from ._route import (
     ROUTE_OPS_MODEL_NAME,
     add_route as _add_route_impl,
@@ -62,7 +62,9 @@ class App(AppBase):
     def __init__(
         self, *, engine: EngineCfg | None = None, trace_sink: TraceSink | None = None,
         trace_atoms: bool = False,
-        realtime_broker: Any = None, **asgi_kwargs: Any,
+        realtime_broker: Any = None,
+        ops: Sequence[OpSpec] = (),
+        **asgi_kwargs: Any,
     ) -> None:
         self.trace_sink = trace_sink
         self.trace_atoms = trace_atoms
@@ -79,6 +81,7 @@ class App(AppBase):
         self.subscription_resume_ttl = asgi_kwargs.pop("subscription_resume_ttl", 0)
         collected_spec = self.__class__._collect_mro_spec()
         collected_spec = self.__class__.bind_spec(collected_spec, parent=self)
+        declared_ops = (*collected_spec.ops, *ops)
 
         title = asgi_kwargs.pop("title", None)
         if title is not None:
@@ -125,7 +128,7 @@ class App(AppBase):
         self.swagger_ui_version = swagger_ui_version
         self.engine = engine if engine is not None else collected_spec.engine
         self.routers = tuple(collected_spec.routers)
-        self.ops = tuple(collected_spec.ops)
+        self.ops = declared_ops
         self.tables = TableRegistry(tables=collected_spec.tables)
         self.schemas = tuple(collected_spec.schemas)
         self.hooks = tuple(collected_spec.hooks)
@@ -155,7 +158,7 @@ class App(AppBase):
         # Re-apply merged AppSpec values so MRO-collected app configuration
         # remains the source of truth for the app instance.
         self.routers = tuple(collected_spec.routers)
-        self.ops = tuple(collected_spec.ops)
+        self.ops = declared_ops
         self.tables = TableRegistry(tables=collected_spec.tables)
         self.schemas = tuple(collected_spec.schemas)
         self.hooks = tuple(collected_spec.hooks)
@@ -181,6 +184,13 @@ class App(AppBase):
         self.subscription_policy = None
         if subscription_policy is not None:
             self.configure_subscriptions(subscription_policy, store=subscription_store)
+
+        self._lower_declared_app_ops()
+
+    def _lower_declared_app_ops(self) -> None:
+        from tigrbl_concrete._mapping.websocket import lower_websocket_sessions
+
+        lower_websocket_sessions(self, self.ops)
 
     def configure_subscriptions(self, policy, *, store=None) -> None:
         """Bind scalar policy to the application's trusted identity resolver."""
@@ -378,51 +388,6 @@ class App(AppBase):
         self._mounted_apps = mounts
         return app
 
-    def websocket(self, path: str, **kwargs: Any):
-        def _decorator(handler: Any) -> Any:
-            from ._route import compile_path
-            from ._websocket import WebSocketRoute
-            from tigrbl_concrete.system.docs.runtime_ops import (
-                register_runtime_websocket_route,
-            )
-
-            full_path = path if path.startswith("/") else f"/{path}"
-            normalized_path = full_path.rstrip("/") or "/"
-            pattern, param_names = compile_path(normalized_path)
-            route_name = kwargs.get("name", getattr(handler, "__name__", "websocket"))
-            framing = kwargs.get("framing", "text")
-            self.websocket_routes.append(
-                WebSocketRoute(
-                    path_template=normalized_path,
-                    pattern=pattern,
-                    param_names=param_names,
-                    handler=handler,
-                    name=route_name,
-                    protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                    exchange=str(kwargs.get("exchange", "bidirectional_stream")),
-                    framing=str(framing),
-                    summary=kwargs.get("summary"),
-                    description=kwargs.get("description"),
-                    tags=kwargs.get("tags"),
-                )
-            )
-            register_runtime_websocket_route(
-                self,
-                path=normalized_path,
-                alias=route_name,
-                endpoint=handler,
-                protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                exchange=str(kwargs.get("exchange", "bidirectional_stream")),
-                framing=framing,
-                subprotocols=tuple(kwargs.get("subprotocols", ())),
-            )
-            bump = getattr(self, "_bump_runtime_plan_revision", None)
-            if callable(bump):
-                bump()
-            return handler
-
-        return _decorator
-
     @property
     def realtime_broker(self):
         return getattr(self, "__realtime_broker__", None)
@@ -614,6 +579,7 @@ class App(AppBase):
 
     def include_router(self, router: Any, *, prefix: str | None = None) -> Any:
         from ._route import compile_path
+        from tigrbl_concrete._mapping.websocket import lower_websocket_sessions
 
         routed = getattr(router, "router", router)
         route_prefix = prefix or ""
@@ -696,6 +662,12 @@ class App(AppBase):
                 owner_mounts[normalized_path] = endpoint
                 if normalized_path != "/":
                     owner_mounts[f"{normalized_path}/"] = endpoint
+        mount_prefix = _normalize_prefix_impl(
+            prefix if prefix is not None else getattr(routed, "prefix", "")
+        )
+        lower_websocket_sessions(
+            self, getattr(routed, "ops", ()) or (), prefix=mount_prefix
+        )
         bump = getattr(self, "_bump_runtime_plan_revision", None)
         if callable(bump):
             bump()
