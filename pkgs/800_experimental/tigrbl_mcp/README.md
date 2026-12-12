@@ -5,7 +5,7 @@
 <p align="center"><strong>tigrbl-mcp</strong></p>
 <p align="center">Experimental low-level MCP SDK integration for Tigrbl operations.</p>
 <p align="center">
-<a href="https://pypi.org/project/tigrbl-mcp/"><img alt="pypi: tigrbl-mcp unpublished" src="https://img.shields.io/static/v1?label=pypi&amp;message=tigrbl-mcp%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
+<a href="https://pypi.org/project/tigrbl-mcp/"><img alt="pypi: tigrbl-mcp" src="https://img.shields.io/pypi/v/tigrbl-mcp?labelColor=1E293B&amp;color=1D4ED8"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml"><img alt="Source version: 0.4.0" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.0&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml"><img alt="Layer: 800_experimental" src="https://img.shields.io/static/v1?label=Layer&amp;message=800_experimental&amp;labelColor=1E293B&amp;color=6D28D9"></a>
@@ -14,7 +14,7 @@
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/NOTICE"><img alt="Notice: attribution" src="https://img.shields.io/static/v1?label=Notice&amp;message=attribution&amp;labelColor=1E293B&amp;color=86198F"></a>
 </p>
 <p align="center">
-<a href="https://pypi.org/project/tigrbl-mcp/"><img alt="pypi downloads: tigrbl-mcp: unpublished" src="https://img.shields.io/static/v1?label=pypi%20downloads&amp;message=tigrbl-mcp%3A%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
+<a href="https://pypi.org/project/tigrbl-mcp/"><img alt="Monthly PyPI downloads: tigrbl-mcp" src="https://img.shields.io/pypi/dm/tigrbl-mcp?labelColor=1E293B&amp;color=0E7490"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/README.md"><img alt="README hits: tigrbl-mcp" src="https://hits.sh/github.com/tigrbl/tigrbl/pkgs/800_experimental/tigrbl_mcp/README.md.svg?label=README%20hits&amp;labelColor=1E293B&amp;color=0E7490"></a>
 </p>
 <p align="center">
@@ -33,81 +33,103 @@
 
 ### Summary
 
-This experimental package projects Tigrbl operations onto MCP `2025-11-25`
-using the official Python SDK's low-level APIs. It does not use the SDK's
-high-level convenience server.
+Add a Model Context Protocol (MCP) endpoint to your existing Tigrbl backend.
+Keep serving REST, JSON-RPC and your other routes on the same port. MCP
+clients see only the operations you explicitly expose as tools.
 
-The implementation uses:
+```python
+from tigrbl_mcp import TigrblMCP
 
-- `mcp.server.lowlevel.Server` for protocol dispatch and capability negotiation;
-- `mcp.server.stdio.stdio_server` for stdio framing;
-- `mcp.server.streamable_http_manager.StreamableHTTPSessionManager` for
-  Streamable HTTP;
-- explicit SDK handlers for tools, resources, resource templates, and prompts;
-- `TigrblApp.rpc_call()` as the only execution path for projected operations.
+# app is your initialized Tigrbl application.
+service = TigrblMCP.from_app(app, name="my-app")
+application = service.wrap_asgi(app)
+```
+
+Export `application` as your server's ASGI target. The wrapper sends HTTP
+requests for exactly `/mcp` to MCP and forwards other requests to `app`.
+It runs the MCP session manager during the host's lifespan. Keep lifespan
+enabled. For remote use, [apply authentication](#best-practices) before
+requests reach MCP.
 
 ### Why This Package
 
-Use this project for experimental low-level MCP SDK integration for Tigrbl operations.
+With `TigrblMCP.from_app()`, your initialized app supplies both the tool
+schemas and the RPC handlers. You choose which operations clients can see.
 
 ### When to Use
 
-Choose this project when its stated surface matches your task. Examples and
-experimental integrations do not imply production support for every transport.
+Use [Streamable HTTP](#quick-start) for clients that connect to a running
+service. Choose [stdio](#stdio) when a local client launches a subprocess.
 
 ### Features
 
-- Public source surface: the checkout commands documented in Quick Start.
-- Declared responsibility: Experimental low-level MCP SDK integration for Tigrbl operations.
-- Versioned package metadata and maintained checkout examples.
+- Project opted-in operations with `from_app()`.
+- Supply custom tool handlers with `define()` and `derive()`.
+- Register resources, resource templates and prompts through surface providers.
 
 ### Non-Goals
 
-`tigrbl-mcp` owns experimental low-level MCP SDK integration for Tigrbl operations. Its imports do not by themselves configure credentials, deploy a service, or certify the behavior of its consumers. Dependencies and neighboring packages retain their own documented responsibilities.
+The adapter leaves authentication, authorization and deployment to your app.
 
 ---
 
 ## Getting Started
 
-To integrate with an existing Tigrbl app, declare the MCP exposure policy on each operation, initialize the app, and call `TigrblMCP.derive(definition, app)`. Supply tool factories that preserve the authorization requirements of the app. Use `run_stdio()` for stdio or `asgi_app("streamable-http")` for HTTP. Enable lifespan for the returned ASGI app and apply application authentication when serving it remotely.
+The [quick start](#quick-start) adds MCP to a local notes API and reads a tool-created note via REST.
+To reuse your own tables, see [Add MCP to an existing app](#add-mcp-to-an-existing-app).
 
 ### Prerequisites
 
-Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml) declares runtime dependencies including `mcp`, `tigrbl`, `tigrbl-core`, `uvicorn`. Use the source-checkout workflow for this workspace or test harness.
+Use Python 3.10–3.14. The checkout walkthrough uses uv and Python 3.12.
 
 ### Installation
+
+**For this walkthrough**, use the PR checkout. The published 0.4.0 package
+predates `from_app()` and `wrap_asgi()`. The demo table and scripts live in the repository.
+From the repository root, run
+
+```bash
+cd pkgs/800_experimental/tigrbl_mcp
+uv sync --locked --package tigrbl-mcp --python 3.12
+```
+
+**For the released API** (`define`, `make`, `derive`), choose one of these
+commands in your own project. The Python import is `tigrbl_mcp`.
 
 #### uv
 
 <!-- readme-standards:begin installation.uv -->
-`tigrbl-mcp` is not declared published. From the source checkout:
-
 ```bash
-uv pip install .
+uv add tigrbl-mcp
 ```
 <!-- readme-standards:end installation.uv -->
 
 #### pip
 
 <!-- readme-standards:begin installation.pip -->
-`tigrbl-mcp` is not declared published. From the source checkout:
-
 ```bash
-python -m pip install .
+python -m pip install tigrbl-mcp
 ```
 <!-- readme-standards:end installation.pip -->
 
 #### Poetry
 
 <!-- readme-standards:begin installation.poetry -->
-`tigrbl-mcp` is not declared published. From a separate Poetry project, replace the path with your checkout:
-
 ```bash
-poetry add /path/to/tigrbl-mcp
+poetry add tigrbl-mcp
 ```
 <!-- readme-standards:end installation.poetry -->
 
 ### Quick Start
+
+In the package directory, start the notes API with MCP enabled.
+
+```bash
+uv run --locked --package tigrbl-mcp python -m docs.readme.quick_start
+```
+
+The module imports the opted-in `Note` table from [app.py](app.py).
+Its in-memory database lasts until you stop the process.
 
 #### Example
 
@@ -115,13 +137,43 @@ poetry add /path/to/tigrbl-mcp
 Source: [docs/readme/quick_start.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/docs/readme/quick_start.py).
 
 ```python
-import tigrbl_mcp
+import uvicorn
+from tigrbl.factories.app import deriveApp
+from tigrbl.factories.engine import mem
+from tigrbl_mcp import TigrblMCP
+
+from app import Note  # Demo table from this checkout
+
+
+def build_app(*, enable_mcp=True):
+    App = deriveApp(
+        title="Notes", version="1.0", engine=mem(async_=False), tables=(Note,)
+    )
+    app = App()
+    app.initialize()
+    if not enable_mcp:
+        return app
+    service = TigrblMCP.from_app(app, name="notes")
+    return service.wrap_asgi(app)
+
+
+if __name__ == "__main__":
+    uvicorn.run(build_app(), host="127.0.0.1", port=8000, lifespan="on")
 ```
 <!-- readme-standards:end example.quick-start -->
 
 #### Expected Result
 
-The example demonstrates the documented `tigrbl-mcp` source boundary or workflow. Complete its required configuration first. README CI checks the maintained source’s syntax and declarations; it does not claim that external services or the application workflow were exercised.
+One process serves all of these paths on `http://127.0.0.1:8000`.
+
+| Path | Handler | Try it |
+| --- | --- | --- |
+| `/note` | Tigrbl REST | Open `http://127.0.0.1:8000/note` to list notes. |
+| `/rpc` | Tigrbl JSON-RPC | Keep using your existing RPC client. |
+| `/mcp` | MCP Streamable HTTP | Connect an MCP client to `http://127.0.0.1:8000/mcp`. |
+
+With `build_app(enable_mcp=False)`, the original Tigrbl app serves its routes
+without the MCP wrapper.
 
 ---
 
@@ -129,27 +181,145 @@ The example demonstrates the documented `tigrbl-mcp` source boundary or workflow
 
 ### Common Workflows
 
+Leave the API running. In a second terminal in the same package directory,
+run this client. It discovers tools, creates a note over MCP, then uses the
+returned ID to fetch the same record through the REST API.
+
+```bash
+uv run --locked --package tigrbl-mcp python docs/readme/usage.py
+```
+
 <!-- readme-standards:begin example.usage -->
 Source: [docs/readme/usage.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/docs/readme/usage.py).
 
 ```python
-import tigrbl_mcp
+import asyncio
+
+import httpx
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+
+async def main(http_client):
+    async with streamable_http_client(
+        "http://127.0.0.1:8000/mcp", http_client=http_client
+    ) as streams:
+        async with ClientSession(streams[0], streams[1]) as client:
+            await client.initialize()
+            tools = await client.list_tools()
+            print(sorted(tool.name for tool in tools.tools))
+            result = await client.call_tool(
+                "create_note", {"title": "First note", "body": "Hello from MCP"}
+            )
+            if result.isError:
+                raise RuntimeError(result.content)
+            note_id = result.structuredContent["id"]
+
+    response = await http_client.get(f"http://127.0.0.1:8000/note/{note_id}")
+    response.raise_for_status()
+    print("Read via REST:", response.json()["title"])
+
+
+async def run():
+    async with httpx.AsyncClient() as client:
+        await main(client)
+
+
+if __name__ == "__main__":
+    asyncio.run(run())
 ```
 <!-- readme-standards:end example.usage -->
 
-The walkthrough above is retained. The entry surface can be loaded with:
+The client prints
+
+```text
+['create_note', 'list_notes', 'read_note']
+Read via REST: First note
+```
+
+Refresh `/note` to see the new record. Stop the API with Ctrl+C when finished.
+
+<a id="add-mcp-to-an-existing-app"></a>
+
+**Add MCP to an existing app**
+
+1. Set `extra` on each `OpSpec` you want to expose before initializing the app.
+   For example, add this argument to your existing read operation.
+
+   ```python
+   extra={"mcp": {"expose": True, "name": "read_note", "read_only": True}}
+   ```
+
+2. After your app finishes initialization, create the service once.
+
+   ```python
+   from tigrbl_mcp import TigrblMCP
+
+   service = TigrblMCP.from_app(app, name="my-app")
+   print([tool.name for tool in service.catalog])
+   ```
+
+3. Wrap the existing ASGI entry point. If you already have an ASGI dispatcher
+   for OAuth or other routes, pass that dispatcher as the host. Here
+   `require_mcp_auth` is your own middleware factory.
+
+   ```python
+   application = service.wrap_asgi(app, middleware=require_mcp_auth)
+   ```
+
+   Continue serving `application` with your usual ASGI server. When MCP is
+   disabled, export the original app. Reserve the exact `/mcp` path for MCP.
+
+**Separate MCP process**
+
+If your gateway routes `/mcp` to a dedicated upstream, use
+`service.asgi_app("streamable-http")` there. It returns a Starlette app
+serving only MCP. The call prints nothing and opens no socket. Run that
+app with lifespan enabled and configure your gateway to preserve the path.
+Use shared persistent storage if both processes need the same records.
+
+<a id="stdio"></a>
+
+**Stdio**
+
+Replace the HTTP startup lines with `asyncio.run(service.run_stdio())` in a
+synchronous script, or `await service.run_stdio()` inside an async entry point.
+Configure the client to launch the script and reserve stdout for MCP messages.
+`service.asgi_app("stdio")` returns `None`.
+
+To try the bundled demo with resources and prompts, set the client's working
+directory to this package directory, command to `uv` and arguments to
+`["run", "--locked", "--package", "tigrbl-mcp", "python", "server.py", "--transport", "stdio"]`.
 
 ### Configuration
 
-Configure `tigrbl-mcp` through the APIs in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml); its [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml) describes installation requirements, not an implicit service configuration. No additional package-global configuration contract is inferred from dependencies.
+`from_app()` uses the registered table and operation names for RPC dispatch.
+Tool names default to lowercase `<table>_<alias>`. Set `name` to override
+the default and `description` to tell clients when to use the tool.
+For custom argument handling, see the explicit factories in [app.py](app.py)
+and the launcher in [server.py](server.py).
 
 ### Error Handling
 
-The inspected `tigrbl-mcp` source does not establish a package-wide exception hierarchy. Preserve errors from its declared dependencies and validate inputs using the specific public contract in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml).
+| Symptom | What to check |
+| --- | --- |
+| Empty tool list | Register the table and set `extra["mcp"]["expose"]` to boolean `True` before initialization. |
+| Duplicate tool name | Choose distinct names after lowercasing. |
+| HTTP initialization fails | Wait for startup, check the `/mcp` path and enable ASGI lifespan. |
+| Tool call fails | Inspect `result.content` when `result.isError` is true and compare the arguments with the tool's `inputSchema`. |
 
 ### Best Practices
 
-Use the explicit `tigrbl-mcp` imports documented below and keep collaborator configuration with the caller. Run the package’s relevant tests after changing the checkout commands documented in Quick Start; an import or successful installation alone does not establish its runtime guarantees.
+Keep the unauthenticated example on loopback. The wrapper dispatches
+`/mcp` before middleware inside the host. Wrap the combined application
+with shared authentication, or pass an ASGI middleware factory to
+`wrap_asgi(..., middleware=...)` for MCP-specific access checks.
+
+Keep OAuth discovery and token routes on the host. Enforce per-tool
+permissions in your handlers. `from_app()` forwards arguments to RPC without
+adding the caller's HTTP identity. For principal-aware handlers, use
+`define()` and `derive()` with your own factories. Tool annotations such as
+`read_only` are hints.
 
 ---
 
@@ -171,7 +341,7 @@ This package declares no command-line, GUI, or plugin entry points in its manife
 
 ### Injected Dependencies
 
-The direct installation dependencies of `tigrbl-mcp` are `mcp`, `tigrbl`, `tigrbl-core`, `uvicorn`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml).
+The direct installation dependencies are `mcp`, `tigrbl`, `tigrbl-core`, `starlette` and `uvicorn`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/800_experimental/tigrbl_mcp/pyproject.toml).
 
 ### Protocol Consumers
 
@@ -317,81 +487,8 @@ initialization, registration, or derivation.
 
 **ASGI scope by transport**
 
-Stdio transports MCP JSON-RPC over process streams, so it has no ASGI scope:
-
-```python
-assert service.asgi_app("stdio") is None
-```
-
-Streamable HTTP exposes an ASGI application at `/mcp`. A request receives a
-normal ASGI HTTP scope such as:
-
-```python
-{
-    "type": "http",
-    "http_version": "1.1",
-    "method": "POST",
-    "scheme": "http",
-    "path": "/mcp",
-    "raw_path": b"/mcp",
-    "query_string": b"",
-    "root_path": "",
-    "headers": [...],
-    "client": ("127.0.0.1", 12345),
-    "server": ("127.0.0.1", 8000),
-}
-```
-
-**Run**
-
-```bash
-uv run python server.py --transport stdio
-uv run python server.py --transport streamable-http
-```
-
-The Streamable HTTP endpoint defaults to `http://127.0.0.1:8000/mcp`.
-
-**Inspect**
-
-```powershell
-& 'C:\Program Files\nodejs\npx.cmd' -y @modelcontextprotocol/inspector@0.21.2 `
-  --cli .\.venv\Scripts\python.exe server.py --method tools/list
-```
-
-**Test**
-
-```bash
-uv run --group dev pytest -q --basetemp .pytest-tmp
-```
-
-**What is tigrbl-mcp?**
-
-Experimental low-level MCP SDK integration for Tigrbl operations.
-
-**When should I install tigrbl-mcp?**
-
-Use it when your application or development task needs the surface described below.
-Examples and experimental projects should be run from this checkout.
-
-**Who is tigrbl-mcp for?**
-
-Tigrbl maintainers and application developers working with this project’s APIs.
-
-**Where does tigrbl-mcp fit?**
-
-Source: `pkgs/800_experimental/tigrbl_mcp` in the Tigrbl workspace.
-
-**How does tigrbl-mcp work?**
-
-TigrblMCP operation projection and SDK server integration. The examples and implementation above describe the configuration and execution flow.
-
-**Install**
-
-From the repository root:
-
-```console
-uv sync --project pkgs/800_experimental/tigrbl_mcp
-```
+See the [HTTP walkthrough](#quick-start) and [stdio instructions](#stdio).
+The [server tests](tests/test_tigrbl_mcp_server.py) exercise both transports.
 
 **Surface Coverage**
 
