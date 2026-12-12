@@ -57,6 +57,11 @@ class _PackedExecuteMixin:
         )
         batch_enabled = self._prepare_batch(ctx, hot_op_plan, env)
         direct_session = callable(getattr(hot_op_plan, "direct_session_runner", None))
+        direct = (
+            getattr(hot_op_plan, "direct_operation", None)
+            if execution is None
+            else None
+        )
 
         if program_id >= len(plan.opmeta):
             await responses.unmatched(env)
@@ -82,7 +87,12 @@ class _PackedExecuteMixin:
                 ctx["env"] = SimpleNamespace(method=ctx.op)
         release_db = None
         acquire_db = None
-        if not direct_session and getattr(ctx, "_raw_db", None) is None:
+        if (
+            not direct_session
+            and direct is None
+            and not temp.get("_long_lived")
+            and getattr(ctx, "_raw_db", None) is None
+        ):
             try:
                 acquire_db = self._resolve_db_acquire(plan, program_id, hot_op_plan)
                 ctx.temp["batch_db_acquire"] = acquire_db
@@ -129,11 +139,15 @@ class _PackedExecuteMixin:
 
             try:
                 validate_operation(ctx, hot)
-                await self._resolve_program_runner(
-                    packed,
-                    program_id,
-                    hot_op_plan,
-                )(ctx)
+                if direct is not None:
+                    ctx.phase = "HANDLER"
+                    await direct(ctx)
+                else:
+                    await self._resolve_program_runner(
+                        packed,
+                        program_id,
+                        hot_op_plan,
+                    )(ctx)
             except StatusDetailError as exc:
                 if temp.get("session_failure") is exc:
                     raise

@@ -21,6 +21,7 @@ class StreamState:
     resource: object | None = None
     paused: bool = False
     credit: int | None = None
+    writer: Any = None
     send_finished: bool = False
     receive_finished: bool = False
 
@@ -76,6 +77,18 @@ class StreamFactories:
         self.active[stream_id] = (item, self.plan.records[item.role].reader())
         self.states[stream_id] = StreamState()
 
+    def encode(self, stream_id, value):
+        state = self.states[stream_id]
+        if state.paused or state.credit == 0:
+            raise BlockingIOError("stream paused or out of credit")
+        plan = self.active[stream_id][1].plan
+        if state.writer is None:
+            state.writer = plan.new_framer()
+        data = state.writer.frame(plan.codec.encode(value))
+        if state.credit is not None:
+            state.credit -= 1
+        return data
+
     def feed(self, stream_id, payload, *, final=False):
         _, reader = self.active[stream_id]
         try:
@@ -85,7 +98,9 @@ class StreamFactories:
             raise
 
     def release(self, stream_id):
-        self.states.pop(stream_id, None)
+        state = self.states.pop(stream_id, None)
+        if state and state.writer is not None:
+            state.writer.abort()
         item = self.active.pop(stream_id, None)
         if item:
             item[1].framer.abort()

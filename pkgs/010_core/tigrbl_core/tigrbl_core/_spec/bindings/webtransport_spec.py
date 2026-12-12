@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from ..framing import FramingSpec, framing_kind
+from ..framing import BytesFramingSpec, FramingSpec, RecordSpec, framing_kind
+from ..operation_lifetime import OperationLifetime
+from ..protocols import ProtocolStreamSpec, StreamFactorySpec
 from ..protocols import ApplicationProtocolSpec, NegotiationSpec, SubprotocolSpec
 from ..serde import SerdeMixin
 from .exchange import Exchange
@@ -144,6 +146,10 @@ class WebTransportBindingSpec(SerdeMixin):
     rpc_method: str | None = None
 
     subscription_ack_version: Literal[1, 2] = 1
+    lifetime: OperationLifetime | None = field(default=None, kw_only=True)
+    record: RecordSpec | None = field(default=None, kw_only=True)
+    stream_factory: StreamFactorySpec | None = field(default=None, kw_only=True)
+    queue_capacity: int = field(default=16, kw_only=True)
 
     protocol: ApplicationProtocolSpec | None = field(default=None, kw_only=True)
     negotiation: NegotiationSpec | None = field(default=None, kw_only=True)
@@ -181,6 +187,71 @@ class WebTransportBindingSpec(SerdeMixin):
             raise ValueError(
                 f"WebTransport lane {lane!r} conflicts with profile {self.profile!r}"
             )
+        if type(self.queue_capacity) is not int or self.queue_capacity < 1:
+            raise ValueError("queue_capacity must be positive")
+        legacy_boundary = (self.lifetime == "datagram" and lane == "datagram") or (
+            self.lifetime == "record"
+            and lane == "bidi_stream"
+            and framing_kind(self.inner_framing) == "jsonrpc"
+        )
+        if legacy_boundary and self.record is None and self.stream_factory is None:
+            object.__setattr__(self, "lifetime", OperationLifetime(self.lifetime))
+        elif (
+            self.lifetime is not None
+            or self.record is not None
+            or self.stream_factory is not None
+        ):
+            lifetime = OperationLifetime(
+                self.lifetime if self.lifetime is not None else "record"
+            )
+            if lifetime not in (
+                OperationLifetime.RECORD,
+                OperationLifetime.STREAM,
+                OperationLifetime.SESSION,
+            ):
+                raise ValueError(
+                    "stream bindings require session, stream or record lifetime"
+                )
+            if lane not in ("bidi_stream", "unidi_client_stream"):
+                raise ValueError("a client-initiated stream lane is required")
+            if self.inner_framing is not None and not isinstance(
+                self.inner_framing, BytesFramingSpec
+            ):
+                raise ValueError("record framing requires a byte carrier")
+            if (
+                self.rpc_method
+                or self.protocol
+                or self.subprotocols
+                or self.negotiation
+            ):
+                raise ValueError(
+                    "explicit stream ownership conflicts with protocol dispatch"
+                )
+            direction = "bidirectional" if lane == "bidi_stream" else "unidirectional"
+            factory = self.stream_factory
+            if factory is None:
+                if not isinstance(self.record, RecordSpec):
+                    raise ValueError("a record or stream factory is required")
+                factory = StreamFactorySpec(
+                    stream=ProtocolStreamSpec(
+                        name=lane, direction=direction, record=self.record
+                    ),
+                    initiator="client",
+                    creation="per_invocation",
+                    max_concurrent=16,
+                )
+            if (
+                not isinstance(factory, StreamFactorySpec)
+                or factory.initiator != "client"
+                or factory.stream.direction != direction
+                or self.record is not None
+                and factory.stream.record != self.record
+            ):
+                raise ValueError("stream factory conflicts with binding")
+            object.__setattr__(self, "lifetime", lifetime)
+            object.__setattr__(self, "record", factory.stream.record)
+            object.__setattr__(self, "stream_factory", factory)
+            object.__setattr__(self, "inner_framing", BytesFramingSpec())
         default_exchange, _default_framing = _PROFILE_DEFAULTS[lane]
         exchange = str(self.exchange or default_exchange)
         if (

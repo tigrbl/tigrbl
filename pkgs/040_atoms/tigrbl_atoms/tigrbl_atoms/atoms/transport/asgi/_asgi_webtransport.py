@@ -375,10 +375,14 @@ async def _receive_webtransport_session_messages(
             return
         ctx["channel_message"] = message
 
-    await session_plan.receive_unit(
-        receive,
-        _record_payload_message,
-        eager_drain=shared_state.get("eager_drain") is True,
-    )
+    prepared = ctx.pop("_stream_event", None)
+    if prepared is not None:
+        await _record_payload_message(prepared)
+    else:
+        await session_plan.receive_unit(
+            receive,
+            _record_payload_message,
+            eager_drain=shared_state.get("eager_drain") is True,
+        )
 
     state["receive_queue"] = queue

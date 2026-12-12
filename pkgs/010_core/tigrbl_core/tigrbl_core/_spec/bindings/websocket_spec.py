@@ -101,6 +101,7 @@ class WebSocketBindingSpec(SerdeMixin):
 
 @dataclass(frozen=True, slots=True)
 class WsBindingSpec(SerdeMixin):
+    lifetime: Literal["session", "record"] | None = field(default=None, kw_only=True)
     proto: Literal["ws", "wss"]
     path: str | None = None
     subprotocols: tuple[str | SubprotocolSpec, ...] = ()
@@ -114,6 +115,12 @@ class WsBindingSpec(SerdeMixin):
     negotiation: NegotiationSpec | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
+        if self.lifetime not in (None, "session", "record"):
+            raise ValueError("invalid WebSocket operation lifetime")
+        if self.lifetime is not None and (self.lifetime == "record") != (
+            getattr(self.framing, "kind", None) == "jsonrpc"
+        ):
+            raise ValueError("record lifetime requires a JSON-RPC WebSocket binding")
         object.__setattr__(self, "path", resolve_binding_path(self.proto, self.path))
         if self.protocol is not None and not isinstance(
             self.protocol, ApplicationProtocolSpec

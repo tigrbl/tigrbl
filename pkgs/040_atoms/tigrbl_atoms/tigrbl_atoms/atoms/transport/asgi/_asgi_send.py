@@ -89,6 +89,33 @@ async def _send_session_payload(
         await send(event)
 
 
+async def emit_stream_event(session, shared_state, ctx, send, event):
+    projection = None
+    if isinstance(session, WebTransportSessionState):
+        projection = validate_webtransport_event_payload(
+            event=str(event.get("type")),
+            channel="send",
+            payload=event,
+        )
+        session.apply_event(
+            event=str(event.get("type")),
+            channel="send",
+            payload=event,
+            projection=projection,
+        )
+    metadata = _trace_webtransport_event(
+        shared_state,
+        direction="send",
+        phase="transport.emit",
+        message=event,
+        projection=projection,
+    )
+    await _run_webtransport_hooks(
+        shared_state, ctx, metadata=metadata, direction="send", message=event
+    )
+    await send(event)
+
+
 async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
     send = getattr(env, "send", None)
     if not callable(send):
@@ -190,39 +217,13 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
             if isinstance(request, Mapping) and request.get("id") is not None:
                 base["jsonrpc_request_id"] = request.get("id")
 
-        async def emit_payload(event):
-            projection = None
-            if isinstance(session, WebTransportSessionState):
-                projection = validate_webtransport_event_payload(
-                    event=str(event.get("type")),
-                    channel="send",
-                    payload=event,
-                )
-                session.apply_event(
-                    event=str(event.get("type")),
-                    channel="send",
-                    payload=event,
-                    projection=projection,
-                )
-            metadata = _trace_webtransport_event(
-                shared_state,
-                direction="send",
-                phase="transport.emit",
-                message=event,
-                projection=projection,
-            )
-            await _run_webtransport_hooks(
-                shared_state, ctx, metadata=metadata, direction="send", message=event
-            )
-            await send(event)
-
         if structured_payload:
             for event in _webtransport_structured_payload_events(
                 session_id=session_id,
                 inbound=[{**item, "session_id": session_id} for item in queue],
                 payload=payload,
             ):
-                await emit_payload(event)
+                await emit_stream_event(session, shared_state, ctx, send, event)
             if isinstance(state, dict):
                 raw_queue = state.get("receive_queue")
                 consumed = min(len(queue), len(raw_queue or ()))
@@ -233,7 +234,7 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                     del raw_queue[:consumed]
         else:
             event = _webtransport_payload_event(base=base, payload=payload)
-            await emit_payload(event)
+            await emit_stream_event(session, shared_state, ctx, send, event)
     close_after_response = bool(
         shared_state.get("close_after_response") or shared_state.get("disconnected")
     )
@@ -295,7 +296,12 @@ async def send_transport_via_channel(env: Any, ctx: Any) -> None:
                         egress["response_suppressed"] = True
                         egress["suppression_reason"] = "receive_only_stream"
                     return
-            await _send_webtransport_payload(env, ctx, payload)
+            stream = ctx.get("_record_stream")
+            if stream is not None:
+                if payload is not None:
+                    await stream.send(payload)
+            else:
+                await _send_webtransport_payload(env, ctx, payload)
         else:
             await _send_session_payload(
                 env,

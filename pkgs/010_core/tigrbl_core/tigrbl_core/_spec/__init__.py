@@ -9,6 +9,7 @@ from importlib import import_module
 from typing import Any
 
 _EXPORTS = {
+    "OperationLifetime": "operation_lifetime",
     "AliasSpec": "alias_spec",
     "AppSpec": "app_spec",
     "resolve_engine_name": "app_spec",

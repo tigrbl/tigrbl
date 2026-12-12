@@ -446,6 +446,7 @@ _PROTOCOL_SPECS = (
     "MultipartLimitsSpec",
     "MultipartPartSpec",
     "NegotiationSpec",
+    "OperationLifetime",
     "PortableSpecs",
     "ProtobufCodecSpec",
     "ProtocolDatagramSpec",

@@ -197,13 +197,8 @@ class StreamOperations:
         return result
 
     def write_stream(self, stream_id, value):
-        state, factory = self._direction(stream_id, sending=True)
-        if state.paused or state.credit == 0:
-            raise BlockingIOError("stream paused or out of credit")
-        data = self.factories.plan.records[factory.stream.name].encode(value)
-        if state.credit is not None:
-            state.credit -= 1
-        return data
+        self._direction(stream_id, sending=True)
+        return self.factories.encode(stream_id, value)
 
     def read_stream(self, stream_id, data, *, final=False):
         self._direction(stream_id, sending=False)

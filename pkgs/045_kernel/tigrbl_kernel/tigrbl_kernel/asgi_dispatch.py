@@ -253,27 +253,44 @@ class KernelAsgiApp:
         session.lane_defaults = bindings.lane_defaults
         session.linked = True
 
-        async def next_unit():
+        async def receive_unit(event=None):
             temp = {"identity": prepare_transport_identity(scope)}
             ctx = dict(seed, temp=temp)
+            if event is not None:
+                ctx["_stream_event"] = event
             await prepare(ctx)
+            return ctx
+
+        async def execute(ctx, message):
+            temp = ctx["temp"]
+            hot = create(temp)
+            selection = bindings.select(message)
+            project_webtransport_program(ctx, env, temp, hot, message, selection)
+            temp["hot_ctx"] = hot
+            await impl.invoke(
+                runtime=services,
+                env=env,
+                ctx=ctx,
+                plan=plan,
+                packed_plan=seed["packed_plan"],
+            )
+
+        if bindings.owned:
+            from .stream_dispatch import dispatch_streams
+
+            async def run_streams():
+                await dispatch_streams(env, bindings.owned, receive_unit, execute)
+
+            return run_streams
+
+        async def next_unit():
+            ctx = await receive_unit()
             # Eager drain may observe disconnect alongside a final payload.
             message = ctx.get("channel_message") or {}
             if message.get("type") == "webtransport.disconnect":
                 await asgi.send_transport_via_channel(env, ctx)
             else:
-                hot = create(temp)
-                selection = bindings.select(message)
-                project_webtransport_program(ctx, env, temp, hot, message, selection)
-                # Insert last so compatibility namespaces wrap already projected values.
-                temp["hot_ctx"] = hot
-                await impl.invoke(
-                    runtime=services,
-                    env=env,
-                    ctx=ctx,
-                    plan=plan,
-                    packed_plan=seed["packed_plan"],
-                )
+                await execute(ctx, message)
             await asgi.complete_channel(env, ctx)
 
         return next_unit

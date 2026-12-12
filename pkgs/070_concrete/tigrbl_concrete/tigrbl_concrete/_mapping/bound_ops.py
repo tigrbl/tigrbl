@@ -27,8 +27,15 @@ def install_bound_op(owner, op, binding, handler, endpoint):
     @wraps(handler)
     async def step(ctx):
         value = handler(ctx)
-        return await value if isawaitable(value) else value
+        result = await value if isawaitable(value) else value
+        if (
+            getattr(binding, "lifetime", None) in ("record", "request")
+            and result is not None
+        ):
+            ctx.result = result
+        return result
 
+    step.__tigrbl_declared_op__ = op
     step.__tigrbl_route_binding__ = binding
     step.__tigrbl_route_endpoint__ = endpoint
     upsert_route_opspec(owner, op, handler_step=step)

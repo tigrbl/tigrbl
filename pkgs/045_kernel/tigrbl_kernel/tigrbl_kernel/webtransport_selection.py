@@ -83,6 +83,15 @@ class WebTransportBindings:
     def __init__(self, plan, path):
         rows = _webtransport_route_rows(plan, path)
         self.lane_defaults = _lane_defaults(rows)
+        self.owned = {row["lane"]: row for row, _ in rows if "record_plan" in row}
+        if self.owned and (
+            len(self.owned) != len(rows)
+            or len({row["factory"].stream.name for row in self.owned.values()})
+            != len(rows)
+            or len(rows) > 1
+            and any(row["lifetime"] == "session" for row, _ in rows)
+        ):
+            raise ValueError("ambiguous stream ownership at this path")
         self.by_lane = {}
         self.methods = {}
         for entry in rows:
@@ -100,6 +109,16 @@ class WebTransportBindings:
 
     def select(self, message: Mapping[str, Any]) -> WebTransportProgramSelection:
         event_type = str(message.get("type") or "")
+        if event_type == "webtransport.connect" and self.owned:
+            row = next(iter(self.owned.values()))
+            if row["lifetime"] == "session":
+                return WebTransportProgramSelection(
+                    program_id=row["meta_index"],
+                    lane="session",
+                    disposition="dispatch",
+                    path_params=dict(self.by_lane[row["lane"]][0][1]),
+                    subscription_ack_version=row["subscription_ack_version"],
+                )
         if event_type in {
             "webtransport.connect",
             "webtransport.disconnect",

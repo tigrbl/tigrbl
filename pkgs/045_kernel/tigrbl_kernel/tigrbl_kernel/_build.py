@@ -75,7 +75,7 @@ _DECODER_DECIMAL = 6
 _DECODER_DATETIME = 7
 _DECODER_DATE = 8
 _DECODER_TIME = 9
-_WS_FAST_PATH_BYPASS_ATOM_NAMES = frozenset(
+_DIRECT_BYPASS_ATOM_NAMES = frozenset(
     {
         "ingress.ctx_init",
         "ingress.transport_extract",
@@ -691,63 +691,102 @@ def _program_hot_runner_id(
     return _HOT_RUNNER_GENERIC
 
 
-def _runtime_websocket_fast_path_spec(
-    steps: tuple[StepFn, ...],
-) -> tuple[str, str, str, str, Any] | None:
-    websocket_step: tuple[str, str, str, str, Any] | None = None
+def _direct_endpoint(steps):
+    """Only an isolated endpoint with no additional required steps can be fused."""
+    endpoint = None
     for step in steps:
-        atom_name = getattr(step, "__tigrbl_atom_name__", None)
-        if bool(getattr(step, "__tigrbl_skip_in_compiled_param", False)) or atom_name == "sys.phase_db":
+        name = getattr(step, "__tigrbl_atom_name__", None)
+        candidate = next(
+            (
+                fn
+                for fn in (step, getattr(step, "__tigrbl_direct_run", None))
+                if callable(getattr(fn, "__tigrbl_route_endpoint__", None))
+            ),
+            None,
+        )
+        if candidate is not None:
+            if endpoint is not None and endpoint is not candidate:
+                return None
+            endpoint = candidate
             continue
-        for candidate_run in (step, getattr(step, "__tigrbl_direct_run", None)):
-            endpoint = getattr(candidate_run, "__tigrbl_route_endpoint__", None)
-            if not callable(endpoint):
-                continue
-            from tigrbl_core._spec.binding_spec import framing_kind
-            binding = getattr(candidate_run, "__tigrbl_route_binding__", None)
-            if binding is None or getattr(binding, "proto", None) not in ("ws", "wss"):
-                continue
-            path = binding.path
-            protocol = binding.proto
-            exchange = binding.exchange
-            framing = framing_kind(binding.framing)
-            exact = "{" not in path and "}" not in path
-            if (
-                exact
-                and isinstance(path, str)
-                and path
-                and isinstance(protocol, str)
-                and protocol in {"ws", "wss"}
-                and isinstance(framing, str)
-                and framing == "text"
-            ):
-                candidate = (
-                    path,
-                    protocol,
-                    str(exchange or "bidirectional_stream"),
-                    framing,
-                    endpoint,
-                )
-                if websocket_step is None:
-                    websocket_step = candidate
-                    break
-                if websocket_step != candidate:
-                    return None
-                break
+        if name in {"dep.security", "dep.extra"}:
+            if getattr(step, "__tigrbl_has_direct_dep", True):
+                return None
+            continue
+        if name == "sys.phase_db" or name in _DIRECT_BYPASS_ATOM_NAMES:
+            continue
+        if not getattr(step, "__tigrbl_skip_in_compiled_param", False):
             return None
-        if websocket_step is not None and any(
-            callable(getattr(candidate_run, "__tigrbl_route_endpoint__", None))
-            for candidate_run in (step, getattr(step, "__tigrbl_direct_run", None))
-        ):
-            continue
-        if atom_name in {"dep.security", "dep.extra"} and not bool(
-            getattr(step, "__tigrbl_has_direct_dep", True)
-        ):
-            continue
-        if atom_name in _WS_FAST_PATH_BYPASS_ATOM_NAMES:
-            continue
+    if endpoint is None:
         return None
-    return websocket_step
+    binding = getattr(endpoint, "__tigrbl_route_binding__", None)
+    path = getattr(binding, "path", None)
+    if not isinstance(path, str) or not path or "{" in path or "}" in path:
+        return None
+    op = getattr(endpoint, "__tigrbl_declared_op__", None)
+    if op is not None and (
+        op.persist != "skip"
+        or op.target != "custom"
+        or op.returns != "raw"
+        or any(
+            (
+                op.hooks,
+                op.security,
+                op.deps,
+                op.secdeps,
+                op.batch,
+                op.request_model,
+                op.response_model,
+                op.engine,
+                op.engine_name,
+                op.engine_requirements,
+                op.response,
+                op.status_code,
+                op.core,
+                op.core_raw,
+            )
+        )
+    ):
+        return None
+    return endpoint
+
+
+def _websocket_adapter(step):
+    from tigrbl_core._spec.binding_spec import framing_kind
+
+    if step is None:
+        return None
+    binding = step.__tigrbl_route_binding__
+    if binding.proto in ("ws", "wss") and framing_kind(binding.framing) == "text":
+        return (
+            binding.path,
+            binding.proto,
+            str(binding.exchange or "bidirectional_stream"),
+            "text",
+            step.__tigrbl_route_endpoint__,
+        )
+    return None
+
+
+def _runtime_websocket_fast_path_spec(steps):
+    return _websocket_adapter(_direct_endpoint(steps))
+
+
+def _direct_operation(step):
+    if step is None or not hasattr(step, "__tigrbl_declared_op__"):
+        return None
+    binding = step.__tigrbl_route_binding__
+    if getattr(binding, "stream_factory", None) is not None:
+        return step
+    if (
+        binding.proto in ("http.rest", "https.rest")
+        and getattr(binding, "lifetime", None) == "request"
+        and binding.methods == ("GET",)
+        and binding.request_json is None
+        and binding.framing.kind == "json"
+    ):
+        return step
+    return None
 
 
 def _build_route_matrix(
@@ -1088,7 +1127,7 @@ def _pack_kernel_plan(
             seen_segment_ids.add(seg_id)
             remaining_segments.append(seg_id)
 
-        websocket_fast_path = _runtime_websocket_fast_path_spec(
+        direct_endpoint = _direct_endpoint(
             tuple(
                 step_table[step_id]
                 for seg_id in (*ordered_segments, *remaining_segments)
@@ -1098,6 +1137,7 @@ def _pack_kernel_plan(
             )
         )
 
+        websocket_fast_path = _websocket_adapter(direct_endpoint)
         for seg_id in (*ordered_segments, *remaining_segments):
             if segment_executor_kinds[seg_id] == LOWER_KIND_SYNC_EXTRACTABLE:
                 fusible_sync_segment_ids.append(seg_id)
@@ -1230,6 +1270,7 @@ def _pack_kernel_plan(
                 batch=batch_plan,
                 compiled_param_phase_steps=compiled_param_phase_steps,
                 direct_session_runner=direct_session_runner,
+                direct_operation=_direct_operation(direct_endpoint) if meta.security is None else None,
                 websocket_path=websocket_fast_path[0] if websocket_fast_path is not None else "",
                 websocket_protocol=websocket_fast_path[1] if websocket_fast_path is not None else "",
                 websocket_exchange=websocket_fast_path[2] if websocket_fast_path is not None else "",

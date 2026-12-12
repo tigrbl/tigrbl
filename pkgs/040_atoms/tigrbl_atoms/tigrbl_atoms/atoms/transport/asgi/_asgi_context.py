@@ -3,7 +3,6 @@ from __future__ import annotations
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
 import json
-from dataclasses import replace
 from typing import Any, Mapping
 
 from tigrbl_atoms.atoms.session.channel_taxonomy import normalize_exchange
@@ -48,8 +47,18 @@ def bind_webtransport_channel(env):
     template = build_asgi_channel(env)
 
     async def prepare(ctx):
-        channel = replace(
-            template,
+        channel = OpChannel(
+            kind=template.kind,
+            family=template.family,
+            exchange=template.exchange,
+            protocol=template.protocol,
+            path=template.path,
+            method=template.method,
+            selector=template.selector,
+            framing=template.framing,
+            subevents=template.subevents,
+            receive=template.receive,
+            send=template.send,
             headers=dict(template.headers),
             query={k: list(v) for k, v in template.query.items()},
             path_params=dict(template.path_params),

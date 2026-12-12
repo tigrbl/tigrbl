@@ -132,6 +132,7 @@ class RestRequestJson:
 
 @dataclass(frozen=True, slots=True)
 class HttpRestBindingSpec(SerdeMixin):
+    lifetime: Literal["request"] | None = field(default=None, kw_only=True)
     proto: Literal["http.rest", "https.rest"]
     methods: tuple[str, ...]
     path: str
@@ -142,6 +143,8 @@ class HttpRestBindingSpec(SerdeMixin):
     request_json: RestRequestJson | dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
+        if self.lifetime not in (None, "request"):
+            raise ValueError("HTTP REST requires request lifetime")
         validate_binding_profile_exchange(
             binding_kind=self.proto, exchange=self.exchange
         )

@@ -12,6 +12,9 @@ async def unmatched(env):
 async def failure(
     env, ctx, status_code, detail, *, headers=None, sanitize_detail=False
 ):
+    if ctx.get("_record_stream") is not None or ctx.temp.get("_long_lived"):
+        # Stream errors must never emit an HTTP response on the carrier.
+        raise RuntimeError("stream operation failed")
     payload = error_payload(ctx, status_code, detail, sanitize_detail=sanitize_detail)
     send, _ = asgi.channel_senders()
     await send(

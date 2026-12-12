@@ -428,6 +428,21 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         continue
                     selector = binding.path
                     route_metadata = _route_metadata_for_binding(binding)
+                    if binding.proto == "webtransport" and getattr(
+                        binding, "stream_factory", None
+                    ):
+                        from tigrbl_atoms.atoms.framing.records import RecordPlan
+
+                        if binding.lifetime != "record" and sp.persist != "skip":
+                            raise ValueError(
+                                "long-lived handlers require persist='skip'"
+                            )
+                        route_metadata.update(
+                            lifetime=binding.lifetime,
+                            factory=binding.stream_factory,
+                            record_plan=RecordPlan.link(binding.record),
+                            capacity=binding.queue_capacity,
+                        )
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
                         meta_index
                     )

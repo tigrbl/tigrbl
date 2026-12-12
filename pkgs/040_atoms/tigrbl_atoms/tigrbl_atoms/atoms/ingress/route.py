@@ -54,7 +54,9 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
             or state.get("identity") is not identity
         ):
             identity = webtransport_lane_identity(scope, message, identity)
-        if str(message.get("type", "")).endswith(".receive"):
+        if selection.lane == "session" or str(message.get("type", "")).endswith(
+            ".receive"
+        ):
             identity = invocation_identity(
                 identity, rpc_envelope=selection.rpc_envelope
             )
