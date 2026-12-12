@@ -441,3 +441,12 @@ __all__ = [
     "webtransport_payload_event",
     "webtransport_structured_payload_events",
 ]
+
+
+STREAM_TERMINATION_EVENTS = frozenset(
+    {
+        "webtransport.stream.close",
+        "webtransport.stream.reset",
+        "webtransport.stream.stop_sending",
+    }
+)

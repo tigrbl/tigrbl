@@ -40,3 +40,9 @@ class SessionTermination:
                     await result
             except (Exception, asyncio.CancelledError):
                 _logger.exception("Realtime session cleanup effect failed")
+
+
+async def run_session_chain(ctx, first):
+    step = first
+    while step is not None:
+        step = await step(ctx)

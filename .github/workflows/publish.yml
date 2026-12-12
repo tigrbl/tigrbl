@@ -7,7 +7,7 @@ on:
         description: Create GitHub releases and auto-tags
         required: true
         type: boolean
-        default: true
+        default: false
       pypi:
         description: Publish selected Tigrbl Python packages to PyPI
         required: true

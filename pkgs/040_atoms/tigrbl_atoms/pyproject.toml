@@ -50,6 +50,9 @@ requires-python = ">=3.10,<3.15"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
+    "tigrbl-protocols",
+    "tigrbl-framing",
+    "tigrbl-codecs",
     "tigrbl-ops-oltp",
     "tigrbl-ops-olap",
     "tigrbl-ops-realtime",
@@ -71,6 +74,9 @@ Repository = "https://github.com/tigrbl/tigrbl/tree/master/pkgs/040_atoms/tigrbl
 Issues = "https://github.com/tigrbl/tigrbl/issues"
 
 [tool.uv.sources]
+"tigrbl-protocols" = { workspace = true }
+"tigrbl-framing" = { workspace = true }
+"tigrbl-codecs" = { workspace = true }
 "tigrbl-kernel" = { workspace = true }
 "tigrbl-ops-oltp" = { workspace = true }
 "tigrbl-ops-olap" = { workspace = true }

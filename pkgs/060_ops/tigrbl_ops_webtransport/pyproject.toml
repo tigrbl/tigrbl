@@ -40,6 +40,12 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 license-files = ["LICENSE", "NOTICE"]
 
 
+dependencies = ["tigrbl-ops-control", "tigrbl-ops-stream"]
+
+[tool.uv.sources]
+tigrbl-ops-control = { workspace = true }
+tigrbl-ops-stream = { workspace = true }
+
 [project.urls]
 Organization = "https://github.com/tigrbl"
 Discord = "https://discord.gg/K4YTAPapjR"

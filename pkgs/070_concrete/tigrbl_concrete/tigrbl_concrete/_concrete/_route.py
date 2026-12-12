@@ -425,6 +425,9 @@ def upsert_route_opspec(
     if handler_step is None:
         return
 
+    if spec.hooks:
+        from tigrbl_concrete._mapping.model import _bind_model_hooks
+        _bind_model_hooks(model, (spec,))
     hooks_ns = getattr(model.hooks, spec.alias, None)
     if hooks_ns is None:
         hooks_ns = SimpleNamespace()

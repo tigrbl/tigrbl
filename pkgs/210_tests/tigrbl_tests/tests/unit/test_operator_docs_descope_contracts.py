@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from tigrbl import OpSpec, WebSocketSession, WsBindingSpec
 from tigrbl_concrete._concrete._app import App as TigrblApp
 from tigrbl_concrete._concrete._router import Router as TigrblRouter
 from tigrbl_concrete.system import mount_json_schema
@@ -14,12 +15,27 @@ from tigrbl_core._spec.docs_spec import DocsPayloadSpec, DocsProjectionSpec
 @pytest.mark.asyncio
 async def test_asyncapi_spec_and_ui_are_not_supported() -> None:
     app = TigrblApp(title="AsyncAPI Spec Only")
-    router = TigrblRouter()
 
-    @router.websocket("/ws/events", summary="Events socket")
     async def events(ws):
         await ws.accept()
         await ws.close()
+
+    router = TigrblRouter(
+        ops=(
+            OpSpec(
+                alias="events",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/ws/events"),),
+                handler=WebSocketSession(events),
+                extra={"summary": "Events socket"},
+            ),
+        ),
+    )
 
     app.include_router(router)
 

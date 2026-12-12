@@ -23,10 +23,13 @@ from .types import (
 def _table_iter(app: Any) -> Sequence[Any]:
     tables = getattr(app, "tables", None)
     if isinstance(tables, dict):
-        return tuple(v for v in tables.values() if isinstance(v, type))
-    if isinstance(tables, Sequence) and not isinstance(tables, (str, bytes, bytearray)):
-        return tuple(tables)
-    return ()
+        models = (model for model in tables.values() if isinstance(model, type))
+    elif isinstance(tables, Sequence) and not isinstance(tables, (str, bytes, bytearray)):
+        models = iter(tables)
+    else:
+        return ()
+    # Mounting a model can register several lookup names for the same object.
+    return tuple({id(model): model for model in models}.values())
 
 
 def _opspecs(model: Any) -> Sequence[Any]:

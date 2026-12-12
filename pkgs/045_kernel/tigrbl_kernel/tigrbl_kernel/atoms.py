@@ -206,6 +206,7 @@ def _wrap_atom(run: _AtomRun, *, anchor: str) -> StepFn:
         setattr(_step, "__tigrbl_label", label)
     if atom_name:
         setattr(_step, "__tigrbl_atom_name__", atom_name)
+    _step.__tigrbl_catalog_origin__ = (anchor, id(run))
     setattr(_step, "__tigrbl_direct_run", direct_run)
     setattr(_step, "__tigrbl_use_two_args", direct_use_two_args)
     setattr(_step, "__tigrbl_has_direct_dep", False)

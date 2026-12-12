@@ -8,7 +8,7 @@ from tigrbl_runtime.executors import (
     PackedPlanExecutor,
 )
 from tigrbl_runtime.runtime import Runtime, RuntimeBase
-import tigrbl_runtime.runtime.runtime as runtime_module
+from tigrbl_atoms.atoms.transport import asgi
 
 
 def test_runtime_and_executor_contracts_available() -> None:
@@ -54,8 +54,8 @@ async def test_runtime_skips_channel_prelude_when_executor_requests_it(monkeypat
     async def _fail_complete(*args, **kwargs):
         raise AssertionError("complete_channel should be skipped")
 
-    monkeypatch.setattr(runtime_module, "prepare_channel_context", _fail_prepare)
-    monkeypatch.setattr(runtime_module, "complete_channel", _fail_complete)
+    monkeypatch.setattr(asgi, "prepare_channel_context", _fail_prepare)
+    monkeypatch.setattr(asgi, "complete_channel", _fail_complete)
 
     runtime = Runtime(default_executor="test")
     runtime.register_executor(_Executor())

@@ -74,16 +74,18 @@ def test_transport_surface_matrix_demo_registers_expected_websocket_metadata(
     module = _load_demo_module()
     app = module.build_app(db_path=tmp_path / "transport_surface_matrix_demo.sqlite3")
 
-    paths = {route.path_template: route for route in app.websocket_routes}
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+    from tigrbl_core._spec.binding_spec import framing_kind
+    paths = {b.path:b for _, b in bound_operations(app) if b.proto in ("ws","wss")}
 
     assert "/ws/echo" in paths
-    assert paths["/ws/echo"].protocol == "ws"
-    assert paths["/ws/echo"].framing == "text"
+    assert paths["/ws/echo"].proto == "ws"
+    assert framing_kind(paths["/ws/echo"].framing) == "text"
     assert "/wss/echo" in paths
-    assert paths["/wss/echo"].protocol == "wss"
+    assert paths["/wss/echo"].proto == "wss"
     assert "/wss/jsonrpc" in paths
-    assert paths["/wss/jsonrpc"].protocol == "wss"
-    assert paths["/wss/jsonrpc"].framing == "jsonrpc"
+    assert paths["/wss/jsonrpc"].proto == "wss"
+    assert framing_kind(paths["/wss/jsonrpc"].framing) == "jsonrpc"
 
 
 @pytest.mark.asyncio

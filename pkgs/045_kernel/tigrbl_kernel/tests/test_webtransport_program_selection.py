@@ -16,7 +16,7 @@ from tigrbl_kernel.packed_selectors import resolve_webtransport_program
 
 @dataclass
 class AppFixture:
-    tables: tuple[type, ...]
+    tables: tuple[type, ...] | dict[str, type]
 
 
 class CompilerFixture:
@@ -92,6 +92,34 @@ class PresentationOps:
 
 def _plan() -> KernelPlan:
     return _compile_plan(CompilerFixture(), AppFixture((PresentationOps,)))
+
+
+def test_webtransport_table_aliases_compile_the_same_operations_once() -> None:
+    app = AppFixture({"presentation": PresentationOps, "PresentationOps": PresentationOps})
+    plan = _compile_plan(CompilerFixture(), app)
+
+    assert len(plan.opmeta) == len(PresentationOps.__tigrbl_ops__)
+    datagram = resolve_webtransport_program(
+        plan,
+        path="/r/alpha",
+        message={"type": "webtransport.datagram.receive", "data": b"{}"},
+    )
+    assert datagram.program_id == 3
+    assert datagram.path_params == {"room_id_hash": "alpha"}
+
+
+def test_webtransport_distinct_models_still_produce_ambiguous_lanes() -> None:
+    class OtherPresentationOps(PresentationOps):
+        pass
+
+    plan = _compile_plan(CompilerFixture(), AppFixture((PresentationOps, OtherPresentationOps)))
+    datagram = resolve_webtransport_program(
+        plan,
+        path="/r/alpha",
+        message={"type": "webtransport.datagram.receive", "data": b"{}"},
+    )
+    assert datagram.disposition == "ambiguous"
+    assert datagram.program_id == -1
 
 
 def test_webtransport_control_dispatches_by_rpc_method_on_shared_path() -> None:

@@ -35,7 +35,9 @@ def test_websocket_jsonrpc_appspec_lowering_contract() -> None:
 
     assert demo.REALTIME_PATH.kind == "ws-jsonrpc"
     assert getattr(router, "_jsonrpc_endpoint_mounts", {}) == {}
-    assert {route.path_template for route in app.websocket_routes} == {
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+
+    assert {b.path for _, b in bound_operations(app) if isinstance(b, WsBindingSpec)} == {
         demo.WEBSOCKET_PATH
     }
 
@@ -98,6 +100,7 @@ async def test_websocket_jsonrpc_dispatch_uses_framework_runtime_contract() -> N
             "path": demo.WEBSOCKET_PATH,
             "query_string": b"",
             "headers": [],
+            "subprotocols": ["jsonrpc"],
         },
         receive,
         send,

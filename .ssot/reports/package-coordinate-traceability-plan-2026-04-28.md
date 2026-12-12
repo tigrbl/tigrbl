@@ -149,3 +149,38 @@ The current package manifests and workspace index supply the paths.
 | `tigrbl-transport-surface-matrix-demo` | `pkgs/170_examples/transport_surface_matrix_demo` |
 | `tigrbl-transport-trace-lab` | `pkgs/110_backend/trace-lab-server` |
 | `tigrbl-websocket-realtime-ops-demo` | `pkgs/170_examples/websocket_realtime_ops` |
+
+## Composable protocol workspace additions
+
+Tracked under `feat:bindingspec-kernelplan-protocol-compilation-001`. Publication and interoperability require separate evidence.
+
+- `tigrbl-codec-bytes`
+- `tigrbl-codec-cbor`
+- `tigrbl-codec-fixed`
+- `tigrbl-codec-json`
+- `tigrbl-codec-jsonrpc`
+- `tigrbl-codec-msgpack`
+- `tigrbl-codec-protobuf`
+- `tigrbl-codec-text`
+- `tigrbl-codecs`
+- `tigrbl-framing`
+- `tigrbl-framing-app-frame`
+- `tigrbl-framing-base`
+- `tigrbl-framing-datagram`
+- `tigrbl-framing-delimiter`
+- `tigrbl-framing-fixed-size`
+- `tigrbl-framing-length-prefixed`
+- `tigrbl-framing-multipart`
+- `tigrbl-framing-ndjson`
+- `tigrbl-framing-sse`
+- `tigrbl-framing-stream`
+- `tigrbl-framing-varint-length`
+- `tigrbl-framing-whole-message`
+- `tigrbl-ops-control`
+- `tigrbl-ops-stream`
+- `tigrbl-protocol-jsonrpc`
+- `tigrbl-protocols`
+- `tigrbl-subprotocol-agentbus`
+- `tigrbl-subprotocol-haptics`
+- `tigrbl-subprotocol-moqt`
+- `tigrbl-subprotocol-mqtt`

@@ -1,4 +1,5 @@
 import asyncio
+from tigrbl_atoms.atoms.ingress import route as ingress_route
 import json
 from types import SimpleNamespace
 
@@ -56,7 +57,7 @@ async def test_compiled_handler_keeps_argument_and_operation_parity(
         methods=("GET",),
     )
     executor = app.runtime.executors["packed"]
-    exact = executor._prime_exact_route_program
+    exact = ingress_route.prime_exact_route_program
     selections = []
 
     def select_exact(*args):
@@ -72,7 +73,7 @@ async def test_compiled_handler_keeps_argument_and_operation_parity(
         probes.append(result)
         return result
 
-    monkeypatch.setattr(executor, "_prime_exact_route_program", select_exact)
+    monkeypatch.setattr(ingress_route, "prime_exact_route_program", select_exact)
     monkeypatch.setattr(executor, "_probe_ingress_for_program", record_probe)
     sent = []
     await _call(app, path, sent)
@@ -97,7 +98,7 @@ async def test_compiled_handler_keeps_argument_and_operation_parity(
     _assert_response(sent, 200, sent[-1]["body"])
 
     # Force a fallback for the same operation and compare the complete binding.
-    monkeypatch.setattr(executor, "_prime_exact_route_program", lambda *args: -1)
+    monkeypatch.setattr(ingress_route, "prime_exact_route_program", lambda *args: -1)
     fallback = []
     await _call(app, path, fallback)
     assert probes[-1] == program_id

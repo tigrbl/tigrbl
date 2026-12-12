@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
+from ..transport.bound_stream import HttpBodyStream
 from ... import events as _ev
 from ...types import ResponseLike, is_response_like
 
@@ -414,22 +415,12 @@ async def _send_http_stream_response(
     await env.send(
         {"type": "http.response.start", "status": status, "headers": headers}
     )
+    stream = HttpBodyStream(env.send)
     index = 0
     async for item in iter_items(_stream_chunk_source(body_obj)):
-        await env.send(
-            {
-                "type": "http.response.body",
-                "body": _frame_stream_chunk(
-                    item,
-                    framing=framing,
-                    index=index,
-                    ctx=ctx,
-                ),
-                "more_body": True,
-            }
-        )
+        await stream.send(_frame_stream_chunk(item, framing=framing, index=index, ctx=ctx))
         index += 1
-    await env.send({"type": "http.response.body", "body": b"", "more_body": False})
+    await stream.finish()
 
 
 async def _send_response_like(env: Any, resp: Any) -> None:
@@ -450,15 +441,10 @@ async def _send_response_like(env: Any, resp: Any) -> None:
         await env.send(
             {"type": "http.response.start", "status": status, "headers": headers}
         )
+        stream = HttpBodyStream(env.send)
         async for chunk in body_iterator:
-            await env.send(
-                {
-                    "type": "http.response.body",
-                    "body": _coerce_body_bytes(chunk),
-                    "more_body": True,
-                }
-            )
-        await env.send({"type": "http.response.body", "body": b"", "more_body": False})
+            await stream.send(_coerce_body_bytes(chunk))
+        await stream.finish()
         return
 
     body = getattr(resp, "body", None) or b""
@@ -600,21 +586,10 @@ async def _run(obj: object | None, ctx: Any) -> None:
                 "headers": headers,
             }
         )
+        stream = HttpBodyStream(send)
         async for chunk in body_iterator:
-            await send(
-                {
-                    "type": "http.response.body",
-                    "body": _coerce_body_bytes(chunk),
-                    "more_body": True,
-                }
-            )
-        await send(
-            {
-                "type": "http.response.body",
-                "body": b"",
-                "more_body": False,
-            }
-        )
+            await stream.send(_coerce_body_bytes(chunk))
+        await stream.finish()
         egress["response_sent"] = True
         return
 

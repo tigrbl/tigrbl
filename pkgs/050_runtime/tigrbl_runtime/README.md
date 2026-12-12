@@ -45,9 +45,6 @@ Choose `tigrbl-runtime` when the quick-answer table matches your use case. Choos
 
 ### Features
 
-- `OpChannelCapabilityError`: declared in tigrbl_runtime/channel/capabilities.py
-- `RuntimeWebSocketRoute`: declared in tigrbl_runtime/channel/websocket.py
-- `RuntimeWebSocket`: declared in tigrbl_runtime/channel/websocket.py
 - `ExecutorBase`: Contract for runtime executors.
 - `Request`: declared in tigrbl_runtime/executors/ctx/context.py
 - `HotCtx`: declared in tigrbl_runtime/executors/ctx/hot_state.py
@@ -165,7 +162,7 @@ The [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/050_runti
 
 ### Error Handling
 
-The inspected `tigrbl-runtime` source raises `AttributeError`, `HTTPException`, `KeyError`, `OpChannelCapabilityError`, `RuntimeError`, `SemanticReactionError`, `SystemStepError`, `TypeError`, `ValueError`, `create_standardized_error`. Handle these at the calling boundary and consult the implementation for the triggering conditions.
+The inspected `tigrbl-runtime` source raises `AttributeError`, `KeyError`, `RuntimeError`, `SemanticReactionError`, `SystemStepError`, `TypeError`, `ValueError`, `create_standardized_error`. Handle these at the calling boundary and consult the implementation for the triggering conditions.
 
 ### Best Practices
 
@@ -380,7 +377,9 @@ The base install uses the Python dispatcher. Install `tigrbl-runtime[numba]` to 
 
 **Lowering integration**
 
-`lowering_services` lazily exposes canonical kernel operation-view compilation and WebSocket JSON-RPC session construction to concrete integration code. It preserves the kernel function objects and keeps kernel imports out of concrete authoring modules.
+The runtime forwards ASGI inputs and executes compiled plans. Kernel selectors maintain route indexes for the current plan. Ingress and transport atoms own binding selection, request envelopes, channel setup and completion, and response emission. Concrete lowering binds session handlers from atoms directly. The remaining lowering services expose operation-view compilation, callbacks and tracing.
+
+Import channel helpers from tigrbl_atoms.atoms.transport.asgi and capability verification from tigrbl_kernel.opchannel_capabilities. The runtime channel modules have been removed.
 
 ---
 

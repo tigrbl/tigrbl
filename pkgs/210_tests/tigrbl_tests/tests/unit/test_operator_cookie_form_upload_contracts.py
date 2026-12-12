@@ -125,3 +125,16 @@ def test_multipart_without_boundary_fails_closed_to_empty_form() -> None:
 
     assert request.form_sync() == {}
     assert request.files == {}
+
+
+def test_both_request_adapters_keep_mixed_case_boundary_and_file_whitespace():
+    from tigrbl_atoms._request import Request as AtomRequest
+    from tigrbl_framing import encode_multipart
+
+    raw = b"\0\xff \r\n"
+    message = encode_multipart({"boundary": "MixedCase42", "parts":[
+        {"name":"attachment","filename":"report.bin","content":raw}
+    ]})
+    for request_type in (Request, AtomRequest):
+        request = request_type("POST", "/upload", headers={"content-type":message["content_type"]}, body=message["body"])
+        assert request.form_sync()["attachment"].body == raw

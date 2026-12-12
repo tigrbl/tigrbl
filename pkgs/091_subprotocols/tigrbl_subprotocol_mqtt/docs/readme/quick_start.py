@@ -1,0 +1,3 @@
+import tigrbl_subprotocol_mqtt
+
+print(tigrbl_subprotocol_mqtt.__name__)

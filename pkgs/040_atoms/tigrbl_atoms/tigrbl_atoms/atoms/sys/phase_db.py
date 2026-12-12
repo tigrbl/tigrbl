@@ -106,6 +106,16 @@ class PhaseDb:
         return getattr(self._db, name)
 
 
+def enter_compiled_phase(ctx: Any, phase: str, caps: DbCapabilities) -> None:
+    """Use linked permissions with the current invocation's session and ownership."""
+    ctx.phase = phase
+    raw = ctx.get("_raw_db")
+    if raw is not None:
+        ctx.db = PhaseDb(raw, phase=phase, caps=caps, owns_tx=bool(ctx.get("owns_tx")))
+    elif isinstance(ctx.get("db"), PhaseDb):
+        ctx.db = None
+
+
 def bind_phase_db(ctx: Any) -> Any:
     raw_db = getattr(ctx, "_raw_db", None)
     if raw_db is None:

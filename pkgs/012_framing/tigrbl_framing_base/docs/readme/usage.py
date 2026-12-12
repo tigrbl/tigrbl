@@ -1,0 +1,3 @@
+from tigrbl_framing_base import FramingCapabilities
+
+print(FramingCapabilities.__name__)

@@ -1,0 +1,3 @@
+import tigrbl_subprotocol_haptics
+
+print(tigrbl_subprotocol_haptics.__name__)

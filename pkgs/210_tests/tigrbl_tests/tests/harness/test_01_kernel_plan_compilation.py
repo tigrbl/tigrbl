@@ -164,3 +164,6 @@ def test_compile_kernel_plan_from_app_spec_includes_all_operation_bindings() -> 
 
     aliases = {meta.alias for meta in plan.opmeta}
     assert aliases == {"list", "create"}
+    for index, meta in enumerate(plan.opmeta):
+        assert plan.operation_id(meta.model, meta.alias) == index
+    assert plan.operation_id(table_spec, "missing") is None

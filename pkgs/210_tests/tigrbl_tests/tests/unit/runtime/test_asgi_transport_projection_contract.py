@@ -12,7 +12,7 @@ from tigrbl_kernel.channel_taxonomy import (
     webtransport_event_metadata,
 )
 from tigrbl_kernel.webtransport_events import validate_webtransport_event_payload
-from tigrbl_runtime.channel._asgi_scope import build_asgi_channel
+from tigrbl_atoms.atoms.transport.asgi._asgi_scope import build_asgi_channel
 
 
 def test_websocket_receive_projects_message_received() -> None:

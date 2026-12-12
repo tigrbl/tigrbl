@@ -15,6 +15,7 @@ ALLOWED_TOP_LEVEL_IMPORTS = {
     "tigrbl_atoms",
     "tigrbl_base",
     "tigrbl_core",
+    "tigrbl_framing",
     "tigrbl_ops_olap",
     "tigrbl_ops_oltp",
     "tigrbl_ops_realtime",

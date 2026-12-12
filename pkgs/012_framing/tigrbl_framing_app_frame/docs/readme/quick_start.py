@@ -1,0 +1,3 @@
+import tigrbl_framing_app_frame
+
+print(tigrbl_framing_app_frame.__name__)

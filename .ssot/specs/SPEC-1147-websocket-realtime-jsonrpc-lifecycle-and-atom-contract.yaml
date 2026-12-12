@@ -117,7 +117,7 @@ body: |-
   
   For a framework-managed realtime binding, the kernel MUST enter and direct the selected WebSocket session plan after the raw ASGI handoff in SPEC-1148. The plan owns accept and close ordering, the receive and dispatch loop, reply routing, and cleanup policy. Transport and framing atoms perform those effects. Concrete provides registered bindings, handlers, hooks, and configured services. Session termination and attachment cleanup follow SPEC-1153.
 
-  An explicit `@app.websocket` binding MUST invoke its authored handler through the selected plan. The handler retains access to accept, receive, send, and close through the socket API. An authored handler controls its application-level conversation. Framework-managed JSON-RPC dispatch belongs to the framework-managed binding.
+  An OpSpec with an explicit WsBindingSpec and a WebSocketSession handler MUST invoke its authored handler through the selected plan. The handler retains access to accept, receive, send, and close through the socket API. An authored handler controls its application-level conversation. Framework-managed JSON-RPC dispatch belongs to the framework-managed binding.
 
   Verification MUST enter through public ASGI ingress and cover both binding modes. Verify that a managed session accepts once, dispatches each complete message through the canonical operation index, and preserves reply identity and disconnect behavior. Verify that an authored handler can accept, receive, send, and close through the existing socket API.
   

@@ -13,10 +13,12 @@ jobs:
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
     with:
       policy_only: true
-  coverage-source:
+  workflow-source:
     runs-on: ubuntu-24.04
     outputs:
-      changed: ${{ steps.compare.outputs.changed }}
+      coverage: ${{ steps.compare.outputs.branch-coverage }}
+      operator: ${{ steps.compare.outputs.operator-surface }}
+      reproducibility: ${{ steps.compare.outputs.gate-d-reproducibility }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,25 +26,27 @@ jobs:
           sparse-checkout: .github/workflows
           persist-credentials: false
       - id: compare
-        name: Compare the proposed coverage workflow with the PR base
+        name: Compare proposed workflows with the PR base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          path=.github/workflows/branch-coverage.yml
-          base=$(git rev-parse "$BASE_SHA:$path")
-          proposed=$(git rev-parse "HEAD:$path")
-          if [[ "$base" == "$proposed" ]]; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+          for workflow in branch-coverage operator-surface gate-d-reproducibility; do
+            path=".github/workflows/$workflow.yml"
+            base=$(git rev-parse "$BASE_SHA:$path")
+            proposed=$(git rev-parse "HEAD:$path")
+            changed=false
+            if [[ "$base" != "$proposed" ]]; then
+              changed=true
+            fi
+            echo "$workflow=$changed" >> "$GITHUB_OUTPUT"
+          done
   branch-coverage:
-    needs: coverage-source
-    if: needs.coverage-source.outputs.changed == 'false'
+    needs: workflow-source
+    if: needs.workflow-source.outputs.coverage == 'false'
     uses: tigrbl/tigrbl/.github/workflows/branch-coverage.yml@master
   proposed-branch-coverage:
-    needs: coverage-source
-    if: needs.coverage-source.outputs.changed == 'true'
+    needs: workflow-source
+    if: needs.workflow-source.outputs.coverage == 'true'
     uses: ./.github/workflows/branch-coverage.yml
     with:
       hosted_only: true
@@ -67,10 +71,17 @@ jobs:
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   gate-d-reproducibility:
-    needs: runner-policy
+    needs: [runner-policy, workflow-source]
+    if: needs.workflow-source.outputs.reproducibility == 'false'
     uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+  proposed-gate-d-reproducibility:
+    needs: workflow-source
+    if: needs.workflow-source.outputs.reproducibility == 'true'
+    uses: ./.github/workflows/gate-d-reproducibility.yml
+    with:
+      use_sad_lewin: false
   gate-e-promotion:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@master
@@ -82,10 +93,17 @@ jobs:
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   operator-surface:
-    needs: runner-policy
+    needs: [runner-policy, workflow-source]
+    if: needs.workflow-source.outputs.operator == 'false'
     uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+  proposed-operator-surface:
+    needs: workflow-source
+    if: needs.workflow-source.outputs.operator == 'true'
+    uses: ./.github/workflows/operator-surface.yml
+    with:
+      use_sad_lewin: false
   policy-governance:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@master

@@ -8,7 +8,10 @@ from types import SimpleNamespace
 import pytest
 
 from tigrbl_kernel import build_kernel_plan
-from tigrbl_runtime.channel.websocket import RuntimeWebSocket
+from tigrbl_atoms.atoms.ingress import route as ingress_route
+from tigrbl_atoms.atoms.transport import asgi
+from tigrbl_kernel.packed_access import http_method_id
+from tigrbl_atoms.atoms.session.websocket import WebSocket
 from tigrbl_runtime.executors.packed import PackedPlanExecutor
 from tigrbl_runtime.executors.types import HotCtx, _Ctx
 from tigrbl_kernel.models import HotOpPlan, PackedKernel
@@ -61,13 +64,13 @@ def test_packed_executor_primes_exact_rest_route_before_ingress_probe() -> None:
         proto_to_id={"http.rest": 0},
         selector_to_id={"POST /widgets": 0},
         hot_block_view={
-            "exact_method_ids": (PackedPlanExecutor._http_method_id("POST"),),
+            "exact_method_ids": (http_method_id("POST"),),
             "exact_path_hashes": (PackedPlanExecutor._stable_name_hash64("/widgets"),),
             "exact_program_ids": (7,),
         },
     )
 
-    program_id = executor._prime_exact_route_program(ctx, env, packed)
+    program_id = ingress_route.prime_exact_route_program(executor, ctx, env, packed)
 
     assert program_id == 7
     assert ctx.temp["program_id"] == 7
@@ -125,8 +128,8 @@ async def test_packed_executor_primes_exact_jsonrpc_route_before_ingress_probe(
             }
         )
 
-        program_id = await executor._prime_exact_jsonrpc_program(
-            ctx, env, plan, packed
+        program_id = await ingress_route.prime_exact_jsonrpc_program(
+            executor, ctx, env, plan, packed
         )
 
         assert program_id == expected_program_id
@@ -241,7 +244,7 @@ async def test_runtime_websocket_receive_uses_fifo_queue() -> None:
         send=None,
         receive=None,
     )
-    websocket = RuntimeWebSocket(channel)
+    websocket = WebSocket(channel)
 
     first = await websocket.receive_text()
     second = await websocket.receive_text()
@@ -774,11 +777,11 @@ async def test_execute_packed_uses_hot_method_not_allowed_without_route_dict(mon
         return -1
 
     monkeypatch.setattr(
-        executor, "_resolve_transport_senders", lambda: (_send_json, _send_transport_response)
+        asgi, "channel_senders", lambda: (_send_json, _send_transport_response)
     )
     monkeypatch.setattr(executor, "_require_program_id_from_ctx", lambda _ctx: -1)
-    monkeypatch.setattr(executor, "_prime_exact_route_program", lambda *_args: -1)
-    monkeypatch.setattr(executor, "_prime_exact_websocket_program", lambda *_args: -1)
+    monkeypatch.setattr(ingress_route, "prime_exact_route_program", lambda *_args: -1)
+    monkeypatch.setattr(ingress_route, "prime_exact_channel_program", lambda *_args: -1)
     monkeypatch.setattr(executor, "_probe_ingress_for_program", _probe)
 
     ctx = _Ctx.ensure(
@@ -823,7 +826,7 @@ async def test_execute_packed_uses_hot_short_circuit_transport_without_namespace
         return None
 
     monkeypatch.setattr(
-        executor, "_resolve_transport_senders", lambda: (_send_json, _send_transport_response)
+        asgi, "channel_senders", lambda: (_send_json, _send_transport_response)
     )
     monkeypatch.setattr(executor, "_require_program_id_from_ctx", lambda _ctx: 0)
     monkeypatch.setattr(executor, "_resolve_program_hot_runner_id", lambda *_args: 0)

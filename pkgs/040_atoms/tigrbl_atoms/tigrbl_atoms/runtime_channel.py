@@ -414,6 +414,18 @@ class WebTransportSessionState:
             raise ValueError("WebTransport stream_id lane metadata changed")
         elif not self._same_stream_metadata(state, lane_metadata):
             raise ValueError("WebTransport stream_id initiator metadata changed")
+        self.advance_stream(state, event, channel, payload)
+
+    def advance_stream(
+        self,
+        state: WebTransportLaneState,
+        event: str,
+        channel: str,
+        payload: dict[str, Any],
+    ) -> None:
+        """Apply a chunk or terminal event after lane identity has been checked."""
+        if self.closed:
+            raise ValueError("WebTransport session is closed")
         if state.closed and event not in {
             "webtransport.stream.close",
             "webtransport.stream.reset",
@@ -489,7 +501,7 @@ class WebTransportSessionState:
         state: WebTransportLaneState,
         metadata: Mapping[str, Any],
     ) -> bool:
-        for field in (
+        for name in (
             "stream_initiator",
             "stream_direction",
             "direction",
@@ -497,8 +509,8 @@ class WebTransportSessionState:
             "stream_ordinal",
             "stream_id_width",
         ):
-            current = getattr(state, field)
-            proposed = metadata.get(field)
+            current = getattr(state, name)
+            proposed = metadata.get(name)
             if current is not None and proposed is not None and current != proposed:
                 return False
         return True
