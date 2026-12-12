@@ -221,7 +221,12 @@ def main() -> None:
             '--no-emit-project', '--no-editable', '--no-hashes',
             '--output-file', str(requirements),
         ])
-        uv_pip_install(site, '--no-editable', '--no-sources', '-r', str(requirements), str(wheel), 'uvicorn')
+        # A reused checkout can have new package sources at the same version
+        # and path. Build this isolated install without cached workspace wheels.
+        uv_pip_install(
+            site, '--no-cache', '--no-editable', '--no-sources',
+            '-r', str(requirements), str(wheel), 'uvicorn',
+        )
 
         fixture = create_app_fixture(tmp)
         target = f'{fixture}:app'

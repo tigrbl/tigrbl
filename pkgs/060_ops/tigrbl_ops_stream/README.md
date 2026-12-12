@@ -225,7 +225,7 @@ See the [current target](../../../docs/conformance/CURRENT_TARGET.md) and [regis
 
 ### Evidence
 
-The [example tests](docs/readme/test_examples.py) check source syntax. Integration tests cover selected combinations in the [conformance suite](../../../pkgs/210_tests/tigrbl_tests/tests/conformance).
+The [example tests](./docs/readme/test_examples.py) check source syntax. Integration tests cover selected combinations in the [conformance suite](../../../pkgs/210_tests/tigrbl_tests/tests/conformance).
 
 ---
 
