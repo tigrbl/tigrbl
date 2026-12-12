@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Literal
 
-from ..framing.compatibility import (
+from ..framing import (
+    MULTIPART_SPEC_BY_KIND,
     FramingSpec,
     JsonFramingSpec,
     JsonRpcFramingSpec,
@@ -43,8 +44,8 @@ WebTransportStreamKind = Literal[
 ]
 
 APP_LEVEL_FRAMING_SUPPORT: dict[str, tuple[str, ...]] = {
-    "http.rest": ("json", "multipart/form-data"),
-    "https.rest": ("json", "multipart/form-data"),
+    "http.rest": ("json", *MULTIPART_SPEC_BY_KIND),
+    "https.rest": ("json", *MULTIPART_SPEC_BY_KIND),
     "http.jsonrpc": ("jsonrpc",),
     "https.jsonrpc": ("jsonrpc",),
     "http.stream": (

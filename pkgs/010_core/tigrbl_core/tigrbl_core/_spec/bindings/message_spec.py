@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..framing.compatibility import BytesFramingSpec, FramingSpec
+from ..framing import BytesFramingSpec, FramingSpec
 from ..serde import SerdeMixin
 from .exchange import Exchange
 

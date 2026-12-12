@@ -10,7 +10,9 @@ from tigrbl_core._spec.binding_spec import (
     framing_spec_from_kind,
     validate_webtransport_inner_framing,
 )
+from tigrbl_core._spec.framing import MULTIPART_SPEC_BY_KIND
 from tigrbl_framing import (
+    link_framing,
     decode_ndjson as _decode_ndjson,
     encode_ndjson as _encode_ndjson,
     encode_sse as _encode_sse,
@@ -213,6 +215,12 @@ FRAME_CODECS: dict[str, FrameCodec] = {
 }
 
 
+for _kind, _spec in MULTIPART_SPEC_BY_KIND.items():
+    if _kind not in FRAME_CODECS:
+        _provider = link_framing(_spec())
+        FRAME_CODECS[_kind] = FrameCodec(_kind, _provider.encode, _provider.decode)
+
+
 def get_frame_codec(framing: str) -> FrameCodec:
     try:
         return FRAME_CODECS[framing]
@@ -224,7 +232,7 @@ def supported_frame_codecs() -> tuple[str, ...]:
     return tuple(FRAME_CODECS)
 
 
-def decode_frame(framing: str, payload: bytes | bytearray | str) -> Any:
+def decode_frame(framing: str, payload: bytes | bytearray | str | Mapping[str, Any]) -> Any:
     codec = get_frame_codec(framing)
     if codec.decode is None:
         raise ValueError(f"unsupported framing decode kind: {framing}")

@@ -3,7 +3,11 @@
 from collections.abc import Mapping
 from functools import partial
 
-from tigrbl_core._spec.framing import MultipartFormDataFramingSpec, MultipartFramingSpec
+from tigrbl_core._spec.framing import (
+    MULTIPART_SPEC_BY_KIND,
+    MultipartFormDataFramingSpec,
+    MultipartFramingSpec,
+)
 from tigrbl_framing_base import FramingCapabilities, StructuredFraming
 
 from .decoder import MultipartDecoder
@@ -32,9 +36,11 @@ def _decode(layout, payload):
 def link(spec):
     """Prelink leaf codecs. Create a fresh decoder for each incoming body."""
     legacy = isinstance(spec, MultipartFormDataFramingSpec)
-    if not legacy and not isinstance(spec, MultipartFramingSpec):
+    if isinstance(spec, tuple(MULTIPART_SPEC_BY_KIND.values())):
+        spec = MultipartFramingSpec(media_type=spec.kind)
+    if not isinstance(spec, MultipartFramingSpec):
         raise TypeError("expected a multipart framing spec")
-    layout = Layout.compile(MultipartFramingSpec() if legacy else spec)
+    layout = Layout.compile(spec)
     return StructuredFraming(
         CAPABILITIES,
         encode_multipart if legacy else partial(encode, layout),

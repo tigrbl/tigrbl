@@ -67,24 +67,27 @@ from .bindings import (
 )
 from .bindings import webtransport_lane_for_profile as webtransport_lane_for_profile
 from .bindings import webtransport_runtime_family as webtransport_runtime_family
-from .framing.compatibility import FRAMING_SPEC_BY_KIND as FRAMING_SPEC_BY_KIND
-from .framing.compatibility import BinaryFramingSpec as BinaryFramingSpec
-from .framing.compatibility import BytesFramingSpec as BytesFramingSpec
-from .framing.compatibility import Framing as Framing
-from .framing.compatibility import FramingSpec as FramingSpec
-from .framing.compatibility import JsonFramingSpec as JsonFramingSpec
-from .framing.compatibility import JsonRpcFramingSpec as JsonRpcFramingSpec
-from .framing.compatibility import (
+from .framing import FRAMING_SPEC_BY_KIND as FRAMING_SPEC_BY_KIND
+from .framing import BinaryFramingSpec as BinaryFramingSpec
+from .framing import BytesFramingSpec as BytesFramingSpec
+from .framing import Framing as Framing
+from .framing import FramingSpec as FramingSpec
+from .framing import JsonFramingSpec as JsonFramingSpec
+from .framing import JsonRpcFramingSpec as JsonRpcFramingSpec
+from .framing import (
+    MultipartMixedFramingSpec as MultipartMixedFramingSpec,
+    MultipartRelatedFramingSpec as MultipartRelatedFramingSpec,
+    MultipartAlternativeFramingSpec as MultipartAlternativeFramingSpec,
     MultipartFormDataFramingSpec as MultipartFormDataFramingSpec,
 )
-from .framing.compatibility import NdjsonFramingSpec as NdjsonFramingSpec
-from .framing.compatibility import SseFramingSpec as SseFramingSpec
-from .framing.compatibility import StreamFramingSpec as StreamFramingSpec
-from .framing.compatibility import TextFramingSpec as TextFramingSpec
-from .framing.compatibility import framing_kind as framing_kind
-from .framing.compatibility import framing_spec_from_kind as framing_spec_from_kind
-from .framing.compatibility import framing_spec_name as framing_spec_name
-from .framing.compatibility import normalize_framing_spec as normalize_framing_spec
+from .framing import NdjsonFramingSpec as NdjsonFramingSpec
+from .framing import SseFramingSpec as SseFramingSpec
+from .framing import StreamFramingSpec as StreamFramingSpec
+from .framing import TextFramingSpec as TextFramingSpec
+from .framing import framing_kind as framing_kind
+from .framing import framing_spec_from_kind as framing_spec_from_kind
+from .framing import framing_spec_name as framing_spec_name
+from .framing import normalize_framing_spec as normalize_framing_spec
 
 __all__ = [
     "BindingSpec",
@@ -110,6 +113,9 @@ __all__ = [
     "JsonFramingSpec",
     "JsonRpcFramingSpec",
     "MessageBindingSpec",
+    "MultipartMixedFramingSpec",
+    "MultipartRelatedFramingSpec",
+    "MultipartAlternativeFramingSpec",
     "MultipartFormDataFramingSpec",
     "NdjsonFramingSpec",
     "ProtocolBindingSpec",

@@ -1,20 +1,30 @@
 from .app_frame_spec import AppFrameFramingSpec as AppFrameFramingSpec
-from .compatibility import FRAMING_SPEC_BY_KIND as FRAMING_SPEC_BY_KIND
-from .compatibility import BinaryFramingSpec as BinaryFramingSpec
-from .compatibility import BytesFramingSpec as BytesFramingSpec
-from .compatibility import Framing as Framing
-from .compatibility import FramingSpec as FramingSpec
-from .compatibility import JsonFramingSpec as JsonFramingSpec
-from .compatibility import JsonRpcFramingSpec as JsonRpcFramingSpec
-from .compatibility import MultipartFormDataFramingSpec as MultipartFormDataFramingSpec
-from .compatibility import NdjsonFramingSpec as NdjsonFramingSpec
-from .compatibility import SseFramingSpec as SseFramingSpec
-from .compatibility import StreamFramingSpec as StreamFramingSpec
-from .compatibility import TextFramingSpec as TextFramingSpec
-from .compatibility import framing_kind as framing_kind
-from .compatibility import framing_spec_from_kind as framing_spec_from_kind
-from .compatibility import framing_spec_name as framing_spec_name
-from .compatibility import normalize_framing_spec as normalize_framing_spec
+from .binding_framing_spec import FRAMING_SPEC_BY_KIND as FRAMING_SPEC_BY_KIND
+from .binding_framing_spec import BinaryFramingSpec as BinaryFramingSpec
+from .binding_framing_spec import BytesFramingSpec as BytesFramingSpec
+from .binding_framing_spec import MultipartMixedFramingSpec as MultipartMixedFramingSpec
+from .binding_framing_spec import (
+    MultipartRelatedFramingSpec as MultipartRelatedFramingSpec,
+)
+from .binding_framing_spec import (
+    MultipartAlternativeFramingSpec as MultipartAlternativeFramingSpec,
+)
+from .binding_framing_spec import MULTIPART_SPEC_BY_KIND as MULTIPART_SPEC_BY_KIND
+from .binding_framing_spec import Framing as Framing
+from .binding_framing_spec import FramingSpec as FramingSpec
+from .binding_framing_spec import JsonFramingSpec as JsonFramingSpec
+from .binding_framing_spec import JsonRpcFramingSpec as JsonRpcFramingSpec
+from .binding_framing_spec import (
+    MultipartFormDataFramingSpec as MultipartFormDataFramingSpec,
+)
+from .binding_framing_spec import NdjsonFramingSpec as NdjsonFramingSpec
+from .binding_framing_spec import SseFramingSpec as SseFramingSpec
+from .binding_framing_spec import StreamFramingSpec as StreamFramingSpec
+from .binding_framing_spec import TextFramingSpec as TextFramingSpec
+from .binding_framing_spec import framing_kind as framing_kind
+from .binding_framing_spec import framing_spec_from_kind as framing_spec_from_kind
+from .binding_framing_spec import framing_spec_name as framing_spec_name
+from .binding_framing_spec import normalize_framing_spec as normalize_framing_spec
 from .datagram_spec import DatagramFramingSpec as DatagramFramingSpec
 from .delimiter_spec import DelimiterFramingSpec as DelimiterFramingSpec
 from .fixed_size_spec import FixedSizeFramingSpec as FixedSizeFramingSpec

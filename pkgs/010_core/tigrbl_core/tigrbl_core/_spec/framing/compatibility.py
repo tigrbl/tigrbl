@@ -1,127 +1,38 @@
-from __future__ import annotations
+"""Deprecated import path for binding framing declarations."""
 
-from dataclasses import dataclass
-from typing import Literal
+from warnings import warn as _warn
 
-from ..serde import SerdeMixin
+from . import (
+    BinaryFramingSpec as BinaryFramingSpec,
+    BytesFramingSpec as BytesFramingSpec,
+    FRAMING_SPEC_BY_KIND as FRAMING_SPEC_BY_KIND,
+    Framing as Framing,
+    FramingSpec as FramingSpec,
+    JsonFramingSpec as JsonFramingSpec,
+    JsonRpcFramingSpec as JsonRpcFramingSpec,
+    MultipartAlternativeFramingSpec as MultipartAlternativeFramingSpec,
+    MultipartFormDataFramingSpec as MultipartFormDataFramingSpec,
+    MultipartFramingSpec as MultipartFramingSpec,
+    MultipartLimitsSpec as MultipartLimitsSpec,
+    MultipartMixedFramingSpec as MultipartMixedFramingSpec,
+    MultipartPartSpec as MultipartPartSpec,
+    MultipartRelatedFramingSpec as MultipartRelatedFramingSpec,
+    NdjsonFramingSpec as NdjsonFramingSpec,
+    SseFramingSpec as SseFramingSpec,
+    StreamFramingSpec as StreamFramingSpec,
+    TextFramingSpec as TextFramingSpec,
+    framing_kind as framing_kind,
+    framing_spec_from_kind as framing_spec_from_kind,
+    framing_spec_name as framing_spec_name,
+    normalize_framing_spec as normalize_framing_spec,
+)
 
-Framing = Literal[
-    "json",
-    "jsonrpc",
-    "ndjson",
-    "sse",
-    "stream",
-    "text",
-    "binary",
-    "bytes",
-    "multipart/form-data",
-]
-
-
-@dataclass(frozen=True, slots=True)
-class FramingSpec(SerdeMixin):
-    kind: Framing
-    required_subprotocol: str | None = None
-
-    def __str__(self) -> str:
-        return self.kind
-
-
-@dataclass(frozen=True, slots=True)
-class JsonFramingSpec(FramingSpec):
-    kind: Literal["json"] = "json"
-
-
-@dataclass(frozen=True, slots=True)
-class JsonRpcFramingSpec(FramingSpec):
-    kind: Literal["jsonrpc"] = "jsonrpc"
-    required_subprotocol: str | None = "jsonrpc"
-
-
-@dataclass(frozen=True, slots=True)
-class NdjsonFramingSpec(FramingSpec):
-    kind: Literal["ndjson"] = "ndjson"
-    required_subprotocol: str | None = "ndjson"
-
-
-@dataclass(frozen=True, slots=True)
-class SseFramingSpec(FramingSpec):
-    kind: Literal["sse"] = "sse"
-
-
-@dataclass(frozen=True, slots=True)
-class StreamFramingSpec(FramingSpec):
-    kind: Literal["stream"] = "stream"
-
-
-@dataclass(frozen=True, slots=True)
-class TextFramingSpec(FramingSpec):
-    kind: Literal["text"] = "text"
-
-
-@dataclass(frozen=True, slots=True)
-class BytesFramingSpec(FramingSpec):
-    kind: Literal["bytes"] = "bytes"
-
-
-@dataclass(frozen=True, slots=True)
-class BinaryFramingSpec(FramingSpec):
-    kind: Literal["binary"] = "binary"
-
-
-@dataclass(frozen=True, slots=True)
-class MultipartFormDataFramingSpec(FramingSpec):
-    kind: Literal["multipart/form-data"] = "multipart/form-data"
-
-
-FRAMING_SPEC_BY_KIND: dict[str, type[FramingSpec]] = {
-    "json": JsonFramingSpec,
-    "jsonrpc": JsonRpcFramingSpec,
-    "ndjson": NdjsonFramingSpec,
-    "sse": SseFramingSpec,
-    "stream": StreamFramingSpec,
-    "text": TextFramingSpec,
-    "bytes": BytesFramingSpec,
-    "binary": BinaryFramingSpec,
-    "multipart/form-data": MultipartFormDataFramingSpec,
-}
-
-
-def normalize_framing_spec(
-    framing: FramingSpec | None,
-    *,
-    default: FramingSpec | None = None,
-) -> FramingSpec:
-    if framing is None and default is not None:
-        return default
-    if type(framing) is FramingSpec:
-        raise TypeError("framing must be a concrete FramingSpec subclass")
-    if isinstance(framing, FramingSpec):
-        return framing
-    raise TypeError("framing must be a FramingSpec")
-
-
-def framing_spec_from_kind(framing: FramingSpec | str | None) -> FramingSpec | None:
-    if framing is None or isinstance(framing, FramingSpec):
-        return framing
-    if not isinstance(framing, str):
-        raise TypeError("framing kind must be a string or FramingSpec")
-    try:
-        spec_type = FRAMING_SPEC_BY_KIND[framing]
-    except KeyError as exc:
-        raise ValueError(f"unsupported framing kind {framing!r}") from exc
-    return spec_type()
-
-
-def framing_spec_name(framing: FramingSpec | None) -> str:
-    if isinstance(framing, FramingSpec):
-        return framing.__class__.__name__
-    return ""
-
-
-def framing_kind(framing: FramingSpec | None) -> str:
-    if framing is None:
-        return ""
-    if isinstance(framing, FramingSpec):
-        return framing.kind
-    raise TypeError("framing must be a FramingSpec")
+_warn(
+    "tigrbl_core._spec.framing.compatibility is deprecated. "
+    "Import the same name from tigrbl_core._spec.framing instead. "
+    "For example, use from tigrbl_core._spec.framing import JsonRpcFramingSpec. "
+    "For configurable multipart records use "
+    "from tigrbl import MultipartFramingSpec, MultipartPartSpec, MultipartLimitsSpec.",
+    DeprecationWarning,
+    stacklevel=2,
+)

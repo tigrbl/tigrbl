@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..framing.compatibility import framing_kind, framing_spec_name
+from ..framing import framing_kind, framing_spec_name
 from .binding_spec import TransportBindingSpec
 from .exchange import normalize_exchange
 from .http_spec import (

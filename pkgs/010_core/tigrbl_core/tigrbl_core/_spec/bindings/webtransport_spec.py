@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from ..framing.compatibility import FramingSpec, framing_kind
+from ..framing import FramingSpec, framing_kind
 from ..protocols import ApplicationProtocolSpec, NegotiationSpec, SubprotocolSpec
 from ..serde import SerdeMixin
 from .exchange import Exchange

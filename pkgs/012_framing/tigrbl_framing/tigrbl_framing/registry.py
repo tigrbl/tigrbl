@@ -26,7 +26,7 @@ PROVIDERS = MappingProxyType(
         framing.DelimiterFramingSpec: delimiter,
         framing.VarintLengthFramingSpec: varint_length,
         framing.MultipartFramingSpec: multipart,
-        framing.MultipartFormDataFramingSpec: multipart,
+        **{cls: multipart for cls in framing.MULTIPART_SPEC_BY_KIND.values()},
         framing.NdjsonFramingSpec: ndjson,
         framing.SseFramingSpec: sse,
     }

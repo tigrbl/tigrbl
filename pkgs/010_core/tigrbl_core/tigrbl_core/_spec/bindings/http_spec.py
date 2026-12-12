@@ -7,7 +7,7 @@ from ...config.constants import (
     __JSONRPC_DEFAULT_ENDPOINT__,
     TIGRBL_NESTED_PATHS_ATTR,
 )
-from ..framing.compatibility import (
+from ..framing import (
     FramingSpec,
     JsonFramingSpec,
     JsonRpcFramingSpec,

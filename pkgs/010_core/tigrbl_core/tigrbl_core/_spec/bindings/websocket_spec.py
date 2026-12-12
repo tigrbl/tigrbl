@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-from ..framing.compatibility import FramingSpec, JsonRpcFramingSpec, TextFramingSpec
+from ..framing import FramingSpec, JsonRpcFramingSpec, TextFramingSpec
 from ..protocols import ApplicationProtocolSpec, NegotiationSpec, SubprotocolSpec
 from ..serde import SerdeMixin
 from .exchange import Exchange

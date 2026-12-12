@@ -53,7 +53,7 @@ Install `tigrbl-framing` for the built-in registry and all providers. A provider
 | `tigrbl_framing_length_prefixed` | `LengthPrefixedFramingSpec` | Configurable prefix width and byte order |
 | `tigrbl_framing_varint_length` | `VarintLengthFramingSpec` | ULEB128 or QUIC lengths |
 | `tigrbl_framing_delimiter` | `DelimiterFramingSpec` | Split on a byte sequence |
-| `tigrbl_framing_multipart` | `MultipartFramingSpec`, `MultipartFormDataFramingSpec` | Incremental multipart trees with named leaf codecs |
+| `tigrbl_framing_multipart` | `MultipartFramingSpec` and the REST multipart declarations below | Incremental multipart trees with named leaf codecs |
 | `tigrbl_framing_ndjson` | `NdjsonFramingSpec` | Encode and decode complete sequences of JSON lines |
 | `tigrbl_framing_sse` | `SseFramingSpec` | Encode event fields. Concrete event streams use the multiline event encoder |
 | `tigrbl_framing_app_frame` | `AppFrameFramingSpec` | Versioned binary frames with a kind, flags and an incremental decoder |
@@ -68,6 +68,21 @@ form = link_framing(MultipartFramingSpec(boundary="Batch42"))
 wire = form.encode({"parts": [{"name": "title", "content": "Report"}]})
 assert form.decode(wire)["parts"][0]["content"] == b"Report"
 ```
+
+### Migrating framing imports
+
+Import framing names from `tigrbl_core._spec.framing`. Importing `tigrbl_core._spec.framing.compatibility` emits a `DeprecationWarning`. Replace the module path and keep the same symbol. For example, use `from tigrbl_core._spec.framing import JsonRpcFramingSpec`. Existing binding declarations keep their class identity.
+
+For HTTP and HTTPS REST bindings, import the following declarations from `tigrbl` and supply an instance as `framing`.
+
+| Binding selector | Declaration |
+|---|---|
+| `multipart/form-data` | `MultipartFormDataFramingSpec()` |
+| `multipart/mixed` | `MultipartMixedFramingSpec()` |
+| `multipart/related` | `MultipartRelatedFramingSpec()` |
+| `multipart/alternative` | `MultipartAlternativeFramingSpec()` |
+
+The selectors share the multipart provider. They describe MIME boundaries and part order. Applications interpret relationships and choose among alternatives. For configurable multipart records, use `MultipartFramingSpec(media_type="multipart/mixed")` with `MultipartPartSpec` and `MultipartLimitsSpec` as needed. The structured spec accepts other multipart subtypes as well.
 
 ### Incremental and nested multipart
 
