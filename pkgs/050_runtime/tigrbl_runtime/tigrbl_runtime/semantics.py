@@ -27,23 +27,6 @@ _CANCELLATION_TRANSITIONS = {
     ("acknowledged", "cancellation.failed"): "failed",
 }
 
-_PROTOCOL_SPECIFIC_TOKENS = {
-    "h2",
-    "h3",
-    "http2",
-    "http3",
-    "quic",
-    "end_stream",
-    "goaway",
-    "rst_stream",
-    "reset_stream",
-    "stop_sending",
-    "half_closed",
-    "websocket.closing",
-    "tcp.reset",
-}
-
-
 @dataclass(frozen=True, slots=True)
 class ApplicationSemanticObservation:
     domain: str
@@ -303,8 +286,9 @@ def _transition_application_cancellation(
 
 
 def _reject_protocol_specific_application_terms(*values: str) -> None:
-    lowered = " ".join(values).lower()
-    if any(token in lowered for token in _PROTOCOL_SPECIFIC_TOKENS):
+    from tigrbl_atoms.atoms.session.channel_taxonomy import contains_transport_terms
+
+    if contains_transport_terms(*values):
         raise SemanticReactionError("protocol-specific lifecycle mechanics are not application semantics")
 
 

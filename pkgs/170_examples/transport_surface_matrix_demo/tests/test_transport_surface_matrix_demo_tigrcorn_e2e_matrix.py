@@ -16,7 +16,7 @@ import websockets
 
 EXAMPLE_ROOT = Path(__file__).resolve().parents[1]
 ROOT = Path(__file__).resolve().parents[3]
-TIGRCORN_ROOT = ROOT.parent / "tigrcorn"
+TIGRCORN_ROOT = Path(os.environ.get("TIGRCORN_SOURCE_ROOT", ROOT.parent / "tigrcorn"))
 if not (TIGRCORN_ROOT / "tests" / "fixtures_third_party").exists():
     pytest.skip(
         "adjacent tigrcorn checkout with third-party transport fixtures is required",

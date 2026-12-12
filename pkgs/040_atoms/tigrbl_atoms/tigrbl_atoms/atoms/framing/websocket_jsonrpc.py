@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from .codec import decode_frame, encode_frame
+from .codec import _websocket_body, decode_frame, encode_frame
+from .records import deframe, deserialize, frame, serialize
+from tigrbl_atoms.atoms.session.jsonrpc import decode_envelope, encode_envelope
 
 
 def _ctx_get(ctx: Any, key: str, default: Any = None) -> Any:
@@ -36,16 +38,29 @@ def _ws_state(ctx: Any) -> dict[str, Any]:
     return _temp(ctx).setdefault("websocket", {})
 
 
-async def decode(ctx: Any) -> Any:
+async def decode(ctx: Any, *, record=None) -> Any:
     state = _ws_state(ctx)
-    payload = decode_frame("websocket.jsonrpc", state.get("message"))
+    if record is None:
+        payload = decode_frame("websocket.jsonrpc", state.get("message"))
+    else:
+        body = _websocket_body(state.get("message"), "websocket.jsonrpc")
+        raw = body.encode("utf-8") if isinstance(body, str) else body
+        (data,) = deframe(record.new_framer(), raw, final=True)
+        payload = decode_envelope(deserialize(record.codec, data))
     state["decoded"] = payload
     return payload
 
 
-async def encode(ctx: Any) -> Any:
+async def encode(ctx: Any, *, record=None) -> Any:
     state = _ws_state(ctx)
-    outbound = encode_frame("websocket.jsonrpc", state.get("response"))
+    if record is None:
+        outbound = encode_frame("websocket.jsonrpc", state.get("response"))
+    else:
+        data = serialize(record.codec, encode_envelope(state["response"]))
+        outbound = {
+            "type": "websocket.send",
+            "text": frame(record.new_framer(), data).decode("utf-8"),
+        }
     state["outbound"] = outbound
     return outbound
 

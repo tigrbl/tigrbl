@@ -6,6 +6,8 @@ import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket
+from tigrbl import OpSpec, WebSocketSession, WsBindingSpec
+from tigrbl_core._spec import TextFramingSpec
 from tigrbl_concrete._concrete._app import App as TigrblApp
 
 
@@ -28,21 +30,33 @@ def fetch_websocket_names(db_path: Path) -> list[str]:
 
 def create_tigrbl_websocket_transport_app(db_path: Path) -> TigrblApp:
     del db_path
-    app = TigrblApp(title="Tigrbl WebSocket Transport Benchmark")
-
-    @app.websocket("/ws/echo")
     async def echo_socket(ws) -> None:
         text = await ws.receive_text()
         return text
+
+    app = TigrblApp(
+        title="Tigrbl WebSocket Transport Benchmark",
+        ops=(
+            OpSpec(
+                alias="echo_socket",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/ws/echo", framing=TextFramingSpec()),),
+                handler=WebSocketSession(echo_socket),
+            ),
+        ),
+    )
+
 
     return app
 
 
 def create_tigrbl_websocket_db_app(db_path: Path) -> TigrblApp:
     _ensure_websocket_items_db(db_path)
-    app = TigrblApp(title="Tigrbl WebSocket DB Benchmark")
-
-    @app.websocket("/ws/items")
     async def create_item_socket(ws) -> None:
         payload = json.loads(await ws.receive_text())
         name = str(payload["name"])
@@ -54,6 +68,24 @@ def create_tigrbl_websocket_db_app(db_path: Path) -> TigrblApp:
             conn.commit()
             item_id = int(cursor.lastrowid or 0)
         return {"id": item_id, "name": name}
+
+    app = TigrblApp(
+        title="Tigrbl WebSocket DB Benchmark",
+        ops=(
+            OpSpec(
+                alias="create_item_socket",
+                target="custom",
+                persist="skip",
+                expose_routes=False,
+                expose_rpc=False,
+                expose_method=False,
+                exchange="bidirectional_stream",
+                bindings=(WsBindingSpec(proto="ws", path="/ws/items", framing=TextFramingSpec()),),
+                handler=WebSocketSession(create_item_socket),
+            ),
+        ),
+    )
+
 
     return app
 

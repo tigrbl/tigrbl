@@ -82,3 +82,35 @@ def test_publish_factory_binds_the_builtin_handler() -> None:
 
     assert publication["published"] is True
     assert publication["event"] == {"id": 1}
+
+
+def test_control_hooks_run_in_order_only_on_the_selected_operation():
+    from tigrbl_core._spec.hook_spec import HookSpec
+    from tigrbl_core._spec.hook_types import HookPhase
+    from tigrbl_runtime.executors.kernel_executor import invoke_op
+
+    seen = []
+
+    async def first(ctx):
+        seen.append(ctx["payload"]["id"])
+
+    class AppControl(tigrbl.Table):
+        ping = ops.control(
+            "ping",
+            hooks=(
+                HookSpec(
+                    HookPhase.PRE_HANDLER, lambda ctx: seen.append("last"), order=2
+                ),
+                HookSpec(HookPhase.PRE_HANDLER, first, order=1),
+                HookSpec(HookPhase.PRE_HANDLER, first, when=lambda ctx: False),
+            ),
+        )
+        pong = ops.control("pong")
+
+    tigrbl.bind(AppControl)
+    result = asyncio.run(
+        invoke_op(model=AppControl, alias="ping", ctx={"payload": {"id": 1}})
+    )
+    assert result == {"type": "pong", "correlation_id": 1}
+    asyncio.run(invoke_op(model=AppControl, alias="pong", ctx={"payload": result}))
+    assert seen == [1, "last"]

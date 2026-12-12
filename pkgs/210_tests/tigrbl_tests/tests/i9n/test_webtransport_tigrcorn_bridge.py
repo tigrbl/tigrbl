@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,8 @@ from tigrbl_concrete._concrete._app import App as TigrblApp
 
 
 def _install_adjacent_tigrcorn_sources() -> None:
+    if os.getenv("TIGRBL_CONFORMANCE") == "1":
+        return  # Use the installed peer revision, even beside another checkout.
     root = Path(__file__).resolve()
     for parent in root.parents:
         repo_parent = parent.parent

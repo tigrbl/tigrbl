@@ -55,10 +55,7 @@ async def _maybe_execute(db: Union[Session, AsyncSession], stmt: Any):
 async def _maybe_flush(db: Union[Session, AsyncSession]) -> None:
     logger.debug("_maybe_flush called")
     result = db.flush()  # type: ignore[attr-defined]
-    if _is_async_db(db):
-        if inspect.isawaitable(result):
-            await result
-    elif _is_awaitable_result(result):
+    if result is not None and inspect.isawaitable(result):
         await result
     logger.debug("_maybe_flush completed")
 
@@ -69,10 +66,7 @@ async def _maybe_rollback(db: Union[Session, AsyncSession]) -> None:
         logger.debug("_maybe_rollback skipping rollback; no attribute")
         return
     result = db.rollback()  # type: ignore[attr-defined]
-    if _is_async_db(db):
-        if inspect.isawaitable(result):
-            await result
-    elif _is_awaitable_result(result):
+    if result is not None and inspect.isawaitable(result):
         await result
     logger.debug("_maybe_rollback completed")
 
@@ -83,10 +77,7 @@ async def _maybe_delete(db: Union[Session, AsyncSession], obj: Any) -> None:
         logger.debug("_maybe_delete skipping delete; no attribute")
         return
     result = db.delete(obj)  # type: ignore[attr-defined]
-    if _is_async_db(db):
-        if inspect.isawaitable(result):
-            await result
-    elif _is_awaitable_result(result):
+    if result is not None and inspect.isawaitable(result):
         await result
     logger.debug("_maybe_delete completed for obj=%s", obj)
 

@@ -306,12 +306,15 @@ def record_execution(
     scope: Mapping[str, Any],
     ctx: Any,
     *,
-    jsonrpc: bool,
+    jsonrpc: bool | None = None,
     owned_session: Any = None,
     execution: OperationTrace | None = None,
 ) -> None:
     """Project the final context of a compiled invocation into identity events."""
     temp = _ensure_temp(ctx)
+    if jsonrpc is None:
+        from tigrbl_atoms.transport_kinds import TRANSPORT_KIND_JSONRPC
+        jsonrpc = getattr(temp.get("hot_ctx"), "transport_kind_id", None) == TRANSPORT_KIND_JSONRPC
     scope_type = projected_scope_type(scope)
     transport = transport_name(scope_type)
     if scope_type == "http":

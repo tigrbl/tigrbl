@@ -1,0 +1,3 @@
+from tigrbl_framing_whole_message import WholeMessageFramer
+
+print(WholeMessageFramer.__name__)

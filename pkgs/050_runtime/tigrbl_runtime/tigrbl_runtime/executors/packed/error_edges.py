@@ -1,6 +1,19 @@
 from __future__ import annotations
 
-from ._shared import *
+from ._shared import (
+    Any,
+    KernelPlan,
+    Mapping,
+    PackedKernel,
+    _Ctx,
+    asyncio,
+    build_error_ctx,
+    error_phase_for,
+    import_module,
+    inspect,
+    normalize_phase,
+    select_error_edge,
+)
 
 
 class _PackedErrorEdgesMixin:
@@ -33,34 +46,7 @@ class _PackedErrorEdgesMixin:
             self._db_acquire_cache[cache_key] = _acquire
             return _acquire
 
-        provider_cache: dict[str, Any] = {}
-        app_resolver_cache: dict[str, Any] = {}
-
-        def _runtime_owner(ctx: _Ctx) -> Any:
-            return getattr(ctx, "router", None) or getattr(ctx, "app", None)
-
-        def _resolve_from_owner(ctx: _Ctx) -> Any:
-            owner = _runtime_owner(ctx)
-            if owner is None:
-                return None
-            if "resolver" in app_resolver_cache:
-                return app_resolver_cache["resolver"]
-            resolver = getattr(owner, "_tigrbl_runtime_resolve_provider", None)
-            if callable(resolver):
-                app_resolver_cache["resolver"] = resolver
-                return resolver
-            return None
-
-        def _acquire_via_owner(ctx: _Ctx) -> tuple[Any, Any] | None:
-            owner = _runtime_owner(ctx)
-            acquire = getattr(owner, "_tigrbl_runtime_acquire_db", None)
-            if callable(acquire):
-                return acquire(
-                    router=getattr(ctx, "router", None) or getattr(ctx, "app", None),
-                    model=model,
-                    op_alias=alias if isinstance(alias, str) else None,
-                )
-            return None
+        op_alias = alias if isinstance(alias, str) else None
 
         def _release(db: Any) -> asyncio.Task[Any] | None:
             close = getattr(db, "close", None)
@@ -79,31 +65,20 @@ class _PackedErrorEdgesMixin:
                 pass
             return None
 
-        def _acquire_from_provider(provider: Any) -> tuple[Any, Any]:
-            db = provider.session()
-            return db, lambda: _release(db)
-
         def _acquire(ctx: _Ctx) -> tuple[Any, Any]:
-            owner_session = _acquire_via_owner(ctx)
-            if owner_session is not None:
-                return owner_session
-            provider = provider_cache.get("provider")
-            if provider is not None:
-                return _acquire_from_provider(provider)
-            resolver = _resolve_from_owner(ctx)
-            provider = None
+            # Cache the linked operation, never a provider selected by another owner.
+            owner = ctx.get("router") or ctx.get("app")
+            acquire = getattr(owner, "_tigrbl_runtime_acquire_db", None)
+            if callable(acquire):
+                session = acquire(router=owner, model=model, op_alias=op_alias)
+                if session is not None:
+                    return session
+            resolver = getattr(owner, "_tigrbl_runtime_resolve_provider", None)
             if callable(resolver):
-                provider = resolver(
-                    router=getattr(ctx, "router", None) or getattr(ctx, "app", None),
-                    model=model,
-                    op_alias=alias if isinstance(alias, str) else None,
-                )
-            if provider is not None:
-                provider_cache["provider"] = provider
-                return _acquire_from_provider(provider)
-            owner_session = _acquire_via_owner(ctx)
-            if owner_session is not None:
-                return owner_session
+                provider = resolver(router=owner, model=model, op_alias=op_alias)
+                if provider is not None:
+                    db = provider.session()
+                    return db, lambda: _release(db)
             raise RuntimeError("No runtime database acquisition callback is configured")
 
         self._db_acquire_cache[cache_key] = _acquire

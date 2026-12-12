@@ -79,3 +79,41 @@ async def test_eager_drain_propagates_the_carrier_timeout():
 
     assert caught.value is failure
     assert recorded == [event]
+
+
+def test_record_selection_preserves_wire_bytes_and_resolves_each_method():
+    from types import SimpleNamespace
+    from tigrbl_kernel.webtransport_selection import WebTransportBindings
+
+    rows = [
+        dict(lane="bidi_stream", rpc_method=name, meta_index=i)
+        for i, name in enumerate(("Room.join", "Chat.submit"))
+    ]
+    plan = SimpleNamespace(proto_indices={"webtransport": {"routes": {"/wt": rows}}})
+    bindings = WebTransportBindings(plan, "/wt")
+    session = WebTransportSessionPlan()
+    body = b'{ "jsonrpc": "2.0", "id": 1, "method": "Room.join" }'
+    second = encode_jsonrpc_record(dict(jsonrpc="2.0", id=1, method="Chat.submit"))
+    session.project_receive(
+        dict(
+            type="webtransport.stream.receive",
+            stream_id=4,
+            stream_direction="bidi",
+            data=len(body).to_bytes(4, "big") + body + second,
+            more=False,
+        )
+    )
+    first = session.pop_pending()
+    assert first["data"] == body
+    selection = bindings.select(first)
+    assert selection.rpc_envelope is first.envelope
+    assert selection.program_id == 0
+    selection.path_params["changed"] = "x"
+    assert bindings.select(first).path_params == {}
+    assert bindings.select(session.pop_pending()).program_id == 1
+    first["data"] = b'{"jsonrpc":"2.0","method":"Missing"}'
+    assert bindings.select(first).disposition == "method_not_found"
+    assert (
+        bindings.select(dict(first, envelope=first.envelope)).disposition
+        == "method_not_found"
+    )

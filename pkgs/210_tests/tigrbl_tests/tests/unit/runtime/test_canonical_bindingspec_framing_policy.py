@@ -390,3 +390,40 @@ def test_websocket_jsonrpc_and_ndjson_subprotocol_policy() -> None:
 def test_profile_framing_confusion_negative_corpus(spec) -> None:
     with pytest.raises(ValueError, match="framing|JSON-RPC|unsupported"):
         spec()
+
+
+@pytest.mark.parametrize("subtype", ["mixed", "related", "alternative"])
+def test_multipart_binding_roundtrip(subtype):
+    from tigrbl_atoms.atoms.framing.codec import decode_frame, encode_frame
+    from tigrbl_core._spec import framing
+    from tigrbl_framing import link_framing
+
+    kind = "multipart/" + subtype
+    cls = getattr(tigrbl, f"Multipart{subtype.title()}FramingSpec")
+    spec = framing.framing_spec_from_kind(kind)
+    assert type(spec) is cls
+    for proto in ("http", "https"):
+        binding = HTTPBindingSpec(
+            proto=proto, profile="rest", methods=("POST",), path="/parts", framing=spec
+        )
+        assert binding.framing.kind == kind
+    with pytest.raises(ValueError, match="framing"):
+        validate_app_framing_for_binding(binding_kind="http.jsonrpc", framing=spec)
+
+    wire = encode_frame(
+        kind,
+        {
+            "boundary": "example",
+            "parts": [{"content": b"first"}, {"content": b"second"}],
+        },
+    )
+    assert wire["content_type"] == kind + "; boundary=example"
+    decoded = decode_frame(kind, wire)
+    assert [part["content"] for part in decoded["parts"]] == [b"first", b"second"]
+    assert decoded == link_framing(tigrbl.MultipartFramingSpec(media_type=kind)).decode(
+        wire
+    )
+    with pytest.raises(ValueError):
+        decode_frame(
+            kind, dict(wire, content_type="multipart/form-data; boundary=example")
+        )

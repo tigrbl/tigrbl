@@ -9,12 +9,10 @@ import importlib
 import importlib.util
 import inspect
 import json
-import os
 import shutil
-import subprocess
 import sys
 import warnings
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
@@ -255,14 +253,14 @@ def _coerce_target_to_app(obj: Any) -> Any:
         candidate = created
 
     routed = getattr(candidate, "router", None)
-    if routed is not None and hasattr(routed, "routes") and hasattr(routed, "websocket_routes"):
+    if routed is not None and hasattr(routed, "routes"):
         candidate = routed
 
     if isinstance(candidate, TigrblApp):
         return candidate
 
     if isinstance(candidate, TigrblRouter) or (
-        hasattr(candidate, "routes") and hasattr(candidate, "websocket_routes") and type(candidate).__name__.lower().endswith("router")
+        hasattr(candidate, "routes") and type(candidate).__name__.lower().endswith("router")
     ):
         wrapper = TigrblApp(
             title=getattr(candidate, "title", "Tigrbl CLI App"),
@@ -373,15 +371,10 @@ def _summarize_routes(app: Any) -> list[dict[str, str]]:
                 "name": str(getattr(route, "name", "") or ""),
             }
         )
-    for route in list(getattr(app, "websocket_routes", []) or []):
-        rows.append(
-            {
-                "kind": "websocket",
-                "methods": "WS",
-                "path": str(getattr(route, "path_template", "") or ""),
-                "name": str(getattr(route, "name", "") or ""),
-            }
-        )
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+    for op, binding in bound_operations(app):
+        if binding.proto in ("ws", "wss"):
+            rows.append({"kind":"websocket","methods":"WS","path":binding.path,"name":op.alias})
     for mount in list(getattr(app, "_static_mounts", []) or []):
         rows.append(
             {

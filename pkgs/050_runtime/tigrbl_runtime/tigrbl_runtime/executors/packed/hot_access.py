@@ -1,19 +1,38 @@
 from __future__ import annotations
 
-from ._shared import *
+from ._shared import (
+    Any,
+    HotCtx,
+    Mapping,
+    PackedHotSection,
+    PackedHotSectionDirectory,
+    PackedKernel,
+    Request,
+    _Ctx,
+    _TRANSPORT_KIND_GENERIC,
+    _atom_body_hash_items,
+    _atom_coerce_header_pairs,
+    _atom_content_type_from_raw_headers,
+    _atom_decode_query_span_value,
+    _atom_decode_scalar,
+    _atom_ensure_body_bytes,
+    _atom_header_hash_pairs,
+    _atom_lookup_hashed_mapping,
+    _atom_lookup_hashed_pairs,
+    _atom_lookup_query_value,
+    _atom_parse_query_spans,
+    _atom_path_hash_items,
+    _kernel_hot_array,
+    _kernel_hot_block_sections,
+    _kernel_hot_block_view,
+    _kernel_hot_count,
+    _kernel_hot_int_at,
+    _kernel_hot_section,
+    _kernel_stable_name_hash64,
+)
 
 
 class _PackedHotAccessMixin:
-    def _resolve_hot_exact_route_slices(
-        self, packed: PackedKernel
-    ) -> Mapping[int, tuple[int, int]]:
-        return _kernel_resolve_hot_exact_route_slices(packed, self._hot_exact_route_cache)
-
-    def _resolve_hot_exact_route_verify(
-        self, packed: PackedKernel
-    ) -> Mapping[int, Mapping[int, tuple[tuple[str, int], ...]]]:
-        return _kernel_resolve_hot_exact_route_verify(packed, self._hot_exact_route_verify_cache)
-
     @staticmethod
     def _hot_block_view(packed: PackedKernel) -> Mapping[str, Any]:
         return _kernel_hot_block_view(packed)
@@ -27,7 +46,12 @@ class _PackedHotAccessMixin:
         return _kernel_hot_section(packed, key)
 
     @classmethod
-    def _hot_array(cls, packed: PackedKernel, key: str, fallback: tuple[Any, ...] | tuple[int, ...] | tuple[str, ...]) -> tuple[Any, ...]:
+    def _hot_array(
+        cls,
+        packed: PackedKernel,
+        key: str,
+        fallback: tuple[Any, ...] | tuple[int, ...] | tuple[str, ...],
+    ) -> tuple[Any, ...]:
         return _kernel_hot_array(packed, key, fallback)
 
     @classmethod
@@ -53,10 +77,6 @@ class _PackedHotAccessMixin:
     def _stable_name_hash64(value: str, *, lowercase: bool = False) -> int:
         return _kernel_stable_name_hash64(value, lowercase=lowercase)
 
-    @classmethod
-    def _http_method_id(cls, method: str) -> int:
-        return _kernel_http_method_id(method)
-
     @staticmethod
     def _coerce_header_pairs(
         raw_scope: Mapping[str, Any] | None,
@@ -64,7 +84,9 @@ class _PackedHotAccessMixin:
         return _atom_coerce_header_pairs(raw_scope)
 
     @staticmethod
-    def _content_type_from_raw_headers(raw_headers: tuple[tuple[bytes, bytes], ...]) -> str:
+    def _content_type_from_raw_headers(
+        raw_headers: tuple[tuple[bytes, bytes], ...],
+    ) -> str:
         return _atom_content_type_from_raw_headers(raw_headers)
 
     @staticmethod
@@ -116,7 +138,9 @@ class _PackedHotAccessMixin:
         )
 
     @classmethod
-    def _path_hash_items(cls, path_params: Mapping[str, Any] | None) -> Mapping[int, Any]:
+    def _path_hash_items(
+        cls, path_params: Mapping[str, Any] | None
+    ) -> Mapping[int, Any]:
         return _atom_path_hash_items(path_params, name_hash=cls._stable_name_hash64)
 
     @classmethod
@@ -148,7 +172,11 @@ class _PackedHotAccessMixin:
     ) -> tuple[int, int]:
         offsets_fallback = tuple(getattr(packed, "param_shape_offsets", ()) or ())
         lengths_fallback = tuple(getattr(packed, "param_shape_lengths", ()) or ())
-        if not (0 <= param_shape_id < cls._hot_count(packed, "param_shape_offsets", offsets_fallback)):
+        if not (
+            0
+            <= param_shape_id
+            < cls._hot_count(packed, "param_shape_offsets", offsets_fallback)
+        ):
             return (0, 0)
         offset = cls._hot_int_at(
             packed,
@@ -174,9 +202,11 @@ class _PackedHotAccessMixin:
         )
         if phase_names and phase_ids:
             return tuple(
-                str(phase_names[int(phase_id)]) if 0 <= int(phase_id) < len(phase_names) else str(phase_id)
+                str(phase_names[int(phase_id)])
+                if 0 <= int(phase_id) < len(phase_names)
+                else str(phase_id)
                 for phase_id in phase_ids
-        )
+            )
         return tuple(getattr(packed, "segment_phases", ()) or ())
 
     @classmethod
@@ -214,19 +244,3 @@ class _PackedHotAccessMixin:
             fallback,
         )
         return int(value) if value is not None else _TRANSPORT_KIND_GENERIC
-
-    @staticmethod
-    def _active_transport_kind(hot: HotCtx, fallback: int) -> int:
-        protocol = str(
-            hot.dispatch_binding_protocol or hot.route_protocol or hot.protocol or ""
-        )
-        if protocol.endswith(".jsonrpc"):
-            return _TRANSPORT_KIND_JSONRPC
-        if protocol.endswith(".rest"):
-            return _TRANSPORT_KIND_REST
-        if protocol in {"ws", "wss", "webtransport"} or hot.scope_type in {
-            "websocket",
-            "webtransport",
-        }:
-            return _TRANSPORT_KIND_CHANNEL
-        return fallback

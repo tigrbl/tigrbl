@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 from collections.abc import Mapping as ABCMapping
-from typing import Any, Mapping
+from typing import Any
 
 from .hot_state import (
     HotCtx,
-    _ensure_hot_assembled_values_view,
     _ensure_hot_in_values_view,
-    _ensure_hot_virtual_in_view,
     _LAZY_MISSING,
 )
 
@@ -52,10 +50,7 @@ def _namespace_lazy_value(kind: str, hot: HotCtx, key: str) -> Any:
         if key == "path_params":
             value = hot.route_path_params or hot.path_params
             return value if value is not None else _LAZY_MISSING
-        if key == "rpc_envelope":
-            value = hot.route_rpc_envelope or hot.dispatch_rpc_envelope
-            return value if value is not None else _LAZY_MISSING
-        return _LAZY_MISSING
+        return hot.envelope_value(kind, key, _LAZY_MISSING)
     if kind == "dispatch":
         if key == "binding_protocol":
             value = hot.dispatch_binding_protocol
@@ -72,13 +67,7 @@ def _namespace_lazy_value(kind: str, hot: HotCtx, key: str) -> Any:
         if key in {"normalized_input", "parsed_payload"}:
             value = _ensure_hot_in_values_view(hot)
             return value if value is not None else _LAZY_MISSING
-        if key == "rpc":
-            value = hot.dispatch_rpc_envelope or hot.route_rpc_envelope
-            return value if value is not None else _LAZY_MISSING
-        if key == "rpc_method":
-            value = hot.dispatch_rpc_method
-            return value if value is not None else _LAZY_MISSING
-        return _LAZY_MISSING
+        return hot.envelope_value(kind, key, _LAZY_MISSING)
     if kind == "egress":
         if key == "transport_response":
             value = hot.egress_transport_response
@@ -114,13 +103,8 @@ def _sync_hot_namespace_value(kind: str, hot: HotCtx, key: str, value: Any) -> N
             path_params = _coerce_optional_dict(value)
             hot.route_path_params = path_params
             hot.path_params = path_params
-        elif key == "rpc_envelope":
-            envelope = _coerce_optional_dict(value)
-            hot.route_rpc_envelope = envelope
-            if envelope is not None:
-                hot.dispatch_jsonrpc_request_id = envelope.get("id")
-                method = envelope.get("method")
-                hot.dispatch_rpc_method = method if isinstance(method, str) else None
+        else:
+            hot.set_envelope_value(kind, key, value)
     elif kind == "dispatch":
         if key == "binding_protocol" and isinstance(value, str):
             hot.dispatch_binding_protocol = value
@@ -130,21 +114,13 @@ def _sync_hot_namespace_value(kind: str, hot: HotCtx, key: str, value: Any) -> N
             hot.dispatch_channel_protocol = value
         elif key == "channel_selector" and isinstance(value, str):
             hot.dispatch_channel_selector = value
-        elif key == "rpc":
-            envelope = _coerce_optional_dict(value)
-            hot.dispatch_rpc_envelope = envelope
-            if envelope is not None:
-                hot.dispatch_jsonrpc_request_id = envelope.get("id")
-                method = envelope.get("method")
-                hot.dispatch_rpc_method = method if isinstance(method, str) else None
-        elif key == "rpc_method":
-            hot.dispatch_rpc_method = value if isinstance(value, str) else None
+
         elif key in {"normalized_input", "parsed_payload"}:
             route_payload = _coerce_optional_dict(value)
             if route_payload is not None:
                 hot.route_payload = route_payload
-        elif key == "jsonrpc_request_id":
-            hot.dispatch_jsonrpc_request_id = value
+        else:
+            hot.set_envelope_value(kind, key, value)
     elif kind == "egress":
         if key == "transport_response":
             hot.egress_transport_response = _coerce_optional_dict(value)
@@ -171,10 +147,8 @@ def _clear_hot_namespace_value(kind: str, hot: HotCtx, key: str) -> None:
         elif key == "path_params":
             hot.route_path_params = None
             hot.path_params = None
-        elif key == "rpc_envelope":
-            hot.route_rpc_envelope = None
-            hot.dispatch_jsonrpc_request_id = None
-            hot.dispatch_rpc_method = None
+        else:
+            hot.set_envelope_value(kind, key, None, clear=True)
     elif kind == "dispatch":
         if key == "binding_protocol":
             hot.dispatch_binding_protocol = ""
@@ -184,14 +158,8 @@ def _clear_hot_namespace_value(kind: str, hot: HotCtx, key: str) -> None:
             hot.dispatch_channel_protocol = ""
         elif key == "channel_selector":
             hot.dispatch_channel_selector = ""
-        elif key == "rpc":
-            hot.dispatch_rpc_envelope = None
-            hot.dispatch_jsonrpc_request_id = None
-            hot.dispatch_rpc_method = None
-        elif key == "rpc_method":
-            hot.dispatch_rpc_method = None
-        elif key == "jsonrpc_request_id":
-            hot.dispatch_jsonrpc_request_id = None
+        else:
+            hot.set_envelope_value(kind, key, None, clear=True)
     elif kind == "egress":
         if key == "transport_response":
             hot.egress_transport_response = None

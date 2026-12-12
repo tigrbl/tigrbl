@@ -1,0 +1,3 @@
+from tigrbl_framing_length_prefixed import LengthPrefixedFramer
+
+print(LengthPrefixedFramer.__name__)

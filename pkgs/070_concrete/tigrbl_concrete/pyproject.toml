@@ -47,6 +47,7 @@ dependencies = [
     "tigrbl-atoms>=0.4.5.dev5",
     "tigrbl-base>=0.4.5.dev6",
     "tigrbl-core>=0.4.5.dev6",
+    "tigrbl-framing",
     "tigrbl-ops-olap",
     "tigrbl-ops-oltp",
     "tigrbl-ops-realtime",
@@ -68,6 +69,7 @@ Issues = "https://github.com/tigrbl/tigrbl/issues"
 "tigrbl-atoms" = { workspace = true }
 "tigrbl-base" = { workspace = true }
 "tigrbl-core" = { workspace = true }
+"tigrbl-framing" = { workspace = true }
 "tigrbl-ops-olap" = { workspace = true }
 "tigrbl-ops-oltp" = { workspace = true }
 "tigrbl-ops-realtime" = { workspace = true }

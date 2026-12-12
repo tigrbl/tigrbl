@@ -3,7 +3,9 @@ from __future__ import annotations
 from tigrbl_kernel.core import DEFAULT_PHASE_ORDER
 from tigrbl_kernel.trace import instrument_atom
 
-from ._shared import *
+from tigrbl_atoms.atoms.ingress.binding_inputs import invalid_input
+from . import _shared as shared
+from ._shared import Any, HotCtx, Mapping, PackedKernel, _Ctx, normalize_phase
 
 
 class _PackedInputCompileMixin:
@@ -60,11 +62,11 @@ class _PackedInputCompileMixin:
 
         compiled_steps.insert(
             validation_index if validation_index is not None else phase_entry("PRE_HANDLER"),
-            ("PRE_HANDLER", _DIRECT_INVOKE_STEP, validate_and_publish, None, False),
+            ("PRE_HANDLER", shared._DIRECT_INVOKE_STEP, validate_and_publish, None, False),
         )
         compiled_steps.insert(
             phase_entry("INGRESS_PARSE"),
-            ("INGRESS_PARSE", _DIRECT_INVOKE_STEP, parse_input, None, True),
+            ("INGRESS_PARSE", shared._DIRECT_INVOKE_STEP, parse_input, None, True),
         )
 
     @staticmethod
@@ -95,7 +97,7 @@ class _PackedInputCompileMixin:
         packed: PackedKernel,
         program_id: int,
         param_shape_id: int,
-    ) -> _CompiledParamPlan:
+    ) -> shared._CompiledParamPlan:
         cache_key = (id(packed), program_id, param_shape_id)
         cached = self._compiled_param_plan_cache.get(cache_key)
         if cached is not None:
@@ -106,7 +108,7 @@ class _PackedInputCompileMixin:
         field_index = {field_name: idx for idx, field_name in enumerate(field_names)}
         required_set = frozenset(required)
         field_plans = tuple(
-            _CompiledFieldPlan(
+            shared._CompiledFieldPlan(
                 slot_id=idx,
                 field_name=field_name,
                 required=field_name in required_set,
@@ -149,7 +151,7 @@ class _PackedInputCompileMixin:
             getattr(packed, "param_shape_max_lengths", ()) or ()
         )
 
-        descriptor_rows: list[_CompiledInputDescriptor] = []
+        descriptor_rows: list[shared._CompiledInputDescriptor] = []
         body_lookup_names: set[str] = set()
         reserved_input_keys: set[str] = set()
         needs_query = False
@@ -175,13 +177,13 @@ class _PackedInputCompileMixin:
                 source_masks_fallback,
             )
             lookup_name = self._compiled_lookup_name(field_name, field_meta)
-            if bool(source_mask & _PARAM_SOURCE_BODY):
+            if bool(source_mask & shared._PARAM_SOURCE_BODY):
                 body_lookup_names.add(lookup_name)
-            needs_query = needs_query or bool(source_mask & _PARAM_SOURCE_QUERY)
-            needs_header = needs_header or bool(source_mask & _PARAM_SOURCE_HEADER)
-            needs_path = needs_path or bool(source_mask & _PARAM_SOURCE_PATH)
+            needs_query = needs_query or bool(source_mask & shared._PARAM_SOURCE_QUERY)
+            needs_header = needs_header or bool(source_mask & shared._PARAM_SOURCE_HEADER)
+            needs_path = needs_path or bool(source_mask & shared._PARAM_SOURCE_PATH)
             descriptor_rows.append(
-                _CompiledInputDescriptor(
+                shared._CompiledInputDescriptor(
                     slot_id=slot_id,
                     lookup_name=lookup_name,
                     source_mask=source_mask,
@@ -230,7 +232,7 @@ class _PackedInputCompileMixin:
             alias = desc.get("alias") if isinstance(desc, Mapping) else None
             if isinstance(alias, str) and alias:
                 reserved_input_keys.add(alias)
-        plan = _CompiledParamPlan(
+        plan = shared._CompiledParamPlan(
             field_names=field_names,
             field_index=field_index,
             field_plans=field_plans,
@@ -251,7 +253,7 @@ class _PackedInputCompileMixin:
         self,
         ctx: _Ctx,
         hot: HotCtx,
-        plan: _CompiledParamPlan,
+        plan: shared._CompiledParamPlan,
     ) -> None:
         field_names = plan.field_names
         slot_values = hot.slot_values or []
@@ -288,7 +290,7 @@ class _PackedInputCompileMixin:
             target_type = field_plan.py_type
             if value is not None and target_type is not None:
                 try:
-                    new_val = _materialize_field_value(value, target_type)
+                    new_val = shared._materialize_field_value(value, target_type)
                 except Exception:
                     errors.append(
                         {
@@ -344,10 +346,7 @@ class _PackedInputCompileMixin:
         )
 
         if errors:
-            raise HTTPException(
-                status_code=_status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=[dict(error) for error in errors],
-            )
+            raise invalid_input(errors)
 
         assembled_values = list(slot_values)
         assembled_present = bytearray(len(field_names))
@@ -380,7 +379,7 @@ class _PackedInputCompileMixin:
                 and not field_plan.is_virtual
             ):
                 if view is None:
-                    view = _ctx_view(ctx)
+                    view = shared._ctx_view(ctx)
                 try:
                     default_value = default_fn(view)
                 except Exception:

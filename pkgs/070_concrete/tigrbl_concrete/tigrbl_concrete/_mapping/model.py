@@ -835,6 +835,29 @@ def _bind_model_hooks(model: type, specs: Tuple[OpSpec, ...]) -> None:
         alias_map,
         spec_by_alias,
     )
+    # Operation-local HookSpec functions take ctx directly. A wildcard here
+    # applies only to the operation that declared it.
+    from tigrbl_core._spec.hook_spec import HookSpec
+
+    for alias, spec in spec_by_alias.items():
+        local = (h for h in spec.hooks if isinstance(h, HookSpec))
+        for hook in sorted(local, key=lambda h: h.order):
+            if alias not in _resolve_hook_ops(hook.ops, visible_aliases, alias_map):
+                continue
+            if not _hook_matches_spec(hook, spec):
+                continue
+            if hook.framing and not any(
+                getattr(getattr(binding, "framing", None), "kind", None) in hook.framing
+                for binding in spec.bindings
+            ):
+                continue
+            phase = _phase_name(hook.phase)
+
+            step = _adapt_hook_callable(hook.fn, phase)
+            if hook.when is not None:
+                step = _conditional_hook(step, hook.when)
+            collected.setdefault(alias, {}).setdefault(phase, []).append(step)
+
     from tigrbl_concrete.callbacks import collect_callbacks
 
     for alias, phase, callback in collect_callbacks(model, visible_aliases):
@@ -866,9 +889,11 @@ def _bind_model_hooks(model: type, specs: Tuple[OpSpec, ...]) -> None:
 
             target = getattr(op_spec, "target", None)
             bound_custom_handler = target == "custom" and callable(op_handler)
+            # Transactional CRUD keeps its persistence step. A transaction-free
+            # handler supplies the final result without a database fallback.
             sets_result = bound_custom_handler or (
                 alias in {"update", "replace"} and target == alias
-            )
+            ) or getattr(op_spec, "tx_scope", None) == "none"
 
             async def _default_handler_step(
                 ctx: Any, _handler=op_handler, _sets_result=sets_result
@@ -1077,6 +1102,15 @@ def _merge_hooks_map(
 def _phase_name(phase: Any) -> str:
     value = getattr(phase, "value", phase)
     return str(value)
+
+
+def _conditional_hook(step, predicate):
+    @wraps(step)
+    async def guarded(ctx):
+        if predicate(ctx):
+            return await step(ctx)
+
+    return guarded
 
 
 def _adapt_hook_callable(fn: Any, phase: str):

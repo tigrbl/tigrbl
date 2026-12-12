@@ -21,6 +21,11 @@ def _merge_promoted_ctx(ctx: Any, promoted: BaseCtx[Any, Any]) -> None:
         name = field_info.name
         value = getattr(promoted, name)
         if name == "bag":
+            if value is getattr(ctx, "bag", None):
+                sync = getattr(type(ctx), "_sync_shared_bag", None)
+                if sync is not None:
+                    sync(ctx)
+                continue
             if isinstance(value, Mapping):
                 for bag_key, bag_value in value.items():
                     if bag_key == "result" and hasattr(promoted, "result"):
@@ -28,7 +33,8 @@ def _merge_promoted_ctx(ctx: Any, promoted: BaseCtx[Any, Any]) -> None:
                     ctx[bag_key] = bag_value
             continue
         if name == "temp":
-            ctx.temp = dict(value or {})
+            if value is not ctx.temp:
+                ctx.temp = dict(value or {})
             continue
         if name in {"env", "error", "phase", "current_phase", "error_phase"}:
             setattr(ctx, name, value)
@@ -132,9 +138,13 @@ async def _run_chain(ctx: Any, chain: Optional[Iterable[Any]], *, phase: str) ->
                 if isinstance(err, BaseException):
                     raise err
                 raise AtomFailure(err)
-            if isinstance(rv, BaseCtx):
+            if rv is ctx:
+                sync = getattr(type(ctx), "_sync_shared_bag", None)
+                if sync is not None:
+                    sync(ctx)
+            elif isinstance(rv, BaseCtx):
                 _merge_promoted_ctx(ctx, rv)
-            elif rv is not None and rv is not ctx:
+            elif rv is not None:
                 ctx.result = rv
             if trace_active:
                 _trace.end(ctx, seq, status=_trace.OK)

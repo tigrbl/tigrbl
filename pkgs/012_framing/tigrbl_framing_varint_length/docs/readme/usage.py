@@ -1,0 +1,3 @@
+from tigrbl_framing_varint_length import VarintLengthFramer
+
+print(VarintLengthFramer.__name__)

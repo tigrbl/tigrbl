@@ -1,0 +1,3 @@
+from tigrbl_subprotocol_haptics import HapticsProtocolSpec
+
+print(HapticsProtocolSpec.__name__)

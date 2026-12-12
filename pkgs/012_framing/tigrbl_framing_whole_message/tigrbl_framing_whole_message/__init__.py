@@ -1,0 +1,23 @@
+"""Standalone whole message record framing."""
+
+from tigrbl_core._spec.framing import WholeMessageFramingSpec
+from tigrbl_framing_base import ByteFramer, FramingCapabilities
+
+
+class WholeMessageFramer(ByteFramer):
+    spec_type = WholeMessageFramingSpec
+    capabilities = FramingCapabilities(
+        "whole_message", incremental=False, carrier_unit=True
+    )
+
+    def frame(self, body):
+        self._check(len(body))
+        return body
+
+    def feed(self, chunk):
+        self._check(len(chunk))
+        return [bytes(chunk)]
+
+
+link = WholeMessageFramer.link
+CAPABILITIES = WholeMessageFramer.capabilities

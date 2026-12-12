@@ -7,7 +7,6 @@ from tigrbl_kernel.asgi_dispatch import KernelAsgiApp, execute_plan
 from tigrbl_typing.gw.raw import GwRawEnvelope
 from tigrbl_typing.trace import TraceSink
 
-from tigrbl_runtime.channel import complete_channel, prepare_channel_context
 from tigrbl_runtime.executors import (
     ExecutorBase,
     NumbaPackedPlanExecutor,
@@ -81,14 +80,6 @@ class Runtime(RuntimeBase):
         packed_plan = getattr(plan, "packed", None)
         app._runtime_compile_cache = (cache_key, plan, packed_plan)
         return plan, packed_plan
-
-    @staticmethod
-    async def prepare_channel_context(env: Any, ctx: Any) -> None:
-        await prepare_channel_context(env, ctx)
-
-    @staticmethod
-    async def complete_channel(env: Any, ctx: Any, **kwargs: Any) -> None:
-        await complete_channel(env, ctx, **kwargs)
 
     def bind_asgi(self, app: Any) -> None:
         self._asgi_entry_point = KernelAsgiApp(app, self)

@@ -17,7 +17,7 @@ def _require(module_name: str, attr_name: str):
 
 
 def test_opchannel_handshake_accepts_adapter_with_required_capabilities() -> None:
-    handshake = _require("tigrbl_runtime.channel.capabilities", "verify_opchannel_capabilities")
+    handshake = _require("tigrbl_kernel.opchannel_capabilities", "verify_opchannel_capabilities")
 
     result = handshake(
         required=("accept", "recv", "send", "close"),
@@ -65,14 +65,14 @@ def test_kernel_plan_compiles_binding_specific_capability_requirements(
 def test_opchannel_handshake_fails_before_execution_when_capabilities_are_missing(
     required: tuple[str, ...], adapter: dict[str, object]
 ) -> None:
-    handshake = _require("tigrbl_runtime.channel.capabilities", "verify_opchannel_capabilities")
+    handshake = _require("tigrbl_kernel.opchannel_capabilities", "verify_opchannel_capabilities")
 
     with pytest.raises(ValueError, match="capability|adapter|missing|stale"):
         handshake(required=required, adapter=adapter)
 
 
 def test_opchannel_handshake_rejects_partial_capability_mask_before_loop_start() -> None:
-    handshake = _require("tigrbl_runtime.channel.capabilities", "verify_opchannel_capabilities")
+    handshake = _require("tigrbl_kernel.opchannel_capabilities", "verify_opchannel_capabilities")
 
     with pytest.raises(ValueError, match="capability|missing|recv|close|before execution"):
         handshake(
@@ -82,7 +82,7 @@ def test_opchannel_handshake_rejects_partial_capability_mask_before_loop_start()
 
 
 def test_opchannel_handshake_accepts_superset_adapter_capabilities() -> None:
-    handshake = _require("tigrbl_runtime.channel.capabilities", "verify_opchannel_capabilities")
+    handshake = _require("tigrbl_kernel.opchannel_capabilities", "verify_opchannel_capabilities")
 
     result = handshake(
         required=("send", "close"),
@@ -107,7 +107,7 @@ def test_kernel_plan_stores_capability_requirements_not_live_adapter() -> None:
 
 
 def test_handshake_error_metadata_identifies_binding_subevent_and_missing_caps() -> None:
-    handshake = _require("tigrbl_runtime.channel.capabilities", "verify_opchannel_capabilities")
+    handshake = _require("tigrbl_kernel.opchannel_capabilities", "verify_opchannel_capabilities")
 
     with pytest.raises(ValueError) as exc_info:
         handshake(

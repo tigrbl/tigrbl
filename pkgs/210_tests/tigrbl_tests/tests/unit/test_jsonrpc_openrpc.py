@@ -1,4 +1,5 @@
 from __future__ import annotations
+from tigrbl_atoms.atoms.ingress.jsonrpc_batch import error_payload
 
 import asyncio
 
@@ -252,7 +253,7 @@ def test_jsonrpc_persistence_exception_payload_is_sanitized() -> None:
         Exception("sqlite3 raw failure"),
     )
 
-    payload = PackedPlanExecutor._jsonrpc_error_payload(
+    payload = error_payload(
         ctx,
         422,
         {"detail": str(raw)},
@@ -303,7 +304,7 @@ def test_jsonrpc_persistence_sanitization_preserves_public_request_id_only() -> 
         Exception("driver private failure"),
     )
 
-    payload = PackedPlanExecutor._jsonrpc_error_payload(
+    payload = error_payload(
         ctx,
         422,
         {"detail": str(raw)},
@@ -320,7 +321,7 @@ def test_jsonrpc_persistence_sanitization_preserves_public_request_id_only() -> 
 def test_jsonrpc_error_payload_ignores_non_jsonrpc_context() -> None:
     ctx = _Ctx.ensure(request=None, db=None, seed={"temp": {"route": {}}})
 
-    assert PackedPlanExecutor._jsonrpc_error_payload(ctx, 400, {"detail": "bad"}) is None
+    assert error_payload(ctx, 400, {"detail": "bad"}) is None
 
 
 def test_packed_executor_http_persistence_exception_payload_is_sanitized() -> None:

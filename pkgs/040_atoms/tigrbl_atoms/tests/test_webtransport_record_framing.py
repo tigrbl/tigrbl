@@ -39,3 +39,15 @@ def test_webtransport_record_decode_returns_remainder() -> None:
     records, remainder = decode_jsonrpc_records(payload + b"\x00\x00")
     assert records == [message]
     assert remainder == b"\x00\x00"
+
+
+def test_stream_reader_linked_once_and_retires_on_fin():
+    decoder = WebTransportRecordDecoder()
+    payload = encode_jsonrpc_record(dict(jsonrpc="2.0", method="echo"))
+    decoder.feed(payload[:2])
+    reader = decoder._reader
+    assert reader is not None
+    assert len(decoder.feed(payload[2:] + payload)) == 2
+    assert decoder._reader is reader
+    assert decoder.feed(b"", final=True) == []
+    assert decoder._reader is None

@@ -1,0 +1,3 @@
+import tigrbl_subprotocol_moqt
+
+print(tigrbl_subprotocol_moqt.__name__)

@@ -20,24 +20,71 @@ def test_dependency_invoke_is_runtime_event_anchor():
     assert "tigrbl_ops_oltp" not in phase_runner
 
 
-def test_runtime_gateway_owns_runtime_entrypoint_and_send():
+def test_runtime_gateway_executes_plans_and_delegates_egress():
     runtime_source = (RUNTIME_PKG / "runtime" / "runtime.py").read_text()
     executor_source = (RUNTIME_PKG / "executors" / "kernel_executor.py").read_text()
     packed_source = (RUNTIME_PKG / "executors" / "packed" / "execute.py").read_text()
-    channel_source = (RUNTIME_PKG / "channel" / "websocket.py").read_text()
+    assert not (RUNTIME_PKG / "channel" / "websocket.py").exists()
 
     assert "kernel.kernel_plan(app)" in runtime_source
     assert "await _invoke(" in executor_source
-    assert "_send_transport_response" in packed_source
+    assert "await responses.success(" in packed_source
+    assert "_send_transport_response" not in packed_source
     assert "dispatch_legacy_websocket" not in packed_source
-    assert "class RuntimeWebSocket" in channel_source
+    for name in ("_app", "_router", "tigrbl_app", "tigrbl_router"):
+        source = (
+            PKGS_ROOT
+            / "070_concrete/tigrbl_concrete/tigrbl_concrete/_concrete"
+            / f"{name}.py"
+        )
+        assert "websocket" not in source.read_text().lower()
 
 
 def test_docs_facades_delegate_to_canonical_generators():
     from tigrbl.system.docs.openapi.schema import openapi
     from tigrbl.system.docs.openrpc import build_openrpc_spec
     from tigrbl_concrete.system.docs.openapi.schema import openapi as canonical_openapi
-    from tigrbl_concrete.system.docs.openrpc import build_openrpc_spec as canonical_openrpc
+    from tigrbl_concrete.system.docs.openrpc import (
+        build_openrpc_spec as canonical_openrpc,
+    )
 
     assert openapi is canonical_openapi
     assert build_openrpc_spec is canonical_openrpc
+
+
+def test_runtime_has_no_carrier_specific_dispatch_or_adapters():
+    import ast
+
+    forbidden = {
+        "ws",
+        "wss",
+        "http.rest",
+        "https.rest",
+        "rpc_error",
+        "rpc_error_builder",
+    }
+    offenders = []
+    for path in RUNTIME_PKG.rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom):
+                token = node.module or ""
+            elif isinstance(node, ast.alias):
+                token = node.name
+            elif isinstance(node, ast.Name):
+                token = node.id
+            elif isinstance(node, ast.Attribute):
+                token = node.attr
+            elif isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
+                token = node.name
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                token = node.value
+            else:
+                continue
+            if token in forbidden or any(
+                name in token.lower()
+                for name in ("websocket", "webtransport", "jsonrpc")
+            ):
+                offenders.append((path.name, node.lineno, token))
+    assert offenders == []

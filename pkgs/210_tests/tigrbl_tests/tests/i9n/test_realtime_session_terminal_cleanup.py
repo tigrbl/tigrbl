@@ -16,8 +16,8 @@ from tigrbl_kernel.session_lifecycle import SessionTermination
 from tigrbl_ops_realtime import InMemoryRealtimeBroker
 
 
-def _managed_websocket(app, broker):
-    handler = build_websocket_jsonrpc_session_handler(app, realtime_broker=broker)
+def _managed_websocket(app, broker, adapter=None):
+    handler = build_websocket_jsonrpc_session_handler(app, realtime_broker=broker, adapter=adapter)
     register_runtime_websocket_route(
         app,
         path="/socket",
@@ -26,7 +26,7 @@ def _managed_websocket(app, broker):
         handler_step=handler,
         framing="jsonrpc",
     )
-    return _scope("websocket", "/socket")
+    return {**_scope("websocket", "/socket"), "subprotocols": ["jsonrpc"]}
 
 
 def _scope(protocol, path, session_id="session-1"):
@@ -81,7 +81,6 @@ def _webtransport(app, broker):
 @pytest.mark.asyncio
 async def test_public_managed_websocket_dispatches_each_message_once(monkeypatch):
     app = TigrblApp()
-    scope = _managed_websocket(app, None)
     calls = []
     sent = []
 
@@ -92,7 +91,8 @@ async def test_public_managed_websocket_dispatches_each_message_once(monkeypatch
     async def unexpected(*args):
         pytest.fail("Realtime ASGI entered through the concrete invocation wrapper")
 
-    monkeypatch.setattr(app, "rpc_call", rpc_call)
+    scope = _managed_websocket(app, None, adapter=rpc_call)
+    monkeypatch.setattr(app, "rpc_call", unexpected)
     monkeypatch.setattr(app, "invoke", unexpected)
 
     incoming = iter(
