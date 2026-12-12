@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,86 @@ from tools.release.release_automation import (
     ensure_allowed_target_version,
     matrix_output,
 )
+
+
+@pytest.fixture
+def reviewed_release(tmp_path, monkeypatch):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    monkeypatch.setattr(release_automation, "ROOT", tmp_path.resolve())
+    git("init", "-b", "master")
+    git("config", "user.name", "Release Tests")
+    git("config", "user.email", "release@example.invalid")
+    manifest = tmp_path / "pkgs/01_core/example/pyproject.toml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text('[project]\nname = "example"\nversion = "0.4.5.dev1"\n')
+    git("add", ".")
+    git("commit", "-m", "Initial source")
+    git("switch", "-c", "release/example")
+    plan = build_plan("dev", write_changes=True, packages="example")
+    git("commit", "-am", "Prepare exact version")
+    prepared = git("rev-parse", "HEAD")
+    original = tmp_path / "untracked-original.json"
+    original.write_text(json.dumps(plan))
+    sealed = tmp_path / ".release-plans/example.json"
+    release_automation.seal_plan(original, sealed)
+    registry = tmp_path / ".ssot/registry.json"
+    registry.parent.mkdir()
+    registry.write_text("{}")
+    git("add", ".release-plans", ".ssot")
+    git("commit", "-m", "Add reviewed release proof")
+    git("switch", "master")
+    git("merge", "--squash", "release/example")
+    git("commit", "-m", "Review prepared release")
+    return git, prepared, sealed, plan
+
+
+def test_reviewed_plan_accepts_squashed_preparation(tmp_path, reviewed_release):
+    git, prepared, sealed, plan = reviewed_release
+    reviewed = git("rev-parse", "HEAD")
+    output = tmp_path / "verified.json"
+
+    assert reviewed != prepared
+    assert release_automation.verify_reviewed_plan(
+        sealed, reviewed_commit=reviewed, output=output
+    ) == prepared
+    assert json.loads(output.read_text()) == plan
+    assert git("status", "--porcelain", "--untracked-files=no") == ""
+
+
+def test_reviewed_plan_rejects_unapproved_commit_and_source_drift(
+    tmp_path, reviewed_release
+):
+    git, prepared, sealed, _ = reviewed_release
+    output = tmp_path / "verified.json"
+    with pytest.raises(ValueError, match="reviewed release commit"):
+        release_automation.verify_reviewed_plan(
+            sealed, reviewed_commit=prepared, output=output
+        )
+
+    (tmp_path / "README.md").write_text("Changed source")
+    git("add", "README.md")
+    git("commit", "-m", "Change prepared source")
+    with pytest.raises(ValueError, match="prepared source tree"):
+        release_automation.verify_reviewed_plan(
+            sealed, reviewed_commit=git("rev-parse", "HEAD"), output=output
+        )
+    assert not output.exists()
+
+
+def test_reviewed_plan_rejects_modified_targets(tmp_path, reviewed_release):
+    git, _, sealed, _ = reviewed_release
+    reviewed = json.loads(sealed.read_text())
+    reviewed["pypi"] = []
+    sealed.write_text(json.dumps(reviewed))
+    git("commit", "-am", "Change release targets")
+    with pytest.raises(ValueError, match="exact prepared manifests and targets"):
+        release_automation.verify_reviewed_plan(
+            sealed,
+            reviewed_commit=git("rev-parse", "HEAD"),
+            output=tmp_path / "verified.json",
+        )
 
 
 def test_python_patch_bump_always_targets_dev_release() -> None:
@@ -84,7 +165,7 @@ def test_finalize_all_excludes_packages_marked_unpublishable() -> None:
     assert "tigrbl" in names
     assert "tigrbl-examples" in names
     assert "tigrbl-equivalence-contracts" not in names
-    assert "tigrbl-mcp" not in names
+    assert "tigrbl-mcp" in {release["name"] for release in plan["pypi"]}
 
 
 def test_selected_release_ignores_unselected_local_versions(monkeypatch) -> None:
