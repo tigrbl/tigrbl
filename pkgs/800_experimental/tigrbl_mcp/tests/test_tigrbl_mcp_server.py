@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import runpy
 import sys
 from pathlib import Path
 
@@ -282,7 +283,6 @@ async def test_official_sdk_client_connects_over_real_stdio() -> None:
     ]
 
 
-
 @pytest.mark.asyncio
 async def test_existing_app_projects_configured_operations_through_rpc() -> None:
     app = _initialized_app_for_sync_test()
@@ -294,3 +294,21 @@ async def test_existing_app_projects_configured_operations_through_rpc() -> None
         result = await client.call_tool("create_note", {"title": "Portable", "body": "Existing app"})
         assert result.isError is False
         assert result.structuredContent["title"] == "Portable"
+
+
+@pytest.mark.asyncio
+async def test_readme_http_walkthrough(capsys):
+    examples = EXAMPLE_DIR / "docs" / "readme"
+    service = runpy.run_path(str(examples / "quick_start.py"))["build_service"]()
+    app = service.asgi_app("streamable-http")
+    assert app is not None
+    main = runpy.run_path(str(examples / "usage.py"))["main"]
+
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as http:
+            await main(http_client=http)
+
+    assert capsys.readouterr().out.splitlines() == [
+        "['create_note', 'list_notes', 'read_note']",
+        "First note",
+    ]
