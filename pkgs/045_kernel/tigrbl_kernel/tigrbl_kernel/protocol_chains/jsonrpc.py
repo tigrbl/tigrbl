@@ -124,8 +124,17 @@ async def _dispatch_jsonrpc_payload(
             if result["status_code"] >= 400:
                 raise HTTPException(status_code=result["status_code"], detail=body)
             result = body
-        reply = _jsonrpc_result(result, request_id)
-        outcome = "ok"
+        error = kwargs["ctx"].get("temp", {}).get("rpc_error")
+        if isinstance(error, Mapping):
+            reply = _jsonrpc_error(
+                error.get("code", -32603),
+                error.get("message", "Internal error"),
+                request_id,
+                data=error.get("data"),
+            )
+        else:
+            reply = _jsonrpc_result(result, request_id)
+            outcome = "ok"
     except HTTPException as exc:
         code, message, data = http_exc_to_rpc(exc)
         reply = _jsonrpc_error(code, message, request_id, data=data)

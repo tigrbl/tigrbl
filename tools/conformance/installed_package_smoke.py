@@ -14,33 +14,6 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE_DIR = ROOT / 'pkgs' / '080_facade' / 'tigrbl'
-NATIVE_PY_PATH = ROOT / 'pkgs' / '050_runtime' / 'tigrbl_runtime'
-CORE_INSTALL_DIRS = [
-    ROOT / 'pkgs' / '000_typing' / 'tigrbl_typing',
-    ROOT / 'pkgs' / '001_spec' / 'tigrbl_spec',
-    ROOT / 'pkgs' / '020_base' / 'tigrbl_base',
-    ROOT / 'pkgs' / '010_core' / 'tigrbl_core',
-    ROOT / 'pkgs' / '010_core' / 'tigrbl_migrations',
-    ROOT / 'pkgs' / '997_deprecated_pending_migration' / 'tigrbl_canon',
-    ROOT / 'pkgs' / '040_atoms' / 'tigrbl_atoms',
-    ROOT / 'pkgs' / '045_kernel' / 'tigrbl_kernel',
-    ROOT / 'pkgs' / '060_ops' / 'tigrbl_ops_olap',
-    ROOT / 'pkgs' / '060_ops' / 'tigrbl_ops_oltp',
-    ROOT / 'pkgs' / '060_ops' / 'tigrbl_ops_realtime',
-    ROOT / 'pkgs' / '060_ops' / 'tigrbl_ops_webtransport',
-    ROOT / 'pkgs' / '030_orm' / 'tigrbl_orm',
-    ROOT / 'pkgs' / '070_concrete' / 'tigrbl_concrete',
-]
-TARGET_DEPS = [
-    'sqlalchemy>=2.0',
-    'aiosqlite>=0.19.0',
-    'greenlet>=3.2.3',
-    'httpx>=0.27.0,<0.28',
-    'jinja2>=3.1',
-    'pydantic>=2.10,<3',
-    'typing-extensions>=4.0',
-    'uvicorn',
-]
 
 
 def run(cmd: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -148,7 +121,7 @@ def create_app_fixture(dirpath: Path) -> Path:
 
 def make_env(site_dir: Path) -> dict[str, str]:
     env = dict(os.environ)
-    env['PYTHONPATH'] = os.pathsep.join([str(site_dir), str(NATIVE_PY_PATH)])
+    env['PYTHONPATH'] = str(site_dir)
     env['PYTHONDONTWRITEBYTECODE'] = '1'
     return env
 
@@ -241,19 +214,14 @@ def main() -> None:
         wheel_eps = wheel_entry_points(wheel)
         sdist_info = inspect_sdist(sdist)
 
-        uv_pip_install(site, *TARGET_DEPS)
-        for pkg in CORE_INSTALL_DIRS:
-            uv_pip_install(
-                site,
-                '--no-deps',
-                '--no-build-isolation',
-                str(pkg),
-            )
-        uv_pip_install(
-            site,
-            '--no-deps',
-            str(wheel),
-        )
+        # Exercise the built facade against its locked, non-editable dependencies.
+        requirements = tmp / 'requirements.txt'
+        run([
+            'uv', 'export', '--package', 'tigrbl', '--frozen', '--no-dev',
+            '--no-emit-project', '--no-editable', '--no-hashes',
+            '--output-file', str(requirements),
+        ])
+        uv_pip_install(site, '--no-editable', '--no-sources', '-r', str(requirements), str(wheel), 'uvicorn')
 
         fixture = create_app_fixture(tmp)
         target = f'{fixture}:app'
@@ -278,7 +246,7 @@ def main() -> None:
             'wheel_entry_points': wheel_eps,
             'sdist_contents': sdist_info,
             'install_mode': 'isolated target install root',
-            'rust_binding_support': 'source-path fallback via pkgs/050_runtime/tigrbl_runtime',
+            'rust_binding_support': 'installed tigrbl-runtime distribution',
             'installed_cli': {
                 'commands': capabilities['commands'],
                 'flags': capabilities['flags'],

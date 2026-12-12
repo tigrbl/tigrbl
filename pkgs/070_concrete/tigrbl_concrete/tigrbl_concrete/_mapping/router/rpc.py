@@ -127,6 +127,12 @@ async def invoke_bound_operation(
                     await result
 
             cleanup.push_async_callback(release_db)
+    def finalize(complete, operation_ctx):
+        # The executor builds a private context. Publish its response state
+        # to this invocation only, including any error staged by the atoms.
+        ctx["temp"] = operation_ctx.get("temp", {})
+        defer_response(complete)
+
     seed = dict(ctx, payload=payload, target=meta.target, router=router)
     if (
         isinstance(payload, Mapping)
@@ -142,7 +148,7 @@ async def invoke_bound_operation(
         db=db,
         ctx=seed,
         phases=phases,
-        defer_response=defer_response,
+        defer_response=finalize,
     )
 
 

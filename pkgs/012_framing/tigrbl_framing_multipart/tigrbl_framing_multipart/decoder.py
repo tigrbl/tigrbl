@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from email import policy
+from email.errors import MultipartInvariantViolationDefect
 from email.parser import BytesHeaderParser
 from email.message import Message
 
@@ -36,7 +37,14 @@ class MultipartDecoder:
         message = BytesHeaderParser(policy=policy.default).parsebytes(
             block + b"\r\n\r\n"
         )
-        if message.defects or any(
+        # Python 3.10 checks for a multipart body even in headers-only mode.
+        # The incremental decoder validates the nested body separately.
+        defects = [
+            defect for defect in message.defects
+            if not (isinstance(defect, MultipartInvariantViolationDefect)
+                    and message.get_content_maintype() == "multipart")
+        ]
+        if defects or any(
             len(message.get_all(k, [])) > 1
             for k in (
                 "content-type",

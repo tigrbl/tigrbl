@@ -1,0 +1,3 @@
+from tigrbl_framing_stream import StreamRecordFramer
+
+print(StreamRecordFramer.__name__)

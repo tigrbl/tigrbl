@@ -223,7 +223,7 @@ async def _invoke(
         )
 
     if skip_egress and defer_response is not None:
-        defer_response(complete_response)
+        defer_response(complete_response, ctx)
     if not skip_egress:
         await _run_phase(
             "EGRESS_SHAPE", allow_flush=False, allow_commit=False, in_tx=False
