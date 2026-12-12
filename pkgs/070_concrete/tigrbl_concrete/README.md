@@ -206,7 +206,7 @@ This file is a package-local distribution entry point. This README is the packag
 - Import roots: `tigrbl_concrete`.
 - Public symbols: public surface is module-oriented; import the package boundary and inspect submodules as needed.
 - Workspace dependencies: [`tigrbl-atoms`](https://pypi.org/project/tigrbl-atoms/), [`tigrbl-base`](https://pypi.org/project/tigrbl-base/), [`tigrbl-core`](https://pypi.org/project/tigrbl-core/), [`tigrbl-ops-olap`](https://pypi.org/project/tigrbl-ops-olap/), [`tigrbl-ops-oltp`](https://pypi.org/project/tigrbl-ops-oltp/), [`tigrbl-ops-realtime`](https://pypi.org/project/tigrbl-ops-realtime/), [`tigrbl-ops-webtransport`](https://pypi.org/project/tigrbl-ops-webtransport/), [`tigrbl-runtime`](https://pypi.org/project/tigrbl-runtime/), [`tigrbl-kernel`](https://pypi.org/project/tigrbl-kernel/), [`tigrbl-typing`](https://pypi.org/project/tigrbl-typing/).
-- External runtime dependencies: `orjson`, `pydantic>=2.0`, `sqlalchemy`, `uvicorn`.
+- External runtime dependencies: `orjson`, `pydantic>=2.0`, `sqlalchemy`.
 
 ### Entry Points
 
@@ -216,7 +216,7 @@ This file is a package-local distribution entry point. This README is the packag
 
 ### Injected Dependencies
 
-The direct installation dependencies of `tigrbl-concrete` are `orjson`, `pydantic`, `sqlalchemy`, `tigrbl-atoms`, `tigrbl-base`, `tigrbl-core`, `tigrbl-ops-olap`, `tigrbl-ops-oltp`, `tigrbl-ops-realtime`, `tigrbl-ops-webtransport`, `tigrbl-runtime`, `tigrbl-typing`, `uvicorn`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/070_concrete/tigrbl_concrete/tigrbl_concrete/__init__.py).
+The direct installation dependencies of `tigrbl-concrete` are `orjson`, `pydantic`, `sqlalchemy`, `tigrbl-atoms`, `tigrbl-base`, `tigrbl-core`, `tigrbl-ops-olap`, `tigrbl-ops-oltp`, `tigrbl-ops-realtime`, `tigrbl-ops-webtransport`, `tigrbl-runtime`, `tigrbl-typing`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/070_concrete/tigrbl_concrete/tigrbl_concrete/__init__.py).
 
 ### Protocol Consumers
 

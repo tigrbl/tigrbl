@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Protocol
 
-import uvicorn
+
+class _StoppableServer(Protocol):
+    should_exit: bool
+    force_exit: bool
 
 
 async def _cancel_task(task: asyncio.Task) -> None:
@@ -17,7 +21,7 @@ async def _cancel_task(task: asyncio.Task) -> None:
         return
 
 
-async def _close_servers(server: uvicorn.Server) -> None:
+async def _close_servers(server: _StoppableServer) -> None:
     servers = []
     primary = getattr(server, "server", None)
     if primary is not None:
@@ -35,7 +39,7 @@ async def _close_servers(server: uvicorn.Server) -> None:
 
 
 async def stop_uvicorn_server(
-    server: uvicorn.Server,
+    server: _StoppableServer,
     task: asyncio.Task,
     *,
     timeout: float = 5.0,

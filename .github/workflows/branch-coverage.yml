@@ -23,6 +23,10 @@ on:
         default: ''
   workflow_call:
     inputs:
+      hosted_only:
+        description: Validate proposed coverage changes on GitHub-hosted runners
+        type: boolean
+        default: false
       workspace:
         description: Run monorepo-wide pytest
         type: boolean
@@ -53,7 +57,7 @@ concurrency:
 
 jobs:
   runner-policy:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
+    if: ${{ !inputs.hosted_only && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
     runs-on:
       group: tigrbl-trusted
       labels: ${{ 'sad-lewin' }}
@@ -87,7 +91,7 @@ jobs:
     needs: runner-policy
     if: ${{ !cancelled() && (github.event_name == 'push' || inputs.workspace) }}
     runs-on: >-
-      ${{ github.repository == 'tigrbl/tigrbl' &&
+      ${{ !inputs.hosted_only && github.repository == 'tigrbl/tigrbl' &&
         ((github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
         needs.runner-policy.outputs.trusted == 'true') &&
         fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
@@ -101,23 +105,19 @@ jobs:
       COVERAGE_FAIL_UNDER: ${{ inputs.fail_under || '0' }}
     services:
       postgres:
-        image: ${{ !(github.repository == 'tigrbl/tigrbl' && ((github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) || needs.runner-policy.outputs.trusted == 'true')) && 'postgres:16-alpine' || '' }}
+        image: postgres:16-alpine
         env:
           POSTGRES_USER: tigrbl
           POSTGRES_PASSWORD: test-only
           POSTGRES_DB: tigrbl
         ports:
-          - 5432/tcp
+          - "127.0.0.1::5432"
         options: >-
           --health-cmd "pg_isready -U tigrbl -d tigrbl"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
     steps:
-      - name: Start job-local PostgreSQL on Sad Lewin
-        if: runner.environment == 'self-hosted'
-        shell: bash
-        run: /opt/sad-lewin/toolchains/postgresql-16/ci-postgresql start tigrbl tigrbl
       - name: Check out repository
         uses: actions/checkout@v4
         with:
@@ -134,20 +134,14 @@ jobs:
       - name: Configure migration test PostgreSQL connection
         shell: bash
         env:
-          RUNNER_ENVIRONMENT: ${{ runner.environment }}
-          HOSTED_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: |
           set -euo pipefail
-          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
-            : "${SAD_LEWIN_POSTGRES_ADDRESS:?Sad Lewin PostgreSQL did not provide an address}"
-            address="$SAD_LEWIN_POSTGRES_ADDRESS"
-          else
-            if [[ ! "$HOSTED_POSTGRES_PORT" =~ ^[0-9]+$ ]]; then
-              echo "::error::The GitHub-hosted PostgreSQL service did not provide a port"
-              exit 1
-            fi
-            address="tigrbl:test-only@127.0.0.1:$HOSTED_POSTGRES_PORT/tigrbl"
+          if [[ ! "$POSTGRES_PORT" =~ ^[0-9]+$ ]]; then
+            echo "::error::The PostgreSQL service did not provide a port"
+            exit 1
           fi
+          address="tigrbl:test-only@127.0.0.1:$POSTGRES_PORT/tigrbl"
           printf 'TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN=postgresql+psycopg2://%s\n' "$address" >> "$GITHUB_ENV"
 
       - name: Run monorepo pytest with branch coverage
@@ -169,17 +163,12 @@ jobs:
             coverage.xml
             htmlcov/**
 
-      - name: Stop job-local PostgreSQL
-        if: ${{ always() && runner.environment == 'self-hosted' }}
-        shell: bash
-        run: /opt/sad-lewin/toolchains/postgresql-16/ci-postgresql stop
-
   package-pytest:
     needs: runner-policy
     if: ${{ !cancelled() && (inputs.package_matrix != '') }}
     name: Isolated pytest (${{ matrix.package }})
     runs-on: >-
-      ${{ github.repository == 'tigrbl/tigrbl' &&
+      ${{ !inputs.hosted_only && github.repository == 'tigrbl/tigrbl' &&
         (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
         fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:

@@ -1,4 +1,4 @@
-# Reusable validation workflows use the protected master refs authorized by the runner group.
+# Only protected master workflows can use the trusted runner group.
 name: Pull request CI
 on:
   pull_request:
@@ -13,8 +13,39 @@ jobs:
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
     with:
       policy_only: true
+  coverage-source:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: .github/workflows
+          persist-credentials: false
+      - id: compare
+        name: Compare the proposed coverage workflow with the PR base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          path=.github/workflows/branch-coverage.yml
+          base=$(git rev-parse "$BASE_SHA:$path")
+          proposed=$(git rev-parse "HEAD:$path")
+          if [[ "$base" == "$proposed" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
   branch-coverage:
+    needs: coverage-source
+    if: needs.coverage-source.outputs.changed == 'false'
     uses: tigrbl/tigrbl/.github/workflows/branch-coverage.yml@master
+  proposed-branch-coverage:
+    needs: coverage-source
+    if: needs.coverage-source.outputs.changed == 'true'
+    uses: ./.github/workflows/branch-coverage.yml
+    with:
+      hosted_only: true
   cli-smoke:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
