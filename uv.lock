@@ -5340,7 +5340,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-concrete"
-version = "0.4.6.dev3"
+version = "0.4.7"
 source = { editable = "pkgs/070_concrete/tigrbl_concrete" }
 dependencies = [
     { name = "orjson" },
@@ -5356,7 +5356,6 @@ dependencies = [
     { name = "tigrbl-ops-webtransport" },
     { name = "tigrbl-runtime" },
     { name = "tigrbl-typing" },
-    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -5383,7 +5382,6 @@ requires-dist = [
     { name = "tigrbl-ops-webtransport", editable = "pkgs/060_ops/tigrbl_ops_webtransport" },
     { name = "tigrbl-runtime", editable = "pkgs/050_runtime/tigrbl_runtime" },
     { name = "tigrbl-typing", editable = "pkgs/000_typing/tigrbl_typing" },
-    { name = "uvicorn" },
 ]
 
 [package.metadata.requires-dev]

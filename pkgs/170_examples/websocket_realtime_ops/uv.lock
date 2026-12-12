@@ -1207,7 +1207,6 @@ dependencies = [
     { name = "tigrbl-ops-webtransport" },
     { name = "tigrbl-runtime" },
     { name = "tigrbl-typing" },
-    { name = "uvicorn" },
 ]
 
 [package.metadata]
@@ -1224,7 +1223,6 @@ requires-dist = [
     { name = "tigrbl-ops-webtransport", editable = "../../060_ops/tigrbl_ops_webtransport" },
     { name = "tigrbl-runtime", editable = "../../050_runtime/tigrbl_runtime" },
     { name = "tigrbl-typing", editable = "../../000_typing/tigrbl_typing" },
-    { name = "uvicorn" },
 ]
 
 [package.metadata.requires-dev]

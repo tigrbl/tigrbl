@@ -22,7 +22,6 @@ ALLOWED_TOP_LEVEL_IMPORTS = {
     "tigrbl_ops_webtransport",
     "tigrbl_runtime",
     "tigrbl_typing",
-    "uvicorn",
 }
 
 
