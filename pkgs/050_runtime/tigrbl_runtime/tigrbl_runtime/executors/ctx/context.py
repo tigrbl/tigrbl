@@ -136,6 +136,20 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     def _field_exists(name: str) -> bool:
         return name in _Ctx._BASE_FIELD_NAMES
 
+    def _sync_shared_bag(self) -> None:
+        """Reconcile direct bag writes without replaying ordinary mapping entries."""
+        bag = self.bag
+        if "response" in bag:
+            # Wrapping a response can write through to the bag.
+            result = bag.get("result", _LAZY_MISSING)
+            if not isinstance(bag["response"], _ResponseState):
+                self["response"] = bag["response"]
+            if result is not _LAZY_MISSING:
+                self["result"] = result
+        if not bag.keys().isdisjoint(self._BASE_FIELD_NAMES):
+            for name in self._BASE_FIELD_NAMES.intersection(bag):
+                self[name] = bag[name]
+
     def _get_field_value(self, name: str) -> Any:
         try:
             return object.__getattribute__(self, name)

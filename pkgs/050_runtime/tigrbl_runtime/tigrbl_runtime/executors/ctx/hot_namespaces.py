@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Mapping as ABCMapping
 from typing import Any, Mapping
 
+from tigrbl_atoms.atoms.ingress.envelopes import TEMP_ENVELOPE_KEYS
+
 from .hot_state import (
     HotCtx,
     _ensure_hot_assembled_values_view,
@@ -167,6 +169,8 @@ class _HotTemp(dict[str, Any]):
     def __setitem__(self, key: str, value: Any) -> None:
         value = self._wrap_namespace(key, value)
         dict.__setitem__(self, key, value)
+        if key not in TEMP_ENVELOPE_KEYS:
+            return
         hot = self._hot_ctx()
         if hot is not None:
             hot.set_envelope_value("temp", key, value)
@@ -217,6 +221,8 @@ class _HotTemp(dict[str, Any]):
 
     def __delitem__(self, key: str) -> None:
         dict.__delitem__(self, key)
+        if key not in TEMP_ENVELOPE_KEYS:
+            return
         hot = self._hot_ctx()
         if hot is not None:
             hot.set_envelope_value("temp", key, None)

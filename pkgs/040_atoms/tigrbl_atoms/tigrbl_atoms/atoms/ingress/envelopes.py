@@ -6,6 +6,8 @@ from typing import Any
 
 from tigrbl_typing.status import create_standardized_error, to_rpc_error_payload
 
+TEMP_ENVELOPE_KEYS = frozenset({"jsonrpc_request_id"})
+
 
 def prepare_error_builders(ctx):
     if not callable(ctx.get("rpc_error_builder")):

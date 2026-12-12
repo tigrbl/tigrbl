@@ -54,7 +54,8 @@ def _trace_webtransport_event(
     direction: str,
     phase: str,
     message: Mapping[str, Any],
-) -> None:
+) -> Mapping[str, Any]:
+    metadata = _webtransport_event_metadata(direction=direction, message=message)
     trace = shared_state.setdefault("trace", [])
     if not isinstance(trace, list):
         trace = []
@@ -64,16 +65,7 @@ def _trace_webtransport_event(
         "phase": phase,
         "type": message.get("type"),
     }
-    entry.update(
-        {
-            key: value
-            for key, value in _webtransport_event_metadata(
-                direction=direction,
-                message=message,
-            ).items()
-            if value is not None
-        }
-    )
+    entry.update({key: value for key, value in metadata.items() if value is not None})
     for key in (
         "session_id",
         "stream_id",
@@ -97,16 +89,21 @@ def _trace_webtransport_event(
             stream_correlations, entry["stream_id"]
         )
     trace.append(entry)
+    return metadata
 
 
 def _iter_webtransport_hooks(ctx: Any) -> tuple[HookSpec, ...]:
     hooks: list[HookSpec] = []
     seen: set[int] = set()
+    getter = getattr(ctx, "get", None)
+    previous = None
     for owner_key in ("app", "router"):
-        getter = getattr(ctx, "get", None)
         owner = getter(owner_key) if callable(getter) else None
         if owner is None:
             owner = getattr(ctx, owner_key, None)
+        if owner is None or owner is previous:
+            continue
+        previous = owner
         for item in _iter_hook_candidates(getattr(owner, "hooks", ())):
             if id(item) in seen:
                 continue
@@ -117,7 +114,9 @@ def _iter_webtransport_hooks(ctx: Any) -> tuple[HookSpec, ...]:
                 hook = HookSpec(**item)
                 hooks.append(hook)
                 seen.add(id(item))
-    return tuple(sorted(hooks, key=lambda hook: int(getattr(hook, "order", 0))))
+    if len(hooks) > 1:
+        hooks.sort(key=lambda hook: int(getattr(hook, "order", 0)))
+    return tuple(hooks)
 
 
 def _iter_hook_candidates(value: Any) -> tuple[Any, ...]:
@@ -170,19 +169,20 @@ def _webtransport_context_payload(
 
 
 async def _run_webtransport_hooks(
-    env: Any,
+    shared_state: dict[str, Any],
     ctx: Any,
     *,
     direction: str,
     message: Mapping[str, Any],
+    metadata: Mapping[str, Any],
 ) -> None:
-    shared_state = _webtransport_scope_state(env)
-    metadata = _webtransport_event_metadata(direction=direction, message=message)
     hook_specs = _iter_webtransport_hooks(ctx)
     if hook_specs:
         shared_state["hooks"] = hook_specs
     elif isinstance(shared_state.get("hooks"), tuple):
         hook_specs = shared_state["hooks"]
+    if not hook_specs:
+        return
     hooks = select_webtransport_hooks(
         hook_specs,
         direction=direction,
@@ -281,7 +281,7 @@ async def _receive_webtransport_session_messages(
             ctx["temp"]["identity"] = projected_identity
             shared_state["identity"] = projected_identity
             state["identity"] = projected_identity
-        _trace_webtransport_event(
+        metadata = _trace_webtransport_event(
             shared_state,
             direction="receive",
             phase="ctx.channel_message",
@@ -295,15 +295,16 @@ async def _receive_webtransport_session_messages(
             if stream_id is not None:
                 await session_plan.terminate_stream(env.scope, str(stream_id))
             await _run_webtransport_hooks(
-                env, ctx, direction="receive", message=message
+                shared_state, ctx, metadata=metadata, direction="receive", message=message
             )
             return
         if message_type == "webtransport.connect":
             state["connected"] = True
             shared_state["connected"] = True
             await _run_webtransport_hooks(
-                env,
+                shared_state,
                 ctx,
+                metadata=metadata,
                 direction="receive",
                 message=message,
             )
@@ -340,8 +341,9 @@ async def _receive_webtransport_session_messages(
                 ctx["body"] = _message_payload(message)
             ctx["channel_message"] = message
             await _run_webtransport_hooks(
-                env,
+                shared_state,
                 ctx,
+                metadata=metadata,
                 direction="receive",
                 message=message,
             )
@@ -353,8 +355,9 @@ async def _receive_webtransport_session_messages(
             if "channel_message" not in ctx:
                 ctx["channel_message"] = message
             await _run_webtransport_hooks(
-                env,
+                shared_state,
                 ctx,
+                metadata=metadata,
                 direction="receive",
                 message=message,
             )

@@ -1,10 +1,10 @@
-from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
-
 """Request, transport, stream, and invocation identity at ingress."""
 
 from collections.abc import Mapping
 import re
 from uuid import uuid4
+
+from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
 
 def _opaque(value):
@@ -99,11 +99,13 @@ def prepare_transport_identity(scope):
                     identity["http_stream_id"] = carrier_stream
 
     if scope_type == "http":
-        identity.setdefault("request_id", uuid4().hex)
+        if "request_id" not in identity:
+            identity["request_id"] = uuid4().hex
         identity["correlation_id"] = _trusted_correlation(scope) or uuid4().hex
         identity.update(_trace_identity(scope))
     else:
-        identity.setdefault("transport_session_id", legacy_session or uuid4().hex)
+        if "transport_session_id" not in identity:
+            identity["transport_session_id"] = legacy_session or uuid4().hex
         if scope_type == "webtransport":
             identity["correlation_id"] = uuid4().hex
     state["_tigrbl_transport_identity"] = identity.copy()
@@ -143,13 +145,15 @@ def invocation_identity(carrier, *, websocket=False, rpc_envelope=None):
     identity = dict(carrier)
     if rpc_envelope is not None and "id" in rpc_envelope:
         identity["rpc_id"] = rpc_envelope["id"]
-    identity.setdefault("invocation_id", uuid4().hex)
+    if "invocation_id" not in identity:
+        identity["invocation_id"] = uuid4().hex
     if websocket:
         identity["request_id"] = uuid4().hex
         identity["correlation_id"] = uuid4().hex
     if "attempt_id" not in identity:
         identity["attempt_id"] = uuid4().hex
-        identity.setdefault("trace_id", uuid4().hex)
+        if "trace_id" not in identity:
+            identity["trace_id"] = uuid4().hex
         if "span_id" in identity:
             identity["parent_span_id"] = identity["span_id"]
         identity["span_id"] = uuid4().hex[:16]

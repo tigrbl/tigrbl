@@ -10,6 +10,10 @@ def binding_selector(scope):
     scheme = str(scope.get("scheme") or "").lower()
     method = str(scope.get("method") or "").upper()
     path = str(scope.get("path") or "")
+    return _binding_selector(kind, scheme, method, path)
+
+
+def _binding_selector(kind, scheme, method, path):
     if kind == "http" and method and path:
         return (
             "https.rest" if scheme == "https" else "http.rest",
@@ -36,7 +40,8 @@ def project_scope(env, factory):
     method = str(scope_dict.get("method") or "").upper()
     path = str(scope_dict.get("path") or "")
     scope_type = projected_scope_type(scope_dict)
-    protocol, selector, is_channel = binding_selector(scope_dict)
+    scheme = str(scope_dict.get("scheme") or "").lower()
+    protocol, selector, is_channel = _binding_selector(scope_type, scheme, method, path)
     path_params = scope_dict.get("path_params")
     if not isinstance(path_params, dict):
         path_params = dict(path_params) if isinstance(path_params, Mapping) else None

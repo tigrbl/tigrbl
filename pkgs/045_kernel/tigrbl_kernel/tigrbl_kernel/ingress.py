@@ -30,13 +30,12 @@ async def select_program(services, ctx, env, plan, packed, hot):
 
 async def resolve_ingress(services, ctx, env, plan, packed, hot):
     temp = ctx.temp
-    _send_json, _send_transport_response = asgi.channel_senders()
-    StatusDetailError, _ = services._resolve_error_helpers()
     if (
         hot.scope_type == "http"
         and str(hot.method or "").upper() == "POST"
         and route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     ):
+        _send_json, _send_transport_response = asgi.channel_senders()
         request = services._ensure_hot_request(ctx, hot)
         body_bytes = await services._ensure_body_bytes(ctx, hot)
         if request is not None and body_bytes is not None and hasattr(request, "body"):
@@ -82,9 +81,13 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             return
 
     program_id = await select_program(services, ctx, env, plan, packed, hot)
+    if program_id >= 0 and hot.scope_type == "websocket":
+        temp["program_id"] = program_id
+        return program_id
     wt_selection = temp.get("webtransport_selection")
     disposition = getattr(wt_selection, "disposition", None)
     if program_id < 0 and disposition != "lifecycle":
+        StatusDetailError, _ = services._resolve_error_helpers()
         try:
             program_id = await services._probe_ingress_for_program(ctx, plan, packed)
         except StatusDetailError as exc:
@@ -96,6 +99,7 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
                 "body": {"detail": exc.detail},
             }
     if program_id < 0:
+        _send_json, _send_transport_response = asgi.channel_senders()
         rpc_envelope = getattr(wt_selection, "rpc_envelope", None)
         if disposition in {"method_not_found", "invalid_jsonrpc"}:
             ctx.result = _jsonrpc_error_payload(
@@ -125,11 +129,15 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
         return
 
     temp["program_id"] = program_id
+    # Route selection already projects lane and invocation identity on receives.
     current_identity = temp.get("identity")
-    if current_identity and hot.scope_type in {"http", "webtransport"}:
-        if hot.scope_type == "http" or str(
-            (ctx.get("channel_message") or {}).get("type", "")
-        ).endswith(".receive"):
+    if current_identity and (
+        "invocation_id" not in current_identity or "attempt_id" not in current_identity
+    ):
+        if hot.scope_type == "http" or (
+            hot.scope_type == "webtransport"
+            and str((ctx.get("channel_message") or {}).get("type", "")).endswith(".receive")
+        ):
             temp["identity"] = invocation_identity(current_identity)
 
     return program_id

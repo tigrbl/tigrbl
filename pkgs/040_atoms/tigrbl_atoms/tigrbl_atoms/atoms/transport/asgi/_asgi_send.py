@@ -122,13 +122,15 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         }
         if session_id is not None:
             close["session_id"] = session_id
-        _trace_webtransport_event(
+        metadata = _trace_webtransport_event(
             shared_state,
             direction="send",
             phase="transport.close",
             message=close,
         )
-        await _run_webtransport_hooks(env, ctx, direction="send", message=close)
+        await _run_webtransport_hooks(
+            shared_state, ctx, metadata=metadata, direction="send", message=close
+        )
         await send(close)
         shared_state["closed"] = True
         return
@@ -162,13 +164,15 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         accept["session_id"] = session_id
     session = state.get("webtransport_session") if isinstance(state, dict) else None
     if shared_state.get("accepted") is not True:
-        _trace_webtransport_event(
+        metadata = _trace_webtransport_event(
             shared_state,
             direction="send",
             phase="transport.accept",
             message=accept,
         )
-        await _run_webtransport_hooks(env, ctx, direction="send", message=accept)
+        await _run_webtransport_hooks(
+            shared_state, ctx, metadata=metadata, direction="send", message=accept
+        )
         await send(accept)
         shared_state["accepted"] = True
         if isinstance(session, WebTransportSessionState):
@@ -203,13 +207,15 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                         payload=dict(event),
                         projection=projection,
                     )
-                _trace_webtransport_event(
+                metadata = _trace_webtransport_event(
                     shared_state,
                     direction="send",
                     phase="transport.emit",
                     message=event,
                 )
-                await _run_webtransport_hooks(env, ctx, direction="send", message=event)
+                await _run_webtransport_hooks(
+                    shared_state, ctx, metadata=metadata, direction="send", message=event
+                )
                 await send(event)
             if isinstance(state, dict):
                 raw_queue = state.get("receive_queue")
@@ -233,13 +239,15 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                     payload=dict(event),
                     projection=projection,
                 )
-            _trace_webtransport_event(
+            metadata = _trace_webtransport_event(
                 shared_state,
                 direction="send",
                 phase="transport.emit",
                 message=event,
             )
-            await _run_webtransport_hooks(env, ctx, direction="send", message=event)
+            await _run_webtransport_hooks(
+                shared_state, ctx, metadata=metadata, direction="send", message=event
+            )
             await send(event)
     close_after_response = bool(
         shared_state.get("close_after_response") or shared_state.get("disconnected")
@@ -257,13 +265,15 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
             session.apply_event(
                 event="webtransport.close", channel="send", payload=close
             )
-        _trace_webtransport_event(
+        metadata = _trace_webtransport_event(
             shared_state,
             direction="send",
             phase="transport.close",
             message=close,
         )
-        await _run_webtransport_hooks(env, ctx, direction="send", message=close)
+        await _run_webtransport_hooks(
+            shared_state, ctx, metadata=metadata, direction="send", message=close
+        )
         await send(close)
         shared_state["closed"] = True
 

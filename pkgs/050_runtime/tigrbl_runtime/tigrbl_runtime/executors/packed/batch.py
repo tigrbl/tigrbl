@@ -32,7 +32,7 @@ class _PackedBatchMixin:
         )
         if selected is None:
             return False
-        program_id, hot_op_plan = selected
+        program_id, _ = selected
         if isinstance(ctx, Mapping):
             temp = ctx.get("temp")
             if not isinstance(temp, dict):
@@ -43,8 +43,17 @@ class _PackedBatchMixin:
                     temp = None
             if isinstance(temp, dict):
                 temp["program_id"] = program_id
-        self._seed_batch_policy_from_hot_plan(ctx, hot_op_plan)
-        self._seed_batch_scheduler(ctx, hot_op_plan, env)
+        # Seed only when the selected program enters packed execution.
+        return True
+
+    def _prepare_batch(self, ctx: Any, hot_op_plan: Any, env: Any) -> bool:
+        policy = self._batch_policy_mapping(hot_op_plan)
+        if not policy:
+            return False
+        self._seed_batch_policy_from_hot_plan(ctx, hot_op_plan, batch_policy=policy)
+        if not policy.get("enabled"):
+            return False
+        self._seed_batch_scheduler(ctx, hot_op_plan, env, batch_policy=policy)
         return True
 
     @classmethod
@@ -60,9 +69,10 @@ class _PackedBatchMixin:
 
     @classmethod
     def _seed_batch_policy_from_hot_plan(
-        cls, ctx: Any, hot_op_plan: Any | None
+        cls, ctx: Any, hot_op_plan: Any | None, *, batch_policy: dict[str, Any] | None = None
     ) -> None:
-        batch_policy = cls._batch_policy_mapping(hot_op_plan)
+        if batch_policy is None:
+            batch_policy = cls._batch_policy_mapping(hot_op_plan)
         if not batch_policy:
             return
         try:
@@ -85,9 +95,11 @@ class _PackedBatchMixin:
 
     @classmethod
     def _seed_batch_scheduler(
-        cls, ctx: Any, hot_op_plan: Any | None, env: Any | None = None
+        cls, ctx: Any, hot_op_plan: Any | None, env: Any | None = None,
+        *, batch_policy: dict[str, Any] | None = None,
     ) -> None:
-        batch_policy = cls._batch_policy_mapping(hot_op_plan)
+        if batch_policy is None:
+            batch_policy = cls._batch_policy_mapping(hot_op_plan)
         if not bool(batch_policy.get("enabled", False)):
             return
         try:

@@ -55,8 +55,7 @@ class _PackedExecuteMixin:
             if program_id < len(getattr(packed, "hot_op_plans", ()))
             else None
         )
-        self._seed_batch_policy_from_hot_plan(ctx, hot_op_plan)
-        self._seed_batch_scheduler(ctx, hot_op_plan, env)
+        batch_enabled = self._prepare_batch(ctx, hot_op_plan, env)
         direct_session = callable(getattr(hot_op_plan, "direct_session_runner", None))
 
         if program_id >= len(plan.opmeta):
@@ -83,8 +82,6 @@ class _PackedExecuteMixin:
                 ctx["env"] = SimpleNamespace(method=ctx.op)
         release_db = None
         acquire_db = None
-        batch_policy = self._batch_policy_mapping(hot_op_plan)
-        batch_enabled = bool(batch_policy.get("enabled", False))
         if not direct_session and getattr(ctx, "_raw_db", None) is None:
             try:
                 acquire_db = self._resolve_db_acquire(plan, program_id, hot_op_plan)
