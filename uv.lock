@@ -5035,7 +5035,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-concrete"
-version = "0.4.6.dev3"
+version = "0.4.7"
 source = { editable = "pkgs/070_concrete/tigrbl_concrete" }
 dependencies = [
     { name = "orjson" },
