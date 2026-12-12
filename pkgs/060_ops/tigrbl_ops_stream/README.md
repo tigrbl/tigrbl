@@ -7,7 +7,7 @@ once per negotiated session. Calls share session state across operation handlers
 
 | Purpose | Operations |
 |---|---|
-| Request a carrier stream | open_stream, open_bidi_stream, open_unidi_stream |
+| Request a carrier stream | open_bidi_stream, open_unidi_stream |
 | Manage a declared role | create_stream, accept_stream, reject_stream, bind_stream |
 | Terminate work | close_stream, reset_stream, cancel_stream |
 | Transfer records | read_stream, write_stream, finish_stream, stop_sending |

@@ -32,7 +32,6 @@ def test_retire_reader(fail):
 
 def test_stream_operations_are_internal():
     for name in (
-        "open_stream",
         "open_bidi_stream",
         "open_unidi_stream",
         "create_stream",
@@ -54,6 +53,7 @@ def test_stream_operations_are_internal():
         assert op.alias == name
         assert not (op.expose_routes or op.expose_rpc or op.expose_method)
     for name in (
+        "open_stream",
         "reserve",
         "attach",
         "release",

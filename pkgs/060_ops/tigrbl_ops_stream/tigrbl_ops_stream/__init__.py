@@ -56,10 +56,9 @@ def _identity(body):
     return result
 
 
-async def open_stream(payload):
+def _open_stream(payload, *, direction):
     """Build an open request. Allocation and confirmation belong to the binding."""
     body = _payload(payload)
-    direction = body.get("direction", "bidirectional")
     initiator = str(body.get("initiator", "client")).lower()
     if direction not in ("bidirectional", "unidirectional"):
         raise ValueError("invalid stream direction")
@@ -78,11 +77,11 @@ async def open_stream(payload):
 
 
 async def open_bidi_stream(payload):
-    return await open_stream({**_payload(payload), "direction": "bidirectional"})
+    return _open_stream(payload, direction="bidirectional")
 
 
 async def open_unidi_stream(payload):
-    return await open_stream({**_payload(payload), "direction": "unidirectional"})
+    return _open_stream(payload, direction="unidirectional")
 
 
 def _termination(action, body):
@@ -226,7 +225,7 @@ class StreamOperations:
             raise
 
 
-_OPEN = {fn.__name__: fn for fn in (open_stream, open_bidi_stream, open_unidi_stream)}
+_OPEN = {fn.__name__: fn for fn in (open_bidi_stream, open_unidi_stream)}
 _SESSION = {
     name: getattr(StreamOperations, name)
     for name in (

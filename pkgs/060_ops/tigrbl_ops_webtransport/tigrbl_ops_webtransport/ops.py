@@ -38,10 +38,6 @@ async def _open(payload, opener):
     return _command(body, dict(intent, stream_kind=lane, lane=lane))
 
 
-async def open_stream(payload):
-    return await _open(payload, streams.open_stream)
-
-
 async def open_bidi_stream(payload):
     return await _open(payload, streams.open_bidi_stream)
 

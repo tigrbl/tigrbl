@@ -84,7 +84,7 @@ and HTTP, RPC and method exposure disabled.
 | Factory | Supported operations |
 |---|---|
 | `ops.control(name, hooks=())` | ack, nack, ping, pong, error, close_session |
-| `ops.stream(name, hooks=())` | open_stream, open_bidi_stream, open_unidi_stream, create_stream, accept_stream, reject_stream, bind_stream, close_stream, reset_stream, cancel_stream, read_stream, write_stream, finish_stream, stop_sending, pause_stream, resume_stream, grant_credit |
+| `ops.stream(name, hooks=())` | open_bidi_stream, open_unidi_stream, create_stream, accept_stream, reject_stream, bind_stream, close_stream, reset_stream, cancel_stream, read_stream, write_stream, finish_stream, stop_sending, pause_stream, resume_stream, grant_credit |
 
 AgentBus and haptics use length-prefixed JSON on their control stream.
 After admission, pass bytes from an attached control stream to the extension.
@@ -126,9 +126,9 @@ establish application acceptance or persistence.
 
 ## Stream lifecycle
 
-Use `ops.stream("create_stream")` to reserve a declared role. A generic
-`open_stream` defaults to bidirectional. The directional forms select the
-direction explicitly. The WebTransport adapter depends on the control and
+Use `ops.stream("create_stream")` to reserve a declared role. Choose
+`ops.stream("open_bidi_stream")` or `ops.stream("open_unidi_stream")` explicitly.
+Both emit the carrier action `open_stream` with the selected direction. The WebTransport adapter depends on the control and
 stream packages. It translates the requested direction and initiator into a
 lane and tags session close commands for the carrier. The existing
 `ops.open_bidi_stream()`, `ops.open_unidi_stream()`, `ops.close_stream()` and
