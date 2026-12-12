@@ -13,6 +13,9 @@ from .asgi_dispatch import select_asgi_operation_miss
 
 async def select_program(services, ctx, env, plan, packed, hot):
     if hot.scope_type == "webtransport":
+        selection = ctx.temp.get("webtransport_selection")
+        if selection is not None:
+            return selection.program_id
         return route.prime_webtransport_program(services, ctx, env, plan, packed)
     program_id = services._require_program_id_from_ctx(ctx)
     if program_id >= 0:

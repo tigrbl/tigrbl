@@ -112,3 +112,36 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
         await ladder.exchange(app, "wt")
     assert len(app._webtransport_trace_snapshots) == 16
     assert app._webtransport_trace_snapshots[-1] is app._webtransport_trace_latest
+
+
+@pytest.mark.asyncio
+async def test_decoded_stream_entry_keeps_request_and_validated_input(monkeypatch):
+    from tigrbl_runtime.executors.packed import input_extract
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    import tigrbl_execution_ladder as ladder
+
+    app = ladder.build_app()
+    hooks = app.tables["Probe"].hooks.create
+    seen = []
+    decoded = []
+    original = input_extract.prepare_decoded_request
+
+    def observe(services, ctx, hot):
+        ready = original(services, ctx, hot)
+        decoded.append(ready)
+        return ready
+
+    async def capture(ctx):
+        envelope = json.loads(ctx.request.body)
+        assert ctx.request.body == ctx.get("body")
+        assert ctx.temp["dispatch"]["rpc_method"] == ladder.METHOD
+        assert ctx.temp["route"]["rpc_envelope"]["id"] == envelope["id"]
+        assert ctx.payload["name"] == envelope["params"]["name"]
+        seen.append(envelope["id"])
+
+    monkeypatch.setattr(input_extract, "prepare_decoded_request", observe)
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [*hooks.PRE_HANDLER, capture])
+    await ladder.exchange(app, "wt_persistent", count=3)
+    assert seen == [1, 2, 3]
+    assert decoded == [True] * 3

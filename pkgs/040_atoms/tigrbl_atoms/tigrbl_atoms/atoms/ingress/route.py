@@ -31,14 +31,14 @@ def prime_webtransport_program(
     temp = getattr(ctx, "temp", None)
     if not isinstance(temp, dict):
         return -1
-    select = temp.pop("_select_stream_program", None)
-    selection = (
-        select(message)
-        if select is not None
-        else services.selectors.select_stream_program(
-            plan, path=hot.path, message=message
-        )
+    selection = services.selectors.select_stream_program(
+        plan, path=hot.path, message=message
     )
+    return project_webtransport_program(ctx, env, temp, hot, message, selection)
+
+
+def project_webtransport_program(ctx, env, temp, hot, message, selection):
+    """Populate invocation slots before wrapping the operation context."""
     temp["webtransport_selection"] = selection
     temp.setdefault("realtime", {})["subscription_ack_version"] = (
         selection.subscription_ack_version
@@ -46,7 +46,14 @@ def prime_webtransport_program(
     identity = temp.get("identity")
     scope = getattr(env, "scope", None)
     if identity and isinstance(scope, dict):
-        identity = webtransport_lane_identity(scope, message, identity)
+        # An eager drain may have advanced identity beyond the selected payload.
+        state = getattr(ctx.get("channel"), "state", None)
+        if (
+            not state
+            or state.get("last_event") is not message
+            or state.get("identity") is not identity
+        ):
+            identity = webtransport_lane_identity(scope, message, identity)
         if str(message.get("type", "")).endswith(".receive"):
             identity = invocation_identity(
                 identity, rpc_envelope=selection.rpc_envelope
@@ -75,8 +82,7 @@ def prime_webtransport_program(
         params = selection.rpc_envelope.get("params")
         hot.parsed_json = dict(selection.rpc_envelope)
         hot.parsed_json_loaded = True
-        hot.route_rpc_envelope = dict(selection.rpc_envelope)
-        hot.dispatch_rpc_envelope = dict(selection.rpc_envelope)
+        hot.route_rpc_envelope = hot.dispatch_rpc_envelope = hot.parsed_json
         hot.dispatch_jsonrpc_request_id = selection.rpc_envelope.get("id")
         hot.dispatch_rpc_method = rpc_method if isinstance(rpc_method, str) else None
         hot.route_payload = dict(params) if isinstance(params, Mapping) else {}
@@ -87,6 +93,10 @@ def prime_webtransport_program(
         dispatch["rpc"] = dict(selection.rpc_envelope)
         dispatch["rpc_method"] = rpc_method
         dispatch["parsed_payload"] = hot.route_payload
+        # Only named parameters are compatible with compiled mapping input.
+        if isinstance(params, dict) and isinstance(ctx.get("body"), bytes):
+            hot.body_bytes = ctx.get("body")
+            hot.body_view = memoryview(hot.body_bytes)
 
     program_id = int(selection.program_id)
     hot.program_id = program_id
@@ -120,7 +130,7 @@ def prime_webtransport_program(
             "channel_selector": hot.path,
         }
     )
-    ctx.path = hot.path
+    ctx["path"] = hot.path
     return program_id
 
 

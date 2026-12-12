@@ -236,6 +236,7 @@ class KernelAsgiApp:
         from tigrbl_atoms.atoms.transport.asgi._asgi_context import (
             bind_webtransport_channel,
         )
+        from tigrbl_atoms.atoms.ingress.route import project_webtransport_program
         from .webtransport_selection import WebTransportBindings
 
         services = self.services
@@ -253,19 +254,19 @@ class KernelAsgiApp:
         session.linked = True
 
         async def next_unit():
-            temp = {
-                "_bound_scope": create,
-                "_select_stream_program": bindings.select,
-                "identity": prepare_transport_identity(scope),
-            }
+            temp = {"identity": prepare_transport_identity(scope)}
             ctx = dict(seed, temp=temp)
             await prepare(ctx)
             # Eager drain may observe disconnect alongside a final payload.
-            if (ctx.get("channel_message") or {}).get(
-                "type"
-            ) == "webtransport.disconnect":
+            message = ctx.get("channel_message") or {}
+            if message.get("type") == "webtransport.disconnect":
                 await asgi.send_transport_via_channel(env, ctx)
             else:
+                hot = create(temp)
+                selection = bindings.select(message)
+                project_webtransport_program(ctx, env, temp, hot, message, selection)
+                # Insert last so compatibility namespaces wrap already projected values.
+                temp["hot_ctx"] = hot
                 await impl.invoke(
                     runtime=services,
                     env=env,

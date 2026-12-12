@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from tigrbl_atoms.atoms.ingress.binding_inputs import (
+    prepare_decoded_request,
     prepare_request,
     input_payload,
     invalid_input,
@@ -136,7 +137,8 @@ class _PackedInputExtractMixin:
         packed: PackedKernel,
         program_id: int,
         hot_op_plan: Any | None,
-        *, decoded: bool = False,
+        *,
+        decoded: bool = False,
     ) -> None:
         param_shape_id = self._resolve_program_param_shape_id(
             packed, program_id, hot_op_plan
@@ -145,11 +147,20 @@ class _PackedInputExtractMixin:
             return
 
         hot.param_shape_id = param_shape_id
-        hot.transport_kind_id = self._resolve_program_transport_kind_id(
-            packed, program_id, hot_op_plan
-        )
-        if not decoded:
-            await prepare_request(self, ctx, hot, packed, program_id, param_shape_id)
+        if (
+            not decoded
+            and hot.body_bytes is not None
+            and prepare_decoded_request(self, ctx, hot)
+        ):
+            decoded = True
+        else:
+            hot.transport_kind_id = self._resolve_program_transport_kind_id(
+                packed, program_id, hot_op_plan
+            )
+            if not decoded:
+                await prepare_request(
+                    self, ctx, hot, packed, program_id, param_shape_id
+                )
         if param_shape_id < 0:
             return
         plan = self._resolve_compiled_param_plan(
