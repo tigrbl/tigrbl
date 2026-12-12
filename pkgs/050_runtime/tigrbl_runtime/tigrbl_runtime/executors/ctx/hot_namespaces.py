@@ -63,8 +63,9 @@ class _HotNamespaceDict(dict[str, Any]):
             return value
 
     def get(self, key: str, default: Any = None) -> Any:
-        if dict.__contains__(self, key):
-            return dict.get(self, key, default)
+        value = dict.get(self, key, _LAZY_MISSING)
+        if value is not _LAZY_MISSING:
+            return value
         value = self._lazy_value(key)
         if value is _LAZY_MISSING:
             return default
@@ -204,8 +205,9 @@ class _HotTemp(dict[str, Any]):
             return value
 
     def get(self, key: str, default: Any = None) -> Any:
-        if dict.__contains__(self, key):
-            return dict.get(self, key, default)
+        value = dict.get(self, key, _LAZY_MISSING)
+        if value is not _LAZY_MISSING:
+            return value
         value = self._lazy_value(key)
         if value is _LAZY_MISSING:
             return default

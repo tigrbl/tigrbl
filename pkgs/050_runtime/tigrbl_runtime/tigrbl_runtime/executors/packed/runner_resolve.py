@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tigrbl_atoms.atoms.sys.phase_db import enter_compiled_phase
+from tigrbl_kernel.packed_access import link_phase_steps
 from tigrbl_kernel.trace import instrument_atom
 
 from ._shared import (
@@ -180,34 +182,25 @@ class _PackedRunnerResolveMixin:
             packed, program_id, hot_op_plan, compiled_steps, validation_index, trace_atoms
         )
 
+        phases = tuple(link_phase_steps(compiled_steps))
+
         async def _runner(ctx: _Ctx) -> None:
             ctx.phase = "INGRESS_BEGIN"
             if prepare_context(ctx, packed, program_id, hot_op_plan) is None:
                 return
-            current_phase = ""
-            for phase_name, invoke_kind, call, dep, is_async in compiled_steps:
-                if phase_name != current_phase:
-                    ctx.phase = phase_name
-                    current_phase = phase_name
-                    if ctx.get("_raw_db") is not None:
-                        from tigrbl_atoms.atoms.sys.phase_db import bind_phase_db
-
-                        bind_phase_db(ctx)
-                if invoke_kind == _DIRECT_INVOKE_RUN_WITH_DEP:
-                    rv = call(dep, ctx)
-                elif invoke_kind == _DIRECT_INVOKE_RUN_WITH_NONE:
-                    rv = call(None, ctx)
-                else:
+            for phase_name, caps, calls in phases:
+                enter_compiled_phase(ctx, phase_name, caps)
+                for call, is_async in calls:
                     rv = call(ctx)
-                if is_async:
-                    await rv
-                elif rv is not None and callable(getattr(type(rv), "__await__", None)):
-                    close = getattr(rv, "close", None)
-                    if callable(close):
-                        close()
-                    raise RuntimeError(
-                        f"sync compiled step returned awaitable in phase {phase_name!r}"
-                    )
+                    if is_async:
+                        await rv
+                    elif rv is not None and callable(getattr(type(rv), "__await__", None)):
+                        close = getattr(rv, "close", None)
+                        if callable(close):
+                            close()
+                        raise RuntimeError(
+                            f"sync compiled step returned awaitable in phase {phase_name!r}"
+                        )
 
         self._program_runner_cache[cache_key] = _runner
         return _runner

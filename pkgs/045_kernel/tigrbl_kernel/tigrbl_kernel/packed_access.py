@@ -22,6 +22,26 @@ DIRECT_INVOKE_RUN = 1
 DIRECT_INVOKE_RUN_WITH_NONE = 2
 DIRECT_INVOKE_RUN_WITH_DEP = 3
 
+def link_phase_steps(steps):
+    """Link consecutive atom runs after the compiler inserts input validation."""
+    from functools import partial
+    from itertools import groupby
+    from operator import itemgetter
+
+    from tigrbl_atoms.atoms.sys.phase_db import phase_db_capabilities
+
+    for phase, entries in groupby(steps, key=itemgetter(0)):
+        caps = phase_db_capabilities(phase)
+        calls = []
+        for _, kind, call, dep, is_async in entries:
+            if kind == DIRECT_INVOKE_RUN_WITH_DEP:
+                call = partial(call, dep)
+            elif kind == DIRECT_INVOKE_RUN_WITH_NONE:
+                call = partial(call, None)
+            calls.append((call, is_async))
+        yield phase, caps, tuple(calls)
+
+
 HTTP_METHOD_ID_BY_NAME = {
     "GET": 1,
     "HEAD": 2,

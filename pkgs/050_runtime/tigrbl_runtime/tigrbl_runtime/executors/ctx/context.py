@@ -111,6 +111,9 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     """Dict-like runtime context with attribute access and atom promotion support."""
 
     __slots__ = ()
+    # Writes to extension keys always land in the bag. They cannot shadow
+    # promote, so ordinary slot and method access needs no interception.
+    __getattribute__ = object.__getattribute__
 
     _FIELD_NAMES = {
         "env",
@@ -174,6 +177,8 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         return None
 
     def _lazy_bag_value(self, name: str, *, cache: bool) -> Any:
+        if name not in {"payload", "path_params"}:
+            return _LAZY_MISSING
         hot = self._hot_ctx()
         if hot is None:
             return _LAZY_MISSING
@@ -185,21 +190,19 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
                 value = _ensure_hot_in_values_view(hot)
             if value is None:
                 return _LAZY_MISSING
-        elif name == "path_params":
+        else:
             value = hot.route_path_params or hot.path_params
             if value is None:
                 return _LAZY_MISSING
-        else:
-            return _LAZY_MISSING
         if cache:
             object.__getattribute__(self, "bag")[name] = value
         return value
 
     def __getattr__(self, name: str) -> Any:
         bag = object.__getattribute__(self, "bag")
-        if name in bag:
-            return bag.get(name)
-        value = self._lazy_bag_value(name, cache=True)
+        value = bag.get(name, _LAZY_MISSING)
+        if value is _LAZY_MISSING:
+            value = self._lazy_bag_value(name, cache=True)
         return None if value is _LAZY_MISSING else value
 
     def __contains__(self, key: str) -> bool:
@@ -228,9 +231,9 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         bag = object.__getattribute__(self, "bag")
         if key == "response" and key not in bag:
             bag[key] = _ResponseState(self)
-        if key in bag:
-            return bag.get(key, default)
-        value = self._lazy_bag_value(key, cache=True)
+        value = bag.get(key, _LAZY_MISSING)
+        if value is _LAZY_MISSING:
+            value = self._lazy_bag_value(key, cache=True)
         return default if value is _LAZY_MISSING else value
 
     def items(self):
@@ -291,6 +294,9 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         del object.__getattribute__(self, "bag")[key]
 
     def __setattr__(self, name: str, value: Any) -> None:
+        if name in self._BASE_FIELD_NAMES and name != "temp":
+            object.__setattr__(self, name, value)
+            return
         if name in self._FIELD_NAMES:
             self._set_field_value(name, value)
             return
@@ -302,21 +308,17 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             raise TypeError(f"promote target must be a dataclass type, got {cls!r}")
 
         field_names, required_names = _promotion_field_plan(cls)
-        bag = object.__getattribute__(self, "bag")
         data: dict[str, object] = {}
         missing_required: list[str] = []
-
         for name in field_names:
             if name in updates:
                 continue
-            if name in self._FIELD_NAMES:
-                data[name] = self._get_field_value(name)
-                continue
-            if name in bag:
-                data[name] = bag[name]
-                continue
-            if name in required_names:
-                missing_required.append(name)
+            # As in BaseCtx.promote, resolve lazy fields and class attributes.
+            try:
+                data[name] = getattr(self, name)
+            except AttributeError:
+                if name in required_names:
+                    missing_required.append(name)
 
         if missing_required:
             raise TypeError(
