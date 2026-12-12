@@ -6,6 +6,7 @@ from inspect import isawaitable
 from typing import Any, Callable
 
 from tigrbl_typing.channel import OpChannel
+from ..transport.bound_stream import WebSocketStreams
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +53,7 @@ class WebSocketSession:
                 temp.setdefault("egress", {})["result"] = result
 
 
-class WebSocket:
+class WebSocket(WebSocketStreams):
     def __init__(self, channel: OpChannel, *, scope=None) -> None:
         self.scope = scope if scope is not None else {}
         self.path_params = dict(getattr(channel, "path_params", {}) or {})

@@ -1,9 +1,10 @@
 """Bound record I/O. The kernel owns the receive pump and task lifetimes."""
 
 import asyncio
+from collections import deque
 from dataclasses import replace
 
-from .asgi._asgi_send import emit_stream_event
+from .bound_stream import BoundStream
 from .asgi._asgi_webtransport import (
     _run_webtransport_hooks,
     _trace_webtransport_event,
@@ -12,35 +13,96 @@ from .asgi._asgi_webtransport import (
 )
 
 
+_EMPTY = object()
+
+
 class StreamInbox:
+    """Single reader, bounded FIFO. A cancelled waiter leaves its item available."""
+
     def __init__(self, capacity):
-        self.queue = asyncio.Queue(capacity)
+        self.capacity = capacity
+        self._pending = deque()
+        self._waiter = None
+        self._slot = _EMPTY
         self.ended = False
 
     def __aiter__(self):
         return self
 
     async def __anext__(self):
-        if self.ended and self.queue.empty():
-            raise StopAsyncIteration
-        item = await self.queue.get()
-        if item is _END:
-            raise StopAsyncIteration
+        if self._waiter is not None:
+            raise RuntimeError("concurrent stream reads")
+        if self._slot is _EMPTY:
+            if self.ended:
+                raise StopAsyncIteration
+            self._waiter = asyncio.get_running_loop().create_future()
+            try:
+                await self._waiter
+            finally:
+                self._waiter = None
+            if self._slot is _EMPTY:
+                raise StopAsyncIteration
+        item = self._slot
+        self._slot = self._pending.popleft() if self._pending else _EMPTY
         return item
+
+    def full(self):
+        return self._slot is not _EMPTY and len(self._pending) + 1 >= self.capacity
+
+    def offer(self, item):
+        if self.ended:
+            raise RuntimeError("stream ended")
+        if self._slot is _EMPTY:
+            self._slot = item
+            self._wake()
+        elif self.full():
+            raise BufferError("stream receive queue exhausted")
+        else:
+            self._pending.append(item)
+
+    def _wake(self):
+        if self._waiter is not None and not self._waiter.done():
+            self._waiter.set_result(None)
 
     def end(self, *, discard=False):
         if discard:
-            while not self.queue.empty():
-                self.queue.get_nowait()
+            self._slot = _EMPTY
+            self._pending.clear()
         self.ended = True
-        if self.queue.empty():
-            self.queue.put_nowait(_END)
+        self._wake()
 
 
-_END = object()
+_CHUNK_KEYS = frozenset(
+    (
+        "type",
+        "stream_id",
+        "session_id",
+        "stream_direction",
+        "stream_initiator",
+        "framing",
+        "data",
+        "bytes",
+        "more",
+    )
+)
 
 
-class RecordStream(StreamInbox):
+def bind_stream_chunk(event, session_id):
+    """Normalize one owned record chunk after the kernel selects its lane."""
+    if type(event.get("more")) is not bool:
+        raise ValueError("expected Boolean more")
+    if event.get("stream_initiator", "client") != "client":
+        raise ValueError("expected a client-initiated stream")
+    if event.get("framing", "bytes") not in ("bytes", "binary"):
+        raise ValueError("expected byte framing")
+    event = dict(event, framing="bytes", session_id=session_id)
+    data = event.get("data", event.get("bytes", b""))
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise ValueError("expected stream bytes")
+    return event, data
+
+
+class RecordStream(StreamInbox, BoundStream):
     """One independently framed peer stream, with separate receive and send FIN."""
 
     def __init__(self, env, ctx, event, factories, capacity):
@@ -52,7 +114,20 @@ class RecordStream(StreamInbox):
         self.stream_id = event["stream_id"]
         self.bidi = event.get("stream_direction", "bidi") == "bidi"
         self.factories = factories
-        self.output = dict(
+        self.lane = self.session.streams[str(self.stream_id)]
+        self.projection = dict(ctx["channel_event_projection"])
+        # Optional lane annotations belong to the individual event.
+        for key in ("lane_id", "stream_ordinal", "stream_id_width"):
+            self.projection.pop(key, None)
+        self.observed = self.shared.get("_trace_events", True) or bool(
+            self.shared.get("_bound_hooks")
+        )
+        self.capabilities = frozenset(
+            ("receive", "send", "finish", "cancel")
+            if self.bidi
+            else ("receive", "cancel")
+        )
+        self._output = dict(
             type="webtransport.stream.send",
             stream_direction="bidi",
             stream_initiator="client",
@@ -66,37 +141,52 @@ class RecordStream(StreamInbox):
     async def observe(self, event):
         """Reuse the bound lane without entering another operation context."""
         kind = event["type"]
-        projection = validate_webtransport_event_payload(
-            event=kind, channel="receive", payload=event
-        )
-        self.session.apply_event(
-            event=kind, channel="receive", payload=event, projection=projection
-        )
+        # The pump checks session, stream ID, ownership, payload, and Boolean more.
+        if self.lane.receive_closed:
+            raise ValueError("stream receive side closed")
+        if event.get(
+            "stream_direction"
+        ) == self.lane.stream_direction and _CHUNK_KEYS.issuperset(event):
+            projection = self.projection
+            self.session.advance_stream(self.lane, kind, "receive", event)
+        else:
+            projection = validate_webtransport_event_payload(
+                event=kind, channel="receive", payload=event
+            )
+            self.session.apply_event(
+                event=kind, channel="receive", payload=event, projection=projection
+            )
         self.shared["last_event_type"] = kind
+        if self.observed:
+            await self._notify(event, "receive", "ctx.channel_message", projection)
+
+    async def _notify(self, event, direction, phase, projection):
         metadata = _trace_webtransport_event(
             self.shared,
-            direction="receive",
-            phase="ctx.channel_message",
+            direction=direction,
+            phase=phase,
             message=event,
             projection=projection,
         )
         await _run_webtransport_hooks(
-            self.shared, self.ctx, direction="receive", message=event, metadata=metadata
+            self.shared, self.ctx, direction=direction, message=event, metadata=metadata
         )
+
+    async def cancel(self):
+        """Release this local consumer without claiming a peer reset."""
+        self.abort()
 
     async def receive(self):
         return await self.__anext__()
 
     async def _write(self, data, more):
-        if not self.bidi or self.closed:
+        if not self.bidi or self.closed or self.lane.send_closed:
             raise RuntimeError("stream is not writable")
-        await emit_stream_event(
-            self.session,
-            self.shared,
-            self.ctx,
-            self.env.send,
-            dict(self.output, data=data, more=more),
-        )
+        event = dict(self._output, data=data, more=more)
+        self.session.advance_stream(self.lane, event["type"], "send", event)
+        if self.observed:
+            await self._notify(event, "send", "transport.emit", self.projection)
+        await self.env.send(event)
 
     async def send(self, value):
         state = self.factories.states.get(self.stream_id)

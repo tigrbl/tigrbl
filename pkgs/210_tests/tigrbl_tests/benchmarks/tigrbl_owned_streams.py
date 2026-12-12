@@ -134,12 +134,20 @@ async def exchange(app, plan, lifetime, counts, n, *, separate=False):
     ), counts
 
 
-async def websocket(n, blocks):
+async def websocket(n, blocks, *, bound=False):
     counts = {}
 
     async def echo(ws):
         counts["operations"] += 1
         await ws.accept()
+        if bound:
+            stream = ws.stream
+            for _ in range(n):
+                data = await stream.receive()
+                counts["records"] += 1
+                await stream.send(data)
+            await stream.finish()
+            return
         for _ in range(n):
             data = await ws.receive_text()
             counts["records"] += 1
@@ -203,7 +211,10 @@ async def websocket(n, blocks):
     print(
         json.dumps(
             dict(
-                case="websocket", counts=counts, us=median(times[1:]), blocks=times[1:]
+                case="websocket_bound" if bound else "websocket",
+                counts=counts,
+                us=median(times[1:]),
+                blocks=times[1:],
             )
         )
     )
@@ -217,6 +228,7 @@ async def main():
     if min(args.items, args.blocks) < 1:
         parser.error("counts must be positive")
     await websocket(args.items, args.blocks)
+    await websocket(args.items, args.blocks, bound=True)
     for lifetime, separate in (
         ("stream", False),
         ("session", False),

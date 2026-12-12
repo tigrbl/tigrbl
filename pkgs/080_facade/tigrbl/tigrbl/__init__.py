@@ -469,6 +469,10 @@ _PROTOCOL_SPECS = (
 
 
 def __getattr__(name: str):
+    if name == "BoundStream":
+        from tigrbl_atoms.atoms.transport.bound_stream import BoundStream
+
+        return BoundStream
     if name == "SessionRoutes":
         from tigrbl_kernel.session_routes import SessionRoutes
         return SessionRoutes
@@ -498,6 +502,7 @@ from tigrbl_typing.trace import TraceSink  # noqa: E402
 
 
 __all__ = [
+    "BoundStream",
     *_PROTOCOL_SPECS,
     "SessionRoutes",
     "DefineWebhook",

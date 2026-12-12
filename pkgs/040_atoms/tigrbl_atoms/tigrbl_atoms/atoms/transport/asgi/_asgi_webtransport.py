@@ -49,6 +49,23 @@ def _enrich_webtransport_message(
     return enriched
 
 
+def bind_webtransport_events(env, seed, *, owned):
+    """Freeze the application/router hook set for this session only."""
+    state = _webtransport_scope_state(env)
+    hooks = _iter_webtransport_hooks(seed)
+    state["_bound_hooks"] = hooks or tuple(state.get("hooks") or ())
+    if state["_bound_hooks"]:
+        state["_hook_routes"] = {}
+    app = seed["app"]
+    state["_trace_events"] = bool(
+        not owned
+        or state.get("trace_events")
+        or isinstance(state.get("trace"), list)
+        or getattr(app, "trace_sink", None) is not None
+        or getattr(app, "trace_atoms", False)
+    )
+
+
 def _trace_webtransport_event(
     shared_state: dict[str, Any],
     *,
@@ -57,9 +74,14 @@ def _trace_webtransport_event(
     message: Mapping[str, Any],
     projection: Mapping[str, Any] | None = None,
 ) -> Mapping[str, Any]:
+    tracing = shared_state.get("_trace_events", True)
+    if not tracing and not shared_state.get("_bound_hooks"):
+        return {}
     metadata = _webtransport_event_metadata(
         direction=direction, message=message, projection=projection
     )
+    if not tracing:
+        return metadata
     trace = shared_state.setdefault("trace", [])
     if not isinstance(trace, list):
         trace = []
@@ -180,18 +202,34 @@ async def _run_webtransport_hooks(
     message: Mapping[str, Any],
     metadata: Mapping[str, Any],
 ) -> None:
-    hook_specs = _iter_webtransport_hooks(ctx)
-    if hook_specs:
-        shared_state["hooks"] = hook_specs
-    elif isinstance(shared_state.get("hooks"), tuple):
-        hook_specs = shared_state["hooks"]
+    hook_specs = shared_state.get("_bound_hooks")
+    if hook_specs is None:
+        hook_specs = _iter_webtransport_hooks(ctx)
+        if hook_specs:
+            shared_state["hooks"] = hook_specs
+        elif isinstance(shared_state.get("hooks"), tuple):
+            hook_specs = shared_state["hooks"]
     if not hook_specs:
         return
-    hooks = select_webtransport_hooks(
-        hook_specs,
-        direction=direction,
-        metadata=metadata,
-    )
+    routes = shared_state.get("_hook_routes")
+    if routes is None:
+        hooks = select_webtransport_hooks(
+            hook_specs, direction=direction, metadata=metadata
+        )
+    else:
+        key = (
+            direction,
+            metadata.get("subevent"),
+            metadata.get("family"),
+            metadata.get("exchange"),
+            str(metadata.get("framing")),
+        )
+        hooks = routes.get(key)
+        if hooks is None:
+            hooks = select_webtransport_hooks(
+                hook_specs, direction=direction, metadata=metadata
+            )
+            routes[key] = hooks
     if not hooks:
         return
     hook_trace = shared_state.setdefault("hook_trace", [])

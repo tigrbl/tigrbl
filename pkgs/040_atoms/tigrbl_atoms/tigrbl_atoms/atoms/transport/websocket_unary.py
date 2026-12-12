@@ -4,7 +4,10 @@ from collections.abc import Mapping
 from typing import Any
 
 
-class DirectWebSocketUnary:
+from .bound_stream import WebSocketStreams
+
+
+class DirectWebSocketUnary(WebSocketStreams):
     __slots__ = (
         "_receive",
         "_send",
@@ -96,6 +99,12 @@ class DirectWebSocketUnary:
         self.accepted = True
 
     async def receive(self) -> dict[str, Any]:
+        if self._buffered_text is not None:
+            value, self._buffered_text = self._buffered_text, None
+            return {"type": "websocket.receive", "text": value}
+        if self._buffered_bytes is not None:
+            value, self._buffered_bytes = self._buffered_bytes, None
+            return {"type": "websocket.receive", "bytes": value}
         if self._buffered is not None:
             message = self._buffered
             self._buffered = None
@@ -156,6 +165,7 @@ def bind_unary_endpoint(endpoint):
     import inspect
     import json
     from tigrbl_atoms.atoms.ingress.identity import invocation_identity
+
     endpoint_is_async = inspect.iscoroutinefunction(endpoint)
 
     async def _runner(ctx: Any) -> None:
@@ -178,7 +188,10 @@ def bind_unary_endpoint(endpoint):
         carrier_identity = temp.get("identity", {})
 
         def recognize_message(message: Any) -> Any:
-            if isinstance(message, Mapping) and message.get("type") == "websocket.receive":
+            if (
+                isinstance(message, Mapping)
+                and message.get("type") == "websocket.receive"
+            ):
                 temp["identity"] = invocation_identity(carrier_identity, websocket=True)
             return message
 

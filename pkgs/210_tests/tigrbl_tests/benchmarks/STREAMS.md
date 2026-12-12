@@ -49,6 +49,42 @@ These bindings handle client-initiated `bidi_stream` and `unidi_client_stream` l
 
 The queue capacity counts pending decoded records per stream. A full queue yields once to its consumer. Persistent overflow, malformed input and factory limit violations fail the session and release its resources. A peer stream reset cancels only that stream's task. Disconnect cancels outstanding work. The application must await its sends and handle cancellation.
 
+## Bound stream I/O
+
+Use `from tigrbl import BoundStream` for handlers that work across transports.
+
+```python
+from tigrbl import BoundStream
+
+
+async def echo_values(stream: BoundStream):
+    async for value in stream:
+        await stream.send(value)
+    await stream.finish()
+```
+
+A WebSocket session callback can call `await ws.accept()` followed by
+`await echo_values(ws.stream)`. WebSocket values preserve text and binary types.
+WebTransport exposes the same interface through `ctx.stream` and the streams
+yielded by `ctx.session`. HTTP response iterators use a send-only adapter internally.
+
+Check `stream.capabilities` before using an optional operation. A stream has
+one reader. `await stream.receive()` raises `StopAsyncIteration` at EOF. A
+cancelled read leaves an already delivered value available for the next read.
+On WebTransport, `cancel()` discards buffered records and releases the local
+consumer. A peer reset still terminates the lane. These adapters do not
+advertise outbound `reset`. Calling it raises `NotImplementedError`.
+`finish()` sends FIN on a writable WebTransport stream, closes a WebSocket,
+or ends the HTTP body.
+
+Transport hooks bind at session entry and run on matching events, including
+FIN. Operation hooks keep the lifetime in the table above. Owned WebTransport
+bindings omit the per-event trace by default. Enable it before session entry
+with `scope["state"].setdefault("tigrbl_webtransport", {})["trace_events"] = True`.
+An active trace sink, atom tracing, or a preallocated trace list also enables it.
+Legacy WebTransport bindings retain tracing. Hook execution and hook history
+are independent of event tracing.
+
 ## Measuring the paths
 
 Run the following files from the benchmark directory in a workspace environment.

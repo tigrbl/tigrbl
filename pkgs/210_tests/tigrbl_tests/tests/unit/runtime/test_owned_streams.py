@@ -282,3 +282,185 @@ async def test_bounded_inbox_overload_cleans_up(bench):
     with pytest.raises(BufferError, match="queue"):
         await app(scope, AsyncMock(side_effect=incoming), AsyncMock())
     assert "tigrbl.factories" not in scope["state"]
+
+
+@pytest.mark.asyncio
+async def test_single_reader_handoff_preserves_fifo_on_cancel():
+    from tigrbl_atoms.atoms.transport.record_stream import StreamInbox
+
+    inbox = StreamInbox(2)
+    waiting = asyncio.create_task(anext(inbox))
+    await asyncio.sleep(0)
+    with pytest.raises(RuntimeError, match="concurrent"):
+        await anext(inbox)
+    inbox.offer(None)
+    waiting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+    inbox.offer("tail")
+    with pytest.raises(BufferError):
+        inbox.offer("overflow")
+    inbox.end()
+    assert [value async for value in inbox] == [None, "tail"]
+    with pytest.raises(RuntimeError):
+        inbox.offer("late")
+    inbox = StreamInbox(1)
+    waiting = asyncio.create_task(anext(inbox))
+    await asyncio.sleep(0)
+    inbox.offer("drop")
+    inbox.end(discard=True)
+    with pytest.raises(StopAsyncIteration):
+        await waiting
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tracing", [False, True])
+async def test_owned_hooks_and_trace_are_independent(bench, monkeypatch, tracing):
+    from unittest.mock import Mock
+    from tigrbl_atoms.atoms.transport.asgi import _asgi_webtransport as wt
+    from tigrbl_core._spec.hook_spec import HookSpec
+    from tigrbl_core._spec.hook_types import HookPhase
+
+    discover = Mock(wraps=wt._iter_webtransport_hooks)
+    select = Mock(wraps=wt.select_webtransport_hooks)
+    monkeypatch.setattr(wt, "_iter_webtransport_hooks", discover)
+    monkeypatch.setattr(wt, "select_webtransport_hooks", select)
+    seen = []
+
+    async def capture(ctx):
+        event = ctx["webtransport"]["event"]
+        seen.append((event["type"], event["data"], event["more"]))
+
+    counts = {}
+    app, plan = bench.echo_app("stream", counts)
+    app.hooks = tuple(
+        HookSpec(phase=phase, fn=capture, family=("stream",), subevents=(subevent,))
+        for phase, subevent in (
+            (HookPhase.PRE_HANDLER, "stream.chunk.received"),
+            (HookPhase.POST_HANDLER, "stream.chunk.emit"),
+        )
+    )
+    scope = bench.scope()
+    state = scope["state"]["tigrbl_webtransport"] = {"trace_events": tracing}
+    monkeypatch.setattr(bench, "scope", lambda: scope)
+    await bench.exchange(app, plan, "stream", counts, 4)
+    assert discover.call_count == 1
+    assert (
+        sum(
+            call.kwargs["metadata"]["family"] == "stream"
+            for call in select.call_args_list
+        )
+        == 2
+    )
+    chunks = [plan.encode(f"probe-{i:010}") for i in range(4)] + [b""]
+    assert seen == [
+        (f"webtransport.stream.{direction}", data, bool(data))
+        for data in chunks
+        for direction in ("receive", "send")
+    ]
+    assert len(state["hook_trace"]) == 10
+    assert ("trace" in state) == tracing
+    if tracing:
+        assert [e["type"] for e in state["trace"] if e.get("stream_id") == 4] == [
+            row[0] for row in seen
+        ]
+    lane = state["session"].streams["4"]
+    assert lane.chunks_received == lane.chunks_sent == 5
+    assert lane.closed and lane.receive_closed and lane.send_closed
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"more": 1},
+        {"stream_initiator": "server"},
+        {"session_id": "foreign"},
+        {"stream_direction": "client_to_server"},
+        {"data": "text"},
+        {"datagram_id": 2},
+        {"lane_id": 1},
+        {"stream_ordinal": True},
+        {"framing": "text"},
+        {"stream_direction": None},
+    ],
+)
+async def test_reject_invalid_owned_continuation(bench, change):
+    app, plan = bench.echo_app("stream", dict(operations=0, records=0))
+    first = bench.event(plan.encode("first"))
+    scope = bench.scope()
+    with pytest.raises(ValueError):
+        await app(
+            scope,
+            AsyncMock(
+                side_effect=[
+                    dict(type="webtransport.connect", session_id="s"),
+                    first,
+                    dict(first, **change),
+                ]
+            ),
+            AsyncMock(),
+        )
+    assert "tigrbl.factories" not in scope["state"]
+
+
+@pytest.mark.asyncio
+async def test_common_stream_capabilities(bench):
+    from tigrbl import BoundStream
+    from tigrbl_atoms.atoms.transport.bound_stream import HttpBodyStream
+    from tigrbl_atoms.atoms.transport.websocket_unary import DirectWebSocketUnary
+
+    send = AsyncMock()
+    ws = DirectWebSocketUnary(
+        receive=AsyncMock(
+            side_effect=[
+                dict(type="websocket.receive", text=""),
+                dict(type="websocket.disconnect"),
+            ]
+        ),
+        send=send,
+        path="/ws",
+        path_params={},
+        buffered_message=dict(type="websocket.receive", bytes=b"first"),
+    )
+    assert isinstance(ws.stream, BoundStream) and ws.stream is ws.stream
+    assert [v async for v in ws.stream] == [b"first", ""]
+    with pytest.raises(RuntimeError):
+        await ws.stream.send("late")
+    await ws.stream.finish()
+    send.assert_not_awaited()
+    body = HttpBodyStream(send)
+    assert isinstance(body, BoundStream)
+    with pytest.raises(NotImplementedError):
+        await body.receive()
+    await body.send(b"chunk")
+    await body.finish()
+    await body.finish()
+    assert [call.args[0]["more_body"] for call in send.await_args_list] == [True, False]
+    with pytest.raises(RuntimeError):
+        await body.send(b"late")
+
+    async def consume(ctx):
+        stream = ctx.stream
+        assert isinstance(stream, BoundStream)
+        assert "cancel" in stream.capabilities
+        assert await stream.receive() == "first"
+        await stream.cancel()
+        with pytest.raises(StopAsyncIteration):
+            await stream.receive()
+        with pytest.raises(RuntimeError):
+            await stream.send("late")
+        with pytest.raises(NotImplementedError):
+            await stream.reset()
+        done.set()
+
+    done = asyncio.Event()
+    app, plan = bench.echo_app("stream", dict(operations=0), handler=consume)
+
+    async def events():
+        yield dict(type="webtransport.connect", session_id="s")
+        yield bench.event(plan.encode("first"))
+        await asyncio.wait_for(done.wait(), 2)
+        yield dict(type="webtransport.disconnect", session_id="s")
+
+    await app(bench.scope(), events().__anext__, AsyncMock())

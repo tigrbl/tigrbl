@@ -10,6 +10,7 @@ from tigrbl_atoms.atoms.transport.asgi_channel import STREAM_TERMINATION_EVENTS
 from tigrbl_atoms.atoms.transport.record_stream import (
     RecordStream,
     StreamInbox,
+    bind_stream_chunk,
     record_context,
 )
 
@@ -95,10 +96,7 @@ async def dispatch_streams(env, routes, receive, execute):
         row = routes.get(lane)
         if row is None:
             raise ValueError("unsupported stream lane")
-        event = dict(event, framing="bytes")
-        data = event.get("data", event.get("bytes", b""))
-        if not isinstance(data, (bytes, bytearray, memoryview)):
-            raise ValueError("expected stream bytes")
+        event, data = bind_stream_chunk(event, session_id)
         stream = streams.get(sid)
         if stream is not None and stream.closed:
             raise ValueError("reused stream ID")
@@ -114,7 +112,7 @@ async def dispatch_streams(env, routes, receive, execute):
             )
             if owner:
                 stream.on_close = streams.pop
-                inbox.queue.put_nowait(stream)
+                inbox.offer(stream)
             else:
                 start(sid, run_stream(stream, row, ctx, event))
         elif stream.ended or stream.bidi != (lane == "bidi_stream"):
@@ -130,11 +128,11 @@ async def dispatch_streams(env, routes, receive, execute):
                 item = (value, event, ctx if len(values) == 1 else record_context(ctx))
             else:
                 item = value
-            if stream.queue.full():
+            if stream.full():
                 await asyncio.sleep(0)
-            if stream.queue.full():
+            if stream.full():
                 raise BufferError("stream receive queue exhausted")
-            stream.queue.put_nowait(item)
+            stream.offer(item)
         if final:
             factories.states[sid].receive_finished = True
             stream.end()
@@ -148,7 +146,9 @@ async def dispatch_streams(env, routes, receive, execute):
                 raise ValueError("foreign WebTransport session")
             if event["type"] == "webtransport.disconnect":
                 return event
-            await pump(dict(event, session_id=session_id))
+            await pump(
+                event if "session_id" in event else dict(event, session_id=session_id)
+            )
 
     try:
         connect = await env.receive()
