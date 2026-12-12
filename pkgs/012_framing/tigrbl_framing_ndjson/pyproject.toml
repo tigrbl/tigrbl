@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tigrbl-framing-ndjson"
+version = "0.1.0.dev1"
+requires-python = ">=3.10,<3.15"
+license = "Apache-2.0"
+dependencies = [
+    "tigrbl-codec-json",
+    "tigrbl-codec-text",
+    "tigrbl-core",
+    "tigrbl-framing-base",
+]
+
+[tool.uv.sources]
+tigrbl-codec-json = { workspace = true }
+tigrbl-codec-text = { workspace = true }
+tigrbl-core = { workspace = true }
+tigrbl-framing-base = { workspace = true }

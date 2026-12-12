@@ -425,6 +425,7 @@ _PROTOCOL_SPECS = (
     "CodecCapabilities",
     "CodecSpec",
     "CorrelationSpec",
+    "AppFrameFramingSpec",
     "DatagramFramingSpec",
     "DelimiterFramingSpec",
     "DispatchSpec",

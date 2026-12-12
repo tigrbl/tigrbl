@@ -1,3 +1,4 @@
+from .app_frame_spec import AppFrameFramingSpec as AppFrameFramingSpec
 from .compatibility import FRAMING_SPEC_BY_KIND as FRAMING_SPEC_BY_KIND
 from .compatibility import BinaryFramingSpec as BinaryFramingSpec
 from .compatibility import BytesFramingSpec as BytesFramingSpec

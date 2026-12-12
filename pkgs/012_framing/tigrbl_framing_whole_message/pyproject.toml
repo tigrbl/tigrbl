@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tigrbl-framing-whole-message"
+version = "0.1.0.dev1"
+requires-python = ">=3.10,<3.15"
+license = "Apache-2.0"
+dependencies = [
+    "tigrbl-core",
+    "tigrbl-framing-base",
+]
+
+[tool.uv.sources]
+tigrbl-core = { workspace = true }
+tigrbl-framing-base = { workspace = true }

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,12 +10,16 @@ from tigrbl_core._spec.binding_spec import (
     framing_spec_from_kind,
     validate_webtransport_inner_framing,
 )
+from tigrbl_framing import (
+    decode_ndjson as _decode_ndjson,
+    encode_ndjson as _encode_ndjson,
+    encode_sse as _encode_sse,
+)
 from tigrbl_framing import decode_multipart as _decode_multipart_form_data
 from tigrbl_framing import encode_multipart as _encode_multipart_form_data
 from tigrbl_protocols import prepare_jsonrpc as _prepare_jsonrpc_payload
 from tigrbl_protocols import validate_jsonrpc as _validate_jsonrpc_payload
 
-_BYTES_TYPES = (bytes, bytearray, memoryview)
 _WEBSOCKET_FRAME_TYPES = {"websocket.receive", "websocket.send"}
 
 
@@ -48,29 +51,6 @@ def _websocket_body(payload: Any, framing: str) -> Any:
     raise ValueError(f"invalid {framing} framing decode payload")
 
 
-def _decode_ndjson(payload: Any, framing: str) -> list[Any]:
-    text = _as_text(payload, framing)
-    if text == "":
-        return []
-    records: list[Any] = []
-    for line in text.splitlines():
-        if not line.strip():
-            raise ValueError(f"invalid {framing} framing decode payload")
-        try:
-            records.append(json.loads(line))
-        except Exception as exc:
-            raise ValueError(f"invalid {framing} framing decode payload") from exc
-    return records
-
-
-def _encode_ndjson(payload: Any) -> bytes:
-    if isinstance(payload, Mapping) or isinstance(payload, (str, *_BYTES_TYPES)):
-        raise ValueError("invalid ndjson framing payload")
-    if not isinstance(payload, Iterable):
-        raise ValueError("invalid ndjson framing payload")
-    return b"".join(_dumps(record) + b"\n" for record in payload)
-
-
 def _websocket_text_message(text: str) -> dict[str, Any]:
     return {"type": "websocket.send", "text": text}
 
@@ -86,10 +66,6 @@ def _decode_json(payload: Any) -> Any:
 def _decode_jsonrpc(payload: Any) -> Any:
     data = _loads(payload, "jsonrpc")
     return _validate_jsonrpc_payload(data)
-
-
-def _decode_ndjson_frame(payload: Any) -> list[Any]:
-    return _decode_ndjson(payload, "ndjson")
 
 
 def _decode_text(payload: Any) -> str:
@@ -143,10 +119,6 @@ def _encode_jsonrpc(payload: Any) -> bytes:
     return _dumps(_prepare_jsonrpc_payload(payload))
 
 
-def _encode_ndjson_frame(payload: Any) -> bytes:
-    return _encode_ndjson(payload)
-
-
 def _encode_text(payload: Any) -> bytes:
     return (
         payload.encode("utf-8")
@@ -165,14 +137,6 @@ def _encode_binary(payload: Any) -> bytes:
 
 def _encode_stream(payload: Any) -> bytes:
     return _as_bytes(payload, "stream")
-
-
-def _encode_sse(payload: Any) -> bytes:
-    lines: list[str] = []
-    for key in ("event", "id", "retry", "data"):
-        if key in payload:
-            lines.append(f"{key}: {payload[key]}")
-    return ("\n".join(lines) + "\n\n").encode("utf-8")
 
 
 def _encode_websocket_text(payload: Any) -> dict[str, Any]:
@@ -205,7 +169,7 @@ def _encode_websocket_binary(payload: Any) -> dict[str, Any]:
 FRAME_CODECS: dict[str, FrameCodec] = {
     "json": FrameCodec("json", _encode_json, _decode_json),
     "jsonrpc": FrameCodec("jsonrpc", _encode_jsonrpc, _decode_jsonrpc),
-    "ndjson": FrameCodec("ndjson", _encode_ndjson_frame, _decode_ndjson_frame),
+    "ndjson": FrameCodec("ndjson", _encode_ndjson, _decode_ndjson),
     "text": FrameCodec("text", _encode_text, _decode_text),
     "bytes": FrameCodec("bytes", _encode_bytes, _decode_bytes),
     "binary": FrameCodec("binary", _encode_binary, _decode_binary),

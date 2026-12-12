@@ -7,8 +7,33 @@ name = "tigrbl-framing"
 version = "0.1.0.dev1"
 requires-python = ">=3.10,<3.15"
 license = "Apache-2.0"
-dependencies = ["tigrbl-core","tigrbl-codecs"]
+dependencies = [
+    "tigrbl-core",
+    "tigrbl-framing-app-frame",
+    "tigrbl-framing-base",
+    "tigrbl-framing-datagram",
+    "tigrbl-framing-delimiter",
+    "tigrbl-framing-fixed-size",
+    "tigrbl-framing-length-prefixed",
+    "tigrbl-framing-multipart",
+    "tigrbl-framing-ndjson",
+    "tigrbl-framing-sse",
+    "tigrbl-framing-stream",
+    "tigrbl-framing-varint-length",
+    "tigrbl-framing-whole-message",
+]
 
 [tool.uv.sources]
 tigrbl-core = { workspace = true }
-tigrbl-codecs = { workspace = true }
+tigrbl-framing-app-frame = { workspace = true }
+tigrbl-framing-base = { workspace = true }
+tigrbl-framing-datagram = { workspace = true }
+tigrbl-framing-delimiter = { workspace = true }
+tigrbl-framing-fixed-size = { workspace = true }
+tigrbl-framing-length-prefixed = { workspace = true }
+tigrbl-framing-multipart = { workspace = true }
+tigrbl-framing-ndjson = { workspace = true }
+tigrbl-framing-sse = { workspace = true }
+tigrbl-framing-stream = { workspace = true }
+tigrbl-framing-varint-length = { workspace = true }
+tigrbl-framing-whole-message = { workspace = true }

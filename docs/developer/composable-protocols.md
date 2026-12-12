@@ -32,6 +32,37 @@ Pass an explicit `path` to override the default, including `"/"`. WS and WSS pat
 
 The four declaration namespaces are `tigrbl_core._spec.serialization`, `framing`, `bindings` and `protocols` under the same parent. The public authoring classes are also available through `tigrbl`. Old binding imports remain resolvable. Existing `JsonRpcFramingSpec` and `NdjsonFramingSpec` declarations keep their inferred WS tokens.
 
+## Standalone framing providers
+
+Install `tigrbl-framing` for the built-in registry and all providers. A provider can also be installed directly, for example `tigrbl-framing-length-prefixed`. Each provider exposes `link(spec)` and `CAPABILITIES`. Providers depend on the shared `tigrbl-framing-base` contracts and core declarations. The base has no provider dependencies. The registry is fixed at import time.
+
+| Provider package | Declaration | Behavior |
+|---|---|---|
+| `tigrbl_framing_whole_message` | `WholeMessageFramingSpec` | A complete carrier message per feed |
+| `tigrbl_framing_datagram` | `DatagramFramingSpec` | A bounded datagram per feed |
+| `tigrbl_framing_stream` | `StreamRecordFramingSpec` | Forward individual chunks |
+| `tigrbl_framing_fixed_size` | `FixedSizeFramingSpec` | Accumulate a fixed number of bytes |
+| `tigrbl_framing_length_prefixed` | `LengthPrefixedFramingSpec` | Configurable prefix width and byte order |
+| `tigrbl_framing_varint_length` | `VarintLengthFramingSpec` | ULEB128 or QUIC lengths |
+| `tigrbl_framing_delimiter` | `DelimiterFramingSpec` | Split on a byte sequence |
+| `tigrbl_framing_multipart` | `MultipartFramingSpec`, `MultipartFormDataFramingSpec` | Whole-body form-data parts with names, headers and binary content |
+| `tigrbl_framing_ndjson` | `NdjsonFramingSpec` | Encode and decode complete sequences of JSON lines |
+| `tigrbl_framing_sse` | `SseFramingSpec` | Encode event fields. Concrete event streams use the multiline event encoder |
+| `tigrbl_framing_app_frame` | `AppFrameFramingSpec` | Versioned binary frames with a kind, flags and an incremental decoder |
+
+The first seven providers support `RecordPlan`. The plan links once, then creates a fresh framer for each reader. The existing `Framer(spec)` API delegates to these same providers. For structured formats use `link_framing` directly. Check `capabilities.supports_decode` before decoding. The app-frame adapter also exposes `new_decoder()`.
+
+```python
+from tigrbl_core._spec import MultipartFramingSpec
+from tigrbl_framing import link_framing
+
+form = link_framing(MultipartFramingSpec(boundary="Batch42"))
+wire = form.encode({"parts": [{"name": "title", "content": "Report"}]})
+assert form.decode(wire)["parts"][0]["content"] == b"Report"
+```
+
+The legacy `encode_multipart` and `decode_multipart` functions take the boundary from each payload. A linked `MultipartFramingSpec` requires matching boundaries. Callers still choose how to serialize part contents and enforce an overall request size limit. The provider buffers the full body.
+
 ## A record on a byte stream
 
 ```python

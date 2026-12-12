@@ -191,6 +191,7 @@ _EXPORTS.update({
     "CodecCapabilities": "serialization",
     "CodecSpec": "serialization",
     "CorrelationSpec": "protocols",
+    "AppFrameFramingSpec": "framing",
     "DatagramFramingSpec": "framing",
     "DelimiterFramingSpec": "framing",
     "DispatchSpec": "protocols",

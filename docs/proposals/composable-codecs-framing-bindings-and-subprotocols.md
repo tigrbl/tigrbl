@@ -80,7 +80,9 @@ pkgs/
     tigrbl_codec_protobuf/
     tigrbl_codec_fixed/
   012_framing/
-    tigrbl_framing/           # boundaries, buffers, multipart, limits
+    tigrbl_framing/           # registry, linking and compatibility imports
+    tigrbl_framing_base/      # contracts, limits and common buffering
+    tigrbl_framing_*/         # independent byte and structured providers
   013_protocols/
     tigrbl_protocols/         # REST conventions, JSON-RPC, SSE
   040_atoms/tigrbl_atoms/
@@ -107,7 +109,7 @@ _spec/
     __init__.py  record_framing_spec.py  record_spec.py  capabilities.py
     whole_message_spec.py  length_prefixed_spec.py  varint_length_spec.py
     delimiter_spec.py  fixed_size_spec.py  stream_spec.py
-    datagram_spec.py  multipart_spec.py  compatibility.py
+    datagram_spec.py  multipart_spec.py  app_frame_spec.py  compatibility.py
     registry.py  validation.py
   bindings/
     __init__.py  binding_spec.py  capabilities.py

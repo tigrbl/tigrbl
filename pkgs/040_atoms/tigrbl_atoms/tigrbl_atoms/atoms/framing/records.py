@@ -1,25 +1,31 @@
 """Composable byte records. One reader per stream and direction."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from tigrbl_codecs import Codec, link_codec
 from tigrbl_core._spec.framing import RecordSpec
-from tigrbl_framing import Framer
+from tigrbl_framing import ByteFramer, FramingPlan, link_byte_framing
 
 
 @dataclass(frozen=True, slots=True)
 class RecordPlan:
     spec: RecordSpec
     codec: Codec
+    framing: FramingPlan = field(init=False)
+
+    def __post_init__(self):
+        object.__setattr__(
+            self,
+            "framing",
+            link_byte_framing(self.spec.framing, self.spec.max_record_bytes),
+        )
 
     @classmethod
     def link(cls, spec, *, target="python"):
-        plan = cls(spec, link_codec(spec.codec, target=target))
-        plan.new_framer()
-        return plan
+        return cls(spec, link_codec(spec.codec, target=target))
 
     def new_framer(self):
-        return Framer(self.spec.framing, self.spec.max_record_bytes)
+        return self.framing.new_framer()
 
     def encode(self, value):
         return self.new_framer().frame(self.codec.encode(value))
@@ -31,7 +37,7 @@ class RecordPlan:
 @dataclass(slots=True)
 class RecordReader:
     plan: RecordPlan
-    framer: Framer
+    framer: ByteFramer
 
     def feed(self, data: bytes, *, final: bool = False):
         try:

@@ -63,6 +63,18 @@ members = [
     "tigrbl-equivalence-contracts",
     "tigrbl-examples",
     "tigrbl-framing",
+    "tigrbl-framing-app-frame",
+    "tigrbl-framing-base",
+    "tigrbl-framing-datagram",
+    "tigrbl-framing-delimiter",
+    "tigrbl-framing-fixed-size",
+    "tigrbl-framing-length-prefixed",
+    "tigrbl-framing-multipart",
+    "tigrbl-framing-ndjson",
+    "tigrbl-framing-sse",
+    "tigrbl-framing-stream",
+    "tigrbl-framing-varint-length",
+    "tigrbl-framing-whole-message",
     "tigrbl-kernel",
     "tigrbl-mcp",
     "tigrbl-migrations",
@@ -5337,6 +5349,7 @@ dependencies = [
     { name = "tigrbl-atoms" },
     { name = "tigrbl-base" },
     { name = "tigrbl-core" },
+    { name = "tigrbl-framing" },
     { name = "tigrbl-ops-olap" },
     { name = "tigrbl-ops-oltp" },
     { name = "tigrbl-ops-realtime" },
@@ -5363,6 +5376,7 @@ requires-dist = [
     { name = "tigrbl-atoms", editable = "pkgs/040_atoms/tigrbl_atoms" },
     { name = "tigrbl-base", editable = "pkgs/020_base/tigrbl_base" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing", editable = "pkgs/012_framing/tigrbl_framing" },
     { name = "tigrbl-ops-olap", editable = "pkgs/060_ops/tigrbl_ops_olap" },
     { name = "tigrbl-ops-oltp", editable = "pkgs/060_ops/tigrbl_ops_oltp" },
     { name = "tigrbl-ops-realtime", editable = "pkgs/060_ops/tigrbl_ops_realtime" },
@@ -6483,14 +6497,212 @@ name = "tigrbl-framing"
 version = "0.1.0.dev1"
 source = { editable = "pkgs/012_framing/tigrbl_framing" }
 dependencies = [
-    { name = "tigrbl-codecs" },
     { name = "tigrbl-core" },
+    { name = "tigrbl-framing-app-frame" },
+    { name = "tigrbl-framing-base" },
+    { name = "tigrbl-framing-datagram" },
+    { name = "tigrbl-framing-delimiter" },
+    { name = "tigrbl-framing-fixed-size" },
+    { name = "tigrbl-framing-length-prefixed" },
+    { name = "tigrbl-framing-multipart" },
+    { name = "tigrbl-framing-ndjson" },
+    { name = "tigrbl-framing-sse" },
+    { name = "tigrbl-framing-stream" },
+    { name = "tigrbl-framing-varint-length" },
+    { name = "tigrbl-framing-whole-message" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "tigrbl-codecs", editable = "pkgs/011_codecs/tigrbl_codecs" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-app-frame", editable = "pkgs/012_framing/tigrbl_framing_app_frame" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+    { name = "tigrbl-framing-datagram", editable = "pkgs/012_framing/tigrbl_framing_datagram" },
+    { name = "tigrbl-framing-delimiter", editable = "pkgs/012_framing/tigrbl_framing_delimiter" },
+    { name = "tigrbl-framing-fixed-size", editable = "pkgs/012_framing/tigrbl_framing_fixed_size" },
+    { name = "tigrbl-framing-length-prefixed", editable = "pkgs/012_framing/tigrbl_framing_length_prefixed" },
+    { name = "tigrbl-framing-multipart", editable = "pkgs/012_framing/tigrbl_framing_multipart" },
+    { name = "tigrbl-framing-ndjson", editable = "pkgs/012_framing/tigrbl_framing_ndjson" },
+    { name = "tigrbl-framing-sse", editable = "pkgs/012_framing/tigrbl_framing_sse" },
+    { name = "tigrbl-framing-stream", editable = "pkgs/012_framing/tigrbl_framing_stream" },
+    { name = "tigrbl-framing-varint-length", editable = "pkgs/012_framing/tigrbl_framing_varint_length" },
+    { name = "tigrbl-framing-whole-message", editable = "pkgs/012_framing/tigrbl_framing_whole_message" },
+]
+
+[[package]]
+name = "tigrbl-framing-app-frame"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_app_frame" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-base"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_base" }
+
+[[package]]
+name = "tigrbl-framing-datagram"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_datagram" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-delimiter"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_delimiter" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-fixed-size"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_fixed_size" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-length-prefixed"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_length_prefixed" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-multipart"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_multipart" }
+dependencies = [
+    { name = "tigrbl-codec-bytes" },
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" },
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-ndjson"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_ndjson" }
+dependencies = [
+    { name = "tigrbl-codec-json" },
+    { name = "tigrbl-codec-text" },
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-codec-json", editable = "pkgs/011_codecs/tigrbl_codec_json" },
+    { name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" },
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-sse"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_sse" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-stream"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_stream" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-varint-length"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_varint_length" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-whole-message"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/012_framing/tigrbl_framing_whole_message" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_framing/tigrbl_framing_base" },
 ]
 
 [[package]]
