@@ -23,6 +23,10 @@ on:
         default: ''
   workflow_call:
     inputs:
+      hosted_only:
+        description: Validate proposed coverage changes on GitHub-hosted runners
+        type: boolean
+        default: false
       workspace:
         description: Run monorepo-wide pytest
         type: boolean
@@ -53,7 +57,7 @@ concurrency:
 
 jobs:
   runner-policy:
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
+    if: ${{ !inputs.hosted_only && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
     runs-on:
       group: tigrbl-trusted
       labels: ${{ 'sad-lewin' }}
@@ -87,7 +91,7 @@ jobs:
     needs: runner-policy
     if: ${{ !cancelled() && (github.event_name == 'push' || inputs.workspace) }}
     runs-on: >-
-      ${{ github.repository == 'tigrbl/tigrbl' &&
+      ${{ !inputs.hosted_only && github.repository == 'tigrbl/tigrbl' &&
         ((github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
         needs.runner-policy.outputs.trusted == 'true') &&
         fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
@@ -164,7 +168,7 @@ jobs:
     if: ${{ !cancelled() && (inputs.package_matrix != '') }}
     name: Isolated pytest (${{ matrix.package }})
     runs-on: >-
-      ${{ github.repository == 'tigrbl/tigrbl' &&
+      ${{ !inputs.hosted_only && github.repository == 'tigrbl/tigrbl' &&
         (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
         fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
