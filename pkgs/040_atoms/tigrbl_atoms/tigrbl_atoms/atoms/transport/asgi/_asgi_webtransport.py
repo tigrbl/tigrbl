@@ -5,6 +5,7 @@ import inspect
 from typing import Any, Mapping
 
 from tigrbl_core._spec.hook_spec import HookSpec
+from ..webtransport_reader import DecodedRecordEvent, WebTransportReader
 from tigrbl_atoms.atoms.transport.asgi_channel import (
     message_payload as _message_payload,
     payload_size as _webtransport_payload_size,
@@ -40,7 +41,7 @@ def _webtransport_scope_session_id(env: Any) -> Any:
 def _enrich_webtransport_message(
     env: Any, message: Mapping[str, Any]
 ) -> dict[str, Any]:
-    enriched = dict(message)
+    enriched = message if isinstance(message, DecodedRecordEvent) else dict(message)
     if enriched.get("session_id") is None:
         session_id = _webtransport_scope_session_id(env)
         if session_id is not None:
@@ -54,8 +55,11 @@ def _trace_webtransport_event(
     direction: str,
     phase: str,
     message: Mapping[str, Any],
+    projection: Mapping[str, Any] | None = None,
 ) -> Mapping[str, Any]:
-    metadata = _webtransport_event_metadata(direction=direction, message=message)
+    metadata = _webtransport_event_metadata(
+        direction=direction, message=message, projection=projection
+    )
     trace = shared_state.setdefault("trace", [])
     if not isinstance(trace, list):
         trace = []
@@ -235,7 +239,6 @@ async def _receive_webtransport_session_messages(
     if session_plan is None:
         # Direct channel consumers only need a reader. The kernel supplies
         # the session continuation when driving an application.
-        from ..webtransport_reader import WebTransportReader
         session_plan = shared_state.setdefault("reader", WebTransportReader())
 
     def _ensure_session(message: Mapping[str, Any]) -> WebTransportSessionState | None:
@@ -281,21 +284,37 @@ async def _receive_webtransport_session_messages(
             ctx["temp"]["identity"] = projected_identity
             shared_state["identity"] = projected_identity
             state["identity"] = projected_identity
+        if message_type.startswith("webtransport.message"):
+            raise ValueError("WebTransport message is not a native transport lane")
+        current_session = _ensure_session(message)
+        projection = None
+        if message_type in {
+            "webtransport.stream.receive",
+            "webtransport.datagram.receive",
+        }:
+            payload = {**message, "session_id": state.get("session_id")}
+            projection = validate_webtransport_event_payload(
+                event=message_type,
+                channel="receive",
+                payload=payload,
+            )
         metadata = _trace_webtransport_event(
             shared_state,
             direction="receive",
             phase="ctx.channel_message",
             message=message,
+            projection=projection,
         )
-        if message_type.startswith("webtransport.message"):
-            raise ValueError("WebTransport message is not a native transport lane")
-        current_session = _ensure_session(message)
         if message_type in STREAM_TERMINATION_EVENTS:
             stream_id = message.get("stream_id")
             if stream_id is not None:
                 await session_plan.terminate_stream(env.scope, str(stream_id))
             await _run_webtransport_hooks(
-                shared_state, ctx, metadata=metadata, direction="receive", message=message
+                shared_state,
+                ctx,
+                metadata=metadata,
+                direction="receive",
+                message=message,
             )
             return
         if message_type == "webtransport.connect":
@@ -309,22 +328,14 @@ async def _receive_webtransport_session_messages(
                 message=message,
             )
             return
-        if message_type in {
-            "webtransport.stream.receive",
-            "webtransport.datagram.receive",
-        }:
-            projection = validate_webtransport_event_payload(
-                event=message_type,
-                channel="receive",
-                payload={**message, "session_id": state.get("session_id")},
-            )
+        if projection is not None:
             state["event_projection"] = dict(projection)
             ctx["channel_event_projection"] = dict(projection)
             if current_session is not None:
                 current_session.apply_event(
                     event=message_type,
                     channel="receive",
-                    payload={**message, "session_id": state.get("session_id")},
+                    payload=payload,
                     projection=projection,
                 )
             queue.append(message)

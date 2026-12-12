@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import struct
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
@@ -12,6 +11,17 @@ from tigrbl_atoms.atoms.framing import WebTransportRecordDecoder
 from tigrbl_atoms.atoms.transport.asgi_channel import STREAM_TERMINATION_EVENTS
 
 MAX_EAGER_DRAIN_EVENTS = 16
+
+
+class DecodedRecordEvent(dict):
+    """Internal projection. ASGI event keys cannot supply trusted decoded data."""
+
+    __slots__ = ("body", "envelope")
+
+    def __init__(self, event, body, envelope):
+        super().__init__(event)
+        self.body = self["data"] = body
+        self.envelope = envelope
 
 
 @dataclass(slots=True)
@@ -163,15 +173,12 @@ class WebTransportReader:
             decoder = WebTransportRecordDecoder()
             self.control_decoders[stream_id] = decoder
         more = event.get("more")
-        records = decoder.feed(raw, final=more is False)
+        records = decoder.feed_bodies(raw, final=more is False)
         if more is False:
             self.control_decoders.pop(stream_id, None)
-        for index, record in enumerate(records):
-            projected = dict(event)
+        for index, (body, record) in enumerate(records):
+            projected = DecodedRecordEvent(event, body, record)
             projected.pop("bytes", None)
-            projected["data"] = json.dumps(record, separators=(",", ":")).encode(
-                "utf-8"
-            )
             projected["framing"] = "jsonrpc"
             projected["jsonrpc_complete"] = True
             projected["more"] = more is not False or index < len(records) - 1

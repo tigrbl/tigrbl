@@ -73,6 +73,7 @@ def webtransport_event_metadata(
     *,
     direction: str,
     message: Mapping[str, Any],
+    projection: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     event_type = str(message.get("type") or "")
     metadata: dict[str, Any] = {
@@ -82,14 +83,15 @@ def webtransport_event_metadata(
         "subevent": WEBTRANSPORT_SUBEVENTS.get(event_type, event_type),
         "framing": message.get("framing"),
     }
-    try:
-        projection = validate_webtransport_event_payload(
-            event=event_type,
-            channel=direction,
-            payload=dict(message),
-        )
-    except ValueError:
-        projection = {}
+    if projection is None:
+        try:
+            projection = validate_webtransport_event_payload(
+                event=event_type,
+                channel=direction,
+                payload=dict(message),
+            )
+        except ValueError:
+            projection = {}
     for key in (
         "family",
         "lane",

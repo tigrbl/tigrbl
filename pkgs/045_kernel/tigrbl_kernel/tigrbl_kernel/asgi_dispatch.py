@@ -65,7 +65,9 @@ def select_asgi_operation_miss(
     return _OPERATION_MISSES.get(scope_kind, _HTTP_MISS)
 
 
-async def dispatch_scope(app, scope, receive, send, *, select, invoke):
+async def dispatch_scope(
+    app, scope, receive, send, *, select, invoke, bind_session=None
+):
     """Project the carrier once, then enter the selected lifecycle."""
     state = scope.get("state")
     batch_item = (
@@ -113,23 +115,30 @@ async def dispatch_scope(app, scope, receive, send, *, select, invoke):
 
     env = GwRawEnvelope(kind="asgi3", scope=scope, receive=receive, send=send)
     if plan.lifecycle is AsgiLifecycle.WEBTRANSPORT_SESSION:
-        await WebTransportSessionPlan().run(
+        session = WebTransportSessionPlan()
+        next_unit = bind_session(env, session) if bind_session else None
+        await session.run(
             scope,
-            lambda: invoke(env),
+            next_unit or (lambda: invoke(env)),
             lambda state: _snapshot_webtransport_trace(app, state),
         )
     else:
         await invoke(env)
 
 
+_MAX_SESSION_SNAPSHOTS = 16
+
+
 def _snapshot_webtransport_trace(app: Any, state: dict[str, Any]) -> None:
     trace = state.get("trace")
     if isinstance(trace, list):
-        app._webtransport_trace_latest = list(trace)
+        latest = app._webtransport_trace_latest = list(trace)
         snapshots = getattr(app, "_webtransport_trace_snapshots", None)
         if not isinstance(snapshots, list):
             snapshots = app._webtransport_trace_snapshots = []
-        snapshots.append(list(trace))
+        # One snapshot per session, never a growing series of prefixes.
+        snapshots.append(latest)
+        del snapshots[:-_MAX_SESSION_SNAPSHOTS]
 
 
 async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
@@ -206,22 +215,73 @@ class KernelAsgiApp:
             send,
             select=select_asgi_ingress,
             invoke=self.invoke,
+            bind_session=self._bind_session if self.services is not None else None,
         )
 
-    async def invoke(self, env: GwRawEnvelope) -> None:
+    def _context_seed(self, env, plan):
         app = self.app
-        plan = self.services.kernel.kernel_plan(app)
-        packed_plan = getattr(plan, "packed", None)
-        ctx = {
+        return {
             "app": app,
             "router": app,
             "raw": env,
             "env": env,
             "kernel_plan": plan,
             "plan": plan,
-            "packed_plan": packed_plan,
-            "temp": {},
+            "packed_plan": getattr(plan, "packed", None),
         }
+
+    def _bind_session(self, env, session):
+        from tigrbl_atoms.atoms.ingress.identity import prepare_transport_identity
+        from tigrbl_atoms.atoms.transport import asgi
+        from tigrbl_atoms.atoms.transport.asgi._asgi_context import (
+            bind_webtransport_channel,
+        )
+        from .webtransport_selection import WebTransportBindings
+
+        services = self.services
+        impl = services.executors.get(services.default_executor)
+        bind_scope = getattr(impl, "bind_scope", None)
+        if bind_scope is None:
+            return None
+        plan = services.kernel.kernel_plan(self.app)
+        seed = self._context_seed(env, plan)
+        scope = env.scope
+        create = bind_scope(env)
+        prepare = bind_webtransport_channel(env)
+        bindings = WebTransportBindings(plan, scope["path"])
+        session.lane_defaults = bindings.lane_defaults
+        session.linked = True
+
+        async def next_unit():
+            temp = {
+                "_bound_scope": create,
+                "_select_stream_program": bindings.select,
+                "identity": prepare_transport_identity(scope),
+            }
+            ctx = dict(seed, temp=temp)
+            await prepare(ctx)
+            # Eager drain may observe disconnect alongside a final payload.
+            if (ctx.get("channel_message") or {}).get(
+                "type"
+            ) == "webtransport.disconnect":
+                await asgi.send_transport_via_channel(env, ctx)
+            else:
+                await impl.invoke(
+                    runtime=services,
+                    env=env,
+                    ctx=ctx,
+                    plan=plan,
+                    packed_plan=seed["packed_plan"],
+                )
+            await asgi.complete_channel(env, ctx)
+
+        return next_unit
+
+    async def invoke(self, env: GwRawEnvelope) -> None:
+        plan = self.services.kernel.kernel_plan(self.app)
+        ctx = self._context_seed(env, plan)
+        packed_plan = ctx["packed_plan"]
+        ctx["temp"] = {}
         await execute_plan(
             self.services,
             env=env,

@@ -81,7 +81,7 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             return
 
     program_id = await select_program(services, ctx, env, plan, packed, hot)
-    if program_id >= 0 and hot.scope_type == "websocket":
+    if program_id >= 0 and hot.scope_type in {"websocket", "webtransport"}:
         temp["program_id"] = program_id
         return program_id
     wt_selection = temp.get("webtransport_selection")
@@ -136,7 +136,9 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
     ):
         if hot.scope_type == "http" or (
             hot.scope_type == "webtransport"
-            and str((ctx.get("channel_message") or {}).get("type", "")).endswith(".receive")
+            and str((ctx.get("channel_message") or {}).get("type", "")).endswith(
+                ".receive"
+            )
         ):
             temp["identity"] = invocation_identity(current_identity)
 

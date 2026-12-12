@@ -3,6 +3,7 @@ from __future__ import annotations
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
 import json
+from dataclasses import replace
 from typing import Any, Mapping
 
 from tigrbl_atoms.atoms.session.channel_taxonomy import normalize_exchange
@@ -39,6 +40,30 @@ async def prepare_channel_context(env: Any, ctx: Any) -> OpChannel:
         protocol=protocol or None,
         framing=str(framing) if isinstance(framing, str) else None,
     )
+    return await _attach_channel(env, ctx, temp, route, channel)
+
+
+def bind_webtransport_channel(env):
+    """Parse carrier metadata once. Operation hooks own their mutable views."""
+    template = build_asgi_channel(env)
+
+    async def prepare(ctx):
+        channel = replace(
+            template,
+            headers=dict(template.headers),
+            query={k: list(v) for k, v in template.query.items()},
+            path_params=dict(template.path_params),
+            state={},
+        )
+        ctx["scope"] = env.scope
+        temp = ctx["temp"]
+        temp["route"] = {}
+        return await _attach_channel(env, ctx, temp, temp["route"], channel)
+
+    return prepare
+
+
+async def _attach_channel(env, ctx, temp, route, channel):
     ctx["channel"] = channel
     ctx["path"] = channel.path
     ctx["method"] = channel.method or channel.protocol.upper()

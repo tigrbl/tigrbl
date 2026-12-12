@@ -48,7 +48,6 @@ class WebTransportSessionPlan(WebTransportReader):
         try:
             while not state.get("closed") and not state.get("disconnected"):
                 await invoke()
-                snapshot(state)
         finally:
             state["closed"] = True
             session = state.get("session")
@@ -66,6 +65,7 @@ class WebTransportSessionPlan(WebTransportReader):
                     getattr(app, "__presentation_hub__", None), session_id
                 ),
             )
+            snapshot(state)
 
     async def terminate_stream(self, scope: dict[str, Any], stream_id: str) -> None:
         if stream_id in self.closed_streams:

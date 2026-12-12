@@ -21,7 +21,13 @@ def decode_jsonrpc_records(
     *,
     max_record_bytes: int = DEFAULT_MAX_RECORD_BYTES,
 ) -> tuple[list[dict[str, Any]], bytes]:
-    records: list[dict[str, Any]] = []
+    records, remainder = _decode_bodies(payload, max_record_bytes)
+    return [record for _, record in records], remainder
+
+
+def _decode_bodies(payload: bytes, max_record_bytes: int):
+    """Keep the original bytes alongside the validated envelope."""
+    records = []
     decoder = Framer(
         LengthPrefixedFramingSpec(max_record_bytes=max_record_bytes), max_record_bytes
     )
@@ -29,7 +35,7 @@ def decode_jsonrpc_records(
         value = json.loads(body.decode("utf-8"))
         if not isinstance(value, dict) or value.get("jsonrpc") != "2.0":
             raise ValueError("WebTransport control record must contain JSON-RPC 2.0")
-        records.append(value)
+        records.append((body, value))
     return records, decoder.remainder
 
 
@@ -39,9 +45,13 @@ class WebTransportRecordDecoder:
     remainder: bytes = b""
 
     def feed(self, payload: bytes, *, final: bool = False) -> list[dict[str, Any]]:
-        records, self.remainder = decode_jsonrpc_records(
-            self.remainder + bytes(payload),
-            max_record_bytes=self.max_record_bytes,
+        return [record for _, record in self.feed_bodies(payload, final=final)]
+
+    def feed_bodies(
+        self, payload: bytes, *, final: bool = False
+    ) -> list[tuple[bytes, dict[str, Any]]]:
+        records, self.remainder = _decode_bodies(
+            self.remainder + bytes(payload), self.max_record_bytes
         )
         if final and self.remainder:
             self.remainder = b""

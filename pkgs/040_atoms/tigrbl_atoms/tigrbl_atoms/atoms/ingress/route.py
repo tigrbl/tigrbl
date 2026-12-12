@@ -28,14 +28,17 @@ def prime_webtransport_program(
     if not isinstance(message, Mapping):
         return -1
 
-    selection = services.selectors.select_stream_program(
-        plan,
-        path=hot.path,
-        message=message,
-    )
     temp = getattr(ctx, "temp", None)
     if not isinstance(temp, dict):
         return -1
+    select = temp.pop("_select_stream_program", None)
+    selection = (
+        select(message)
+        if select is not None
+        else services.selectors.select_stream_program(
+            plan, path=hot.path, message=message
+        )
+    )
     temp["webtransport_selection"] = selection
     temp.setdefault("realtime", {})["subscription_ack_version"] = (
         selection.subscription_ack_version

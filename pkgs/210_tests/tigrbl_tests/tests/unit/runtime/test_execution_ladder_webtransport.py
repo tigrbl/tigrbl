@@ -72,3 +72,43 @@ async def test_persistent_benchmark_rejects_duplicate_replies(monkeypatch):
 
     with pytest.raises(AssertionError):
         await ladder.exchange(duplicate, "wt_persistent", count=2)
+
+
+@pytest.mark.asyncio
+async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatch):
+    from unittest.mock import Mock, patch
+
+    from tigrbl_kernel import webtransport_selection
+    from tigrbl_runtime.executors.packed import hot_context
+    from tigrbl_runtime.executors.packed.executor import PackedPlanExecutor
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    import tigrbl_execution_ladder as ladder
+
+    app = ladder.build_app()
+    await ladder.exchange(app, "wt")
+    previous = app._webtransport_trace_latest
+    rows = Mock(wraps=webtransport_selection._webtransport_route_rows)
+    monkeypatch.setattr(webtransport_selection, "_webtransport_route_rows", rows)
+    project = Mock(wraps=hot_context.project_scope)
+    monkeypatch.setattr(hot_context, "project_scope", project)
+    invoke = PackedPlanExecutor.invoke
+    channels = []
+
+    async def observe(self, **kwargs):
+        channel = kwargs["ctx"]["channel"]
+        assert "probe" not in channel.headers
+        channel.headers["probe"] = "set"
+        channels.append(channel)
+        return await invoke(self, **kwargs)
+
+    with patch.object(PackedPlanExecutor, "invoke", observe):
+        await ladder.exchange(app, "wt_persistent", count=8)
+    assert rows.call_count == project.call_count == 1
+    assert len(channels) == len({id(channel) for channel in channels}) == 8
+    assert len(app._webtransport_trace_snapshots) == 2
+    assert app._webtransport_trace_snapshots[0] is previous
+    for _ in range(16):
+        await ladder.exchange(app, "wt")
+    assert len(app._webtransport_trace_snapshots) == 16
+    assert app._webtransport_trace_snapshots[-1] is app._webtransport_trace_latest

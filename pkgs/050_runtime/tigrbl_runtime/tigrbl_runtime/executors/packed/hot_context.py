@@ -205,6 +205,20 @@ class _PackedHotContextMixin:
 
         hot.project_envelopes(temp, route, dispatch)
 
+    @staticmethod
+    def bind_scope(env):
+        """Project stable scope fields once and allocate isolated invocation slots."""
+        fields = project_scope(env, dict)
+        params = fields["path_params"]
+
+        def create():
+            hot = HotCtx(**fields)
+            if params is not None:
+                hot.path_params = hot.route_path_params = dict(params)
+            return hot
+
+        return create
+
     @classmethod
     def _ensure_hot_ctx(cls, ctx: _Ctx, env: Any) -> HotCtx:
         temp = object.__getattribute__(ctx, "temp")
@@ -215,7 +229,8 @@ class _PackedHotContextMixin:
         if isinstance(hot, HotCtx):
             return hot
 
-        hot = project_scope(env, HotCtx)
+        create = temp.pop("_bound_scope", None)
+        hot = create() if create is not None else project_scope(env, HotCtx)
         cls._sync_hot_from_temp(temp, hot)
         temp["hot_ctx"] = hot
         return hot
