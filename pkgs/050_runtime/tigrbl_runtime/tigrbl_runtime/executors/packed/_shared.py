@@ -1,3 +1,4 @@
+# ruff: noqa: F401 -- shared imports re-exported to packed executor modules
 from __future__ import annotations
 
 import asyncio
@@ -14,9 +15,6 @@ from tigrbl_atoms._ctx import _ctx_view
 from tigrbl_core.config.constants import __JSONRPC_DEFAULT_ENDPOINT_MAPPINGS__
 from tigrbl_atoms.types import build_error_ctx, error_phase_for, select_error_edge
 from tigrbl_core.schema.materialize import _materialize_field_value
-from tigrbl_atoms.atoms.transport.websocket_unary import (
-    DirectWebSocketUnary as _DirectWebSocketUnary,
-)
 from tigrbl_atoms.packed_inputs import (
     DECODER_BOOL as _DECODER_BOOL,
     DECODER_DATE as _DECODER_DATE,
@@ -67,7 +65,6 @@ from tigrbl_kernel.packed_access import (
     HOT_RUNNER_COMPILED_PARAM as _HOT_RUNNER_COMPILED_PARAM,
     HOT_RUNNER_GENERIC as _HOT_RUNNER_GENERIC,
     HOT_RUNNER_LINEAR_DIRECT as _HOT_RUNNER_LINEAR_DIRECT,
-    HOT_RUNNER_WS_UNARY_TEXT as _HOT_RUNNER_WS_UNARY_TEXT,
     HTTP_METHOD_ID_BY_NAME as _HTTP_METHOD_ID_BY_NAME,
     TRANSPORT_KIND_CHANNEL as _TRANSPORT_KIND_CHANNEL,
     TRANSPORT_KIND_GENERIC as _TRANSPORT_KIND_GENERIC,
@@ -88,7 +85,6 @@ from tigrbl_kernel.packed_selectors import (
     resolve_hot_exact_jsonrpc_routes as _kernel_resolve_hot_exact_jsonrpc_routes,
     resolve_hot_exact_route_slices as _kernel_resolve_hot_exact_route_slices,
     resolve_hot_exact_route_verify as _kernel_resolve_hot_exact_route_verify,
-    resolve_hot_exact_websocket_routes as _kernel_resolve_hot_exact_websocket_routes,
     resolve_program_id_from_exact_route as _kernel_resolve_program_id_from_exact_route,
     resolve_program_id_from_exact_websocket as _kernel_resolve_program_id_from_exact_websocket,
     resolve_webtransport_program as _kernel_resolve_webtransport_program,

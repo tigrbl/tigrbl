@@ -21,10 +21,14 @@ members = [
     "tigrbl-base",
     "tigrbl-canon",
     "tigrbl-client",
+    "tigrbl-codec-bytes",
     "tigrbl-codec-cbor",
     "tigrbl-codec-fixed",
+    "tigrbl-codec-json",
+    "tigrbl-codec-jsonrpc",
     "tigrbl-codec-msgpack",
     "tigrbl-codec-protobuf",
+    "tigrbl-codec-text",
     "tigrbl-codecs",
     "tigrbl-concrete",
     "tigrbl-core",
@@ -71,6 +75,7 @@ members = [
     "tigrbl-ops-stream",
     "tigrbl-ops-webtransport",
     "tigrbl-orm",
+    "tigrbl-protocol-jsonrpc",
     "tigrbl-protocols",
     "tigrbl-runtime",
     "tigrbl-spec",
@@ -5221,6 +5226,11 @@ dev = [
 ]
 
 [[package]]
+name = "tigrbl-codec-bytes"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_bytes" }
+
+[[package]]
 name = "tigrbl-codec-cbor"
 version = "0.1.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_cbor" }
@@ -5235,6 +5245,32 @@ requires-dist = [{ name = "cbor2", specifier = ">=6.1" }]
 name = "tigrbl-codec-fixed"
 version = "0.1.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_fixed" }
+
+[[package]]
+name = "tigrbl-codec-json"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_json" }
+dependencies = [
+    { name = "tigrbl-codec-text" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" }]
+
+[[package]]
+name = "tigrbl-codec-jsonrpc"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_jsonrpc" }
+dependencies = [
+    { name = "tigrbl-codec-bytes" },
+    { name = "tigrbl-codec-json" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" },
+    { name = "tigrbl-codec-json", editable = "pkgs/011_codecs/tigrbl_codec_json" },
+]
 
 [[package]]
 name = "tigrbl-codec-msgpack"
@@ -5259,15 +5295,36 @@ dependencies = [
 requires-dist = [{ name = "protobuf", specifier = ">=5.29" }]
 
 [[package]]
+name = "tigrbl-codec-text"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_text" }
+dependencies = [
+    { name = "tigrbl-codec-bytes" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" }]
+
+[[package]]
 name = "tigrbl-codecs"
 version = "0.1.0.dev1"
 source = { editable = "pkgs/011_codecs/tigrbl_codecs" }
 dependencies = [
+    { name = "tigrbl-codec-bytes" },
+    { name = "tigrbl-codec-json" },
+    { name = "tigrbl-codec-jsonrpc" },
+    { name = "tigrbl-codec-text" },
     { name = "tigrbl-core" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
+requires-dist = [
+    { name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" },
+    { name = "tigrbl-codec-json", editable = "pkgs/011_codecs/tigrbl_codec_json" },
+    { name = "tigrbl-codec-jsonrpc", editable = "pkgs/011_codecs/tigrbl_codec_jsonrpc" },
+    { name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" },
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+]
 
 [[package]]
 name = "tigrbl-concrete"
@@ -6754,15 +6811,30 @@ dev = [
 ]
 
 [[package]]
+name = "tigrbl-protocol-jsonrpc"
+version = "0.1.0.dev1"
+source = { editable = "pkgs/013_protocols/tigrbl_protocol_jsonrpc" }
+dependencies = [
+    { name = "tigrbl-codec-jsonrpc" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-codec-jsonrpc", editable = "pkgs/011_codecs/tigrbl_codec_jsonrpc" }]
+
+[[package]]
 name = "tigrbl-protocols"
 version = "0.1.0.dev1"
 source = { editable = "pkgs/013_protocols/tigrbl_protocols" }
 dependencies = [
-    { name = "tigrbl-codecs" },
+    { name = "tigrbl-codec-jsonrpc" },
+    { name = "tigrbl-protocol-jsonrpc" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl-codecs", editable = "pkgs/011_codecs/tigrbl_codecs" }]
+requires-dist = [
+    { name = "tigrbl-codec-jsonrpc", editable = "pkgs/011_codecs/tigrbl_codec_jsonrpc" },
+    { name = "tigrbl-protocol-jsonrpc", editable = "pkgs/013_protocols/tigrbl_protocol_jsonrpc" },
+]
 
 [[package]]
 name = "tigrbl-runtime"

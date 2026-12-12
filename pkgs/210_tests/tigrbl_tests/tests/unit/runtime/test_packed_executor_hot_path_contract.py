@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from tigrbl_kernel import build_kernel_plan
-from tigrbl_runtime.channel.websocket import RuntimeWebSocket
+from tigrbl_atoms.atoms.session.websocket import WebSocket
 from tigrbl_runtime.executors.packed import PackedPlanExecutor
 from tigrbl_runtime.executors.types import HotCtx, _Ctx
 from tigrbl_kernel.models import HotOpPlan, PackedKernel
@@ -241,7 +241,7 @@ async def test_runtime_websocket_receive_uses_fifo_queue() -> None:
         send=None,
         receive=None,
     )
-    websocket = RuntimeWebSocket(channel)
+    websocket = WebSocket(channel)
 
     first = await websocket.receive_text()
     second = await websocket.receive_text()

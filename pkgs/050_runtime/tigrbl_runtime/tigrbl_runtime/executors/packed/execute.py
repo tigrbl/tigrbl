@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from tigrbl_atoms.atoms.ingress.identity import invocation_identity
-from tigrbl_kernel.asgi_dispatch import select_asgi_operation_miss
+from tigrbl_atoms.atoms.ingress.program import resolve_ingress
+
 from tigrbl_kernel.trace import (
     AtomTrace,
     OperationTrace,
@@ -10,8 +10,17 @@ from tigrbl_kernel.trace import (
     transaction_history,
 )
 
-from ._shared import *
-from ...channel._asgi_jsonrpc import _jsonrpc_error_payload
+from ._shared import (
+    Any,
+    KernelPlan,
+    Mapping,
+    PackedKernel,
+    SimpleNamespace,
+    _Ctx,
+    _TRANSPORT_KIND_JSONRPC,
+    inspect,
+)
+
 
 
 class _PackedExecuteMixin:
@@ -38,109 +47,9 @@ class _PackedExecuteMixin:
             ctx.method = hot.method
         if hot.path and getattr(ctx, "path", None) in (None, ""):
             ctx.path = hot.path
-        if (
-            hot.scope_type == "http"
-            and str(hot.method or "").upper() == "POST"
-            and self._resolve_jsonrpc_endpoint_for_path(ctx, hot)
-        ):
-            request = self._ensure_hot_request(ctx, hot)
-            body_bytes = await self._ensure_body_bytes(ctx, hot)
-            if (
-                request is not None
-                and body_bytes is not None
-                and hasattr(request, "body")
-            ):
-                request.body = body_bytes
-            if not hot.parsed_json_loaded:
-                parsed = None
-                if body_bytes:
-                    try:
-                        parsed = json.loads(body_bytes)
-                    except Exception:
-                        parsed = None
-                hot.parsed_json = parsed
-                hot.parsed_json_loaded = True
-            if (
-                isinstance(hot.parsed_json, Mapping)
-                and hot.parsed_json.get("jsonrpc") == "2.0"
-            ):
-                raw_identity = temp.get("identity")
-                if raw_identity:
-                    temp["identity"] = invocation_identity(
-                        raw_identity, rpc_envelope=hot.parsed_json,
-                    )
-                params = hot.parsed_json.get("params", {})
-                if isinstance(params, Mapping) and set(params) == {"params"}:
-                    egress = temp.setdefault("egress", {})
-                    if isinstance(egress, dict):
-                        egress["transport_response"] = {
-                            "status_code": 204,
-                            "body": b"",
-                        }
-                    hot.route_short_circuit = True
-                    hot.route_rpc_envelope = dict(hot.parsed_json)
-                    hot.dispatch_rpc_envelope = dict(hot.parsed_json)
-                    await _send_transport_response(env, ctx)
-                    return
-            if isinstance(hot.parsed_json, list):
-                await _send_json(
-                    env,
-                    200,
-                    await self._execute_jsonrpc_batch(ctx, hot, hot.parsed_json),
-                )
-                return
-
-        if hot.scope_type == "webtransport":
-            program_id = self._prime_webtransport_program(ctx, env, plan, packed)
-        else:
-            program_id = self._require_program_id_from_ctx(ctx)
-        if program_id < 0 and hot.scope_type != "webtransport":
-            program_id = self._prime_exact_route_program(ctx, env, packed)
-        if program_id < 0 and hot.scope_type != "webtransport":
-            program_id = await self._prime_exact_jsonrpc_program(ctx, env, plan, packed)
-        if program_id < 0 and hot.scope_type != "webtransport":
-            program_id = self._prime_exact_channel_program(ctx, env, plan, packed)
-        wt_selection = temp.get("webtransport_selection")
-        disposition = getattr(wt_selection, "disposition", None)
-        if program_id < 0 and disposition != "lifecycle":
-            try:
-                program_id = await self._probe_ingress_for_program(ctx, plan, packed)
-            except StatusDetailError as exc:
-                if hot.scope_type != "http":
-                    raise
-                temp.setdefault("egress", {})["transport_response"] = {
-                    "status_code": exc.status_code,
-                    "headers": exc.headers,
-                    "body": {"detail": exc.detail},
-                }
-        if program_id < 0:
-            rpc_envelope = getattr(wt_selection, "rpc_envelope", None)
-            if disposition in {"method_not_found", "invalid_jsonrpc"}:
-                ctx.result = _jsonrpc_error_payload(
-                    -32601 if disposition == "method_not_found" else -32600,
-                    "Method not found" if disposition == "method_not_found" else "Invalid Request",
-                    rpc_envelope.get("id") if isinstance(rpc_envelope, Mapping) else None,
-                )
-            if disposition in {"lifecycle", "method_not_found", "invalid_jsonrpc"} or isinstance(hot.egress_transport_response, dict):
-                await _send_transport_response(env, ctx)
-                return
-
-            miss = select_asgi_operation_miss(
-                hot.scope_type, method_not_allowed=hot.route_method_not_allowed
-            )
-            if miss.close_event is not None:
-                send = getattr(env, "send", None)
-                if callable(send):
-                    await send({"type": miss.close_event, "code": miss.status_code})
-            else:
-                await _send_json(env, miss.status_code, {"detail": miss.detail})
+        program_id = await resolve_ingress(self, ctx, env, plan, packed, hot)
+        if program_id is None:
             return
-
-        temp["program_id"] = program_id
-        current_identity = temp.get("identity")
-        if current_identity and hot.scope_type in {"http", "webtransport"}:
-            if hot.scope_type == "http" or str((ctx.get("channel_message") or {}).get("type", "")).endswith(".receive"):
-                temp["identity"] = invocation_identity(current_identity)
 
         hot_op_plan = (
             packed.hot_op_plans[program_id]
@@ -149,9 +58,7 @@ class _PackedExecuteMixin:
         )
         self._seed_batch_policy_from_hot_plan(ctx, hot_op_plan)
         self._seed_batch_scheduler(ctx, hot_op_plan, env)
-        program_hot_runner_id = self._resolve_program_hot_runner_id(
-            packed, program_id, hot_op_plan
-        )
+        direct_session = callable(getattr(hot_op_plan, "direct_session_runner", None))
 
         if program_id >= len(plan.opmeta):
             await _send_json(
@@ -182,7 +89,7 @@ class _PackedExecuteMixin:
         batch_policy = self._batch_policy_mapping(hot_op_plan)
         batch_enabled = bool(batch_policy.get("enabled", False))
         if (
-            program_hot_runner_id != _HOT_RUNNER_WS_UNARY_TEXT
+            not direct_session
             and getattr(ctx, "_raw_db", None) is None
         ):
             try:
@@ -203,12 +110,12 @@ class _PackedExecuteMixin:
             except Exception:
                 release_db = None
         if (
-            program_hot_runner_id != _HOT_RUNNER_WS_UNARY_TEXT
+            not direct_session
             and hot_op_plan is not None
             and hot_op_plan.opview is not None
         ):
             ctx.opview = hot_op_plan.opview
-        elif program_hot_runner_id != _HOT_RUNNER_WS_UNARY_TEXT:
+        elif not direct_session:
             app = getattr(ctx, "app", None)
             if app is not None and ctx.model is not None and isinstance(ctx.op, str):
                 opview_key = (id(plan), program_id)
@@ -330,7 +237,7 @@ class _PackedExecuteMixin:
 
             if execution is not None:
                 execution.finish("ok")
-            if program_hot_runner_id == _HOT_RUNNER_WS_UNARY_TEXT:
+            if direct_session:
                 return
             if isinstance(temp, dict) and temp.get("_tigrbl_hot_direct_create") is True:
                 status = int(getattr(ctx, "status_code", 201) or 201)

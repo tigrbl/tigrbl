@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
+from tigrbl_atoms.atoms.transport.websocket_unary import bind_unary_endpoint
 
 import pytest
 
@@ -26,22 +26,23 @@ async def test_websocket_fast_runner_accepts_before_waiting_for_payload() -> Non
         return {"type": "websocket.receive", "text": "hello"}
 
     async def endpoint(ws) -> None:
+        assert ws.scope is scope
         text = await ws.receive_text()
         await ws.send_text(f"ws:{text}")
         await ws.close(code=1000)
 
+    scope = {"type": "websocket", "path": "/ws/echo", "subprotocols": ["demo"]}
     executor = PackedPlanExecutor()
     packed = PackedKernel()
-    runner = executor._resolve_program_websocket_unary_text_runner(
-        packed,
-        0,
-        SimpleNamespace(websocket_direct_endpoint=endpoint),
-    )
+    from types import SimpleNamespace
+    plan = SimpleNamespace(direct_session_runner=bind_unary_endpoint(endpoint))
+    runner = executor._resolve_program_runner(packed, 0, plan)
     ctx = _Ctx()
     ctx.temp = {
         "hot_ctx": HotCtx(
             scope_type="websocket",
             path="/ws/echo",
+            raw_scope=scope,
             raw_receive=receive,
             raw_send=send,
         )
@@ -77,18 +78,18 @@ async def test_websocket_fast_runner_does_not_hang_when_client_disconnects_befor
         except RuntimeError:
             await ws.close(code=1001)
 
+    scope = {"type": "websocket", "path": "/ws/echo", "subprotocols": ["demo"]}
     executor = PackedPlanExecutor()
     packed = PackedKernel()
-    runner = executor._resolve_program_websocket_unary_text_runner(
-        packed,
-        0,
-        SimpleNamespace(websocket_direct_endpoint=endpoint),
-    )
+    from types import SimpleNamespace
+    plan = SimpleNamespace(direct_session_runner=bind_unary_endpoint(endpoint))
+    runner = executor._resolve_program_runner(packed, 0, plan)
     ctx = _Ctx()
     ctx.temp = {
         "hot_ctx": HotCtx(
             scope_type="websocket",
             path="/ws/echo",
+            raw_scope=scope,
             raw_receive=receive,
             raw_send=send,
         )

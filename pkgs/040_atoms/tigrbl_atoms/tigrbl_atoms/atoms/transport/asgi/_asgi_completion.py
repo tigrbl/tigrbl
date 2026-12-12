@@ -11,11 +11,10 @@ from tigrbl_atoms.atoms.transport.completion_fence import (
     HttpCompletion,
     finish_http_completion,
 )
-from tigrbl_typing.channel import OpChannel
+
 
 from ._asgi_scope import build_asgi_channel
 from ._asgi_send import send_transport_via_channel
-from .websocket import RuntimeWebSocket
 
 
 def channel_senders():
@@ -42,7 +41,3 @@ async def complete_channel(
         _complete_channel_state(channel.state)
     ctx["transport_completed"] = True
     ctx["current_phase"] = "POST_EMIT"
-
-
-def websocket_adapter(channel: OpChannel) -> RuntimeWebSocket:
-    return RuntimeWebSocket(channel)

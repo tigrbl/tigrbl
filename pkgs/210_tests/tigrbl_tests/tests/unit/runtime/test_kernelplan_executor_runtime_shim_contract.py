@@ -79,12 +79,11 @@ def test_runtime_package_source_does_not_consume_runtime_shims() -> None:
 
 
 def test_packed_executor_private_helpers_delegate_to_owner_packages() -> None:
-    from tigrbl_atoms.atoms.transport.websocket_unary import DirectWebSocketUnary
     from tigrbl_kernel.packed_access import http_method_id, stable_name_hash64
     from tigrbl_runtime.executors import packed
     from tigrbl_runtime.executors.packed import PackedPlanExecutor
 
-    assert packed._DirectWebSocketUnary is DirectWebSocketUnary
+    assert not hasattr(packed, "_DirectWebSocketUnary")
     assert PackedPlanExecutor._http_method_id("POST") == http_method_id("POST")
     assert PackedPlanExecutor._stable_name_hash64("/items") == stable_name_hash64(
         "/items"

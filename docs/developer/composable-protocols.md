@@ -2,6 +2,14 @@
 
 This guide covers the Python implementation of the [protocol proposal](../proposals/composable-codecs-framing-bindings-and-subprotocols.md). Use the updated workspace lock. The new package versions are local development versions.
 
+## Execution boundaries
+
+Declare a session as an operation with a binding and a handler such as WebSocketSession from tigrbl. Mounting a router prefixes the operation bindings. Inspect those bindings through the route operations table. The separate websocket_routes registry and RuntimeWebSocket adapter have been removed.
+
+The kernel links bindings and compiles runners. Ingress atoms read the ASGI scope and select a chain. Transport atoms consume ASGI events. Session atoms negotiate, run message chains and release stream factories. The runtime forwards the ASGI inputs and executes the selected plan. A direct unary endpoint receives the original scope including headers and extensions. The optional SessionRoutes adapter passes a child scope with isolated state to the downstream app.
+
+The tigrbl_codecs linker uses concrete providers including tigrbl_codec_bytes, tigrbl_codec_text, tigrbl_codec_json and tigrbl_codec_jsonrpc. The JSON-RPC codec validates envelopes. The tigrbl_protocol_jsonrpc package builds protocol results and errors. Choose StreamRecordFramingSpec for raw chunks in a RecordSpec and StreamFramingSpec for legacy HTTP streaming bindings.
+
 ## Choosing a binding
 
 | Binding | Default local path |

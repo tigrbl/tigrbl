@@ -611,8 +611,8 @@ def _program_has_exact_http_like_no_input_binding(
 
 def _step_has_route_binding(step: StepFn) -> bool:
     for candidate in (step, getattr(step, "__tigrbl_direct_run", None)):
-        endpoint = getattr(candidate, "__tigrbl_websocket_endpoint__", None)
-        path = getattr(candidate, "__tigrbl_websocket_path__", None)
+        endpoint = getattr(candidate, "__tigrbl_route_endpoint__", None)
+        path = getattr(getattr(candidate, "__tigrbl_route_binding__", None), "path", None)
         if callable(endpoint) and isinstance(path, str) and path:
             return True
     closure = getattr(step, "__closure__", None)
@@ -721,14 +721,18 @@ def _runtime_websocket_fast_path_spec(
         if bool(getattr(step, "__tigrbl_skip_in_compiled_param", False)) or atom_name == "sys.phase_db":
             continue
         for candidate_run in (step, getattr(step, "__tigrbl_direct_run", None)):
-            endpoint = getattr(candidate_run, "__tigrbl_websocket_endpoint__", None)
+            endpoint = getattr(candidate_run, "__tigrbl_route_endpoint__", None)
             if not callable(endpoint):
                 continue
-            path = getattr(candidate_run, "__tigrbl_websocket_path__", None)
-            protocol = getattr(candidate_run, "__tigrbl_websocket_protocol__", None)
-            exchange = getattr(candidate_run, "__tigrbl_websocket_exchange__", None)
-            framing = getattr(candidate_run, "__tigrbl_websocket_framing__", None)
-            exact = bool(getattr(candidate_run, "__tigrbl_websocket_exact__", False))
+            from tigrbl_core._spec.binding_spec import framing_kind
+            binding = getattr(candidate_run, "__tigrbl_route_binding__", None)
+            if binding is None or getattr(binding, "proto", None) not in ("ws", "wss"):
+                continue
+            path = binding.path
+            protocol = binding.proto
+            exchange = binding.exchange
+            framing = framing_kind(binding.framing)
+            exact = "{" not in path and "}" not in path
             if (
                 exact
                 and isinstance(path, str)
@@ -753,7 +757,7 @@ def _runtime_websocket_fast_path_spec(
                 break
             return None
         if websocket_step is not None and any(
-            callable(getattr(candidate_run, "__tigrbl_websocket_endpoint__", None))
+            callable(getattr(candidate_run, "__tigrbl_route_endpoint__", None))
             for candidate_run in (step, getattr(step, "__tigrbl_direct_run", None))
         ):
             continue
@@ -1209,6 +1213,11 @@ def _pack_kernel_plan(
             websocket_fast_path=websocket_fast_path is not None,
         )
         program_hot_runner_ids.append(hot_runner_id)
+        direct_session_runner = None
+        if hot_runner_id == _HOT_RUNNER_WS_UNARY_TEXT and websocket_fast_path is not None:
+            from tigrbl_atoms.atoms.transport.websocket_unary import bind_unary_endpoint
+
+            direct_session_runner = bind_unary_endpoint(websocket_fast_path[4])
 
         hot_op_plans.append(
             HotOpPlan(
@@ -1241,6 +1250,7 @@ def _pack_kernel_plan(
                 batch_policy_id=batch_policy_id,
                 batch=batch_plan,
                 compiled_param_phase_steps=compiled_param_phase_steps,
+                direct_session_runner=direct_session_runner,
                 websocket_path=websocket_fast_path[0] if websocket_fast_path is not None else "",
                 websocket_protocol=websocket_fast_path[1] if websocket_fast_path is not None else "",
                 websocket_exchange=websocket_fast_path[2] if websocket_fast_path is not None else "",

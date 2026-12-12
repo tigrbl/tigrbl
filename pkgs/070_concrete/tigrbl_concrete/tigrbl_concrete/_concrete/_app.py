@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from tigrbl_typing.trace import TraceSink
 
-from dataclasses import replace
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -188,9 +187,9 @@ class App(AppBase):
         self._lower_declared_app_ops()
 
     def _lower_declared_app_ops(self) -> None:
-        from tigrbl_concrete._mapping.websocket import lower_websocket_sessions
+        from tigrbl_concrete._mapping.bound_ops import lower_declared_ops
 
-        lower_websocket_sessions(self, self.ops)
+        lower_declared_ops(self, self.ops)
 
     def configure_subscriptions(self, policy, *, store=None) -> None:
         """Bind scalar policy to the application's trusted identity resolver."""
@@ -209,9 +208,7 @@ class App(AppBase):
             if policy.enabled or self.subscription_operation_limits or store is not None or policy.effective_scope == "deployment"
             else None
         )
-        broker = getattr(self, "__realtime_broker__", None) or getattr(
-            self, "_websocket_realtime_broker", None
-        )
+        broker = getattr(self, "__realtime_broker__", None)
         if broker is None:
             broker = InMemoryRealtimeBroker(admission=admission, resume_ttl_seconds=self.subscription_resume_ttl, trace_sink=self.trace_sink)
         elif broker.metrics()["subscriber_count"]:
@@ -222,7 +219,6 @@ class App(AppBase):
             broker.admission = admission
             broker.resume_ttl_seconds = self.subscription_resume_ttl
         self.__realtime_broker__ = broker
-        self._websocket_realtime_broker = broker
         self.subscription_policy = policy
 
     @property
@@ -549,9 +545,7 @@ class App(AppBase):
         message = await receive()
         if message.get("type") == "lifespan.shutdown":
             try:
-                broker = getattr(self, "__realtime_broker__", None) or getattr(
-                    self, "_websocket_realtime_broker", None
-                )
+                broker = getattr(self, "__realtime_broker__", None)
                 if broker is not None:
                     await broker.close()
             except Exception as exc:
@@ -578,8 +572,7 @@ class App(AppBase):
         return _merge_tags_impl(getattr(self, "tags", None), tags)
 
     def include_router(self, router: Any, *, prefix: str | None = None) -> Any:
-        from ._route import compile_path
-        from tigrbl_concrete._mapping.websocket import lower_websocket_sessions
+        from tigrbl_concrete._mapping.bound_ops import lower_declared_ops
 
         routed = getattr(router, "router", router)
         route_prefix = prefix or ""
@@ -601,23 +594,6 @@ class App(AppBase):
                     upsert_route_opspec(self, spec, handler_step=handler_step)
                 continue
             self.tables.setdefault(name, model)
-        for ws_route in list(getattr(routed, "websocket_routes", ()) or []):
-            path_template = ws_route.path_template
-            if normalized_prefix:
-                path_template = (
-                    f"{normalized_prefix}{path_template}"
-                    if path_template != "/"
-                    else normalized_prefix
-                )
-            pattern, param_names = compile_path(path_template)
-            self.websocket_routes.append(
-                replace(
-                    ws_route,
-                    path_template=path_template,
-                    pattern=pattern,
-                    param_names=param_names,
-                )
-            )
         for mount in list(getattr(routed, "_static_mounts", ()) or []):
             static_path = mount.get("path", "/static")
             if normalized_prefix:
@@ -665,7 +641,7 @@ class App(AppBase):
         mount_prefix = _normalize_prefix_impl(
             prefix if prefix is not None else getattr(routed, "prefix", "")
         )
-        lower_websocket_sessions(
+        lower_declared_ops(
             self, getattr(routed, "ops", ()) or (), prefix=mount_prefix
         )
         bump = getattr(self, "_bump_runtime_plan_revision", None)

@@ -23,7 +23,6 @@ from ._route import (
     normalize_prefix,
     route as _route_impl,
 )
-from ._websocket import WebSocketRoute
 
 Handler = Callable[..., Any]
 
@@ -130,7 +129,6 @@ class Router(RouterBase):
 
         self._routes: list[Route] = []
         self.routes = self._routes
-        self.websocket_routes: list[WebSocketRoute] = []
         self._static_mounts: list[dict[str, str]] = []
 
         self.name = getattr(self, "NAME", "router")
@@ -297,17 +295,17 @@ class Router(RouterBase):
         return merge_tags(self.tags, tags)
 
     def include_router(self, router: Any, *, prefix: str | None = None) -> Any:
-        from tigrbl_concrete._mapping.websocket import websocket_session_ops
+        from tigrbl_concrete._mapping.bound_ops import mounted_ops
 
         routed = getattr(router, "router", router)
         _include_router_impl(self, routed, prefix=prefix or "")
         mount_prefix = normalize_prefix(
             prefix if prefix is not None else getattr(routed, "prefix", "")
         )
-        sessions = websocket_session_ops(
+        mounted = mounted_ops(
             getattr(routed, "ops", ()) or (), prefix=mount_prefix
         )
-        self.ops = (*self.ops, *sessions)
+        self.ops = (*self.ops, *mounted)
         self._bump_runtime_plan_revision()
         return router
 

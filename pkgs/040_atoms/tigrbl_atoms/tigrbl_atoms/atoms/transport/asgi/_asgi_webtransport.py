@@ -11,18 +11,24 @@ from tigrbl_atoms.atoms.transport.asgi_channel import (
     webtransport_scope_session_id,
     webtransport_scope_state,
 )
-from tigrbl_kernel.channel_taxonomy import (
+from tigrbl_atoms.atoms.session.channel_taxonomy import (
     select_webtransport_hooks,
     webtransport_event_metadata as _webtransport_event_metadata,
 )
-from tigrbl_atoms.atoms.ingress.identity import stream_correlation_id, webtransport_lane_identity
-from tigrbl_kernel.webtransport_events import validate_webtransport_event_payload
-from tigrbl_kernel.webtransport_session_plan import (
+from tigrbl_atoms.atoms.ingress.identity import (
+    stream_correlation_id,
+    webtransport_lane_identity,
+)
+from tigrbl_atoms.atoms.session.webtransport_events import (
+    validate_webtransport_event_payload,
+)
+from tigrbl_atoms.atoms.session.webtransport_session_plan import (
     STREAM_TERMINATION_EVENTS,
     WebTransportSessionPlan,
 )
 from tigrbl_atoms.runtime_channel import WebTransportSessionState
 from tigrbl_typing.channel import OpChannel
+
 
 def _webtransport_scope_state(env: Any) -> dict[str, Any]:
     scope = getattr(env, "scope", None)
@@ -90,7 +96,9 @@ def _trace_webtransport_event(
             entry.setdefault(key, value)
     if "stream_id" in entry and "correlation_id" in entry:
         stream_correlations = shared_state.setdefault("stream_correlations", {})
-        entry["stream_correlation_id"] = stream_correlation_id(stream_correlations, entry["stream_id"])
+        entry["stream_correlation_id"] = stream_correlation_id(
+            stream_correlations, entry["stream_id"]
+        )
     trace.append(entry)
 
 
@@ -263,10 +271,14 @@ async def _receive_webtransport_session_messages(
                 and "tigr.transport_identity" not in (scope.get("extensions") or {})
             ):
                 scope["session_id"] = message["session_id"]
-                identity = dict(identity, transport_session_id=str(message["session_id"]))
+                identity = dict(
+                    identity, transport_session_id=str(message["session_id"])
+                )
                 scope["state"]["_tigrbl_transport_identity"] = identity.copy()
             projected_identity = webtransport_lane_identity(scope, message, identity)
-            shared_state["stream_correlations"] = scope["state"].setdefault("_tigrbl_stream_correlations", {})
+            shared_state["stream_correlations"] = scope["state"].setdefault(
+                "_tigrbl_stream_correlations", {}
+            )
             ctx["temp"]["identity"] = projected_identity
             shared_state["identity"] = projected_identity
             state["identity"] = projected_identity
@@ -283,7 +295,9 @@ async def _receive_webtransport_session_messages(
             stream_id = message.get("stream_id")
             if stream_id is not None:
                 await session_plan.terminate_stream(env.scope, str(stream_id))
-            await _run_webtransport_hooks(env, ctx, direction="receive", message=message)
+            await _run_webtransport_hooks(
+                env, ctx, direction="receive", message=message
+            )
             return
         if message_type == "webtransport.connect":
             state["connected"] = True

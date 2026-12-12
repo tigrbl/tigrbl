@@ -146,6 +146,7 @@ class HotOpPlan:
     websocket_exchange: str = ""
     websocket_framing: str = ""
     websocket_direct_endpoint: Any = None
+    direct_session_runner: Any = None
 
 
 @dataclass(frozen=True, slots=True)

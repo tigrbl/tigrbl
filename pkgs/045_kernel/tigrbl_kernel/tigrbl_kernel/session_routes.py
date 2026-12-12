@@ -3,7 +3,7 @@
 from types import MappingProxyType
 
 from .application_protocol import link_session
-from .stream_factory import StreamFactories
+from tigrbl_atoms.atoms.session.routes import dispatch_session
 
 
 class SessionRoutes:
@@ -34,43 +34,4 @@ class SessionRoutes:
         )
 
     async def __call__(self, scope, receive, send):
-        family = scope["type"]
-        if family not in ("websocket", "webtransport"):
-            return await self.app(scope, receive, send)
-        ws = family == "websocket"
-        key = (scope.get("scheme", "ws") if ws else family, scope["path"])
-        routes = self.plans.get(key)
-        if routes is None:
-            return await self.app(scope, receive, send)
-        wt = scope.get("ext", {}).get("webtransport", {})
-        offers = (
-            scope.get("subprotocols", ()) if ws else wt.get("offered_protocols", ())
-        )
-        try:
-            token = routes.select_token(offers)
-            if not ws and token != wt.get("selected_protocol"):
-                raise ValueError("server did not confirm negotiation")
-        except ValueError:
-            await send({"type": family + ".close", "code": 1008 if ws else 1})
-            return
-        plan = routes.plans[token]
-        factories = StreamFactories(plan)
-        state = {
-            **scope.get("state", {}),
-            "tigrbl.protocol": plan,
-            "tigrbl.factories": factories,
-            "tigrbl.selected_protocol": token,
-        }
-
-        async def checked_send(event):
-            if ws and event.get("type") == "websocket.accept":
-                if event.get("subprotocol") not in (None, token):
-                    raise ValueError("conflicting subprotocol selection")
-                if token is not None:
-                    event = {**event, "subprotocol": token}
-            await send(event)
-
-        try:
-            await self.app({**scope, "state": state}, receive, checked_send)
-        finally:
-            factories.close()
+        return await dispatch_session(self.plans, self.app, scope, receive, send)

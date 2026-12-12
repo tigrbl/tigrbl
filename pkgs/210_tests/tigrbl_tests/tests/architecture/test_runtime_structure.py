@@ -24,13 +24,15 @@ def test_runtime_gateway_owns_runtime_entrypoint_and_send():
     runtime_source = (RUNTIME_PKG / "runtime" / "runtime.py").read_text()
     executor_source = (RUNTIME_PKG / "executors" / "kernel_executor.py").read_text()
     packed_source = (RUNTIME_PKG / "executors" / "packed" / "execute.py").read_text()
-    channel_source = (RUNTIME_PKG / "channel" / "websocket.py").read_text()
+    assert not (RUNTIME_PKG / "channel" / "websocket.py").exists()
 
     assert "kernel.kernel_plan(app)" in runtime_source
     assert "await _invoke(" in executor_source
     assert "_send_transport_response" in packed_source
     assert "dispatch_legacy_websocket" not in packed_source
-    assert "class RuntimeWebSocket" in channel_source
+    for name in ("_app", "_router", "tigrbl_app", "tigrbl_router"):
+        source = PKGS_ROOT / "070_concrete/tigrbl_concrete/tigrbl_concrete/_concrete" / f"{name}.py"
+        assert "websocket" not in source.read_text().lower()
 
 
 def test_docs_facades_delegate_to_canonical_generators():

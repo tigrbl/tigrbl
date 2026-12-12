@@ -100,7 +100,7 @@ async def test_websocket_route_registration_records_prefixed_runtime_binding_met
         app.include_router(router)
 
     assert op.bindings[0].path == "/events"
-    route = next(item for item in app.websocket_routes if item.path_template == path)
+    assert not hasattr(app, "websocket_routes")
     system_model = app.tables["__tigrbl_route_ops__"]
     op_spec = next(
         item
@@ -109,8 +109,8 @@ async def test_websocket_route_registration_records_prefixed_runtime_binding_met
     )
     binding = op_spec.bindings[0]
 
-    assert route.name == "events"
-    assert route.summary == "Event socket"
+    assert op_spec.alias == "events"
+    assert op_spec.extra["summary"] == "Event socket"
     assert binding.path == path
     assert binding.proto == "ws"
     assert binding.exchange == "bidirectional_stream"

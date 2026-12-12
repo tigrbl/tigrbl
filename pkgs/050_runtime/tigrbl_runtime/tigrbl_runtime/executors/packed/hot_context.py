@@ -2,7 +2,15 @@ from __future__ import annotations
 
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
-from ._shared import *
+from ._shared import (
+    Any,
+    HotCtx,
+    Mapping,
+    PackedKernel,
+    _Ctx,
+    attrgetter,
+    normalize_phase,
+)
 
 
 class _PackedHotContextMixin:
@@ -229,16 +237,9 @@ class _PackedHotContextMixin:
         scope_dict = cls._coerce_dict(scope) or {}
         method = str(scope_dict.get("method") or "").upper()
         path = str(scope_dict.get("path") or "")
-        scheme = str(scope_dict.get("scheme") or "").lower()
         scope_type = projected_scope_type(scope_dict)
-        protocol = ""
-        selector = ""
-        if scope_type == "http" and method and path:
-            protocol = "https.rest" if scheme == "https" else "http.rest"
-            selector = f"{method} {path}"
-        elif scope_type in {"websocket", "webtransport"} and path:
-            protocol = scheme or scope_type
-            selector = path
+        from tigrbl_atoms.atoms.ingress.scope_dispatch import binding_selector
+        protocol, selector, is_channel = binding_selector(scope_dict)
         path_params = cls._coerce_dict(scope_dict.get("path_params"))
         raw_query_string = scope_dict.get("query_string", b"")
 
@@ -252,10 +253,10 @@ class _PackedHotContextMixin:
             route_selector=selector,
             dispatch_binding_protocol=protocol,
             dispatch_binding_selector=selector,
-            dispatch_channel_protocol=protocol if scope_type in {"websocket", "webtransport"} else "",
-            dispatch_channel_selector=selector if scope_type in {"websocket", "webtransport"} else "",
+            dispatch_channel_protocol=protocol if is_channel else "",
+            dispatch_channel_selector=selector if is_channel else "",
             content_type="",
-            raw_scope=scope_dict or None,
+            raw_scope=scope,
             raw_receive=getattr(env, "receive", None),
             raw_send=getattr(env, "send", None),
             raw_headers=cls._coerce_header_pairs(scope_dict or None),

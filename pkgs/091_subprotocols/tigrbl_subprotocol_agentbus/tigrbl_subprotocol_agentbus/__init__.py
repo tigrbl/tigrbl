@@ -15,7 +15,7 @@ from tigrbl_core._spec import (
     ProtocolStreamSpec,
     RecordSpec,
     StreamFactorySpec,
-    StreamFramingSpec,
+    StreamRecordFramingSpec,
     SubprotocolSpec,
 )
 
@@ -41,7 +41,7 @@ def decode_legacy(payload):
 
 def _session():
     record = RecordSpec(JsonCodecSpec(), LengthPrefixedFramingSpec())
-    raw = RecordSpec(BytesCodecSpec(), StreamFramingSpec())
+    raw = RecordSpec(BytesCodecSpec(), StreamRecordFramingSpec())
     return ProtocolSessionSpec(
         streams=(
             StreamFactorySpec(

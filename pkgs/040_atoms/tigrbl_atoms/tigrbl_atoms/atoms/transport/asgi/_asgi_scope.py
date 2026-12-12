@@ -5,7 +5,7 @@ from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 from typing import Any, Mapping
 from urllib.parse import parse_qs
 
-from tigrbl_kernel.channel_taxonomy import (
+from tigrbl_atoms.atoms.session.channel_taxonomy import (
     channel_family as _channel_family,
     channel_kind as _channel_kind,
     channel_subevents as _subevents,

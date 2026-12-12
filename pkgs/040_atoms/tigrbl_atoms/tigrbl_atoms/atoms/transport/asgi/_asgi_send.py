@@ -10,7 +10,9 @@ from tigrbl_atoms.atoms.transport.asgi_channel import (
     webtransport_payload_event as _webtransport_payload_event,
     webtransport_structured_payload_events as _webtransport_structured_payload_events,
 )
-from tigrbl_kernel.webtransport_events import validate_webtransport_event_payload
+from tigrbl_atoms.atoms.session.webtransport_events import (
+    validate_webtransport_event_payload,
+)
 from tigrbl_atoms.runtime_channel import WebTransportSessionState
 
 from ._asgi_webtransport import (

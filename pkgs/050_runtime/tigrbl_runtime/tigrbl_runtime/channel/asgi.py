@@ -6,29 +6,29 @@ from tigrbl_atoms.atoms.transport.asgi_channel import (
     webtransport_payload_event as _webtransport_payload_event,
     webtransport_structured_payload_events as _webtransport_structured_payload_events,
 )
-from tigrbl_kernel.channel_taxonomy import (
+from tigrbl_atoms.atoms.session.channel_taxonomy import (
     channel_family as _channel_family,
     channel_kind as _channel_kind,
     channel_subevents as _subevents,
 )
 
-from ._asgi_completion import complete_channel, channel_senders, websocket_adapter
-from ._asgi_context import prepare_channel_context
-from ._asgi_jsonrpc import _normalize_path, _resolve_jsonrpc_endpoint
-from ._asgi_receive import _receive_session_message
-from ._asgi_scope import (
+from tigrbl_atoms.atoms.transport.asgi._asgi_completion import complete_channel, channel_senders
+from tigrbl_atoms.atoms.transport.asgi._asgi_context import prepare_channel_context
+from tigrbl_atoms.atoms.transport.asgi._asgi_jsonrpc import _normalize_path, _resolve_jsonrpc_endpoint
+from tigrbl_atoms.atoms.transport.asgi._asgi_receive import _receive_session_message
+from tigrbl_atoms.atoms.transport.asgi._asgi_scope import (
     _headers,
     _query,
     _scheme,
     build_asgi_channel,
     normalize_exchange,
 )
-from ._asgi_send import (
+from tigrbl_atoms.atoms.transport.asgi._asgi_send import (
     _send_session_payload,
     _send_webtransport_payload,
     send_transport_via_channel,
 )
-from ._asgi_webtransport import (
+from tigrbl_atoms.atoms.transport.asgi._asgi_webtransport import (
     _call_webtransport_hook,
     _enrich_webtransport_message,
     _iter_webtransport_hooks,
@@ -73,5 +73,4 @@ __all__ = (
     "normalize_exchange",
     "prepare_channel_context",
     "send_transport_via_channel",
-    "websocket_adapter",
 )

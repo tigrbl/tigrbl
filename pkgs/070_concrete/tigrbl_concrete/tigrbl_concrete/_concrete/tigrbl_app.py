@@ -6,7 +6,6 @@ from tigrbl_typing.trace import TraceSink
 import asyncio
 import copy
 import inspect
-from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import (
@@ -53,11 +52,9 @@ from ._op_registry import get_registry
 from ._route import (
     ROUTE_OPS_MODEL_NAME,
     add_jsonrpc_mount,
-    compile_path,
     prefix_model_bindings as _prefix_model_bindings,
     upsert_route_opspec,
 )
-from ._websocket import WebSocketRoute
 from ._table_registry import TableRegistry
 from tigrbl_core._spec.app_spec import AppSpec
 from tigrbl_core._spec.app_spec import _seqify, normalize_app_spec
@@ -297,7 +294,6 @@ class TigrblApp(_App):
         self.rpc = SimpleNamespace()
         self.rest = SimpleNamespace()
         self.routers: Dict[str, Any] = {}
-        self.websocket_routes: list[WebSocketRoute] = []
         self._static_mounts: list[dict[str, str]] = []
         self._jsonrpc_endpoint_mounts: dict[str, str] = {}
         self._tigrbl_runtime_resolve_provider = _resolver.resolve_provider
@@ -614,14 +610,6 @@ class TigrblApp(_App):
         mount_prefix = _normalize_mount_prefix(
             prefix if prefix is not None else getattr(router, "prefix", None)
         )
-        for ws_route in list(getattr(router, "websocket_routes", ()) or []):
-            path_template = ws_route.path_template
-            if mount_prefix:
-                path_template = f"{mount_prefix}{path_template}" if path_template != "/" else (mount_prefix or "/")
-            pattern, param_names = compile_path(path_template)
-            self.websocket_routes.append(
-                replace(ws_route, path_template=path_template, pattern=pattern, param_names=param_names)
-            )
         for mount in list(getattr(router, "_static_mounts", ()) or []):
             mount_path = str(mount.get("path") or "/")
             if mount_prefix:

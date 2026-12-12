@@ -46,8 +46,6 @@ Choose `tigrbl-runtime` when the quick-answer table matches your use case. Choos
 ### Features
 
 - `OpChannelCapabilityError`: declared in tigrbl_runtime/channel/capabilities.py
-- `RuntimeWebSocketRoute`: declared in tigrbl_runtime/channel/websocket.py
-- `RuntimeWebSocket`: declared in tigrbl_runtime/channel/websocket.py
 - `ExecutorBase`: Contract for runtime executors.
 - `Request`: declared in tigrbl_runtime/executors/ctx/context.py
 - `HotCtx`: declared in tigrbl_runtime/executors/ctx/hot_state.py

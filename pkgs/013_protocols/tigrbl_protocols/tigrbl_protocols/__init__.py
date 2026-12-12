@@ -1,6 +1,4 @@
 """Carrier-independent protocol helpers."""
+from tigrbl_protocol_jsonrpc import error_response, result_response, prepare_jsonrpc, validate_jsonrpc
 
-from .jsonrpc import _prepare_jsonrpc_payload as prepare_jsonrpc
-from .jsonrpc import _validate_jsonrpc_payload as validate_jsonrpc
-
-__all__ = ["prepare_jsonrpc", "validate_jsonrpc"]
+__all__ = ["prepare_jsonrpc", "validate_jsonrpc", "error_response", "result_response"]

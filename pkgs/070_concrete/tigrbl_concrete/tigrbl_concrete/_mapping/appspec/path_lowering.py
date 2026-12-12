@@ -240,14 +240,12 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                 route_alias = (
                     f"ws_jsonrpc:{str(dispatcher_path).strip('/') or 'root'}"
                 )
-                broker = getattr(router, "__realtime_broker__", None) or getattr(
-                    router, "_websocket_realtime_broker", None
-                )
+                broker = getattr(router, "__realtime_broker__", None)
                 if broker is None:
                     from tigrbl_ops_realtime import InMemoryRealtimeBroker
 
                     broker = InMemoryRealtimeBroker(trace_sink=getattr(router, "trace_sink", None))
-                    setattr(router, "_websocket_realtime_broker", broker)
+                    setattr(router, "__realtime_broker__", broker)
                 handler_step = build_websocket_jsonrpc_session_handler(
                     router,
                     realtime_broker=broker,

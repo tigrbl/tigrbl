@@ -6,5 +6,5 @@ from .record_framing_spec import RecordFramingSpec
 
 
 @dataclass(frozen=True, slots=True)
-class StreamFramingSpec(RecordFramingSpec):
+class StreamRecordFramingSpec(RecordFramingSpec):
     pass

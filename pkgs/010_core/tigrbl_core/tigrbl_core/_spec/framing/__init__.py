@@ -22,6 +22,6 @@ from .multipart_spec import MultipartFramingSpec as MultipartFramingSpec
 from .record_framing_spec import RecordFramingSpec as RecordFramingSpec
 from .record_spec import RecordSpec as RecordSpec
 from .registry import FramingRegistrySpec as FramingRegistrySpec
-from .stream_spec import StreamFramingSpec as StreamFramingSpec
+from .stream_spec import StreamRecordFramingSpec as StreamRecordFramingSpec
 from .varint_length_spec import VarintLengthFramingSpec as VarintLengthFramingSpec
 from .whole_message_spec import WholeMessageFramingSpec as WholeMessageFramingSpec

@@ -182,8 +182,6 @@ from tigrbl.decorators import (  # noqa: E402
     engine_ctx,
     get,
     hook_ctx,
-    middleware,
-    middlewares,
     op_alias,
     op_ctx,
     patch,
@@ -202,6 +200,7 @@ from tigrbl_concrete._decorators.middlewares import (  # noqa: E402
 )
 from tigrbl.factories.op import makeOp, op  # noqa: E402
 from tigrbl import ops  # noqa: E402
+from tigrbl_atoms.atoms.session.websocket import WebSocketSession  # noqa: E402
 from tigrbl.factories.table import (  # noqa: E402
     activateTableSpec,
     activateTableSpecs,
@@ -434,6 +433,7 @@ _PROTOCOL_SPECS = (
     "FixedLayoutFieldSpec",
     "FixedSizeFramingSpec",
     "JsonCodecSpec",
+    "JsonRpcCodecSpec",
     "JsonRpcProtocolSpec",
     "LengthPrefixedFramingSpec",
     "MessagePackCodecSpec",
@@ -451,6 +451,7 @@ _PROTOCOL_SPECS = (
     "SseProtocolSpec",
     "StreamFactorySpec",
     "StreamFramingSpec",
+    "StreamRecordFramingSpec",
     "SubprotocolSpec",
     "TextCodecSpec",
     "VarintLengthFramingSpec",
@@ -486,7 +487,6 @@ def __getattr__(name: str):
 from tigrbl_kernel.trace import Timeline  # noqa: E402
 from tigrbl_typing.trace import TraceSink  # noqa: E402
 
-from tigrbl_runtime.channel import WebSocketSession
 
 
 __all__ = [

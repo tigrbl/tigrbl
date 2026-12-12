@@ -5,7 +5,7 @@ from tigrbl_core._spec.framing import (
     DelimiterFramingSpec,
     FixedSizeFramingSpec,
     LengthPrefixedFramingSpec,
-    StreamFramingSpec,
+    StreamRecordFramingSpec,
     VarintLengthFramingSpec,
     WholeMessageFramingSpec,
 )
@@ -48,7 +48,7 @@ class Framer:
                 DelimiterFramingSpec,
                 VarintLengthFramingSpec,
                 WholeMessageFramingSpec,
-                StreamFramingSpec,
+                StreamRecordFramingSpec,
                 DatagramFramingSpec,
             ),
         ):
@@ -108,7 +108,7 @@ class Framer:
     def feed(self, chunk: bytes) -> list[bytes]:
         """Whole messages and datagrams require exactly one carrier unit per call."""
         if isinstance(
-            self.spec, (WholeMessageFramingSpec, DatagramFramingSpec, StreamFramingSpec)
+            self.spec, (WholeMessageFramingSpec, DatagramFramingSpec, StreamRecordFramingSpec)
         ):
             self._check(len(chunk))
             return [bytes(chunk)]

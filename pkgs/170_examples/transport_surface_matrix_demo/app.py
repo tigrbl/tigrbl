@@ -152,7 +152,13 @@ def _websocket_offered_subprotocols(ws: Any) -> tuple[str, ...]:
     if isinstance(headers, dict):
         raw = str(headers.get("sec-websocket-protocol") or "")
         return tuple(token.strip() for token in raw.split(",") if token.strip())
-    return ()
+    return tuple(
+        token.strip()
+        for name, value in headers or ()
+        if name.lower() == b"sec-websocket-protocol"
+        for token in value.decode("latin-1").split(",")
+        if token.strip()
+    )
 
 
 def _jsonrpc_error(

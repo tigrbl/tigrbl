@@ -5,9 +5,9 @@ import asyncio
 import pytest
 
 from tigrbl_atoms.atoms.transport.completion_fence import observe_http_completion
+from tigrbl_atoms.atoms.session.websocket import WebSocket
 from tigrbl_runtime.channel import (
-    RuntimeWebSocket,
-    RuntimeWebSocketRoute,
+
     build_asgi_channel,
     complete_channel,
     normalize_exchange,
@@ -116,45 +116,19 @@ def test_runtime_websocket_replays_buffered_receive_message() -> None:
         state={"receive_queue": [{"type": "websocket.receive", "text": "hello"}]},
     )
 
-    websocket = RuntimeWebSocket(channel)
+    scope = {"type": "websocket", "headers": [(b"sec-websocket-protocol", b"jsonrpc, demo")], "subprotocols": ("jsonrpc", "demo")}
+    websocket = WebSocket(channel, scope=scope)
+    assert websocket.scope is scope
 
     assert asyncio.run(websocket.receive_text()) == "hello"
     assert websocket.scope["subprotocols"] == ("jsonrpc", "demo")
-    assert websocket.scope["headers"]["sec-websocket-protocol"] == "jsonrpc, demo"
+    assert websocket.scope["headers"] == [(b"sec-websocket-protocol", b"jsonrpc, demo")]
 
 
-def test_concrete_websocket_export_is_runtime_websocket_facade() -> None:
-    try:
-        from tigrbl_concrete import WebSocket as ConcreteWebSocket
-    except ImportError:
-        import pytest
-
-        pytest.xfail("tigrbl_concrete package root does not export WebSocket yet")
-
-    assert ConcreteWebSocket is RuntimeWebSocket
-
-
-def test_runtime_websocket_route_preserves_binding_metadata() -> None:
-    async def handler(_websocket: RuntimeWebSocket) -> None:
-        return None
-
-    route = RuntimeWebSocketRoute(
-        path_template="/ws/{item_id}",
-        pattern=None,
-        param_names=("item_id",),
-        handler=handler,
-        name="items.ws",
-        protocol="wss",
-        framing="jsonrpc",
-        tags=["items"],
-    )
-
-    assert route.path_template == "/ws/{item_id}"
-    assert route.param_names == ("item_id",)
-    assert route.exchange == "bidirectional_stream"
-    assert route.protocol == "wss"
-    assert route.framing == "jsonrpc"
-    assert route.tags == ["items"]
+def test_runtime_does_not_own_socket_types():
+    import tigrbl_runtime.channel as channel
+    assert not hasattr(channel, "RuntimeWebSocket")
+    assert not hasattr(channel, "RuntimeWebSocketRoute")
 
 
 def test_runtime_websocket_accept_send_and_close_delegate_to_channel_send() -> None:
@@ -171,7 +145,7 @@ def test_runtime_websocket_accept_send_and_close_delegate_to_channel_send() -> N
         path="/ws/echo",
         send=send,
     )
-    websocket = RuntimeWebSocket(channel)
+    websocket = WebSocket(channel)
 
     asyncio.run(websocket.accept(subprotocol="jsonrpc"))
     asyncio.run(websocket.send_text("hello"))
@@ -199,7 +173,7 @@ def test_runtime_websocket_receive_disconnect_marks_closed_state() -> None:
         path="/ws/echo",
         state={"receive_queue": [{"type": "websocket.disconnect", "code": 1001}]},
     )
-    websocket = RuntimeWebSocket(channel)
+    websocket = WebSocket(channel)
 
     message = asyncio.run(websocket.receive())
 
@@ -217,7 +191,7 @@ def test_runtime_websocket_receive_text_raises_on_disconnect() -> None:
         path="/ws/echo",
         state={"receive_queue": [{"type": "websocket.disconnect", "code": 1006}]},
     )
-    websocket = RuntimeWebSocket(channel)
+    websocket = WebSocket(channel)
 
     try:
         asyncio.run(websocket.receive_text())

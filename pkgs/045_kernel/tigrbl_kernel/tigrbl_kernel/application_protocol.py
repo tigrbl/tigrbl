@@ -17,7 +17,7 @@ from tigrbl_core._spec.protocols import (
     StreamFactorySpec,
     SubprotocolSpec,
 )
-from tigrbl_core._spec.serialization import JsonCodecSpec
+from tigrbl_core._spec.serialization import JsonRpcCodecSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,11 +104,11 @@ def link_session(binding, capabilities: BindingCapabilities) -> SessionPlans:
                 if "client:bidirectional" not in capabilities.streams:
                     raise ValueError("missing control stream capability")
                 attach(
-                    "control", RecordSpec(JsonCodecSpec(), LengthPrefixedFramingSpec())
+                    "control", RecordSpec(JsonRpcCodecSpec(), LengthPrefixedFramingSpec())
                 )
             else:
                 attach(
-                    "message", RecordSpec(JsonCodecSpec(), WholeMessageFramingSpec())
+                    "message", RecordSpec(JsonRpcCodecSpec(), WholeMessageFramingSpec())
                 )
         elif protocol.session:
             if proto != "webtransport":

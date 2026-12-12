@@ -8,21 +8,6 @@ from typing import Any, Callable
 from tigrbl_typing.channel import OpChannel
 
 
-@dataclass(frozen=True)
-class RuntimeWebSocketRoute:
-    path_template: str
-    pattern: Any
-    param_names: tuple[str, ...]
-    handler: Any
-    name: str
-    protocol: str = "ws"
-    exchange: str = "bidirectional_stream"
-    framing: str = "text"
-    summary: str | None = None
-    description: str | None = None
-    tags: list[str] | None = None
-
-
 @dataclass(frozen=True, slots=True)
 class WebSocketSession:
     """Adapt a socket callback to a runtime operation handler."""
@@ -33,13 +18,29 @@ class WebSocketSession:
         if not callable(self.endpoint):
             raise TypeError("WebSocketSession requires a callable endpoint")
 
+    def validate_bindings(self, op):
+        from tigrbl_core._spec.binding_spec import WsBindingSpec
+
+        if len(op.bindings) != 1 or not isinstance(op.bindings[0], WsBindingSpec):
+            raise ValueError(
+                f"WebSocket session {op.alias!r} requires one WsBindingSpec"
+            )
+        binding = op.bindings[0]
+        if not binding.path.startswith("/"):
+            raise ValueError(
+                f"WebSocket session {op.alias!r} requires an absolute path"
+            )
+        if op.exchange != binding.exchange:
+            raise ValueError(
+                f"WebSocket session {op.alias!r} requires matching exchanges"
+            )
+
     async def __call__(self, ctx: Any) -> None:
-        from ._asgi_completion import websocket_adapter
 
         channel = ctx.get("channel")
         if channel is None:
-            raise RuntimeError("runtime websocket step requires channel context")
-        websocket = websocket_adapter(channel)
+            raise RuntimeError("websocket session requires channel context")
+        websocket = WebSocket(channel, scope=ctx.get("scope"))
         ctx["websocket"] = websocket
         result = self.endpoint(websocket)
         if isawaitable(result):
@@ -51,26 +52,9 @@ class WebSocketSession:
                 temp.setdefault("egress", {})["result"] = result
 
 
-class RuntimeWebSocket:
-    def __init__(self, channel: OpChannel) -> None:
-        raw_headers = getattr(channel, "headers", {})
-        headers = raw_headers if isinstance(raw_headers, dict) else {}
-        raw_subprotocols = str(headers.get("sec-websocket-protocol") or "")
-        subprotocols = tuple(
-            token.strip()
-            for token in raw_subprotocols.split(",")
-            if token and token.strip()
-        )
-        self.scope = {
-            "type": "websocket",
-            "path": getattr(channel, "path", "/"),
-            "scheme": getattr(channel, "protocol", "ws"),
-            "headers": dict(headers),
-            "query": dict(getattr(channel, "query", {}))
-            if isinstance(getattr(channel, "query", {}), dict)
-            else {},
-            "subprotocols": subprotocols,
-        }
+class WebSocket:
+    def __init__(self, channel: OpChannel, *, scope=None) -> None:
+        self.scope = scope if scope is not None else {}
         self.path_params = dict(getattr(channel, "path_params", {}) or {})
         self.accepted = False
         self.closed = False
@@ -140,6 +124,3 @@ class RuntimeWebSocket:
         state["closed"] = True
         state["disconnected"] = True
         state["transport_sent"] = True
-
-
-__all__ = ["RuntimeWebSocket", "RuntimeWebSocketRoute"]

@@ -14,3 +14,13 @@ class JsonCodecSpec(CodecSpec):
     def __post_init__(self):
         if self.kind != "json":
             raise ValueError("wrong codec discriminator")
+
+
+@dataclass(frozen=True, slots=True)
+class JsonRpcCodecSpec(JsonCodecSpec):
+    """JSON-RPC 2.0 envelope validation over UTF-8 JSON."""
+    kind: str = field(default="jsonrpc", kw_only=True)
+
+    def __post_init__(self):
+        if self.kind != "jsonrpc":
+            raise ValueError("wrong codec discriminator")

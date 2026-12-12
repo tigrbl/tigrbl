@@ -27,6 +27,7 @@ class DirectWebSocketUnary:
         path: str,
         path_params: Mapping[str, Any] | None,
         buffered_message: Mapping[str, Any] | None,
+        scope: Mapping[str, Any] | None = None,
     ) -> None:
         self._receive = receive
         self._send = send
@@ -34,7 +35,7 @@ class DirectWebSocketUnary:
         self._buffered_text = None
         self._buffered_bytes = None
         self._path = path
-        self._scope = None
+        self._scope = scope
         if isinstance(buffered_message, Mapping):
             if buffered_message.get("type") == "websocket.receive":
                 text = buffered_message.get("text")
@@ -149,3 +150,74 @@ class DirectWebSocketUnary:
         if callable(self._send):
             await self._send({"type": "websocket.close", "code": code})
         self.closed = True
+
+
+def bind_unary_endpoint(endpoint):
+    import inspect
+    import json
+    from tigrbl_atoms.atoms.ingress.identity import invocation_identity
+    endpoint_is_async = inspect.iscoroutinefunction(endpoint)
+
+    async def _runner(ctx: Any) -> None:
+        temp = getattr(ctx, "temp", None)
+        hot = dict.get(temp, "hot_ctx") if isinstance(temp, dict) else None
+        if hot is None:
+            raise RuntimeError("websocket fast runner requires hot websocket context")
+        receive = hot.raw_receive
+        send = hot.raw_send
+        if not callable(send):
+            raise RuntimeError("websocket fast runner requires send callable")
+        first_message: Mapping[str, Any] | None = None
+        if callable(receive):
+            initial = await receive()
+            if isinstance(initial, Mapping):
+                if initial.get("type") == "websocket.connect":
+                    first_message = None
+                else:
+                    first_message = initial
+        carrier_identity = temp.get("identity", {})
+
+        def recognize_message(message: Any) -> Any:
+            if isinstance(message, Mapping) and message.get("type") == "websocket.receive":
+                temp["identity"] = invocation_identity(carrier_identity, websocket=True)
+            return message
+
+        async def receive_message() -> Any:
+            return recognize_message(await receive())
+
+        websocket = DirectWebSocketUnary(
+            scope=hot.raw_scope,
+            receive=receive_message if callable(receive) else None,
+            send=send,
+            path=hot.path,
+            path_params=hot.route_path_params or hot.path_params,
+            buffered_message=recognize_message(first_message),
+        )
+        ctx.phase = "HANDLER"
+        await websocket.accept()
+        if endpoint_is_async:
+            result = await endpoint(websocket)
+        else:
+            result = endpoint(websocket)
+        if result is not None:
+            ctx.result = result
+        if result is not None and not websocket.sent_payload and not websocket.closed:
+            if isinstance(result, memoryview):
+                await websocket.send_bytes(result.tobytes())
+            elif isinstance(result, (bytes, bytearray)):
+                await websocket.send_bytes(bytes(result))
+            elif isinstance(result, str):
+                await websocket.send_text(result)
+            else:
+                try:
+                    payload_text = json.dumps(result, separators=(",", ":"))
+                except TypeError:
+                    payload_text = json.dumps(
+                        result, separators=(",", ":"), default=str
+                    )
+                await websocket.send_text(payload_text)
+        hot.egress_sent = websocket.sent_payload
+        if not websocket.closed:
+            await websocket.close(1000)
+
+    return _runner

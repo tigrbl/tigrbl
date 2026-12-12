@@ -43,7 +43,7 @@ A developer should be able to change a CBOR telemetry stream to MessagePack with
 
 * [binding_spec.py](../../pkgs/010_core/tigrbl_core/tigrbl_core/_spec/binding_spec.py) combines framing, transport-specific declarations, normalization, exchange checks, event keys and projection. [Table profiles](../../pkgs/010_core/tigrbl_core/tigrbl_core/_spec/table_profile_bindings.py) currently generate operation suffixes for WS and WT.
 * [The frame registry](../../pkgs/040_atoms/tigrbl_atoms/tigrbl_atoms/atoms/framing/codec.py) has 15 entries. Its WebSocket adapters return ASGI events. Raw binary and bytes both normalize bytes-like data. SSE is encode-only.
-* [WebTransport records](../../pkgs/040_atoms/tigrbl_atoms/tigrbl_atoms/atoms/framing/webtransport_records.py) use a four-byte network-order unsigned length and a 3 MiB body ceiling. [The session plan](../../pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/webtransport_session_plan.py) keeps decoder state across reads.
+* [WebTransport records](../../pkgs/040_atoms/tigrbl_atoms/tigrbl_atoms/atoms/framing/webtransport_records.py) use a four-byte network-order unsigned length and a 3 MiB body ceiling. [The session plan](../../pkgs/040_atoms/tigrbl_atoms/tigrbl_atoms/atoms/session/webtransport_session_plan.py) keeps decoder state across reads.
 * [WebSocket lifecycle decisions](../architecture/websocket-realtime-lifecycle-decisions.md) require structural open and close, operation-level transactions, compiled dispatch, real framing atoms and hook-owned domain finalizers. Preserve these invariants.
 * [ADR-1198](../../.ssot/adr/ADR-1198-webtransport-control-plane-ops-semantic-commands.yaml) defines stream operations as semantic commands. [SPEC-2207](../../.ssot/specs/SPEC-2207-webtransport-session-control-stream-kernel-plan.yaml) requires incremental control records, nonterminal replies and cleanup scoped to the affected stream.
 * The sibling `haptic_demo` uses JSON pulse datagrams and JSON control messages. Its device adapters belong to the browser application. The sibling `wt-agentbus` already defines message kinds, envelopes and stream roles. Neither existing demo establishes the new negotiated wire format.
@@ -62,7 +62,7 @@ Out of scope are FlatBuffers, wholesale replacement of the transport servers, ch
 | 020–030 | Existing base classes and ORM | No serialization vendor coupling |
 | 040_atoms | Executable transformations and transport effects | Resolve implementations through compiled references |
 | 045_kernel | Compile and link paths, offers, protocol state machines, streams and operation dispatch | No imports of specific 091 packages |
-| 050_runtime | Execute linked plans, maintain live per-session and per-stream state | No application policy selection |
+| 050_runtime | Pass ASGI inputs through and execute linked plans | No application policy selection |
 | 060_ops | Reusable semantic operations including WT control commands | No direct QUIC allocation |
 | 070_concrete / 080_facade | Table, decorator, router and app lowering, public authoring surfaces | Same normalization for every entry point |
 | 090_engines | Existing storage providers | Independent of protocol extensions |
@@ -162,7 +162,7 @@ For Protobuf, ship a validated descriptor bundle or resolve one by digest during
 | VarintLengthFramingSpec | Declare the varint dialect, width, maximum prefix size and canonical encoding. QUIC and Protobuf varints are distinct. |
 | DelimiterFramingSpec | Nonempty delimiter, escape policy, empty-line and final-line policy. Handle delimiters split across reads. |
 | FixedSizeFramingSpec | Positive byte count. Buffer a trailing partial record until more bytes or terminal truncation. |
-| StreamFramingSpec | Stream of chunks with a final marker. Expose bytes incrementally to a streaming consumer. Bound any whole-stream aggregation explicitly. |
+| StreamRecordFramingSpec | Stream of chunks with a final marker. Expose bytes incrementally to a streaming consumer. Bound any whole-stream aggregation explicitly. |
 | DatagramFramingSpec | One record per datagram. Enforce the minimum of peer, carrier and application limits including headers. No implicit fragmentation. |
 | MultipartFramingSpec | Boundary from content type or encoder, part metadata, total bytes, part size and count limits. Keep file bodies as bytes. |
 
@@ -405,7 +405,9 @@ Terminal  finish or abort decoder → release correlations → run finalizers �
 
 **045_kernel.** Extend [protocol binding compilation](../../pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/protocol_bindings.py), [the WS chain](../../pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/protocol_chains/websocket.py) and WT session plans. Emit declarative codec, record, negotiation, session, stream-factory and datagram plan nodes. Link references before serving. Preserve structural session open/close around existing message phases, hook ordering, operation identity, authorization, commit and error behavior. A control response uses nonterminal continuation. Notification completion does not close the channel.
 
-**050_runtime.** [WS](../../pkgs/050_runtime/tigrbl_runtime/tigrbl_runtime/channel/websocket.py) and [WT](../../pkgs/050_runtime/tigrbl_runtime/tigrbl_runtime/channel/_asgi_webtransport.py) channels host selected plan references, active role maps, decoder instances, outstanding requests, queue credits and cancellation handles. Execute the kernel plan. Do not reclassify protocol tokens or choose codecs from payload content. Backpressure pauses reads or bounds queues by declared policy. Never let one slow stream consume the full session budget.
+**040_atoms session execution.** [WebSocket sessions](../../pkgs/040_atoms/tigrbl_atoms/tigrbl_atoms/atoms/session/websocket.py) and [WebTransport plans](../../pkgs/040_atoms/tigrbl_atoms/tigrbl_atoms/atoms/session/webtransport_session_plan.py) own live state and stream cleanup. Scope selection and event handling belong to ingress and transport atoms.
+
+**050_runtime.** Forward the ASGI scope, receive and send callables. Execute the linked plan and cache compiled runners. Keep protocol selection, session state, message decoding and transport events in atoms.
 
 **060–080.** Preserve [WebTransport semantic operations](../../pkgs/060_ops/tigrbl_ops_webtransport/tigrbl_ops_webtransport/ops.py). Adapt commands to effects. Route all app, router, decorator, path, table-profile and factory declarations through the same normalization and projection. Update [path lowering](../../pkgs/070_concrete/tigrbl_concrete/tigrbl_concrete/_mapping/appspec/path_lowering.py), docs filters and generated clients together.
 

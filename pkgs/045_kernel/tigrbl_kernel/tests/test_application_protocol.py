@@ -175,18 +175,22 @@ def test_jsonrpc_presets():
     binding = WsBindingSpec("wss", protocol=JsonRpcProtocolSpec())
     assert binding.subprotocols == ("jsonrpc",)
     plan = link_session(binding, CAPS).select(["jsonrpc"])
-    assert plan.records["message"].encode({"id": 1}) == b'{"id":1}'
+    message = {"jsonrpc":"2.0", "id":1, "method":"echo"}
+    raw = b'{"jsonrpc":"2.0","id":1,"method":"echo"}'
+    assert plan.records["message"].encode(message) == raw
     control = (
         link_session(WebTransportBindingSpec(protocol=JsonRpcProtocolSpec()), CAPS)
         .select([])
         .records["control"]
     )
-    assert control.encode({"id": 1}) == bytes.fromhex("000000087b226964223a317d")
+    with pytest.raises(ValueError):
+        control.encode({"id":1})
+    x = control.encode(message)
+    assert x == len(raw).to_bytes(4,"big") + raw
     a, b = control.reader(), control.reader()
-    x = control.encode({"x": 2})
     assert a.feed(x[:5]) == []
-    assert b.feed(x) == [{"x": 2}]
-    assert a.feed(x[5:]) == [{"x": 2}]
+    assert b.feed(x) == [message]
+    assert a.feed(x[5:]) == [message]
 
 
 def test_invalid_factory():
