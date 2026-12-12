@@ -103,7 +103,7 @@ def test_wire(kind, frame):
 
 
 def test_raw_stream_memory_and_reset():
-    from tigrbl_atoms.atoms.session.webtransport_session_plan import (
+    from tigrbl_kernel.webtransport_session_plan import (
         WebTransportSessionPlan,
     )
 

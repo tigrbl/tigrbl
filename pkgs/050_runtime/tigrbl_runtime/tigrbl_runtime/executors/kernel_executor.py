@@ -46,6 +46,8 @@ async def invoke_op(
     model: type,
     alias: str,
     ctx: MutableMapping[str, Any] | None = None,
+    phases: Mapping[str, list[Any]] | None = None,
+    defer_response=None,
 ) -> Any:
     """Resolve operation metadata and execute its phase lifecycle."""
     from tigrbl_kernel import _default_kernel, get_cached_specs
@@ -84,7 +86,12 @@ async def invoke_op(
             # a compiled opview.
             pass
 
-    phases = resolve_phase_chains(model, alias)
+    if phases is None:
+        phases = resolve_phase_chains(model, alias)
+    else:
+        # A resolved continuation already consumed its input at the boundary.
+        seed_ctx["skip_ingress"] = True
+        seed_ctx["skip_egress"] = True
     if not phases:
         raise LookupError(f"No compiled operation for {model.__name__}.{alias}")
     return await _invoke(
@@ -92,4 +99,5 @@ async def invoke_op(
         db=db,
         phases=phases,
         ctx=seed_ctx,
+        defer_response=defer_response,
     )

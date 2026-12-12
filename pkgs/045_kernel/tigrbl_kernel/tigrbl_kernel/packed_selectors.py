@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, MutableMapping
-from tigrbl_atoms.atoms.session.webtransport_selection import (
+from .webtransport_selection import (
     WebTransportProgramSelection as WebTransportProgramSelection,
     resolve_webtransport_program,
 )

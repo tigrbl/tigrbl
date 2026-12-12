@@ -1,5 +1,7 @@
 # Protocol conformance
 
+The canonical dispatch tests compare compiled operation identity, results and hooks across HTTP, WebSocket and fragmented WebTransport input. They also check raw and packed composition, repeated hooks, notification suppression, method isolation and HTTP/WebSocket hook timing. These ASGI tests complement the live browser tests.
+
 Run from the Tigrbl repository root. Use an isolated Python 3.13 workspace with the
 repository test dependencies, all workspace packages, and Chrome installed.
 The normal run exercises record composition. Set `TIGRBL_CONFORMANCE=1` to

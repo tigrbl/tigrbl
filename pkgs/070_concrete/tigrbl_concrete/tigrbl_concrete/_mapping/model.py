@@ -889,9 +889,9 @@ def _bind_model_hooks(model: type, specs: Tuple[OpSpec, ...]) -> None:
 
             target = getattr(op_spec, "target", None)
             bound_custom_handler = target == "custom" and callable(op_handler)
-            sets_result = bound_custom_handler or (
-                alias in {"update", "replace"} and target == alias
-            )
+            # Both packed and interpreted execution must observe an explicit
+            # handler result before the persistence atom considers a fallback.
+            sets_result = callable(op_handler)
 
             async def _default_handler_step(
                 ctx: Any, _handler=op_handler, _sets_result=sets_result

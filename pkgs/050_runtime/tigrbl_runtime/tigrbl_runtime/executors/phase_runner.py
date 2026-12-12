@@ -28,6 +28,7 @@ async def _invoke(
     db: Union[Session, AsyncSession, None],
     phases: Optional[PhaseChains],
     ctx: Optional[MutableMapping[str, Any]] = None,
+    defer_response=None,
 ) -> Any:
     """Execute an operation through explicit phases with strict write policies."""
 
@@ -212,7 +213,7 @@ async def _invoke(
             "POST_COMMIT", allow_flush=True, allow_commit=False, in_tx=False
         )
 
-    if not skip_egress:
+    async def complete_response():
         await _run_phase(
             "POST_RESPONSE",
             allow_flush=False,
@@ -221,12 +222,16 @@ async def _invoke(
             nonfatal=True,
         )
 
+    if skip_egress and defer_response is not None:
+        defer_response(complete_response)
+    if not skip_egress:
         await _run_phase(
             "EGRESS_SHAPE", allow_flush=False, allow_commit=False, in_tx=False
         )
         await _run_phase(
             "EGRESS_FINALIZE", allow_flush=False, allow_commit=False, in_tx=False
         )
+        await complete_response()
     if ctx.get("result") is not None and getattr(ctx, "response", None) is not None:
         setattr(ctx.response, "result", ctx.get("result"))
 
@@ -237,6 +242,12 @@ async def _invoke(
         await _maybe_await(release())
 
     if skip_egress:
+        if defer_response is not None:
+            from tigrbl_atoms.atoms._temp import _response_payload
+
+            shaped = _response_payload(ctx)
+            if shaped is not None:
+                return shaped
         result_source = ctx.get("result")
         if result_source is None and getattr(ctx, "response", None) is not None:
             result_source = getattr(ctx.response, "result", None)

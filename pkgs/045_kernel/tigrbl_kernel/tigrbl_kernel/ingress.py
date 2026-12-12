@@ -1,12 +1,14 @@
 """Ingress continuations select a program or finish a protocol response."""
 
 import json
-from . import route, jsonrpc_batch
-from ..transport import asgi
 from collections.abc import Mapping
-from .identity import invocation_identity
-from .asgi import select_asgi_operation_miss
-from ..transport.asgi._asgi_jsonrpc import _jsonrpc_error_payload
+
+from tigrbl_atoms.atoms.ingress import jsonrpc_batch, route
+from tigrbl_atoms.atoms.ingress.identity import invocation_identity
+from tigrbl_atoms.atoms.transport import asgi
+from tigrbl_atoms.atoms.transport.asgi._asgi_jsonrpc import _jsonrpc_error_payload
+
+from .asgi_dispatch import select_asgi_operation_miss
 
 
 async def select_program(services, ctx, env, plan, packed, hot):

@@ -46,7 +46,7 @@ async def test_websocket_replies_use_each_authoritative_outcome_once() -> None:
 
     router = SimpleNamespace(rpc_call=rpc_call)
     channel = SimpleNamespace(receive=receive, send=send, state={})
-    await build_websocket_jsonrpc_session_handler(router)({"channel": channel, "temp": {}})
+    await build_websocket_jsonrpc_session_handler(router, adapter=rpc_call)({"channel": channel, "temp": {}})
     batch, single = [json.loads(frame["text"]) for frame in sent if frame["type"] == "websocket.send"]
     assert calls == ["ok", "denied", "denied-notification", "empty"]
     assert [reply["id"] for reply in batch] == [1, 2]
@@ -123,7 +123,7 @@ async def test_websocket_jsonrpc_dispatch_snapshots_binding_and_message_identity
     timeline = Timeline()
     router = SimpleNamespace(tables={"Topic": Topic}, rpc_call=rpc_call, trace_sink=timeline.add)
     channel = SimpleNamespace(receive=receive, send=send, state={}, path="/controls")
-    handler = build_websocket_jsonrpc_session_handler(router, realtime_broker=broker)
+    handler = build_websocket_jsonrpc_session_handler(router, realtime_broker=broker, adapter=rpc_call)
     await handler({"channel": channel, "temp": {"identity": {"transport_session_id": "ws-live"}}})
     batch, single = [json.loads(frame["text"]) for frame in frames if frame["type"] == "websocket.send"]
     assert [item["id"] for item in batch] == ["one", "two"]

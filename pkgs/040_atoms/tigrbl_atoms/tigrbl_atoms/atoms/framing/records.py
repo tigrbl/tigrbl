@@ -28,7 +28,7 @@ class RecordPlan:
         return self.framing.new_framer()
 
     def encode(self, value):
-        return self.new_framer().frame(self.codec.encode(value))
+        return frame(self.new_framer(), serialize(self.codec, value))
 
     def reader(self):
         return RecordReader(self, self.new_framer())
@@ -41,13 +41,40 @@ class RecordReader:
 
     def feed(self, data: bytes, *, final: bool = False):
         try:
-            records = self.framer.feed(data)
-            if final:
-                self.framer.finish()
-            return [self.plan.codec.decode(b) for b in records]
+            records = deframe(self.framer, data, final=final)
+            return [deserialize(self.plan.codec, b) for b in records]
         except Exception:
             self.framer.abort()
             raise
+
+
+def deframe(framer, data, *, final=False):
+    records = framer.feed(data)
+    if final:
+        records.extend(framer.finish())
+    return records
+
+
+def deserialize(codec, data):
+    return codec.decode(data)
+
+
+def serialize(codec, value):
+    return codec.encode(value)
+
+
+def frame(framer, data):
+    return framer.frame(data)
+
+
+for action, name in (
+    (deframe, "framing.decode"),
+    (deserialize, "serialization.decode"),
+    (serialize, "serialization.encode"),
+    (frame, "framing.encode"),
+):
+    action.__tigrbl_atom_name__ = name
+    action.__tigrbl_label = "atom:" + name
 
 
 async def decode(ctx):

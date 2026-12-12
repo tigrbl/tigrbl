@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 from tigrbl_atoms.atoms.session.binding_lookup import _binding_path, _binding_proto, _op_bindings
-from tigrbl_atoms.atoms.session.jsonrpc import build_websocket_jsonrpc_session_handler as _bind_session
+from .jsonrpc import build_websocket_jsonrpc_session_handler as _bind_session
 from .. import trace
 
 ANCHORS: tuple[str, ...] = (
@@ -264,8 +264,8 @@ def compile_websocket_jsonrpc_dispatch_index(
     }
 
 
-def build_websocket_jsonrpc_session_handler(router, *, subprotocol="jsonrpc", realtime_broker=None):
-    return _bind_session(router, trace=trace, subprotocol=subprotocol, realtime_broker=realtime_broker)
+def build_websocket_jsonrpc_session_handler(router, *, subprotocol="jsonrpc", realtime_broker=None, resolve=None, adapter=None):
+    return _bind_session(router, trace=trace, resolve=resolve, adapter=adapter, subprotocol=subprotocol, realtime_broker=realtime_broker)
 
 
 __all__ = [

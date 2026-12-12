@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tigrbl_atoms.atoms.ingress.program import resolve_ingress
+from tigrbl_kernel.ingress import resolve_ingress
 from tigrbl_atoms.atoms.ingress.binding_inputs import validate_operation
 from tigrbl_atoms.atoms.transport.asgi import responses
 

@@ -22,10 +22,7 @@ from tigrbl_atoms.atoms.ingress.identity import (
 from tigrbl_atoms.atoms.session.webtransport_events import (
     validate_webtransport_event_payload,
 )
-from tigrbl_atoms.atoms.session.webtransport_session_plan import (
-    STREAM_TERMINATION_EVENTS,
-    WebTransportSessionPlan,
-)
+from tigrbl_atoms.atoms.transport.asgi_channel import STREAM_TERMINATION_EVENTS
 from tigrbl_atoms.runtime_channel import WebTransportSessionState
 from tigrbl_typing.channel import OpChannel
 
@@ -235,16 +232,11 @@ async def _receive_webtransport_session_messages(
     session: WebTransportSessionState | None = None
 
     session_plan = shared_state.get("session_plan")
-    if not isinstance(session_plan, WebTransportSessionPlan):
-        session_plan = WebTransportSessionPlan()
-        shared_state["session_plan"] = session_plan
-
-    if "lane_defaults" not in shared_state:
-        from ...session.webtransport_selection import lane_defaults
-        plan = ctx.get("kernel_plan")
-        if getattr(plan, "proto_indices", None) is not None:
-            session_plan.lane_defaults = lane_defaults(plan, env.scope["path"])
-            shared_state["lane_defaults"] = session_plan.lane_defaults
+    if session_plan is None:
+        # Direct channel consumers only need a reader. The kernel supplies
+        # the session continuation when driving an application.
+        from ..webtransport_reader import WebTransportReader
+        session_plan = shared_state.setdefault("reader", WebTransportReader())
 
     def _ensure_session(message: Mapping[str, Any]) -> WebTransportSessionState | None:
         nonlocal session

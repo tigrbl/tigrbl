@@ -9,12 +9,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from tigrbl_kernel.protocol_chains import bind_session_handler
     from tigrbl_kernel.callbacks import callback_hook_phases, compile_callback_attempt
     from tigrbl_kernel.opview_compiler import compile_opview_from_specs
     from tigrbl_kernel import trace
     from tigrbl_kernel.trace import trace_bound_hook
 
 __all__ = [
+    "bind_session_handler",
     "compile_opview_from_specs",
     "trace",
     "callback_hook_phases",
@@ -24,6 +26,10 @@ __all__ = [
 
 
 def __getattr__(name: str) -> Any:
+    if name == "bind_session_handler":
+        from tigrbl_kernel.protocol_chains import bind_session_handler
+
+        return bind_session_handler
     if name == "compile_opview_from_specs":
         from tigrbl_kernel.opview_compiler import compile_opview_from_specs
 

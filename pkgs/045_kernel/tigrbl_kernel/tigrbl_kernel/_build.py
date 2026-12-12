@@ -139,33 +139,6 @@ def _phase_stamp(self: Any, model: type, alias: str) -> tuple[Any, ...]:
     )
 
 
-def _dedupe_consecutive_steps(steps: list[StepFn]) -> list[StepFn]:
-    """Remove adjacent duplicate callables introduced by chain composition."""
-    if len(steps) < 2:
-        return steps
-    deduped: list[StepFn] = [steps[0]]
-    last_id = id(steps[0])
-    for step in steps[1:]:
-        step_id = id(step)
-        if step_id == last_id:
-            continue
-        deduped.append(step)
-        last_id = step_id
-    if len(deduped) % 2 == 0:
-        half = len(deduped) // 2
-        lhs = tuple(
-            getattr(step, "__tigrbl_label", None) or _label_step(step, "")
-            for step in deduped[:half]
-        )
-        rhs = tuple(
-            getattr(step, "__tigrbl_label", None) or _label_step(step, "")
-            for step in deduped[half:]
-        )
-        if lhs == rhs:
-            return deduped[:half]
-    return deduped
-
-
 def _phase_db_step() -> StepFn:
     step = _wrap_atom(_bind_phase_db, anchor="SYS_PHASE_DB_BIND")
     setattr(step, "__tigrbl_label", _PHASE_DB_LABEL)
@@ -288,6 +261,12 @@ def _build_op(
             (item for item in _opspecs(model) if getattr(item, "alias", None) == alias),
             None,
         )
+    if any(getattr(step, "__tigrbl_carrier__", False) for step in chains["HANDLER"]):
+        # A carrier runs the shared boundaries and declared dependencies. Its
+        # selected operation owns validation, persistence and response shaping.
+        _inject_dependency_atoms(chains, sp, security_dependencies)
+        cache[alias] = (stamp, chains)
+        return chains
     target = (getattr(sp, "target", alias) or "").lower()
     persist_policy = getattr(sp, "persist", "default")
     persistent = (
@@ -976,7 +955,7 @@ def _pack_kernel_plan(
         phase_step_entries: list[tuple[str, tuple[StepFn, ...]]] = []
         has_route_bound_step = False
         for phase in DEFAULT_PHASE_ORDER:
-            steps = _dedupe_consecutive_steps(list(chains.get(phase, ()) or ()))
+            steps = list(chains.get(phase, ()) or ())
             if not steps:
                 continue
 
