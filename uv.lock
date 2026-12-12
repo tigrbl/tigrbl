@@ -6703,6 +6703,10 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 name = "tigrbl-ops-webtransport"
 version = "0.4.6.dev2"
 source = { editable = "pkgs/060_ops/tigrbl_ops_webtransport" }
+dependencies = [
+    { name = "tigrbl-ops-control" },
+    { name = "tigrbl-ops-stream" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -6712,6 +6716,10 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [
+    { name = "tigrbl-ops-control", editable = "pkgs/060_ops/tigrbl_ops_control" },
+    { name = "tigrbl-ops-stream", editable = "pkgs/060_ops/tigrbl_ops_stream" },
+]
 
 [package.metadata.requires-dev]
 dev = [

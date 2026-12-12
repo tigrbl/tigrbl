@@ -396,13 +396,15 @@ async def test_application_control_stream(name):
     plan = link_session(binding, CAPS).select([mapping.token])
     state = StreamFactories(plan)
     ops = StreamOperations(state, clock=lambda: 10)
-    ops.reserve("a", "control", "first", initiator="client")
-    ops.attach("a", 0)
+    ops.create_stream("a", "control", "first", initiator="client")
+    ops.accept_stream("a", 0)
     wire = plan.records["control"].encode({"type": "ping", "id": "123"})
     assert await ext.receive_control(state, 0, wire[:2]) == []
     assert await ext.receive_control(state, 0, wire[2:], final=True) == [
         {"type": "pong", "correlation_id": "123"}
     ]
+    assert state.states[0].receive_finished
+    ops.finish_stream(0)
     assert not state.active
     from tigrbl import Table, bind, ops as declarations
     from tigrbl_core._spec.hook_spec import HookSpec
@@ -426,26 +428,27 @@ async def test_application_control_stream(name):
     async def invoke(alias, payload):
         return await invoke_op(model=Controls, alias=alias, ctx={"payload": payload})
 
-    ops.reserve("hook", "control", "bound", initiator="client")
-    ops.attach("hook", 12)
+    ops.create_stream("hook", "control", "bound", initiator="client")
+    ops.accept_stream("hook", 12)
     assert await ext.receive_control(state, 12, wire, invoke=invoke, final=True) == [
         {"type": "pong", "correlation_id": "123"}
     ]
     assert seen == ["123"]
-    ops.reserve("b", "control", "second", initiator="client")
-    ops.attach("b", 4)
+    ops.finish_stream(12)
+    ops.create_stream("b", "control", "second", initiator="client")
+    ops.accept_stream("b", 4)
     with pytest.raises(ValueError, match="unknown control"):
         await ext.receive_control(
             state, 4, plan.records["control"].encode({"type": "close_session"})
         )
     assert not state.active
     if name == "agentbus":
-        ops.reserve("c", "work", "work", initiator="client")
-        ops.attach("c", 8)
+        ops.create_stream("c", "work", "work", initiator="client")
+        ops.accept_stream("c", 8)
         with pytest.raises(ValueError, match="control stream"):
             await ext.receive_control(state, 8, wire)
         assert 8 in state.active
-        ops.release(8)
+        ops.close_stream(8)
 
 
 @pytest.mark.asyncio
@@ -458,7 +461,7 @@ async def test_explicit_session_ops():
     binding = WebTransportBindingSpec(subprotocols=(mapping,))
     plan = link_session(binding, CAPS).select([mapping.token])
     a, b = StreamFactories(plan), StreamFactories(plan)
-    reserve = ops.stream("reserve")
+    reserve = ops.stream("create_stream")
     ctx = {
         "scope": {"state": {"tigrbl.factories": a}},
         "payload": dict(
@@ -467,6 +470,75 @@ async def test_explicit_session_ops():
     }
     await reserve.handler(ctx)
     assert "r" in a.pending and not b.pending
-    await ops.stream("cancel").handler({**ctx, "payload": {"request_id": "r"}})
+    await ops.stream("cancel_stream").handler({**ctx, "payload": {"request_id": "r"}})
     assert not a.pending
     assert (await ops.control("ping").handler({"payload": {}})) == {"type": "pong"}
+
+
+@pytest.fixture
+def agent_streams():
+    from tigrbl_kernel.stream_factory import StreamFactories
+    from tigrbl_ops_stream import StreamOperations
+
+    mapping = pytest.importorskip("tigrbl_subprotocol_agentbus").registration()
+    binding = WebTransportBindingSpec(subprotocols=(mapping,))
+    plan = link_session(binding, CAPS).select([mapping.token])
+    return StreamOperations(StreamFactories(plan), clock=lambda: 1)
+
+
+def test_stream_half_close_and_credit(agent_streams):
+    streams = agent_streams
+    streams.create_stream("c", "control", "a", initiator="client")
+    streams.accept_stream("c", 0)
+    assert streams.bind_stream(0, "room") == "room"
+    with pytest.raises(ValueError, match="conflicting"):
+        streams.bind_stream(0, "other")
+    for bad in (True, 0, -1, "1"):
+        with pytest.raises(ValueError, match="positive"):
+            streams.grant_credit(0, bad)
+    streams.pause_stream(0)
+    assert streams.grant_credit(0, 1) == 1
+    with pytest.raises(BlockingIOError):
+        streams.write_stream(0, {})
+    streams.resume_stream(0)
+    with pytest.raises(TypeError):
+        streams.write_stream(0, object())
+    wire = streams.write_stream(0, {"id": 0})
+    assert streams.read_stream(0, wire[:1]) == []
+    assert streams.read_stream(0, wire[1:], final=True) == [{"id": 0}]
+    with pytest.raises(ValueError, match="finished"):
+        streams.read_stream(0, b"")
+    with pytest.raises(BlockingIOError):
+        streams.write_stream(0, {})
+    streams.grant_credit(0, 1)
+    assert streams.write_stream(0, {"id": 0}) == wire
+    assert streams.finish_stream(0)["stream_id"] == 0
+    assert not streams.factories.active and not streams.factories.states
+
+
+def test_uni_direction_and_termination(agent_streams):
+    streams = agent_streams
+    streams.create_stream("u", "upload", "a", initiator="client")
+    streams.accept_stream("u", 2)
+    with pytest.raises(ValueError, match="unavailable"):
+        streams.write_stream(2, b"bad")
+    assert streams.stop_sending(2)["action"] == "stop_sending"
+    streams.create_stream("a", "artifact", "b", initiator="server")
+    streams.accept_stream("a", 3)
+    with pytest.raises(ValueError, match="unavailable"):
+        streams.read_stream(3, b"bad")
+    assert streams.write_stream(3, b"ok") == b"ok"
+    streams.finish_stream(3)
+    assert not streams.factories.active and not streams.factories.states
+
+
+def test_rejection_reset_and_cancel(agent_streams):
+    s = agent_streams
+    s.create_stream("q", "control", "a", initiator="client")
+    assert s.reject_stream("q", code="1")["code"] == 1
+    assert not s.factories.pending
+    for name in ("cancel_stream", "reset_stream", "close_stream"):
+        s.create_stream(name, "control", "a", initiator="client")
+        s.accept_stream(name, 0)
+        assert getattr(s, name)(stream_id=0)["action"] == name
+        assert not s.factories.states and not s.factories.active

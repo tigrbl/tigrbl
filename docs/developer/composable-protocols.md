@@ -83,8 +83,8 @@ and HTTP, RPC and method exposure disabled.
 
 | Factory | Supported operations |
 |---|---|
-| `ops.control(name, hooks=())` | ack, nack, ping, pong, error |
-| `ops.stream(name, hooks=())` | reserve, attach, cancel, expire, feed, release |
+| `ops.control(name, hooks=())` | ack, nack, ping, pong, error, close_session |
+| `ops.stream(name, hooks=())` | open_stream, open_bidi_stream, open_unidi_stream, create_stream, accept_stream, reject_stream, bind_stream, close_stream, reset_stream, cancel_stream, read_stream, write_stream, finish_stream, stop_sending, pause_stream, resume_stream, grant_credit |
 
 AgentBus and haptics use length-prefixed JSON on their control stream.
 After admission, pass bytes from an attached control stream to the extension.
@@ -124,10 +124,46 @@ Only a ping needs a pong reply. Check correlation ownership and outcome policy
 in the application before updating delivery state. A transport ACK alone cannot
 establish application acceptance or persistence.
 
-Stream operations use the session's existing factory registry with monotonic
-deadlines. Invoke them with trusted arguments. Send physical open and close
-commands through the WebTransport binding. An expired reservation may still need
-a late physical stream closed. MQTT maps application ping to PINGRESP and keeps
-its own packet rules. MOQT uses a managed control reader for cleanup while
-retaining its draft parser and existing linking restriction. WebSocket control
-frames and QUIC acknowledgements stay with the carrier.
+## Stream lifecycle
+
+Use `ops.stream("create_stream")` to reserve a declared role. A generic
+`open_stream` defaults to bidirectional. The directional forms select the
+direction explicitly. The WebTransport adapter depends on the control and
+stream packages. It translates the requested direction and initiator into a
+lane and tags session close commands for the carrier. The existing
+`ops.open_bidi_stream()`, `ops.open_unidi_stream()`, `ops.close_stream()` and
+`ops.close_session()` factories retain their original WebTransport behavior.
+Use `ops.control("close_session")` for a portable close intent. It is never
+automatically registered as a peer message.
+
+For example, after the binding admits a client control stream, direct
+application calls can decode a request and encode a final response.
+
+```python
+from tigrbl_ops_stream import StreamOperations
+
+streams = StreamOperations(scope["state"]["tigrbl.factories"])
+streams.create_stream("r1", "control", "primary", initiator="client")
+streams.accept_stream("r1", stream_id)
+streams.bind_stream(stream_id, "primary")
+messages = streams.read_stream(stream_id, received_bytes, final=True)
+reply_bytes = streams.write_stream(stream_id, {"type": "pong"})
+finish = streams.finish_stream(stream_id)
+```
+
+Send the returned bytes before applying the finish command through the
+binding. A peer FIN keeps the response direction open on bidirectional
+streams. Use `stop_sending` to stop the receiving direction. Reject or cancel
+pending requests by request ID. Close, cancel or reset active streams by
+stream ID. The session owner expires pending reservations on its monotonic
+clock and closes late physical allocations.
+
+Pause and resume gate outbound encoding. The first positive credit grant
+switches that stream from unlimited writes to counted writes. Each successful
+record encoding consumes one credit. This policy is independent of QUIC
+flow control and delivery acknowledgements.
+
+MQTT maps application ping to PINGRESP and keeps its own packet rules. MOQT
+uses a managed control reader while retaining its draft parser and existing
+linking restriction. WebSocket control frames and QUIC acknowledgements stay
+with the carrier.

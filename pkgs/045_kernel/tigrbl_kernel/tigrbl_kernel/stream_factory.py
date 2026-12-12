@@ -15,14 +15,26 @@ class Reservation:
 
 
 @dataclass(slots=True)
+class StreamState:
+    """Application flow state for one physical allocation, independent of QUIC."""
+
+    resource: object | None = None
+    paused: bool = False
+    credit: int | None = None
+    send_finished: bool = False
+    receive_finished: bool = False
+
+
+@dataclass(slots=True)
 class StreamFactories:
     """Serialize transitions on the owner's event loop. Time is monotonic."""
 
     plan: ProtocolPlan
     pending: dict[str, Reservation] = field(default_factory=dict, init=False)
-    active: dict[str, tuple[Reservation, RecordReader]] = field(
+    active: dict[str | int, tuple[Reservation, RecordReader]] = field(
         default_factory=dict, init=False
     )
+    states: dict[str | int, StreamState] = field(default_factory=dict, init=False)
     closed: bool = field(default=False, init=False)
 
     def reserve(self, request_id, role, instance, *, initiator, now):
@@ -62,6 +74,7 @@ class StreamFactories:
         if stream_id in self.active:
             raise ValueError("duplicate physical stream")
         self.active[stream_id] = (item, self.plan.records[item.role].reader())
+        self.states[stream_id] = StreamState()
 
     def feed(self, stream_id, payload, *, final=False):
         _, reader = self.active[stream_id]
@@ -72,6 +85,7 @@ class StreamFactories:
             raise
 
     def release(self, stream_id):
+        self.states.pop(stream_id, None)
         item = self.active.pop(stream_id, None)
         if item:
             item[1].framer.abort()

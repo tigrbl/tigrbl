@@ -68,11 +68,24 @@ def dispatch_spec(discriminator="type"):
     return DispatchSpec(discriminator, tuple((name, name) for name in _HANDLERS))
 
 
+async def close_session(payload):
+    """Build a trusted close intent. Never register it as a peer message."""
+    if not isinstance(payload, Mapping):
+        raise TypeError("session operations require mapping payloads")
+    result = {"action": "close_session"}
+    for key, convert in (("session_id", _identifier), ("code", int), ("reason", str)):
+        if payload.get(key) is not None:
+            result[key] = convert(payload[key])
+    return result
+
+
 def operation(name, *, hooks=()):
     """Return an internal declaration for assembly through the Tigrbl lifecycle."""
-    fn = _HANDLERS[name]
+    fn = close_session if name == "close_session" else _HANDLERS[name]
 
     async def handle(ctx):
+        if fn is close_session:
+            return await fn(ctx["payload"])
         return fn(ctx["payload"])
 
     return OpSpec(

@@ -45,5 +45,9 @@ def test_op_is_internal_and_retains_hooks():
         "type": "pong",
         "correlation_id": 0,
     }
-    with pytest.raises(KeyError):
-        control.operation("close_session")
+    close = control.operation("close_session")
+    assert asyncio.run(close.handler({"payload": {"code": "0"}})) == {
+        "action": "close_session",
+        "code": 0,
+    }
+    assert "close_session" not in dict(control.dispatch_spec().operations)

@@ -327,9 +327,10 @@ dependencies = ["tigrbl_core"]
 id = "tigrbl_ops_webtransport"
 name = "tigrbl-ops-webtransport"
 layer = "060_ops"
-order = 0
+order = 1
 path = "pkgs/060_ops/tigrbl_ops_webtransport"
 ecosystem = "pypi"
+dependencies = ["tigrbl_ops_control", "tigrbl_ops_stream"]
 
 [[packages]]
 id = "tigrbl_concrete"

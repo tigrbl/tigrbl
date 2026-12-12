@@ -31,9 +31,36 @@ def test_retire_reader(fail):
 
 
 def test_stream_operations_are_internal():
-    for name in ("reserve", "attach", "release", "expire", "cancel", "feed"):
+    for name in (
+        "open_stream",
+        "open_bidi_stream",
+        "open_unidi_stream",
+        "create_stream",
+        "accept_stream",
+        "reject_stream",
+        "close_stream",
+        "cancel_stream",
+        "reset_stream",
+        "read_stream",
+        "write_stream",
+        "finish_stream",
+        "stop_sending",
+        "pause_stream",
+        "resume_stream",
+        "grant_credit",
+        "bind_stream",
+    ):
         op = operation(name)
-        assert op.alias == "stream_" + name
+        assert op.alias == name
         assert not (op.expose_routes or op.expose_rpc or op.expose_method)
-    with pytest.raises(KeyError):
-        operation("close_session")
+    for name in (
+        "reserve",
+        "attach",
+        "release",
+        "expire",
+        "cancel",
+        "feed",
+        "close_session",
+    ):
+        with pytest.raises(KeyError):
+            operation(name)
