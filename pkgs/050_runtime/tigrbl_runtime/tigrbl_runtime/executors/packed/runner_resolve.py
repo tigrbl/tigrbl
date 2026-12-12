@@ -8,6 +8,7 @@ from ._shared import (
     Any,
     PackedKernel,
     _Ctx,
+    HotCtx,
     _DIRECT_INVOKE_RUN,
     _DIRECT_INVOKE_RUN_WITH_DEP,
     _DIRECT_INVOKE_RUN_WITH_NONE,
@@ -19,6 +20,15 @@ from ._shared import (
 
 
 class _PackedRunnerResolveMixin:
+    def link_operation(self, packed, program_id):
+        """Use the cached program for decoded invocations when it supports entry by phase."""
+        if packed is None or not 0 <= program_id < len(packed.hot_op_plans):
+            return None
+        op = packed.hot_op_plans[program_id]
+        if self._resolve_program_hot_runner_id(packed, program_id, op) != _HOT_RUNNER_COMPILED_PARAM:
+            return None
+        return self._resolve_program_runner(packed, program_id, op)
+
     def _resolve_program_compiled_param_runner(
         self,
         packed: PackedKernel,
@@ -184,11 +194,27 @@ class _PackedRunnerResolveMixin:
 
         phases = tuple(link_phase_steps(compiled_steps))
 
-        async def _runner(ctx: _Ctx) -> None:
-            ctx.phase = "INGRESS_BEGIN"
-            if prepare_context(ctx, packed, program_id, hot_op_plan) is None:
-                return
-            for phase_name, caps, calls in phases:
+        phase_entries = {}
+        for entry in phases:
+            phase_entries.setdefault(entry[0], []).append(entry)
+
+        async def _runner(ctx: _Ctx, *, phase=None) -> None:
+            if phase is None:
+                ctx.phase = "INGRESS_BEGIN"
+                if prepare_context(ctx, packed, program_id, hot_op_plan) is None:
+                    return
+                selected = phases
+            else:
+                selected = phase_entries.get(phase, ())
+                if "hot_ctx" not in ctx.temp:
+                    hot = HotCtx(route_payload=ctx.get("payload"), path_params=ctx.get("path_params"))
+                    ctx.temp["hot_ctx"] = hot
+                    prepare_context(ctx, packed, program_id, hot_op_plan)
+                    await self._prepare_compiled_input(
+                        ctx, hot, packed, program_id, hot_op_plan, decoded=True
+                    )
+                    self._publish_route_payload(ctx, hot)
+            for phase_name, caps, calls in selected:
                 enter_compiled_phase(ctx, phase_name, caps)
                 for call, is_async in calls:
                     rv = call(ctx)

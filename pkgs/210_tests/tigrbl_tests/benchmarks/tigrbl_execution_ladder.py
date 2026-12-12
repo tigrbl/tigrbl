@@ -68,9 +68,13 @@ class Probe(TableBase):
     )
 
 
-async def exchange(app, carrier):
+async def exchange(app, carrier, *, count=1):
     rpc = {"jsonrpc": "2.0", "id": 1, "method": METHOD, "params": DATA}
     scope = dict(headers=[], query_string=b"", http_version="1.1")
+    if carrier == "direct":
+        result = await app.rpc_call(Probe, "create", DATA.copy(), db={})
+        assert result == DATA
+        return
     if carrier == "wt":
         scope.update(
             type="webtransport",
@@ -93,13 +97,16 @@ async def exchange(app, carrier):
             ),
             dict(type="webtransport.disconnect", session_id="s", code=0),
         ]
-    elif carrier == "ws":
+    elif carrier in ("ws", "ws_persistent"):
         scope.update(
             type="websocket", scheme="ws", path="/ws", subprotocols=["jsonrpc"]
         )
         events = [
             dict(type="websocket.connect"),
-            dict(type="websocket.receive", text=json.dumps(rpc)),
+            *(
+                dict(type="websocket.receive", text=json.dumps(dict(rpc, id=i)))
+                for i in range(1, count + 1)
+            ),
             dict(type="websocket.disconnect", code=1000),
         ]
     else:
@@ -138,6 +145,15 @@ async def exchange(app, carrier):
         replies = [
             m for m in sent if m["type"] in {"http.response.body", "websocket.send"}
         ]
+        if carrier == "ws_persistent":
+            assert len(replies) == count
+            for i, event in enumerate(replies, 1):
+                assert json.loads(event.get("text") or event["bytes"]) == {
+                    "jsonrpc": "2.0",
+                    "id": i,
+                    "result": DATA,
+                }
+            return
         assert len(replies) == 1, sent
         reply = json.loads(replies[0].get("text") or replies[0]["body"])
     assert reply == (
@@ -231,13 +247,15 @@ async def main():
         "chain_hook": lambda: _run_chain(ctx, (hook, atom), phase="HANDLER"),
     }
 
-    async def measure(name, fn, asynchronous=False):
+    async def measure(name, fn, asynchronous=False, *, persistent=False):
         values = []
         for block in range(args.blocks + 1):
             if args.sync:
                 input()
             start = perf_counter_ns()
-            if asynchronous:
+            if persistent:
+                await fn(count=args.iterations)
+            elif asynchronous:
                 for _ in range(args.iterations):
                     await fn()
             else:
@@ -252,12 +270,13 @@ async def main():
     if not args.hooks:
         for name, fn in cases.items():
             await measure(name, fn, name.startswith("chain"))
-    for carrier in ("rest", "rpc", "ws", "wt"):
+    for carrier in ("rest", "rpc", "ws", "ws_persistent", "wt", "direct"):
         hits = 0
         await measure(
             carrier + ("_hook" if args.hooks else ""),
-            lambda: exchange(app, carrier),
+            lambda **kwargs: exchange(app, carrier, **kwargs),
             True,
+            persistent=carrier == "ws_persistent",
         )
         if args.hooks:
             assert hits == args.iterations * (args.blocks + 1), (carrier, hits)

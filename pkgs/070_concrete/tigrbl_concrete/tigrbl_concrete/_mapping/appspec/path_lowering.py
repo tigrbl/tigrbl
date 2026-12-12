@@ -218,7 +218,7 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
             register_runtime_websocket_route,
         )
         from tigrbl_concrete._runtime_services import bind_session_handler
-        from tigrbl_concrete._mapping.router.rpc import invoke_bound_operation
+        from tigrbl_concrete._mapping.invoke import invoke_op
 
         mounted_dispatchers: set[str] = set()
         for (dispatcher_path, _), payload in websocket_jsonrpc_tables.items():
@@ -246,7 +246,7 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                     broker = InMemoryRealtimeBroker(trace_sink=getattr(router, "trace_sink", None))
                     setattr(router, "__realtime_broker__", broker)
                 handler_step = bind_session_handler(
-                    protocol, "jsonrpc", router, invoke=invoke_bound_operation,
+                    protocol, "jsonrpc", router, invoke=invoke_op, acquire=_resolver.acquire,
                     path=dispatcher_path,
                     realtime_broker=broker,
                 )

@@ -140,7 +140,10 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
 
     scope = getattr(env, "scope", None)
     if isinstance(scope, dict):
-        if protocol_scope.scope_type(scope) == "webtransport":
+        kind = protocol_scope.scope_type(scope)
+        if kind == "websocket":
+            ctx["link_operation"] = getattr(impl, "link_operation", None)
+        if kind == "webtransport":
             from tigrbl_atoms.atoms.transport.asgi_channel import (
                 webtransport_scope_state,
             )

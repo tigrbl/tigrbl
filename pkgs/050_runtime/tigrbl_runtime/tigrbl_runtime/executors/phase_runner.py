@@ -29,6 +29,7 @@ async def _invoke(
     phases: Optional[PhaseChains],
     ctx: Optional[MutableMapping[str, Any]] = None,
     defer_response=None,
+    linked=None,
 ) -> Any:
     """Execute an operation through explicit phases with strict write policies."""
 
@@ -83,7 +84,10 @@ async def _invoke(
         ctx.owns_tx = owns_tx_now
 
         try:
-            await _run_chain(ctx, chain, phase=name)
+            if linked is None:
+                await _run_chain(ctx, chain, phase=name)
+            else:
+                await linked(ctx, phase=name)
         except Exception as exc:
             edge = select_error_edge(
                 name,

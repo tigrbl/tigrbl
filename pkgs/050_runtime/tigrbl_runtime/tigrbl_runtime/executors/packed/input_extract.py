@@ -136,6 +136,7 @@ class _PackedInputExtractMixin:
         packed: PackedKernel,
         program_id: int,
         hot_op_plan: Any | None,
+        *, decoded: bool = False,
     ) -> None:
         param_shape_id = self._resolve_program_param_shape_id(
             packed, program_id, hot_op_plan
@@ -147,7 +148,8 @@ class _PackedInputExtractMixin:
         hot.transport_kind_id = self._resolve_program_transport_kind_id(
             packed, program_id, hot_op_plan
         )
-        await prepare_request(self, ctx, hot, packed, program_id, param_shape_id)
+        if not decoded:
+            await prepare_request(self, ctx, hot, packed, program_id, param_shape_id)
         if param_shape_id < 0:
             return
         plan = self._resolve_compiled_param_plan(
@@ -156,7 +158,7 @@ class _PackedInputExtractMixin:
         if not plan.descriptor_plans:
             return
 
-        body_payload = input_payload(hot, plan)
+        body_payload = input_payload(hot, plan, decoded=decoded)
         body_mapping = body_payload if isinstance(body_payload, dict) else None
         if body_mapping is not None and plan.reserved_input_keys:
             reserved_body_keys = sorted(

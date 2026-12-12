@@ -394,6 +394,19 @@ class KernelPlan:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    _operation_ids: dict[tuple[type, str], int | None] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        for index, meta in enumerate(self.opmeta):
+            key = (meta.model, meta.alias)
+            # An alias alone cannot choose between multiple bound operations.
+            self._operation_ids[key] = None if key in self._operation_ids else index
+
+    def operation_id(self, model: type, alias: str) -> int | None:
+        return self._operation_ids.get((model, alias))
+
     def _normalize_mappings(self) -> Dict[str, Dict[str, list[str]]]:
         if self._appspec_mapping:
             return self._appspec_mapping

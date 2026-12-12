@@ -48,6 +48,8 @@ async def invoke_op(
     ctx: MutableMapping[str, Any] | None = None,
     phases: Mapping[str, list[Any]] | None = None,
     defer_response=None,
+    linked=None,
+    owner=None,
 ) -> Any:
     """Resolve operation metadata and execute its phase lifecycle."""
     from tigrbl_kernel import _default_kernel, get_cached_specs
@@ -86,6 +88,25 @@ async def invoke_op(
             # a compiled opview.
             pass
 
+    if (
+        owner is not None
+        and phases is None
+        and request is None
+        and isinstance(seed_ctx.get("payload"), dict)
+        and not seed_ctx.get("query_params")
+    ):
+        from tigrbl_kernel.packed_access import link_direct_operation
+
+        selected = link_direct_operation(owner, model, alias)
+        if selected is not None:
+            plan, index, linked = selected
+            phases = plan.phase_chains[index]
+            seed_ctx["kernel_plan"] = plan
+    if linked is not None:
+        # A nested call cannot reuse the caller's slots or envelope projection.
+        temp = dict(seed_ctx.get("temp") or {})
+        temp.pop("hot_ctx", None)
+        seed_ctx["temp"] = temp
     if phases is None:
         phases = resolve_phase_chains(model, alias)
     else:
@@ -100,4 +121,5 @@ async def invoke_op(
         phases=phases,
         ctx=seed_ctx,
         defer_response=defer_response,
+        linked=linked,
     )

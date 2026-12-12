@@ -22,6 +22,25 @@ DIRECT_INVOKE_RUN = 1
 DIRECT_INVOKE_RUN_WITH_NONE = 2
 DIRECT_INVOKE_RUN_WITH_DEP = 3
 
+def link_direct_operation(owner, model, alias):
+    """Select only an unambiguous operation supported by the configured executor."""
+    services = getattr(owner, "runtime", None)
+    if services is None:
+        return None
+    executor = services.executors.get(services.default_executor)
+    link = getattr(executor, "link_operation", None)
+    if link is None:
+        return None
+    plan = services.kernel.kernel_plan(owner)
+    index = plan.operation_id(model, alias)
+    if index is None:
+        return None
+    runner = link(plan.packed, index)
+    if runner is not None:
+        return plan, index, runner
+    return None
+
+
 def link_phase_steps(steps):
     """Link consecutive atom runs after the compiler inserts input validation."""
     from functools import partial

@@ -182,8 +182,25 @@ async def test_webtransport_selects_same_operation(app, monkeypatch):
     from tigrbl_atoms.atoms.framing import encode_jsonrpc_record
     from tigrbl_core._spec import JsonRpcFramingSpec, WebTransportBindingSpec
     from tigrbl_kernel.utils import _opspecs
+    from tigrbl_runtime.executors.packed import PackedPlanExecutor
 
     model = app.tables["Message"]
+    original = PackedPlanExecutor._resolve_program_runner
+    executed = []
+
+    def observe(executor, packed, program_id, op):
+        runner = original(executor, packed, program_id, op)
+        if op.model is not model or op.alias != "create":
+            return runner
+
+        async def measured(ctx, **kwargs):
+            if kwargs.get("phase") in (None, "HANDLER"):
+                executed.append(runner)
+            return await runner(ctx, **kwargs)
+
+        return measured
+
+    monkeypatch.setattr(PackedPlanExecutor, "_resolve_program_runner", observe)
     binding = WebTransportBindingSpec(
         path="/wt",
         profile="bidi_stream",
@@ -261,7 +278,10 @@ async def test_webtransport_selects_same_operation(app, monkeypatch):
     assert json.loads(replies[0][4:]) == expected
     assert await exchange(app, False, payload) == expected
     assert await exchange(app, True, payload) == expected
-    assert seen == [params] * 3
+    assert await app.rpc_call(model, "create", params, db={}) == expected["result"]
+    assert seen == [params] * 4
+    assert len(executed) == 4
+    assert all(runner is executed[0] for runner in executed)
 
 
 @pytest.mark.asyncio
@@ -323,3 +343,153 @@ async def test_single_execution_of_shared_atoms(app, monkeypatch, ws):
     # HTTP may fuse ingress into a specialized parameter runner.
     for name in ("transport_extract", "input_prepare"):
         assert calls[name] == 1 if ws else calls[name] <= 1
+
+
+@pytest.mark.asyncio
+async def test_persistent_session_links_once_and_isolates_each_invocation(
+    app, monkeypatch
+):
+    from tigrbl_runtime.executors.packed import PackedPlanExecutor
+
+    linked = []
+    original = PackedPlanExecutor.link_operation
+
+    def link(executor, packed, index):
+        runner = original(executor, packed, index)
+        linked.append(runner)
+        return runner
+
+    monkeypatch.setattr(PackedPlanExecutor, "link_operation", link)
+    observed = []
+    completed = []
+    hooks = app.tables["Message"].hooks.create
+
+    async def capture(ctx):
+        observed.append((ctx.temp["hot_ctx"], ctx.payload["id"]))
+
+    async def complete(ctx):
+        completed.append(ctx.payload["id"])
+
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [*hooks.PRE_HANDLER, capture])
+    monkeypatch.setattr(hooks, "POST_RESPONSE", [*hooks.POST_RESPONSE, complete])
+    events = [{"type": "websocket.connect"}]
+    for i in range(3):
+        call = dict(
+            jsonrpc="2.0",
+            method="Message.create",
+            params={"id": str(i), "body": "hi", "thread_id": "alpha"},
+        )
+        if i != 1:
+            call["id"] = i
+        events.append(dict(type="websocket.receive", text=json.dumps(call)))
+    events.append(dict(type="websocket.disconnect", code=1000))
+    pending = iter(events)
+    replies = []
+
+    async def receive():
+        return next(pending)
+
+    async def send(event):
+        if event["type"] == "websocket.send":
+            reply = json.loads(event["text"])
+            assert completed[-1] == str(reply["id"])
+            replies.append(reply)
+
+    await app(
+        dict(
+            type="websocket",
+            scheme="ws",
+            path="/ws/realtime",
+            headers=[],
+            query_string=b"",
+            subprotocols=["jsonrpc"],
+            http_version="1.1",
+        ),
+        receive,
+        send,
+    )
+    assert len(linked) == 1 and callable(linked[0])
+    assert [reply["result"]["id"] for reply in replies] == ["0", "2"]
+    assert completed == [item for _, item in observed] == ["0", "1", "2"]
+    assert len({id(hot) for hot, _ in observed}) == 3
+
+
+@pytest.mark.asyncio
+async def test_unlinked_executor_falls_back_without_replaying_operation(
+    app, monkeypatch
+):
+    from tigrbl_runtime.executors.packed import PackedPlanExecutor
+
+    monkeypatch.setattr(PackedPlanExecutor, "link_operation", lambda *args: None)
+    observed = []
+    hooks = app.tables["Message"].hooks.create
+
+    async def capture(ctx):
+        observed.append(ctx.payload["id"])
+
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [*hooks.PRE_HANDLER, capture])
+    call = dict(
+        jsonrpc="2.0",
+        method="Message.create",
+        id=1,
+        params={"id": "fallback", "body": "ok", "thread_id": "alpha"},
+    )
+    result = await exchange(app, True, call)
+    assert result["result"]["id"] == "fallback"
+    assert observed == ["fallback"]
+
+
+@pytest.mark.asyncio
+async def test_invalid_decoded_input_does_not_reach_handler_or_repeat(app, monkeypatch):
+    hooks = app.tables["Message"].hooks.create
+    seen = []
+
+    async def capture(ctx):
+        seen.append(ctx.payload["id"])
+
+    monkeypatch.setattr(hooks, "POST_HANDLER", [*hooks.POST_HANDLER, capture])
+    batch = [
+        dict(jsonrpc="2.0", method="Message.create", params=params, id=i)
+        for i, params in enumerate(
+            [{"id": "invalid"}, {"id": "valid", "body": "ok", "thread_id": "a"}]
+        )
+    ]
+    bad, good = await exchange(app, True, batch)
+    assert bad["id"] == 0 and bad["error"]["code"] == -32602
+    assert good["id"] == 1 and good["result"]["id"] == "valid"
+    assert seen == ["valid"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("joined", [False, True])
+async def test_linked_direct_failure_respects_transaction_owner(
+    app, monkeypatch, joined
+):
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.orm import Session
+
+    engine = create_engine("sqlite://")
+    hooks = app.tables["Message"].hooks.create
+    observed = []
+
+    async def fail(ctx):
+        observed.append(ctx.owns_tx)
+        ctx.db.execute(text("SELECT 1"))
+        raise ValueError("linked write failed")
+
+    monkeypatch.setattr(hooks, "POST_HANDLER", [*hooks.POST_HANDLER, fail])
+    try:
+        with Session(engine) as db:
+            if joined:
+                db.begin()
+            with pytest.raises(Exception, match="linked write failed"):
+                await app.rpc_call(
+                    app.tables["Message"],
+                    "create",
+                    {"id": "a", "thread_id": "t", "body": "ok"},
+                    db=db,
+                )
+            assert observed == [not joined]
+            assert db.in_transaction() is joined
+    finally:
+        engine.dispose()

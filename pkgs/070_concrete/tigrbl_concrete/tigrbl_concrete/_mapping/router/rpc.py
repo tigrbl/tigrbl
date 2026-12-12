@@ -111,47 +111,6 @@ def _fallback_resolution(
     return SimpleNamespace(model=model, target=target)
 
 
-async def invoke_bound_operation(
-    router, meta, phases, payload, *, ctx, defer_response, cleanup, db=None
-):
-    """Execute the selected chain and keep its DB alive through completion."""
-    if db is None:
-        db, release = _resolver.acquire(
-            router=router, model=meta.model, op_alias=meta.alias
-        )
-        if release is not None:
-
-            async def release_db():
-                result = release()
-                if inspect.isawaitable(result):
-                    await result
-
-            cleanup.push_async_callback(release_db)
-    def finalize(complete, operation_ctx):
-        # The executor builds a private context. Publish its response state
-        # to this invocation only, including any error staged by the atoms.
-        ctx["temp"] = operation_ctx.get("temp", {})
-        defer_response(complete)
-
-    seed = dict(ctx, payload=payload, target=meta.target, router=router)
-    if (
-        isinstance(payload, Mapping)
-        and getattr(meta.model, "__table__", None) is not None
-    ):
-        keys = tuple(meta.model.__table__.primary_key.columns)
-        key = keys[0].name if len(keys) == 1 else None
-        if key and key in payload:
-            seed["path_params"] = {key: payload[key]}
-    return await invoke_op(
-        model=meta.model,
-        alias=meta.alias,
-        db=db,
-        ctx=seed,
-        phases=phases,
-        defer_response=finalize,
-    )
-
-
 async def rpc_call(
     router: RouterLike,
     model_or_name: Union[type, str],
@@ -252,6 +211,7 @@ async def rpc_call(
                 model=result["model"],
                 alias=result["alias"],
                 ctx=invoke_ctx,
+                owner=router,
             )
         elif is_ctx_result:
             invoke_ctx = dict(ctx_dict)
@@ -270,6 +230,7 @@ async def rpc_call(
                 model=mdl,
                 alias=method,
                 ctx=invoke_ctx,
+                owner=router,
             )
         # The invocation result or raised error is authoritative. Only the
         # compiled handler chain can select a persistence implementation.

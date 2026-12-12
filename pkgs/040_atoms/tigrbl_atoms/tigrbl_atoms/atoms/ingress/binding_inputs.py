@@ -118,7 +118,11 @@ async def prepare_request(services, ctx, hot, packed, program_id, param_shape_id
         hot.dispatch_rpc_method = method if isinstance(method, str) else None
 
 
-def input_payload(hot, plan):
+def input_payload(hot, plan, *, decoded=False):
+    if decoded:
+        if plan.field_names:
+            reject_wrapper_keys(hot.route_payload, field_names=plan.field_names)
+        return hot.route_payload
     body_payload = hot.parsed_json
     if hot.transport_kind_id == TRANSPORT_KIND_JSONRPC and isinstance(
         body_payload, dict
