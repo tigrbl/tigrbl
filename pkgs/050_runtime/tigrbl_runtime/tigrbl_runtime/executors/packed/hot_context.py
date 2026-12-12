@@ -1,8 +1,16 @@
 from __future__ import annotations
 
-from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
+from tigrbl_atoms.atoms.ingress.scope_dispatch import project_scope
 
-from ._shared import *
+from ._shared import (
+    Any,
+    HotCtx,
+    Mapping,
+    PackedKernel,
+    _Ctx,
+    attrgetter,
+    normalize_phase,
+)
 
 
 class _PackedHotContextMixin:
@@ -163,14 +171,6 @@ class _PackedHotContextMixin:
                 path_params = cls._coerce_dict(route.get("path_params"))
                 hot.route_path_params = path_params
                 hot.path_params = path_params
-            if "rpc_envelope" in route:
-                route_rpc_envelope = cls._coerce_dict(route.get("rpc_envelope"))
-                hot.route_rpc_envelope = route_rpc_envelope
-                if route_rpc_envelope is not None:
-                    hot.dispatch_jsonrpc_request_id = route_rpc_envelope.get("id")
-                    method = route_rpc_envelope.get("method")
-                    hot.dispatch_rpc_method = method if isinstance(method, str) else None
-
         dispatch = dict.get(temp, "dispatch")
         if isinstance(dispatch, dict):
             if "binding_protocol" in dispatch and isinstance(
@@ -189,15 +189,6 @@ class _PackedHotContextMixin:
                 dispatch.get("channel_selector"), str
             ):
                 hot.dispatch_channel_selector = str(dispatch.get("channel_selector"))
-            if "rpc" in dispatch:
-                dispatch_rpc_envelope = cls._coerce_dict(dispatch.get("rpc"))
-                hot.dispatch_rpc_envelope = dispatch_rpc_envelope
-                if dispatch_rpc_envelope is not None:
-                    hot.dispatch_jsonrpc_request_id = dispatch_rpc_envelope.get("id")
-                    method = dispatch_rpc_envelope.get("method")
-                    hot.dispatch_rpc_method = method if isinstance(method, str) else None
-            if "rpc_method" in dispatch and isinstance(dispatch.get("rpc_method"), str):
-                hot.dispatch_rpc_method = str(dispatch.get("rpc_method"))
             if "normalized_input" in dispatch or "parsed_payload" in dispatch:
                 hot.route_payload = cls._coerce_dict(
                     dispatch.get("normalized_input", dispatch.get("parsed_payload"))
@@ -212,8 +203,22 @@ class _PackedHotContextMixin:
             if "sent" in egress:
                 hot.egress_sent = bool(egress.get("sent"))
 
-        if "jsonrpc_request_id" in temp:
-            hot.dispatch_jsonrpc_request_id = dict.get(temp, "jsonrpc_request_id")
+        hot.project_envelopes(temp, route, dispatch)
+
+    @classmethod
+    def bind_scope(cls, env):
+        """Project stable scope fields once and allocate isolated invocation slots."""
+        fields = project_scope(env, dict)
+        params = fields["path_params"]
+
+        def create(temp):
+            hot = HotCtx(**fields)
+            if params is not None:
+                hot.path_params = hot.route_path_params = dict(params)
+            cls._sync_hot_from_temp(temp, hot)
+            return hot
+
+        return create
 
     @classmethod
     def _ensure_hot_ctx(cls, ctx: _Ctx, env: Any) -> HotCtx:
@@ -225,46 +230,7 @@ class _PackedHotContextMixin:
         if isinstance(hot, HotCtx):
             return hot
 
-        scope = getattr(env, "scope", {}) or {}
-        scope_dict = cls._coerce_dict(scope) or {}
-        method = str(scope_dict.get("method") or "").upper()
-        path = str(scope_dict.get("path") or "")
-        scheme = str(scope_dict.get("scheme") or "").lower()
-        scope_type = projected_scope_type(scope_dict)
-        protocol = ""
-        selector = ""
-        if scope_type == "http" and method and path:
-            protocol = "https.rest" if scheme == "https" else "http.rest"
-            selector = f"{method} {path}"
-        elif scope_type in {"websocket", "webtransport"} and path:
-            protocol = scheme or scope_type
-            selector = path
-        path_params = cls._coerce_dict(scope_dict.get("path_params"))
-        raw_query_string = scope_dict.get("query_string", b"")
-
-        hot = HotCtx(
-            scope_type=scope_type,
-            method=method,
-            path=path,
-            protocol=protocol,
-            selector=selector,
-            route_protocol=protocol,
-            route_selector=selector,
-            dispatch_binding_protocol=protocol,
-            dispatch_binding_selector=selector,
-            dispatch_channel_protocol=protocol if scope_type in {"websocket", "webtransport"} else "",
-            dispatch_channel_selector=selector if scope_type in {"websocket", "webtransport"} else "",
-            content_type="",
-            raw_scope=scope_dict or None,
-            raw_receive=getattr(env, "receive", None),
-            raw_send=getattr(env, "send", None),
-            raw_headers=cls._coerce_header_pairs(scope_dict or None),
-            raw_query_string=bytes(raw_query_string)
-            if isinstance(raw_query_string, (bytes, bytearray))
-            else b"",
-            path_params=path_params,
-            route_path_params=path_params,
-        )
+        hot = project_scope(env, HotCtx)
         cls._sync_hot_from_temp(temp, hot)
         temp["hot_ctx"] = hot
         return hot

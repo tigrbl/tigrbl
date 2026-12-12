@@ -4,6 +4,12 @@ from collections.abc import Mapping
 from typing import Any
 import zlib
 
+from tigrbl_atoms.transport_kinds import (
+    TRANSPORT_KIND_REST as TRANSPORT_KIND_REST,
+    TRANSPORT_KIND_CHANNEL as TRANSPORT_KIND_CHANNEL,
+    TRANSPORT_KIND_JSONRPC as TRANSPORT_KIND_JSONRPC,
+    TRANSPORT_KIND_GENERIC as TRANSPORT_KIND_GENERIC,
+)
 from .models import PackedHotSection, PackedHotSectionDirectory, PackedKernel
 
 HOT_RUNNER_GENERIC = 0
@@ -16,10 +22,44 @@ DIRECT_INVOKE_RUN = 1
 DIRECT_INVOKE_RUN_WITH_NONE = 2
 DIRECT_INVOKE_RUN_WITH_DEP = 3
 
-TRANSPORT_KIND_GENERIC = 0
-TRANSPORT_KIND_REST = 1
-TRANSPORT_KIND_JSONRPC = 2
-TRANSPORT_KIND_CHANNEL = 3
+def link_direct_operation(owner, model, alias):
+    """Select only an unambiguous operation supported by the configured executor."""
+    services = getattr(owner, "runtime", None)
+    if services is None:
+        return None
+    executor = services.executors.get(services.default_executor)
+    link = getattr(executor, "link_operation", None)
+    if link is None:
+        return None
+    plan = services.kernel.kernel_plan(owner)
+    index = plan.operation_id(model, alias)
+    if index is None:
+        return None
+    runner = link(plan.packed, index)
+    if runner is not None:
+        return plan, index, runner
+    return None
+
+
+def link_phase_steps(steps):
+    """Link consecutive atom runs after the compiler inserts input validation."""
+    from functools import partial
+    from itertools import groupby
+    from operator import itemgetter
+
+    from tigrbl_atoms.atoms.sys.phase_db import phase_db_capabilities
+
+    for phase, entries in groupby(steps, key=itemgetter(0)):
+        caps = phase_db_capabilities(phase)
+        calls = []
+        for _, kind, call, dep, is_async in entries:
+            if kind == DIRECT_INVOKE_RUN_WITH_DEP:
+                call = partial(call, dep)
+            elif kind == DIRECT_INVOKE_RUN_WITH_NONE:
+                call = partial(call, None)
+            calls.append((call, is_async))
+        yield phase, caps, tuple(calls)
+
 
 HTTP_METHOD_ID_BY_NAME = {
     "GET": 1,

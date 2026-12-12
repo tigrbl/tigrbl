@@ -5,9 +5,7 @@ from enum import Enum
 from typing import Any
 
 from tigrbl_atoms import protocol_scope
-from tigrbl_atoms.atoms.ingress.identity import prepare_transport_identity
 from tigrbl_atoms.atoms.transport.asgi_channel import bind_asgi_ingress
-from tigrbl_atoms.atoms.transport.completion_fence import observe_http_completion
 from tigrbl_atoms.protocol_scope import AsgiScope, AsgiScopeKind
 from tigrbl_typing.gw.raw import GwRawEnvelope
 
@@ -67,113 +65,113 @@ def select_asgi_operation_miss(
     return _OPERATION_MISSES.get(scope_kind, _HTTP_MISS)
 
 
-class KernelAsgiApp:
-    """A kernel entry point configured for one application."""
-
-    def __init__(self, app: Any, services: Any) -> None:
-        self.app = app
-        self.services = services
-
-    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
-        app = self.app
-        state = scope.get("state")
-        batch_item = state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
-        plan = scope.get("_tigrbl_asgi_ingress_plan") if isinstance(batch_item, dict) else None
-        projection = protocol_scope._cached_scope(scope) if isinstance(plan, AsgiIngressPlan) else None
-        if projection is None:
-            projection = protocol_scope.project_asgi_scope(scope)
-            plan = None
-        if plan is None:
-            plan = select_asgi_ingress(projection)
-            scope["_tigrbl_asgi_ingress_plan"] = plan
-        if getattr(app, "_migration_startup_pending", False):
-            if plan.lifecycle is AsgiLifecycle.REQUEST:
-                await send(
-                    {
-                        "type": "http.response.start",
-                        "status": 503,
-                        "headers": [(b"content-length", b"0")],
-                    }
-                )
-                await send({"type": "http.response.body", "body": b""})
-                return
-            if plan.lifecycle is AsgiLifecycle.WEBSOCKET_SESSION:
-                await send({"type": "websocket.close", "code": 1013})
-                return
-        scope["app"] = app
-        if plan.default_scheme and not scope.get("scheme"):
-            scope = {**scope, "scheme": plan.default_scheme}
-        send = bind_asgi_ingress(scope, projection, send, app.trace_sink)
-        if plan.lifecycle is AsgiLifecycle.APPLICATION:
-            await app._handle_lifespan(scope, receive, send)
-            return
-        if plan.lifecycle is AsgiLifecycle.REQUEST and await app._handle_http_prelude(
-            scope, receive, send
-        ):
-            return
-
-        env = GwRawEnvelope(kind="asgi3", scope=scope, receive=receive, send=send)
-        if plan.lifecycle is AsgiLifecycle.WEBTRANSPORT_SESSION:
-            await WebTransportSessionPlan().run(
-                scope,
-                lambda: self.invoke(env),
-                lambda state: self._snapshot_webtransport_trace(app, state),
+async def dispatch_scope(
+    app, scope, receive, send, *, select, invoke, bind_session=None
+):
+    """Project the carrier once, then enter the selected lifecycle."""
+    state = scope.get("state")
+    batch_item = (
+        state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
+    )
+    plan = (
+        scope.get("_tigrbl_asgi_ingress_plan") if isinstance(batch_item, dict) else None
+    )
+    projection = (
+        protocol_scope._cached_scope(scope)
+        if isinstance(plan, AsgiIngressPlan)
+        else None
+    )
+    if projection is None:
+        projection = protocol_scope.project_asgi_scope(scope)
+        plan = None
+    if plan is None:
+        plan = select(projection)
+        scope["_tigrbl_asgi_ingress_plan"] = plan
+    if getattr(app, "_migration_startup_pending", False):
+        if plan.lifecycle is AsgiLifecycle.REQUEST:
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 503,
+                    "headers": [(b"content-length", b"0")],
+                }
             )
-        else:
-            await self.invoke(env)
+            await send({"type": "http.response.body", "body": b""})
+            return
+        if plan.lifecycle is AsgiLifecycle.WEBSOCKET_SESSION:
+            await send({"type": "websocket.close", "code": 1013})
+            return
+    scope["app"] = app
+    if plan.default_scheme and not scope.get("scheme"):
+        scope["scheme"] = plan.default_scheme
+    send = bind_asgi_ingress(scope, projection, send, app.trace_sink)
+    if plan.lifecycle is AsgiLifecycle.APPLICATION:
+        await app._handle_lifespan(scope, receive, send)
+        return
+    if plan.lifecycle is AsgiLifecycle.REQUEST and await app._handle_http_prelude(
+        scope, receive, send
+    ):
+        return
 
-    @staticmethod
-    def _snapshot_webtransport_trace(app: Any, state: dict[str, Any]) -> None:
-        trace = state.get("trace")
-        if isinstance(trace, list):
-            app._webtransport_trace_latest = list(trace)
-            snapshots = getattr(app, "_webtransport_trace_snapshots", None)
-            if not isinstance(snapshots, list):
-                snapshots = app._webtransport_trace_snapshots = []
-            snapshots.append(list(trace))
-
-    async def invoke(self, env: GwRawEnvelope) -> None:
-        app = self.app
-        plan = self.services.kernel.kernel_plan(app)
-        packed_plan = getattr(plan, "packed", None)
-        ctx = {
-            "app": app,
-            "router": app,
-            "raw": env,
-            "env": env,
-            "kernel_plan": plan,
-            "plan": plan,
-            "packed_plan": packed_plan,
-            "temp": {},
-        }
-        await execute_plan(
-            self.services, env=env, ctx=ctx, plan=plan, packed_plan=packed_plan,
+    env = GwRawEnvelope(kind="asgi3", scope=scope, receive=receive, send=send)
+    if plan.lifecycle is AsgiLifecycle.WEBTRANSPORT_SESSION:
+        session = WebTransportSessionPlan()
+        next_unit = bind_session(env, session) if bind_session else None
+        await session.run(
+            scope,
+            next_unit or (lambda: invoke(env)),
+            lambda state: _snapshot_webtransport_trace(app, state),
         )
+    else:
+        await invoke(env)
 
 
-async def execute_plan(
-    services: Any,
-    *,
-    executor: str | None = None,
-    env: Any,
-    ctx: Any,
-    plan: Any,
-    packed_plan: Any | None = None,
-) -> Any:
+_MAX_SESSION_SNAPSHOTS = 16
+
+
+def _snapshot_webtransport_trace(app: Any, state: dict[str, Any]) -> None:
+    trace = state.get("trace")
+    if isinstance(trace, list):
+        latest = app._webtransport_trace_latest = list(trace)
+        snapshots = getattr(app, "_webtransport_trace_snapshots", None)
+        if not isinstance(snapshots, list):
+            snapshots = app._webtransport_trace_snapshots = []
+        # One snapshot per session, never a growing series of prefixes.
+        snapshots.append(latest)
+        del snapshots[:-_MAX_SESSION_SNAPSHOTS]
+
+
+async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
+    """Run the selected invocation between channel ingress and completion."""
+    from tigrbl_atoms.atoms.ingress.identity import prepare_transport_identity
+    from tigrbl_atoms.atoms.transport import asgi
+    from tigrbl_atoms.atoms.transport.completion_fence import observe_http_completion
+
     scope = getattr(env, "scope", None)
     if isinstance(scope, dict):
+        kind = protocol_scope.scope_type(scope)
+        if kind == "websocket":
+            ctx["link_operation"] = getattr(impl, "link_operation", None)
+        if kind == "webtransport":
+            from tigrbl_atoms.atoms.transport.asgi_channel import (
+                webtransport_scope_state,
+            )
+            from .webtransport_selection import lane_defaults
+
+            session = webtransport_scope_state(scope).get("session_plan")
+            if session is not None and not session.linked:
+                session.lane_defaults = lane_defaults(plan, scope["path"])
+                session.linked = True
         identity = prepare_transport_identity(scope)
         state = scope.get("state", {})
-        batch_item = state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
+        batch_item = (
+            state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
+        )
         if isinstance(batch_item, dict):
             identity.update(batch_item)
         temp = ctx.get("temp")
         if isinstance(temp, dict) and identity:
             temp["identity"] = identity
-    selected = executor or services.default_executor
-    impl = services.executors.get(selected)
-    if impl is None:
-        raise KeyError(f"Unknown executor: {selected}")
     skip_channel_prelude = bool(
         impl.should_skip_channel_prelude(
             runtime=services,
@@ -186,7 +184,7 @@ async def execute_plan(
     with observe_http_completion(env) as http_completion:
         try:
             if not skip_channel_prelude:
-                await services.prepare_channel_context(env, ctx)
+                await asgi.prepare_channel_context(env, ctx)
             result = await impl.invoke(
                 runtime=services,
                 env=env,
@@ -196,7 +194,117 @@ async def execute_plan(
             )
         finally:
             if http_completion is not None:
-                await services.complete_channel(env, ctx, http_completion=http_completion)
+                await asgi.complete_channel(env, ctx, http_completion=http_completion)
     if http_completion is None and not skip_channel_prelude:
-        await services.complete_channel(env, ctx)
+        await asgi.complete_channel(env, ctx)
     return result
+
+
+class KernelAsgiApp:
+    """A kernel entry point configured for one application."""
+
+    def __init__(self, app: Any, services: Any) -> None:
+        self.app = app
+        self.services = services
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        await dispatch_scope(
+            self.app,
+            scope,
+            receive,
+            send,
+            select=select_asgi_ingress,
+            invoke=self.invoke,
+            bind_session=self._bind_session if self.services is not None else None,
+        )
+
+    def _context_seed(self, env, plan):
+        app = self.app
+        return {
+            "app": app,
+            "router": app,
+            "raw": env,
+            "env": env,
+            "kernel_plan": plan,
+            "plan": plan,
+            "packed_plan": getattr(plan, "packed", None),
+        }
+
+    def _bind_session(self, env, session):
+        from tigrbl_atoms.atoms.ingress.identity import prepare_transport_identity
+        from tigrbl_atoms.atoms.transport import asgi
+        from tigrbl_atoms.atoms.transport.asgi._asgi_context import (
+            bind_webtransport_channel,
+        )
+        from tigrbl_atoms.atoms.ingress.route import project_webtransport_program
+        from .webtransport_selection import WebTransportBindings
+
+        services = self.services
+        impl = services.executors.get(services.default_executor)
+        bind_scope = getattr(impl, "bind_scope", None)
+        if bind_scope is None:
+            return None
+        plan = services.kernel.kernel_plan(self.app)
+        seed = self._context_seed(env, plan)
+        scope = env.scope
+        create = bind_scope(env)
+        prepare = bind_webtransport_channel(env)
+        bindings = WebTransportBindings(plan, scope["path"])
+        session.lane_defaults = bindings.lane_defaults
+        session.linked = True
+
+        async def next_unit():
+            temp = {"identity": prepare_transport_identity(scope)}
+            ctx = dict(seed, temp=temp)
+            await prepare(ctx)
+            # Eager drain may observe disconnect alongside a final payload.
+            message = ctx.get("channel_message") or {}
+            if message.get("type") == "webtransport.disconnect":
+                await asgi.send_transport_via_channel(env, ctx)
+            else:
+                hot = create(temp)
+                selection = bindings.select(message)
+                project_webtransport_program(ctx, env, temp, hot, message, selection)
+                # Insert last so compatibility namespaces wrap already projected values.
+                temp["hot_ctx"] = hot
+                await impl.invoke(
+                    runtime=services,
+                    env=env,
+                    ctx=ctx,
+                    plan=plan,
+                    packed_plan=seed["packed_plan"],
+                )
+            await asgi.complete_channel(env, ctx)
+
+        return next_unit
+
+    async def invoke(self, env: GwRawEnvelope) -> None:
+        plan = self.services.kernel.kernel_plan(self.app)
+        ctx = self._context_seed(env, plan)
+        packed_plan = ctx["packed_plan"]
+        ctx["temp"] = {}
+        await execute_plan(
+            self.services,
+            env=env,
+            ctx=ctx,
+            plan=plan,
+            packed_plan=packed_plan,
+        )
+
+
+async def execute_plan(
+    services: Any,
+    *,
+    executor: str | None = None,
+    env: Any,
+    ctx: Any,
+    plan: Any,
+    packed_plan: Any | None = None,
+) -> Any:
+    selected = executor or services.default_executor
+    impl = services.executors.get(selected)
+    if impl is None:
+        raise KeyError(f"Unknown executor: {selected}")
+    return await invoke_with_channel(
+        impl, services, env=env, ctx=ctx, plan=plan, packed_plan=packed_plan
+    )

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 
-from tigrbl import WebSocketJsonRpcTable, TigrblApp
+from tigrbl import OpSpec, TigrblApp, WebSocketJsonRpcTable, WebSocketSession, WsBindingSpec
 from tigrbl.types import Column, String
+from tigrbl_core._spec import JsonRpcFramingSpec
 
 
 class WidgetWebSocketJsonRpcTable(WebSocketJsonRpcTable):
@@ -18,16 +19,6 @@ class WidgetWebSocketJsonRpcTable(WebSocketJsonRpcTable):
     name = Column(String, nullable=False)
 
 
-app = TigrblApp(engine={"kind": "sqlite", "mode": "memory", "async": False})
-app.include_table(WidgetWebSocketJsonRpcTable)
-app.initialize()
-
-
-@app.websocket(
-    "/widgetwebsocketjsonrpctable",
-    framing="jsonrpc",
-    subprotocols=("jsonrpc",),
-)
 async def widget_socket_jsonrpc(websocket):
     """Handle one JSON-RPC envelope over Tigrbl's WebSocket runtime surface."""
 
@@ -45,3 +36,22 @@ async def widget_socket_jsonrpc(websocket):
         )
     )
     await websocket.close()
+
+app = TigrblApp(
+    engine={"kind": "sqlite", "mode": "memory", "async": False},
+    ops=(
+        OpSpec(
+            alias="widget_socket_jsonrpc",
+            target="custom",
+            persist="skip",
+            expose_routes=False,
+            expose_rpc=False,
+            expose_method=False,
+            exchange="bidirectional_stream",
+            bindings=(WsBindingSpec(proto="ws", path="/widgetwebsocketjsonrpctable", framing=JsonRpcFramingSpec()),),
+            handler=WebSocketSession(widget_socket_jsonrpc),
+        ),
+    ),
+)
+app.include_table(WidgetWebSocketJsonRpcTable)
+app.initialize()

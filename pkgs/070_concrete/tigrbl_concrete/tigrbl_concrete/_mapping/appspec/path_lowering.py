@@ -24,6 +24,7 @@ def lower_appspec_routers(app: Any, spec: Any) -> None:
     for router_spec in routers:
         router = TigrblRouter(
             engine=getattr(router_spec, "engine", None),
+            ops=router_spec.ops,
             jsonrpc_prefix=getattr(spec, "jsonrpc_prefix", "/rpc"),
             system_prefix=getattr(spec, "system_prefix", "/system"),
             execution_backend=getattr(spec, "execution_backend", None),
@@ -213,12 +214,11 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                 _resolver.register_router_engine_name(materialized_router, engine_name)
 
     if websocket_jsonrpc_tables:
-        from tigrbl_concrete.system.docs.runtime_ops import (
+        from tigrbl_concrete._mapping.websocket import (
             register_runtime_websocket_route,
         )
-        from tigrbl_concrete._runtime_services import (
-            build_websocket_jsonrpc_session_handler,
-        )
+        from tigrbl_concrete._runtime_services import bind_session_handler
+        from tigrbl_concrete._mapping.invoke import invoke_op
 
         mounted_dispatchers: set[str] = set()
         for (dispatcher_path, _), payload in websocket_jsonrpc_tables.items():
@@ -239,16 +239,15 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                 route_alias = (
                     f"ws_jsonrpc:{str(dispatcher_path).strip('/') or 'root'}"
                 )
-                broker = getattr(router, "__realtime_broker__", None) or getattr(
-                    router, "_websocket_realtime_broker", None
-                )
+                broker = getattr(router, "__realtime_broker__", None)
                 if broker is None:
                     from tigrbl_ops_realtime import InMemoryRealtimeBroker
 
                     broker = InMemoryRealtimeBroker(trace_sink=getattr(router, "trace_sink", None))
-                    setattr(router, "_websocket_realtime_broker", broker)
-                handler_step = build_websocket_jsonrpc_session_handler(
-                    router,
+                    setattr(router, "__realtime_broker__", broker)
+                handler_step = bind_session_handler(
+                    protocol, "jsonrpc", router, invoke=invoke_op, acquire=_resolver.acquire,
+                    path=dispatcher_path,
                     realtime_broker=broker,
                 )
                 register_runtime_websocket_route(

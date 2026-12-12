@@ -41,7 +41,8 @@ def test_websocket_realtime_ops_demo_declares_jsonrpc_websocket_route() -> None:
     assert module.REALTIME_PATH.kind == "ws-jsonrpc"
     assert module.WEBSOCKET_BINDING.subprotocols == ("jsonrpc",)
     assert app.title == module.APP_SPEC.title
-    assert {route.path_template for route in app.websocket_routes} == {
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+    assert {b.path for _,b in bound_operations(app) if b.proto in ("ws","wss")} == {
         module.WEBSOCKET_PATH
     }
 
@@ -133,6 +134,7 @@ async def test_websocket_realtime_ops_demo_dispatches_jsonrpc_over_websocket() -
         {
             "type": "websocket",
             "scheme": "ws",
+            "subprotocols": ["jsonrpc"],
             "path": "/ws/realtime",
             "query_string": b"",
             "headers": [],
@@ -215,6 +217,7 @@ async def test_websocket_realtime_ops_demo_fanout_between_clients() -> None:
             {
                 "type": "websocket",
                 "scheme": "ws",
+                "subprotocols": ["jsonrpc"],
                 "path": "/ws/realtime",
                 "query_string": b"",
                 "headers": [],
@@ -234,6 +237,7 @@ async def test_websocket_realtime_ops_demo_fanout_between_clients() -> None:
         {
             "type": "websocket",
             "scheme": "ws",
+            "subprotocols": ["jsonrpc"],
             "path": "/ws/realtime",
             "query_string": b"",
             "headers": [],

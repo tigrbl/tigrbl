@@ -32,8 +32,7 @@ from tigrbl_concrete._mapping.model import rebind as _rebind, bind as _bind
 from ._op_registry import get_registry
 from tigrbl_core._spec import OpSpec
 from ._table_registry import TableRegistry
-from ._route import add_jsonrpc_mount, compile_path
-from ._websocket import WebSocketRoute
+from ._route import add_jsonrpc_mount
 from tigrbl_concrete.system import mount_openrpc as _mount_openrpc
 from tigrbl_concrete.system import mount_openapi as _mount_openapi
 from tigrbl_concrete.system import mount_swagger as _mount_swagger
@@ -92,6 +91,7 @@ class TigrblRouter(_Router):
         *,
         engine: EngineCfg | None = None,
         tables: Sequence[type] | None = None,
+        ops: Sequence[OpSpec] = (),
         prefix: str | None = None,
         jsonrpc_prefix: str | None = None,
         system_prefix: str | None = None,
@@ -104,7 +104,7 @@ class TigrblRouter(_Router):
     ) -> None:
         if prefix is not None:
             self.PREFIX = prefix
-        _Router.__init__(self, engine=engine, **router_kwargs)
+        _Router.__init__(self, engine=engine, ops=ops, **router_kwargs)
         self.trace_sink = trace_sink
         self._authn = None
         self._allow_anon = True
@@ -144,7 +144,6 @@ class TigrblRouter(_Router):
         self.table_config: Dict[str, Dict[str, Any]] = {}
         self.core = SimpleNamespace()
         self.core_raw = SimpleNamespace()
-        self.websocket_routes: list[WebSocketRoute] = []
         self._static_mounts: list[dict[str, str]] = []
         self._jsonrpc_endpoint_mounts: dict[str, str] = {}
         self._tigrbl_runtime_resolve_provider = _resolver.resolve_provider
@@ -382,48 +381,6 @@ class TigrblRouter(_Router):
         from tigrbl_concrete.system import build_json_schema_bundle as _build_json_schema_bundle
 
         return _build_json_schema_bundle(self)
-
-    def websocket(self, path: str, **kwargs: Any) -> Callable[[Any], Any]:
-        def _decorator(handler: Any) -> Any:
-            from tigrbl_concrete.system.docs.runtime_ops import (
-                register_runtime_websocket_route,
-            )
-
-            full_path = path if path.startswith("/") else f"/{path}"
-            normalized_path = full_path.rstrip("/") or "/"
-            pattern, param_names = compile_path(normalized_path)
-            route_name = kwargs.get("name", getattr(handler, "__name__", "websocket"))
-            framing = kwargs.get("framing", "text")
-            self.websocket_routes.append(
-                WebSocketRoute(
-                    path_template=normalized_path,
-                    pattern=pattern,
-                    param_names=param_names,
-                    handler=handler,
-                    name=route_name,
-                    protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                    exchange=str(
-                        kwargs.get("exchange", "bidirectional_stream")
-                    ),
-                    framing=str(framing),
-                    summary=kwargs.get("summary"),
-                    description=kwargs.get("description"),
-                    tags=kwargs.get("tags"),
-                )
-            )
-            register_runtime_websocket_route(
-                self,
-                path=normalized_path,
-                alias=route_name,
-                endpoint=handler,
-                protocol=str(kwargs.get("protocol", kwargs.get("proto", "ws"))),
-                exchange=str(kwargs.get("exchange", "bidirectional_stream")),
-                framing=framing,
-                subprotocols=tuple(kwargs.get("subprotocols", ())),
-            )
-            return handler
-
-        return _decorator
 
     def attach_diagnostics(
         self, *, prefix: str | None = None, app: Any | None = None

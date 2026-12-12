@@ -37,7 +37,7 @@ What it does not currently ship is a built-in monitoring dashboard that reports 
 | Connection count | No | No | ⚪ | No built-in live counter found |
 | Throughput | No | No | ⚪ | Perf artifacts exist, not live monitoring |
 | Live event stream via SSE | App-defined | App-defined | 🟢 | `EventStreamResponse(...)` |
-| Live event stream via WebSocket | App-defined | App-defined | 🟢 | `router.websocket(...)` / `app.websocket(...)` |
+| Live event stream via WebSocket | App-defined | App-defined | 🟢 | `WsBindingSpec` with `WebSocketSession` or a WebSocket table profile |
 | Built-in live event console | No | No | ⚪ | The illustrated console is not a shipped framework surface |
 | WebSocket text surface | Yes | Yes | 🟢 | Current-target |
 | WebSocket JSON-RPC framing | Yes | Yes | 🟡 | Active-line, not frozen current-target |
@@ -85,7 +85,7 @@ That means these surfaces are useful for diagnostics, operator inspection, and s
 
 | Capability | Support level | Implemented now | Notes |
 |---|---:|---:|---|
-| WebSocket route surface | Current target | Yes | First-class `router.websocket(...)` / `app.websocket(...)` |
+| WebSocket route surface | Current target | Yes | Explicit `WsBindingSpec` on an operation |
 | SSE response surface | Current target | Yes | `EventStreamResponse(...)` with `text/event-stream` framing |
 | App-defined live event feed over WebSocket | Yes | Yes | A Tigrbl app can expose one |
 | App-defined live event feed over SSE | Yes | Yes | A Tigrbl app can expose one |

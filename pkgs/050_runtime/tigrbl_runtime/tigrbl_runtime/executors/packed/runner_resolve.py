@@ -1,12 +1,34 @@
 from __future__ import annotations
 
-from tigrbl_atoms.atoms.ingress.identity import invocation_identity
+from tigrbl_atoms.atoms.sys.phase_db import enter_compiled_phase
+from tigrbl_kernel.packed_access import link_phase_steps
 from tigrbl_kernel.trace import instrument_atom
 
-from ._shared import *
+from ._shared import (
+    Any,
+    PackedKernel,
+    _Ctx,
+    HotCtx,
+    _DIRECT_INVOKE_RUN,
+    _DIRECT_INVOKE_RUN_WITH_DEP,
+    _DIRECT_INVOKE_RUN_WITH_NONE,
+    _DIRECT_INVOKE_STEP,
+    _HOT_RUNNER_COMPILED_PARAM,
+    _HOT_RUNNER_LINEAR_DIRECT,
+    normalize_phase,
+)
 
 
 class _PackedRunnerResolveMixin:
+    def link_operation(self, packed, program_id):
+        """Use the cached program for decoded invocations when it supports entry by phase."""
+        if packed is None or not 0 <= program_id < len(packed.hot_op_plans):
+            return None
+        op = packed.hot_op_plans[program_id]
+        if self._resolve_program_hot_runner_id(packed, program_id, op) != _HOT_RUNNER_COMPILED_PARAM:
+            return None
+        return self._resolve_program_runner(packed, program_id, op)
+
     def _resolve_program_compiled_param_runner(
         self,
         packed: PackedKernel,
@@ -170,118 +192,41 @@ class _PackedRunnerResolveMixin:
             packed, program_id, hot_op_plan, compiled_steps, validation_index, trace_atoms
         )
 
-        async def _runner(ctx: _Ctx) -> None:
-            ctx.phase = "INGRESS_BEGIN"
-            if prepare_context(ctx, packed, program_id, hot_op_plan) is None:
-                return
-            current_phase = ""
-            for phase_name, invoke_kind, call, dep, is_async in compiled_steps:
-                if phase_name != current_phase:
-                    ctx.phase = phase_name
-                    current_phase = phase_name
-                    if ctx.get("_raw_db") is not None:
-                        from tigrbl_atoms.atoms.sys.phase_db import bind_phase_db
+        phases = tuple(link_phase_steps(compiled_steps))
 
-                        bind_phase_db(ctx)
-                if invoke_kind == _DIRECT_INVOKE_RUN_WITH_DEP:
-                    rv = call(dep, ctx)
-                elif invoke_kind == _DIRECT_INVOKE_RUN_WITH_NONE:
-                    rv = call(None, ctx)
-                else:
-                    rv = call(ctx)
-                if is_async:
-                    await rv
-                elif rv is not None and callable(getattr(type(rv), "__await__", None)):
-                    close = getattr(rv, "close", None)
-                    if callable(close):
-                        close()
-                    raise RuntimeError(
-                        f"sync compiled step returned awaitable in phase {phase_name!r}"
-                    )
+        phase_entries = {}
+        for entry in phases:
+            phase_entries.setdefault(entry[0], []).append(entry)
 
-        self._program_runner_cache[cache_key] = _runner
-        return _runner
-
-    def _resolve_program_websocket_unary_text_runner(
-        self,
-        packed: PackedKernel,
-        program_id: int,
-        hot_op_plan: Any | None,
-    ) -> Any:
-        cache_key = (id(packed), program_id, _HOT_RUNNER_WS_UNARY_TEXT)
-        cached = self._program_runner_cache.get(cache_key)
-        if cached is not None:
-            return cached
-
-        endpoint = getattr(hot_op_plan, "websocket_direct_endpoint", None)
-        if not callable(endpoint):
-            runner = self._resolve_program_linear_direct_runner(
-                packed, program_id, hot_op_plan
-            )
-            self._program_runner_cache[cache_key] = runner
-            return runner
-        endpoint_is_async = inspect.iscoroutinefunction(endpoint)
-
-        async def _runner(ctx: _Ctx) -> None:
-            temp = getattr(ctx, "temp", None)
-            hot = dict.get(temp, "hot_ctx") if isinstance(temp, dict) else None
-            if not isinstance(hot, HotCtx):
-                raise RuntimeError("websocket fast runner requires hot websocket context")
-            receive = hot.raw_receive
-            send = hot.raw_send
-            if not callable(send):
-                raise RuntimeError("websocket fast runner requires send callable")
-            first_message: Mapping[str, Any] | None = None
-            if callable(receive):
-                initial = await receive()
-                if isinstance(initial, Mapping):
-                    if initial.get("type") == "websocket.connect":
-                        first_message = None
-                    else:
-                        first_message = initial
-            carrier_identity = temp.get("identity", {})
-
-            def recognize_message(message: Any) -> Any:
-                if isinstance(message, Mapping) and message.get("type") == "websocket.receive":
-                    temp["identity"] = invocation_identity(carrier_identity, websocket=True)
-                return message
-
-            async def receive_message() -> Any:
-                return recognize_message(await receive())
-
-            websocket = _DirectWebSocketUnary(
-                receive=receive_message if callable(receive) else None,
-                send=send,
-                path=hot.path,
-                path_params=hot.route_path_params or hot.path_params,
-                buffered_message=recognize_message(first_message),
-            )
-            ctx.phase = "HANDLER"
-            await websocket.accept()
-            if endpoint_is_async:
-                result = await endpoint(websocket)
+        async def _runner(ctx: _Ctx, *, phase=None) -> None:
+            if phase is None:
+                ctx.phase = "INGRESS_BEGIN"
+                if prepare_context(ctx, packed, program_id, hot_op_plan) is None:
+                    return
+                selected = phases
             else:
-                result = endpoint(websocket)
-            if result is not None:
-                ctx.result = result
-            if result is not None and not websocket.sent_payload and not websocket.closed:
-                if isinstance(result, memoryview):
-                    await websocket.send_bytes(result.tobytes())
-                elif isinstance(result, (bytes, bytearray)):
-                    await websocket.send_bytes(bytes(result))
-                elif isinstance(result, str):
-                    await websocket.send_text(result)
-                else:
-                    try:
-                        payload_text = json.dumps(result, separators=(",", ":"))
-                    except TypeError:
-                        payload_text = json.dumps(
-                            result, separators=(",", ":"), default=str
+                selected = phase_entries.get(phase, ())
+                if "hot_ctx" not in ctx.temp:
+                    hot = HotCtx(route_payload=ctx.get("payload"), path_params=ctx.get("path_params"))
+                    ctx.temp["hot_ctx"] = hot
+                    prepare_context(ctx, packed, program_id, hot_op_plan)
+                    await self._prepare_compiled_input(
+                        ctx, hot, packed, program_id, hot_op_plan, decoded=True
+                    )
+                    self._publish_route_payload(ctx, hot)
+            for phase_name, caps, calls in selected:
+                enter_compiled_phase(ctx, phase_name, caps)
+                for call, is_async in calls:
+                    rv = call(ctx)
+                    if is_async:
+                        await rv
+                    elif rv is not None and callable(getattr(type(rv), "__await__", None)):
+                        close = getattr(rv, "close", None)
+                        if callable(close):
+                            close()
+                        raise RuntimeError(
+                            f"sync compiled step returned awaitable in phase {phase_name!r}"
                         )
-                    await websocket.send_text(payload_text)
-            hot.egress_sent = websocket.sent_payload
-            if not websocket.closed:
-                await websocket.close(1000)
 
         self._program_runner_cache[cache_key] = _runner
         return _runner
@@ -302,12 +247,9 @@ class _PackedRunnerResolveMixin:
             )
             self._program_runner_cache[cache_key] = runner
             return runner
-        if program_hot_runner_id == _HOT_RUNNER_WS_UNARY_TEXT:
-            runner = self._resolve_program_websocket_unary_text_runner(
-                packed, program_id, hot_op_plan
-            )
-            self._program_runner_cache[cache_key] = runner
-            return runner
+        direct = getattr(hot_op_plan, "direct_session_runner", None)
+        if callable(direct):
+            return direct
         if program_hot_runner_id == _HOT_RUNNER_LINEAR_DIRECT:
             runner = self._resolve_program_linear_direct_runner(
                 packed, program_id, hot_op_plan

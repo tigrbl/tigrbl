@@ -6,7 +6,8 @@ from typing import Any, Mapping, MutableMapping, Optional, Union
 from tigrbl_atoms.atoms.sys._db import _in_transaction
 from tigrbl_atoms.types import build_error_ctx, error_phase_for, select_error_edge
 from tigrbl_kernel.helpers import _g, _run_chain
-from tigrbl_typing.status import create_standardized_error, to_rpc_error_payload
+from tigrbl_typing.status import create_standardized_error
+from tigrbl_atoms.atoms.ingress.envelopes import prepare_error_builders, has_error_response
 
 from ..config.constants import CTX_SKIP_PERSIST_FLAG
 from ._invoke_support import (
@@ -27,6 +28,8 @@ async def _invoke(
     db: Union[Session, AsyncSession, None],
     phases: Optional[PhaseChains],
     ctx: Optional[MutableMapping[str, Any]] = None,
+    defer_response=None,
+    linked=None,
 ) -> Any:
     """Execute an operation through explicit phases with strict write policies."""
 
@@ -54,10 +57,7 @@ async def _invoke(
     skip_ingress: bool = bool(ctx.get("skip_ingress"))
     skip_egress: bool = bool(ctx.get("skip_egress"))
     skip_post_commit: bool = bool(ctx.get("skip_post_commit"))
-    if not callable(ctx.get("rpc_error_builder")):
-        ctx["rpc_error_builder"] = lambda exc: to_rpc_error_payload(
-            create_standardized_error(exc)
-        )
+    prepare_error_builders(ctx)
 
     existed_tx_before = _in_transaction(db) if db is not None else False
 
@@ -84,7 +84,10 @@ async def _invoke(
         ctx.owns_tx = owns_tx_now
 
         try:
-            await _run_chain(ctx, chain, phase=name)
+            if linked is None:
+                await _run_chain(ctx, chain, phase=name)
+            else:
+                await linked(ctx, phase=name)
         except Exception as exc:
             edge = select_error_edge(
                 name,
@@ -177,10 +180,9 @@ async def _invoke(
         if fallback is not None:
             ctx["result"] = fallback
 
+    temp = ctx.get("temp") if isinstance(ctx, Mapping) else None
     serializer = ctx.get("response_serializer")
     current_result = ctx.get("result")
-    temp = ctx.get("temp") if isinstance(ctx, Mapping) else None
-    rpc_error = temp.get("rpc_error") if isinstance(temp, Mapping) else None
     response_state = getattr(ctx, "response", None)
     if current_result is None and response_state is not None:
         current_result = getattr(response_state, "result", None)
@@ -189,7 +191,7 @@ async def _invoke(
 
     current_result = _unwrap_ctx_result(current_result)
 
-    if isinstance(rpc_error, Mapping):
+    if has_error_response(ctx):
         ctx["result"] = None
     elif callable(serializer):
         try:
@@ -215,7 +217,7 @@ async def _invoke(
             "POST_COMMIT", allow_flush=True, allow_commit=False, in_tx=False
         )
 
-    if not skip_egress:
+    async def complete_response():
         await _run_phase(
             "POST_RESPONSE",
             allow_flush=False,
@@ -224,12 +226,16 @@ async def _invoke(
             nonfatal=True,
         )
 
+    if skip_egress and defer_response is not None:
+        defer_response(complete_response, ctx)
+    if not skip_egress:
         await _run_phase(
             "EGRESS_SHAPE", allow_flush=False, allow_commit=False, in_tx=False
         )
         await _run_phase(
             "EGRESS_FINALIZE", allow_flush=False, allow_commit=False, in_tx=False
         )
+        await complete_response()
     if ctx.get("result") is not None and getattr(ctx, "response", None) is not None:
         setattr(ctx.response, "result", ctx.get("result"))
 
@@ -240,6 +246,12 @@ async def _invoke(
         await _maybe_await(release())
 
     if skip_egress:
+        if defer_response is not None:
+            from tigrbl_atoms.atoms._temp import _response_payload
+
+            shaped = _response_payload(ctx)
+            if shaped is not None:
+                return shaped
         result_source = ctx.get("result")
         if result_source is None and getattr(ctx, "response", None) is not None:
             result_source = getattr(ctx.response, "result", None)

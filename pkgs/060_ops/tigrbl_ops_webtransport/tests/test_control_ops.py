@@ -74,3 +74,28 @@ def test_close_stream_and_close_session_return_control_commands() -> None:
 def test_control_ops_reject_non_mapping_payloads() -> None:
     with pytest.raises(TypeError, match="mapping payloads"):
         asyncio.run(open_bidi_stream(["not", "a", "mapping"]))
+
+
+def test_shared_and_adapted_commands():
+    import tigrbl_ops_control as control
+    import tigrbl_ops_stream as streams
+    import tigrbl_ops_webtransport as webtransport
+
+    assert not hasattr(webtransport, "open_stream")
+    assert not hasattr(streams, "open_stream")
+
+    body = {"stream_id": 0, "direction": "unidirectional", "initiator": "server"}
+    assert asyncio.run(streams.open_unidi_stream(body)) == {
+        "action": "open_stream",
+        **body,
+    }
+    assert asyncio.run(open_unidi_stream(body))["action"] == "open_stream"
+    assert asyncio.run(close_stream({"stream_id": 0, "lane_id": 7}))["stream_id"] == 0
+    result = asyncio.run(control.close_session({"code": "0", "reason": "done"}))
+    assert result == {"action": "close_session", "code": 0, "reason": "done"}
+    assert asyncio.run(close_session({"code": "0", "reason": "done"})) == {
+        "control_plane": "webtransport",
+        **result,
+    }
+    with pytest.raises(ValueError, match="initiator"):
+        asyncio.run(open_bidi_stream({"initiator": "invalid"}))

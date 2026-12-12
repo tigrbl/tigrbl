@@ -78,7 +78,7 @@ Source inputs: `pkgs/080_facade/tigrbl/tigrbl/__init__.py`, `pkgs/010_core/tigrb
 | Add `Depends(get_db)` | Declarative engine binding plus runtime session policy | Runtime phases own session and transaction progression. |
 | Add `Depends(require_user)` | `security_deps` or `PRE_HANDLER` hook | Security remains visible to operation compilation and diagnostics. |
 | Add a Pydantic request model | Column/schema specs or operation schema overrides | Reusable rules should not drift across Pydantic, ORM, docs, and handlers. |
-| Add `@app.websocket(...)` | `WsBindingSpec`, `websocket_ctx`, or a WebSocket table profile | WebSocket framing, exchange, and subprotocol metadata must be declared explicitly. |
+| Add a WebSocket route decorator | `OpSpec` with `WsBindingSpec` and `WebSocketSession` for standalone handlers, or `websocket_ctx` and WebSocket table profiles for table operations | WebSocket framing, exchange, and subprotocol metadata must be declared explicitly. |
 | Add `StreamingResponse` | `HttpStreamBindingSpec`, `stream_ctx`, or stream table profile | Streaming should be a binding/runtime property, not only a response object. |
 | Add raw SQLAlchemy `mapped_column(...)` | Tigrbl column helper or `ColumnSpec` when the field belongs to a Tigrbl table | SQLAlchemy is a lowering target and implementation substrate. |
 

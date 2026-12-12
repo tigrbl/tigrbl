@@ -1,0 +1,61 @@
+"""Apply mount prefixes to operation declarations without a second route registry."""
+
+from dataclasses import replace
+from functools import wraps
+from inspect import isawaitable
+
+from tigrbl_concrete._concrete._route import upsert_route_opspec, ROUTE_OPS_MODEL_NAME
+
+
+def mounted_ops(ops, *, prefix=""):
+    for op in ops:
+        bindings = getattr(op, "bindings", ())
+        if not bindings or not prefix:
+            yield op
+            continue
+
+        def mount(binding):
+            path = getattr(binding, "path", None)
+            if not path or not path.startswith("/"):
+                return binding
+            return replace(binding, path=prefix if path == "/" else prefix + path)
+
+        yield replace(op, bindings=tuple(mount(b) for b in bindings))
+
+
+def install_bound_op(owner, op, binding, handler, endpoint):
+    @wraps(handler)
+    async def step(ctx):
+        value = handler(ctx)
+        return await value if isawaitable(value) else value
+
+    step.__tigrbl_route_binding__ = binding
+    step.__tigrbl_route_endpoint__ = endpoint
+    upsert_route_opspec(owner, op, handler_step=step)
+
+
+def lower_declared_ops(owner, ops, *, prefix=""):
+    for op in mounted_ops(ops, prefix=prefix):
+        handler = getattr(op, "handler", None)
+        if handler is None:
+            continue
+        validate = getattr(handler, "validate_bindings", None)
+        if validate:
+            validate(op)
+        if len(op.bindings) == 1:
+            install_bound_op(
+                owner,
+                op,
+                op.bindings[0],
+                handler,
+                getattr(handler, "endpoint", handler),
+            )
+        elif op.bindings:
+            upsert_route_opspec(owner, op, handler_step=handler)
+
+
+def bound_operations(owner):
+    model = getattr(owner, "tables", {}).get(ROUTE_OPS_MODEL_NAME)
+    for op in getattr(getattr(model, "ops", None), "all", ()):
+        for binding in op.bindings:
+            yield op, binding

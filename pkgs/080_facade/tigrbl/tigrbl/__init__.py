@@ -182,8 +182,6 @@ from tigrbl.decorators import (  # noqa: E402
     engine_ctx,
     get,
     hook_ctx,
-    middleware,
-    middlewares,
     op_alias,
     op_ctx,
     patch,
@@ -202,6 +200,7 @@ from tigrbl_concrete._decorators.middlewares import (  # noqa: E402
 )
 from tigrbl.factories.op import makeOp, op  # noqa: E402
 from tigrbl import ops  # noqa: E402
+from tigrbl_atoms.atoms.session.websocket import WebSocketSession  # noqa: E402
 from tigrbl.factories.table import (  # noqa: E402
     activateTableSpec,
     activateTableSpecs,
@@ -415,7 +414,65 @@ tx_repeatable_read = _tx_repeatable_read_fn
 tx_serializable = _tx_serializable_fn
 
 
+_PROTOCOL_SPECS = (
+    "ProtocolRegistrySpec",
+    "FramingRegistrySpec",
+    "CodecRegistrySpec",
+    "ApplicationProtocolSpec",
+    "BindingCapabilities",
+    "BytesCodecSpec",
+    "CborCodecSpec",
+    "CodecCapabilities",
+    "CodecSpec",
+    "CorrelationSpec",
+    "AppFrameFramingSpec",
+    "DatagramFramingSpec",
+    "DelimiterFramingSpec",
+    "DispatchSpec",
+    "EnvelopeSpec",
+    "FixedLayoutCodecSpec",
+    "FixedLayoutFieldSpec",
+    "FixedSizeFramingSpec",
+    "JsonCodecSpec",
+    "JsonRpcCodecSpec",
+    "JsonRpcProtocolSpec",
+    "LengthPrefixedFramingSpec",
+    "MessagePackCodecSpec",
+    "MultipartMixedFramingSpec",
+    "MultipartRelatedFramingSpec",
+    "MultipartAlternativeFramingSpec",
+    "MultipartFormDataFramingSpec",
+    "MultipartFramingSpec",
+    "MultipartLimitsSpec",
+    "MultipartPartSpec",
+    "NegotiationSpec",
+    "PortableSpecs",
+    "ProtobufCodecSpec",
+    "ProtocolDatagramSpec",
+    "ProtocolMessageSpec",
+    "ProtocolSessionSpec",
+    "ProtocolStreamSpec",
+    "RecordFramingSpec",
+    "RecordSpec",
+    "RestProtocolSpec",
+    "SseProtocolSpec",
+    "StreamFactorySpec",
+    "StreamFramingSpec",
+    "StreamRecordFramingSpec",
+    "SubprotocolSpec",
+    "TextCodecSpec",
+    "VarintLengthFramingSpec",
+    "WholeMessageFramingSpec",
+    "resolve_binding_path",
+)
+
+
 def __getattr__(name: str):
+    if name == "SessionRoutes":
+        from tigrbl_kernel.session_routes import SessionRoutes
+        return SessionRoutes
+    if name in _PROTOCOL_SPECS:
+        return getattr(_spec, name)
     if name == "SessionSpec":
         warn_legacy_engine_session_name("tigrbl.SessionSpec", "EngineSessionSpec")
         return EngineSessionSpec
@@ -437,7 +494,11 @@ def __getattr__(name: str):
 from tigrbl_kernel.trace import Timeline  # noqa: E402
 from tigrbl_typing.trace import TraceSink  # noqa: E402
 
+
+
 __all__ = [
+    *_PROTOCOL_SPECS,
+    "SessionRoutes",
     "DefineWebhook",
     "Webhook",
     "WebhookSpec",
@@ -596,6 +657,7 @@ __all__ = [
     "Request",
     "UploadedFile",
     "WebSocket",
+    "WebSocketSession",
     "EngineSession",
     "Response",
     "TransportResponse",

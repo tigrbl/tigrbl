@@ -16,6 +16,9 @@ ALLOWED_TOP_LEVEL_IMPORTS = {
     "tigrbl_ops_webtransport",
     "jinja2",
     "tigrbl_core",
+    "tigrbl_codecs",
+    "tigrbl_framing",
+    "tigrbl_protocols",
     "sqlalchemy",
     "typing_extensions",
 }

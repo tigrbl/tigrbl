@@ -37,7 +37,7 @@ body: |-
   
   ## Authored socket handlers
 
-  An explicit `@app.websocket` handler retains control of its application-level conversation through the socket API. Its calls to accept, receive, send, and close are part of that authoring contract. Framework-managed realtime bindings use the kernel session loop and canonical operation dispatch. The selected binding determines which mode runs for the session.
+  A standalone WebSocketSession declared on an OpSpec with an explicit WsBindingSpec retains control of its application-level conversation through the socket API. Its calls to accept, receive, send, and close are part of that authoring contract. Framework-managed realtime bindings use the kernel session loop and canonical operation dispatch. The selected binding determines which mode runs for the session.
 
   ## Lifecycle
   

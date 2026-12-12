@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from typing import Any
 from urllib.parse import parse_qs
 
+from tigrbl_framing import decode_form
+
 from ._headers import HeaderCookies, Headers
 from tigrbl_base._base._request_base import RequestBase
 
@@ -89,70 +91,6 @@ def _b64url_encode(data: bytes) -> str:
 def _b64url_decode(data: str) -> bytes:
     pad = "=" * (-len(data) % 4)
     return base64.urlsafe_b64decode((data + pad).encode("ascii"))
-
-
-def _parse_content_disposition(header: str) -> dict[str, str]:
-    parts = [part.strip() for part in header.split(";") if part.strip()]
-    data: dict[str, str] = {}
-    if parts:
-        data["type"] = parts[0].lower()
-    for part in parts[1:]:
-        key, _, value = part.partition("=")
-        if not key:
-            continue
-        data[key.lower()] = value.strip().strip('"')
-    return data
-
-
-def _assign_form_value(target: dict[str, Any], key: str, value: Any) -> None:
-    if key not in target:
-        target[key] = value
-        return
-    existing = target[key]
-    if isinstance(existing, list):
-        existing.append(value)
-    else:
-        target[key] = [existing, value]
-
-
-def _parse_multipart_form(body: bytes, content_type: str) -> dict[str, Any]:
-    boundary_marker = "boundary="
-    if boundary_marker not in content_type:
-        return {}
-    boundary = content_type.split(boundary_marker, 1)[1].strip().strip('"')
-    delimiter = ("--" + boundary).encode("latin-1")
-    out: dict[str, Any] = {}
-    for part in body.split(delimiter):
-        part = part.strip()
-        if not part or part == b"--":
-            continue
-        if part.endswith(b"--"):
-            part = part[:-2]
-        part = part.strip(b"\r\n")
-        headers_blob, sep, payload = part.partition(b"\r\n\r\n")
-        if not sep:
-            continue
-        payload = payload.rstrip(b"\r\n")
-        header_map: dict[str, str] = {}
-        for line in headers_blob.split(b"\r\n"):
-            key, _, value = line.decode("latin-1").partition(":")
-            if key:
-                header_map[key.lower().strip()] = value.strip()
-        disposition = _parse_content_disposition(header_map.get("content-disposition", ""))
-        name = disposition.get("name")
-        if not name:
-            continue
-        filename = disposition.get("filename")
-        if filename is not None:
-            value: Any = UploadedFile(
-                filename=filename,
-                content_type=header_map.get("content-type"),
-                body=payload,
-            )
-        else:
-            value = payload.decode("utf-8")
-        _assign_form_value(out, name, value)
-    return out
 
 
 @dataclass(init=False)
@@ -294,7 +232,7 @@ class Request(RequestBase):
             raw = parse_qs(self.body.decode("utf-8"), keep_blank_values=True)
             parsed = {key: values[0] if len(values) == 1 else values for key, values in raw.items()}
         elif "multipart/form-data" in content_type:
-            parsed = _parse_multipart_form(bytes(self.body), content_type)
+            parsed = decode_form(bytes(self.body), self.headers.get("content-type") or "", upload=UploadedFile)
         else:
             parsed = {}
         self._form_cache = parsed

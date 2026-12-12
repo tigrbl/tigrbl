@@ -211,6 +211,7 @@ async def rpc_call(
                 model=result["model"],
                 alias=result["alias"],
                 ctx=invoke_ctx,
+                owner=router,
             )
         elif is_ctx_result:
             invoke_ctx = dict(ctx_dict)
@@ -229,6 +230,7 @@ async def rpc_call(
                 model=mdl,
                 alias=method,
                 ctx=invoke_ctx,
+                owner=router,
             )
         # The invocation result or raised error is authoritative. Only the
         # compiled handler chain can select a persistence implementation.

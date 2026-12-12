@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import Any, Mapping
 
 from tigrbl_atoms import StepFn
+from tigrbl_core._spec.bindings.projection import protocol_metadata
 from tigrbl_core._spec.binding_spec import (
     HttpJsonRpcProtocolBindingSpec,
     HttpRestBindingSpec,
@@ -101,6 +102,7 @@ def _route_metadata_for_binding(binding: Any) -> dict[str, Any]:
         if inner_framing is not None:
             metadata["inner_framing_kind"] = str(inner_framing)
             metadata["inner_framing_spec"] = framing_spec_name(inner_framing)
+    metadata.update(protocol_metadata(binding))
     return metadata
 
 
@@ -203,6 +205,39 @@ def _compile_opview_from_specs(self: Any, specs: Mapping[str, Any], sp: Any) -> 
     return compile_opview_from_specs(specs, sp)
 
 
+def _compose_operation(ingress, operation, egress):
+    """Each shared catalog atom has one owner. Preserve every declared hook.
+
+    Standalone operations include their own boundaries. When a binding supplies
+    those boundaries, only remove the corresponding catalog injections from
+    the operation, never repeated steps within a single source.
+    """
+    local = {}
+    for phase, steps in operation.items():
+        shared = (*ingress.get(phase, ()), *egress.get(phase, ()))
+        origins = {
+            step.__tigrbl_catalog_origin__
+            for step in shared
+            if hasattr(step, "__tigrbl_catalog_origin__")
+        }
+        local[phase] = [
+            step
+            for step in steps
+            if getattr(step, "__tigrbl_catalog_origin__", None) not in origins
+        ]
+    merged = deepmerge_phase_chains(ingress, local, egress)
+    # A local egress hook must run with the phase DB already bound.
+    for phase, boundary in egress.items():
+        if (
+            local.get(phase)
+            and boundary
+            and getattr(boundary[0], "__tigrbl_catalog_origin__", ("",))[0]
+            == "SYS_PHASE_DB_BIND"
+        ):
+            merged[phase] = [boundary[0], *local[phase], *boundary[1:]]
+    return merged
+
+
 def _compile_plan(self: Any, app: Any) -> KernelPlan:
     app = _canonicalize_app(app)
 
@@ -247,7 +282,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                 )
             except Exception:
                 opviews.append(None)
-            phase_chains[meta_index] = deepmerge_phase_chains(
+            phase_chains[meta_index] = _compose_operation(
                 ingress_chain,
                 self._build_op(
                     model,
@@ -321,7 +356,10 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         "method",
                         getattr(binding, "rpc_method", None),
                     )
-                    selector = f"{rpc_path}:{rpc_method}"
+                    # RPC operation identity uses the named endpoint, while the
+                    # URL index uses its resolved connection path.
+                    endpoint = getattr(binding, "endpoint", None) or rpc_path
+                    selector = f"{endpoint}:{rpc_method}"
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
                         meta_index
                     )
@@ -333,7 +371,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                     )
                     endpoint_bucket = proto_bucket.setdefault(
                         "endpoints", {}
-                    ).setdefault(rpc_path, {})
+                    ).setdefault(endpoint, {})
                     proto_bucket[rpc_method] = meta_index
                     row = {
                         "meta_index": meta_index,
@@ -363,6 +401,27 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         and framing_kind(getattr(binding, "framing", None)) == "jsonrpc"
                         and bool(getattr(sp, "expose_method", True))
                     ):
+                        methods = bucket.setdefault("rpc_methods", {}).setdefault(
+                            binding.path, {}
+                        )
+                        method = (
+                            getattr(binding, "rpc_method", None)
+                            or f"{model.__name__}.{sp.alias}"
+                        )
+                        if (
+                            method in methods
+                            and methods[method]["meta_index"] != meta_index
+                        ):
+                            raise ValueError(
+                                f"ambiguous operation {method} on {binding.path}"
+                            )
+                        methods[method] = {
+                            "meta_index": meta_index,
+                            "ack_version": getattr(
+                                binding, "subscription_ack_version", 1
+                            ),
+                            "tx_scope": getattr(sp, "tx_scope", "inherit"),
+                        }
                         # JSON-RPC method operations are dispatched inside the
                         # framework-owned WebSocket session. Only the hidden
                         # transport operation may own the socket path itself.

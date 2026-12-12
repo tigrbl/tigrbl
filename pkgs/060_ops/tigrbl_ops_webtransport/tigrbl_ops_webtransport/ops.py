@@ -1,103 +1,59 @@
-from __future__ import annotations
+"""Adapt shared application operations to the WebTransport command format."""
 
-from typing import Any, Dict, Mapping
+from collections.abc import Mapping
 
-_INITIATORS = {"client", "server"}
-_BIDI_KIND = "bidi_stream"
-_UNIDI_BY_INITIATOR = {
-    "client": "unidi_client_stream",
-    "server": "unidi_server_stream",
-}
+import tigrbl_ops_stream as streams
+from tigrbl_ops_control import close_session as _close_session
 
 
-def _body(payload: Any) -> Mapping[str, Any]:
+def _normalize(payload):
     if not isinstance(payload, Mapping):
-        raise TypeError("WebTransport control-plane operations require mapping payloads")
-    return payload
+        raise TypeError("WebTransport operations require mapping payloads")
+    body = dict(payload)
+    if body.get("stream_id") is None:
+        body["stream_id"] = body.get("lane_id")
+    body.setdefault("initiator", body.get("opens", "client"))
+    return body
 
 
-def _initiator(body: Mapping[str, Any]) -> str:
-    value = str(body.get("initiator", body.get("opens", "client"))).lower()
-    if value not in _INITIATORS:
-        raise ValueError("WebTransport stream initiator must be 'client' or 'server'")
-    return value
-
-
-def _stream_id(body: Mapping[str, Any]) -> Any:
-    return body.get("stream_id") or body.get("lane_id")
-
-
-def _control_command(
-    *,
-    action: str,
-    stream_kind: str | None = None,
-    initiator: str | None = None,
-    body: Mapping[str, Any],
-) -> Dict[str, Any]:
-    command: Dict[str, Any] = {
-        "control_plane": "webtransport",
-        "action": action,
-    }
-    session_id = body.get("session_id")
-    if session_id is not None:
-        command["session_id"] = session_id
-    stream_id = _stream_id(body)
-    if stream_id is not None:
-        command["stream_id"] = stream_id
-    if stream_kind is not None:
-        command["stream_kind"] = stream_kind
-        command["lane"] = stream_kind
-    if initiator is not None:
-        command["initiator"] = initiator
-    purpose = body.get("purpose")
-    if purpose is not None:
-        command["purpose"] = str(purpose)
+def _command(body, intent):
+    result = {"control_plane": "webtransport", **intent}
+    if body.get("purpose") is not None:
+        result["purpose"] = str(body["purpose"])
     framing = body.get("inner_framing") or body.get("framing")
     if framing is not None:
-        command["inner_framing"] = str(framing)
-    return command
+        result["inner_framing"] = str(framing)
+    return result
 
 
-async def open_bidi_stream(payload: Any) -> Dict[str, Any]:
-    body = _body(payload)
-    return _control_command(
-        action="open_stream",
-        stream_kind=_BIDI_KIND,
-        initiator=_initiator(body),
-        body=body,
+async def _open(payload, opener):
+    body = _normalize(payload)
+    intent = await opener(body)
+    direction = intent.pop("direction")
+    lane = (
+        "bidi_stream"
+        if direction == "bidirectional"
+        else f"unidi_{intent['initiator']}_stream"
     )
+    return _command(body, dict(intent, stream_kind=lane, lane=lane))
 
 
-async def open_unidi_stream(payload: Any) -> Dict[str, Any]:
-    body = _body(payload)
-    initiator = _initiator(body)
-    return _control_command(
-        action="open_stream",
-        stream_kind=_UNIDI_BY_INITIATOR[initiator],
-        initiator=initiator,
-        body=body,
-    )
+async def open_bidi_stream(payload):
+    return await _open(payload, streams.open_bidi_stream)
 
 
-async def close_stream(payload: Any) -> Dict[str, Any]:
-    body = _body(payload)
-    command = _control_command(action="close_stream", body=body)
-    code = body.get("code")
-    if code is not None:
-        command["code"] = int(code)
-    reason = body.get("reason")
-    if reason is not None:
-        command["reason"] = str(reason)
-    return command
+async def open_unidi_stream(payload):
+    return await _open(payload, streams.open_unidi_stream)
 
 
-async def close_session(payload: Any) -> Dict[str, Any]:
-    body = _body(payload)
-    command = _control_command(action="close_session", body=body)
-    code = body.get("code")
-    if code is not None:
-        command["code"] = int(code)
-    reason = body.get("reason")
-    if reason is not None:
-        command["reason"] = str(reason)
-    return command
+async def close_stream(payload):
+    body = _normalize(payload)
+    return _command(body, await streams.close_stream(body))
+
+
+async def close_session(payload):
+    body = _normalize(payload)
+    intent = await _close_session(body)
+    if body.get("stream_id") is not None:
+        intent["stream_id"] = body["stream_id"]
+    return _command(body, intent)

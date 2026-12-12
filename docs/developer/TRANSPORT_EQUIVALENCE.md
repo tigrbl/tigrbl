@@ -54,8 +54,8 @@ Source inputs: `pkgs/010_core/tigrbl_core/tigrbl_core/_spec/binding_spec.py`.
 
 | Binding kind | Allowed app-level framing | Allowed exchanges |
 | --- | --- | --- |
-| `http.rest` | `json`, `multipart/form-data` | `request_response` |
-| `https.rest` | `json`, `multipart/form-data` | `request_response` |
+| `http.rest` | `json`, `multipart/form-data`, `multipart/mixed`, `multipart/related`, `multipart/alternative` | `request_response` |
+| `https.rest` | `json`, `multipart/form-data`, `multipart/mixed`, `multipart/related`, `multipart/alternative` | `request_response` |
 | `http.jsonrpc` | `jsonrpc` | `request_response` |
 | `https.jsonrpc` | `jsonrpc` | `request_response` |
 | `http.stream` | `stream`, `bytes`, `binary`, `text`, `json`, `ndjson`, `jsonrpc` | `server_stream`, `client_stream` |
