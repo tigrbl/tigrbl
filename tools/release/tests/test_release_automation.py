@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import subprocess
+import urllib.error
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -281,36 +283,33 @@ def test_create_github_releases_marks_dev_tags_as_prereleases(
         encoding="utf-8",
     )
 
-    run_calls: list[list[str]] = []
+    requests = []
 
-    class _Completed:
-        def __init__(self, returncode: int, stdout: str = "") -> None:
-            self.returncode = returncode
-            self.stdout = stdout
+    def fake_urlopen(request, timeout):
+        requests.append(request)
+        if request.get_method() == "GET":
+            raise urllib.error.HTTPError(request.full_url, 404, "missing", {}, None)
+        return nullcontext()
 
-    def fake_subprocess_run(args: list[str], **kwargs) -> _Completed:
-        if args[:3] == ["gh", "release", "view"]:
-            return _Completed(1)
-        if args[:2] == ["git", "rev-list"]:
-            return _Completed(0, stdout="c0ffee")
-        if args[:2] == ["git", "rev-parse"]:
-            return _Completed(1)
-        if args[:2] == ["git", "config"]:
-            return _Completed(0)
-        return _Completed(0)
-
+    monkeypatch.setenv("GH_TOKEN", "test")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setattr(release_automation.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(release_automation, "ensure_git_identity", lambda: None)
     monkeypatch.setattr(release_automation, "git_output", lambda args: "deadbeef")
-    monkeypatch.setattr(release_automation, "run", lambda args, **kwargs: run_calls.append(args))
-    monkeypatch.setattr(release_automation.subprocess, "run", fake_subprocess_run)
-
+    monkeypatch.setattr(release_automation, "run", lambda args: None)
+    monkeypatch.setattr(
+        release_automation.subprocess, "run",
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 1),
+    )
     release_automation.create_github_releases(summary)
-
-    gh_release_commands = [
-        call for call in run_calls if call[:3] == ["gh", "release", "create"]
-    ]
-    assert gh_release_commands, run_calls
-    assert "--prerelease" in gh_release_commands[0]
+    lookup, create = requests
+    assert lookup.full_url.endswith("/owner/repo/releases/tags/tigrbl%3D%3D0.3.20.dev1")
+    assert create.get_method() == "POST"
+    assert create.full_url == "https://api.github.com/repos/owner/repo/releases"
+    payload = json.loads(create.data)
+    assert payload["prerelease"] is True
+    assert payload["target_commitish"] == "deadbeef"
+    assert payload["tag_name"] == "tigrbl==0.3.20.dev1"
 
 
 def test_create_github_releases_rejects_existing_release(
@@ -341,8 +340,6 @@ def test_create_github_releases_rejects_existing_release(
             self.returncode = returncode
 
     def fake_subprocess_run(args: list[str], **kwargs) -> _Completed:
-        if args[:3] == ["gh", "release", "view"]:
-            return _Completed(0)
         if args[:2] == ["git", "rev-parse"]:
             return _Completed(1)
         if args[:2] == ["git", "config"]:
@@ -354,6 +351,7 @@ def test_create_github_releases_rejects_existing_release(
     monkeypatch.setattr(release_automation, "run", lambda args, **kwargs: None)
     monkeypatch.setattr(release_automation.subprocess, "run", fake_subprocess_run)
 
+    monkeypatch.setattr(release_automation, "github_release_exists", lambda tag: True)
     with pytest.raises(RuntimeError, match="already exists"):
         release_automation.create_github_releases(summary)
 
@@ -398,3 +396,22 @@ def test_standalone_release_refreshes_its_lock_and_builds_by_path(tmp_path, monk
         ["uv", "lock", "--project", snowflake],
         ["uv", "build", snowflake, "--out-dir", "dist"],
     ]
+
+def test_github_release_lookup_fails_closed(monkeypatch):
+    def forbidden(path):
+        raise urllib.error.HTTPError(path, 403, "denied", {}, None)
+
+    monkeypatch.setattr(release_automation, "github_release_request", forbidden)
+    with pytest.raises(urllib.error.HTTPError):
+        release_automation.github_release_exists("project==1.0")
+
+
+def test_pypi_only_skips_github(tmp_path, monkeypatch):
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({
+        "python": [{"name": "pkg", "version": "1.0"}],
+        "github_releases": [{"tag": "pkg==1.0"}],
+    }))
+    monkeypatch.setattr(release_automation, "github_release_exists", pytest.fail)
+    monkeypatch.setattr(release_automation, "url_exists", lambda url: False)
+    release_automation.validate_release_targets(plan, github=False, pypi=True)

@@ -6,8 +6,8 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from hashlib import sha256
@@ -438,6 +438,34 @@ def url_exists(url: str) -> bool:
         raise RuntimeError(f"{url} lookup failed with HTTP {exc.code}") from exc
 
 
+def github_release_request(path: str, payload: dict | None = None) -> None:
+    repo = os.environ.get("GITHUB_REPOSITORY", "tigrbl/tigrbl")
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise RuntimeError("GitHub releases require GH_TOKEN or GITHUB_TOKEN")
+    request = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/releases{path}",
+        data=json.dumps(payload).encode() if payload is not None else None,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=30):
+        pass
+
+
+def github_release_exists(tag: str) -> bool:
+    try:
+        github_release_request("/tags/" + urllib.parse.quote(tag, safe=""))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return False
+        raise
+    return True
+
+
 def validate_release_targets(plan_path: Path, *, github: bool, pypi: bool) -> None:
     plan = json.loads(read(plan_path))
     failures: list[str] = []
@@ -455,14 +483,7 @@ def validate_release_targets(plan_path: Path, *, github: bool, pypi: bool) -> No
             if tag_exists.returncode == 0:
                 failures.append(f"Git tag already exists: {tag}")
                 continue
-            release_exists = subprocess.run(
-                ["gh", "release", "view", tag],
-                cwd=ROOT,
-                text=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            if release_exists.returncode == 0:
+            if github_release_exists(tag):
                 failures.append(f"GitHub release already exists: {tag}")
 
     if pypi:
@@ -518,36 +539,18 @@ def create_github_releases(plan_path: Path) -> None:
             f'- manifest: `{release["path"]}`\n'
             f'- semver action: `{plan["semver"]}`\n'
         )
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as notes:
-            notes.write(body)
-            notes_path = notes.name
-        try:
-            existing = subprocess.run(
-                ["gh", "release", "view", tag],
-                cwd=ROOT,
-                text=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            if existing.returncode == 0:
-                raise RuntimeError(f"GitHub release {tag} already exists")
-            command = [
-                "gh",
-                "release",
-                "create",
-                tag,
-                "--title",
-                title,
-                "--notes-file",
-                notes_path,
-                "--target",
-                head,
-            ]
-            if is_prerelease or plan["prerelease"]:
-                command.append("--prerelease")
-            run(command)
-        finally:
-            Path(notes_path).unlink(missing_ok=True)
+        if github_release_exists(tag):
+            raise RuntimeError(f"GitHub release {tag} already exists")
+        github_release_request(
+            "",
+            {
+                "tag_name": tag,
+                "target_commitish": head,
+                "name": title,
+                "body": body,
+                "prerelease": is_prerelease or plan["prerelease"],
+            },
+        )
 
 
 def refresh_lockfiles(plan_path: Path) -> None:
