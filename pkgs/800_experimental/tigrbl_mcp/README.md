@@ -33,10 +33,23 @@
 
 ### Summary
 
-Expose selected Tigrbl operations as Model Context Protocol (MCP) tools.
-An MCP client can discover the tool names and input schemas, then call a tool
-with JSON arguments. For example, `create_note` calls the existing
-`Note.create` operation and returns the created note as structured content.
+Add a Model Context Protocol (MCP) endpoint to your existing Tigrbl backend.
+Keep serving REST, JSON-RPC and your other routes on the same port. MCP
+clients see only the operations you explicitly expose as tools.
+
+```python
+from tigrbl_mcp import TigrblMCP
+
+# app is your initialized Tigrbl application.
+service = TigrblMCP.from_app(app, name="my-app")
+application = service.wrap_asgi(app)
+```
+
+Export `application` as your server's ASGI target. The wrapper sends HTTP
+requests for exactly `/mcp` to MCP and forwards other requests to `app`.
+It runs the MCP session manager during the host's lifespan. Keep lifespan
+enabled. For remote use, [apply authentication](#best-practices) before
+requests reach MCP.
 
 ### Why This Package
 
@@ -62,7 +75,7 @@ The adapter leaves authentication, authorization and deployment to your app.
 
 ## Getting Started
 
-The [quick start](#quick-start) runs a local notes server and a Python client.
+The [quick start](#quick-start) adds MCP to a local notes API and reads a tool-created note via REST.
 To reuse your own tables, see [Add MCP to an existing app](#add-mcp-to-an-existing-app).
 
 ### Prerequisites
@@ -72,7 +85,7 @@ Use Python 3.10–3.14. The checkout walkthrough uses uv and Python 3.12.
 ### Installation
 
 **For this walkthrough**, use the PR checkout. The published 0.4.0 package
-predates `from_app()`. The demo table and scripts live in the repository.
+predates `from_app()` and `wrap_asgi()`. The demo table and scripts live in the repository.
 From the repository root, run
 
 ```bash
@@ -109,7 +122,7 @@ poetry add tigrbl-mcp
 
 ### Quick Start
 
-In the package directory, start the server and leave it running.
+In the package directory, start the notes API with MCP enabled.
 
 ```bash
 uv run --locked --package tigrbl-mcp python -m docs.readme.quick_start
@@ -132,35 +145,35 @@ from tigrbl_mcp import TigrblMCP
 from app import Note  # Demo table from this checkout
 
 
-def build_service():
+def build_app(*, enable_mcp=True):
     App = deriveApp(
         title="Notes", version="1.0", engine=mem(async_=False), tables=(Note,)
     )
     app = App()
     app.initialize()
-    return TigrblMCP.from_app(app, name="notes")
+    if not enable_mcp:
+        return app
+    service = TigrblMCP.from_app(app, name="notes")
+    return service.wrap_asgi(app)
 
 
 if __name__ == "__main__":
-    service = build_service()
-    mcp_http = service.asgi_app("streamable-http")
-    uvicorn.run(mcp_http, host="127.0.0.1", port=8000, lifespan="on")
+    uvicorn.run(build_app(), host="127.0.0.1", port=8000, lifespan="on")
 ```
 <!-- readme-standards:end example.quick-start -->
 
 #### Expected Result
 
-Uvicorn reports startup on `http://127.0.0.1:8000`. Give your MCP client
-the full URL **`http://127.0.0.1:8000/mcp`** and choose Streamable HTTP.
+One process serves all of these paths on `http://127.0.0.1:8000`.
 
-**What does `mcp_http = service.asgi_app("streamable-http")` return?**
+| Path | Handler | Try it |
+| --- | --- | --- |
+| `/note` | Tigrbl REST | Open `http://127.0.0.1:8000/note` to list notes. |
+| `/rpc` | Tigrbl JSON-RPC | Keep using your existing RPC client. |
+| `/mcp` | MCP Streamable HTTP | Connect an MCP client to `http://127.0.0.1:8000/mcp`. |
 
-It builds a Starlette application that accepts MCP requests at `/mcp`.
-The assignment produces no console output. You can inspect it with
-`print(type(mcp_http).__name__)`, which prints `Starlette`.
-The next line, `uvicorn.run(...)`, opens the listening socket and runs
-the app's lifespan so the MCP session manager starts and stops correctly.
-This is a separate ASGI app. Your original Tigrbl routes stay unchanged.
+With `build_app(enable_mcp=False)`, the original Tigrbl app serves its routes
+without the MCP wrapper.
 
 ---
 
@@ -168,8 +181,9 @@ This is a separate ASGI app. Your original Tigrbl routes stay unchanged.
 
 ### Common Workflows
 
-In a second terminal in the same package directory, run the client.
-It initializes the MCP session, lists the tools and creates one note.
+Leave the API running. In a second terminal in the same package directory,
+run this client. It discovers tools, creates a note over MCP, then uses the
+returned ID to fetch the same record through the REST API.
 
 ```bash
 uv run --locked --package tigrbl-mcp python docs/readme/usage.py
@@ -181,11 +195,12 @@ Source: [docs/readme/usage.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs
 ```python
 import asyncio
 
+import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 
-async def main(http_client=None):
+async def main(http_client):
     async with streamable_http_client(
         "http://127.0.0.1:8000/mcp", http_client=http_client
     ) as streams:
@@ -198,11 +213,20 @@ async def main(http_client=None):
             )
             if result.isError:
                 raise RuntimeError(result.content)
-            print(result.structuredContent["title"])
+            note_id = result.structuredContent["id"]
+
+    response = await http_client.get(f"http://127.0.0.1:8000/note/{note_id}")
+    response.raise_for_status()
+    print("Read via REST:", response.json()["title"])
+
+
+async def run():
+    async with httpx.AsyncClient() as client:
+        await main(client)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(run())
 ```
 <!-- readme-standards:end example.usage -->
 
@@ -210,11 +234,10 @@ The client prints
 
 ```text
 ['create_note', 'list_notes', 'read_note']
-First note
+Read via REST: First note
 ```
 
-The second line comes from the returned note's `title` field. Stop the
-server with Ctrl+C when finished.
+Refresh `/note` to see the new record. Stop the API with Ctrl+C when finished.
 
 <a id="add-mcp-to-an-existing-app"></a>
 
@@ -236,9 +259,24 @@ server with Ctrl+C when finished.
    print([tool.name for tool in service.catalog])
    ```
 
-3. Use the Uvicorn lines from the quick start in your server entry point,
-   or select stdio below. A call to `read_note` forwards the arguments to
-   `await app.rpc_call("Note", "read", arguments)` for the example table.
+3. Wrap the existing ASGI entry point. If you already have an ASGI dispatcher
+   for OAuth or other routes, pass that dispatcher as the host. Here
+   `require_mcp_auth` is your own middleware factory.
+
+   ```python
+   application = service.wrap_asgi(app, middleware=require_mcp_auth)
+   ```
+
+   Continue serving `application` with your usual ASGI server. When MCP is
+   disabled, export the original app. Reserve the exact `/mcp` path for MCP.
+
+**Separate MCP process**
+
+If your gateway routes `/mcp` to a dedicated upstream, use
+`service.asgi_app("streamable-http")` there. It returns a Starlette app
+serving only MCP. The call prints nothing and opens no socket. Run that
+app with lifespan enabled and configure your gateway to preserve the path.
+Use shared persistent storage if both processes need the same records.
 
 <a id="stdio"></a>
 
@@ -272,9 +310,16 @@ and the launcher in [server.py](server.py).
 
 ### Best Practices
 
-Keep the demo on loopback. Authenticate remote clients and enforce permissions
-for each operation. The `read_only` and `destructive` annotations are hints.
-`from_app()` forwards tool arguments to RPC without adding an HTTP user identity.
+Keep the unauthenticated example on loopback. The wrapper dispatches
+`/mcp` before middleware inside the host. Wrap the combined application
+with shared authentication, or pass an ASGI middleware factory to
+`wrap_asgi(..., middleware=...)` for MCP-specific access checks.
+
+Keep OAuth discovery and token routes on the host. Enforce per-tool
+permissions in your handlers. `from_app()` forwards arguments to RPC without
+adding the caller's HTTP identity. For principal-aware handlers, use
+`define()` and `derive()` with your own factories. Tool annotations such as
+`read_only` are hints.
 
 ---
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import inspect
 import json
 import runpy
@@ -299,16 +300,57 @@ async def test_existing_app_projects_configured_operations_through_rpc() -> None
 @pytest.mark.asyncio
 async def test_readme_http_walkthrough(capsys):
     examples = EXAMPLE_DIR / "docs" / "readme"
-    service = runpy.run_path(str(examples / "quick_start.py"))["build_service"]()
-    app = service.asgi_app("streamable-http")
-    assert app is not None
+    build_app = runpy.run_path(str(examples / "quick_start.py"))["build_app"]
+    app = build_app()
     main = runpy.run_path(str(examples / "usage.py"))["main"]
-
-    async with app.router.lifespan_context(app):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as http:
+    incoming, outgoing = asyncio.Queue(), asyncio.Queue()
+    lifespan = asyncio.create_task(
+        app({"type": "lifespan"}, incoming.get, outgoing.put)
+    )
+    try:
+        await incoming.put({"type": "lifespan.startup"})
+        assert (await asyncio.wait_for(outgoing.get(), 5))["type"] == "lifespan.startup.complete"
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8000"
+        ) as http:
+            assert (await http.get("/note")).status_code == 200
             await main(http_client=http)
-
+    finally:
+        await incoming.put({"type": "lifespan.shutdown"})
+        await asyncio.wait_for(lifespan, 5)
+    assert outgoing.get_nowait()["type"] == "lifespan.shutdown.complete"
+    assert outgoing.empty()
     assert capsys.readouterr().out.splitlines() == [
         "['create_note', 'list_notes', 'read_note']",
-        "First note",
+        "Read via REST: First note",
     ]
+
+
+@pytest.mark.asyncio
+async def test_mcp_middleware_only_handles_exact_http_endpoint():
+    service = TigrblMCP.from_app(_initialized_app_for_sync_test(), name="notes")
+    forwarded = []
+
+    async def host(scope, receive, send):
+        forwarded.append(scope)
+
+    def require_auth(endpoint):
+        async def reject(scope, receive, send):
+            await send({"type": "http.response.start", "status": 401, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+        return reject
+
+    app = service.wrap_asgi(host, middleware=require_auth)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as http:
+        assert (await http.post("/mcp")).status_code == 401
+    scopes = [
+        {"type": "http", "path": "/mcp/settings"},
+        {"type": "http", "path": "/oauth/token"},
+        {"type": "websocket", "path": "/mcp"},
+    ]
+    for scope in scopes:
+        await app(scope, None, None)
+    assert forwarded == scopes

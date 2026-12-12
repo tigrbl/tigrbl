@@ -12,7 +12,7 @@ from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from pydantic import BaseModel
 from starlette.applications import Starlette
 from starlette.routing import Route
-from starlette.types import Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 from tigrbl import TigrblApp
 from tigrbl.factories.app import deriveApp
 
@@ -181,6 +181,32 @@ class TigrblMCP:
                 self.mcp.create_initialization_options(),
                 stateless=self.definition.stateless_http,
             )
+
+    def wrap_asgi(
+        self,
+        host: ASGIApp,
+        *,
+        middleware: Callable[[ASGIApp], ASGIApp] | None = None,
+    ) -> ASGIApp:
+        """Serve HTTP /mcp alongside the host, sharing its ASGI lifespan.
+
+        Host-internal middleware only sees host requests. Apply MCP-specific
+        controls via middleware or wrap the combined app for shared controls.
+        """
+        transport = self.asgi_app("streamable-http")
+        assert transport is not None
+        endpoint = middleware(transport) if middleware is not None else transport
+
+        async def application(scope: Scope, receive: Receive, send: Send) -> None:
+            if scope["type"] == "lifespan":
+                async with transport.router.lifespan_context(transport):
+                    await host(scope, receive, send)
+            elif scope["type"] == "http" and scope["path"] == "/mcp":
+                await endpoint(scope, receive, send)
+            else:
+                await host(scope, receive, send)
+
+        return application
 
     def asgi_app(self, transport: str) -> Starlette | None:
         """Provide ASGI only for Streamable HTTP; stdio has no ASGI scope."""

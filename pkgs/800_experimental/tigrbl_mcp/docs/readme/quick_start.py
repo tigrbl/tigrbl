@@ -6,16 +6,17 @@ from tigrbl_mcp import TigrblMCP
 from app import Note  # Demo table from this checkout
 
 
-def build_service():
+def build_app(*, enable_mcp=True):
     App = deriveApp(
         title="Notes", version="1.0", engine=mem(async_=False), tables=(Note,)
     )
     app = App()
     app.initialize()
-    return TigrblMCP.from_app(app, name="notes")
+    if not enable_mcp:
+        return app
+    service = TigrblMCP.from_app(app, name="notes")
+    return service.wrap_asgi(app)
 
 
 if __name__ == "__main__":
-    service = build_service()
-    mcp_http = service.asgi_app("streamable-http")
-    uvicorn.run(mcp_http, host="127.0.0.1", port=8000, lifespan="on")
+    uvicorn.run(build_app(), host="127.0.0.1", port=8000, lifespan="on")
