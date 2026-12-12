@@ -1,5 +1,10 @@
 """Compare a single compiled operation across ASGI carriers and isolated controls.
 
+For WebTransport JSON-RPC run this script with --carrier wt --carrier wt_persistent.
+Repeat with --hooks to measure a PRE_HANDLER hook. Each persistent block shares
+one session and one bidirectional stream across --iterations sequential records.
+Timings include ASGI setup, disconnect and response checks, with no network I/O.
+
 Run as a standalone module in the benchmark environment. Optional
 TIGRBL_BENCH_POSTGRES_URL must point at a disposable synchronous database.
 Only a connection-local temporary table is used.
@@ -68,14 +73,24 @@ class Probe(TableBase):
     )
 
 
+CARRIERS = ("rest", "rpc", "ws", "ws_persistent", "wt", "wt_persistent", "direct")
+
+
 async def exchange(app, carrier, *, count=1):
+    """Use one ASGI scope per exchange and one bidi stream for all WT records."""
+    if (
+        carrier not in CARRIERS
+        or count < 1
+        or (count != 1 and not carrier.endswith("_persistent"))
+    ):
+        raise ValueError("Only persistent carriers accept multiple calls")
     rpc = {"jsonrpc": "2.0", "id": 1, "method": METHOD, "params": DATA}
     scope = dict(headers=[], query_string=b"", http_version="1.1")
     if carrier == "direct":
         result = await app.rpc_call(Probe, "create", DATA.copy(), db={})
         assert result == DATA
         return
-    if carrier == "wt":
+    if carrier in ("wt", "wt_persistent"):
         scope.update(
             type="webtransport",
             scheme="webtransport",
@@ -87,13 +102,16 @@ async def exchange(app, carrier, *, count=1):
         )
         events = [
             dict(type="webtransport.connect", session_id="s"),
-            dict(
-                type="webtransport.stream.receive",
-                session_id="s",
-                stream_id="4",
-                stream_direction="bidi",
-                data=encode_jsonrpc_record(rpc),
-                more=False,
+            *(
+                dict(
+                    type="webtransport.stream.receive",
+                    session_id="s",
+                    stream_id="4",
+                    stream_direction="bidi",
+                    data=encode_jsonrpc_record(dict(rpc, id=i)),
+                    more=i < count,
+                )
+                for i in range(1, count + 1)
             ),
             dict(type="webtransport.disconnect", session_id="s", code=0),
         ]
@@ -135,12 +153,19 @@ async def exchange(app, carrier, *, count=1):
         sent.append(event)
 
     await app(scope, receive, send)
-    if carrier == "wt":
-        frames = [m["data"] for m in sent if m["type"] == "webtransport.stream.send"]
-        assert len(frames) == 1, sent
-        frame = frames[0]
-        assert int.from_bytes(frame[:4], "big") == len(frame) - 4
-        reply = json.loads(frame[4:])
+    if carrier in ("wt", "wt_persistent"):
+        assert len(sent) == count + 2
+        assert sent[0]["type"] == "webtransport.accept"
+        assert sent[-1]["type"] == "webtransport.close"
+        for i, event in enumerate(sent[1:-1], 1):
+            assert event["type"] == "webtransport.stream.send"
+            assert event["session_id"] == "s" and event["stream_id"] == "4"
+            if i < count:
+                assert event["more"] is True
+            frame = event["data"]
+            assert int.from_bytes(frame[:4], "big") == len(frame) - 4
+            assert json.loads(frame[4:]) == {"jsonrpc": "2.0", "id": i, "result": DATA}
+        return
     else:
         replies = [
             m for m in sent if m["type"] in {"http.response.body", "websocket.send"}
@@ -195,6 +220,12 @@ async def main():
     parser.add_argument("--iterations", type=int, default=100)
     parser.add_argument("--blocks", type=int, default=7)
     parser.add_argument("--hooks", action="store_true")
+    parser.add_argument(
+        "--carrier",
+        action="append",
+        choices=CARRIERS,
+        help="Run only the specified carriers. Repeat to compare multiple cases.",
+    )
     parser.add_argument(
         "--sync",
         action="store_true",
@@ -267,20 +298,20 @@ async def main():
                 print(name, block, flush=True)
         print(json.dumps(dict(case=name, us=median(values), blocks=values)), flush=True)
 
-    if not args.hooks:
+    if not args.hooks and not args.carrier:
         for name, fn in cases.items():
             await measure(name, fn, name.startswith("chain"))
-    for carrier in ("rest", "rpc", "ws", "ws_persistent", "wt", "direct"):
+    for carrier in args.carrier or CARRIERS:
         hits = 0
         await measure(
             carrier + ("_hook" if args.hooks else ""),
             lambda **kwargs: exchange(app, carrier, **kwargs),
             True,
-            persistent=carrier == "ws_persistent",
+            persistent=carrier.endswith("_persistent"),
         )
         if args.hooks:
             assert hits == args.iterations * (args.blocks + 1), (carrier, hits)
-    if args.hooks:
+    if args.hooks or args.carrier:
         return
     for db, url in (
         ("sqlite", "sqlite://"),

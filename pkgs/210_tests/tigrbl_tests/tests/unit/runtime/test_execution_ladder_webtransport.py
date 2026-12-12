@@ -1,0 +1,74 @@
+"""Check the benchmark's lifecycle and response validation without timing thresholds."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+
+@pytest.mark.asyncio
+async def test_webtransport_ladder_reuses_stream_and_runs_hook_per_record(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    import tigrbl_execution_ladder as ladder
+
+    app = ladder.build_app()
+    hooks = app.tables["Probe"].hooks.create
+    invocations = []
+
+    async def capture(ctx):
+        invocations.append(ctx.temp["hot_ctx"])
+
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [*hooks.PRE_HANDLER, capture])
+    sessions = []
+
+    async def observe(scope, receive, send):
+        events = []
+        sessions.append(events)
+
+        async def record():
+            event = await receive()
+            events.append(event)
+            return event
+
+        await app(scope, record, send)
+
+    await ladder.exchange(observe, "wt")
+    await ladder.exchange(observe, "wt_persistent", count=3)
+    assert len(sessions) == 2
+    for events, count in zip(sessions, (1, 3)):
+        assert events[0]["type"] == "webtransport.connect"
+        assert events[-1]["type"] == "webtransport.disconnect"
+        records = events[1:-1]
+        assert len(records) == count
+        assert {event["stream_id"] for event in records} == {"4"}
+        assert [event["more"] for event in records] == [True] * (count - 1) + [False]
+        assert [json.loads(event["data"][4:])["id"] for event in records] == list(
+            range(1, count + 1)
+        )
+    assert len(invocations) == len({id(hot) for hot in invocations}) == 4
+
+
+@pytest.mark.asyncio
+async def test_persistent_benchmark_rejects_duplicate_replies(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    import tigrbl_execution_ladder as ladder
+
+    async def duplicate(scope, receive, send):
+        await send({"type": "webtransport.accept"})
+        frame = ladder.encode_jsonrpc_record(
+            {"jsonrpc": "2.0", "id": 1, "result": ladder.DATA}
+        )
+        for _ in range(2):
+            await send(
+                dict(
+                    type="webtransport.stream.send",
+                    stream_id="4",
+                    session_id="s",
+                    more=True,
+                    data=frame,
+                )
+            )
+        await send({"type": "webtransport.close"})
+
+    with pytest.raises(AssertionError):
+        await ladder.exchange(duplicate, "wt_persistent", count=2)
