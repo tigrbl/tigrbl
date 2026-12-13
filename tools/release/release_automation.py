@@ -113,6 +113,11 @@ def relative(path: Path) -> str:
 def python_projects() -> list[dict[str, str]]:
     projects: list[dict[str, str]] = []
     for pyproject in sorted(ROOT.glob("pkgs/*/*/pyproject.toml")):
+        if pyproject.parent.parent.name in {
+            "990_deprecated_unpublished",
+            "999_deprecated_dead",
+        }:
+            continue
         text = read(pyproject)
         tool = tomllib.loads(text).get("tool", {})
         if tool.get("tigrbl", {}).get("publish") is False:

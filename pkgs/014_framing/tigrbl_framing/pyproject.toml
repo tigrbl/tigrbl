@@ -5,13 +5,12 @@ build-backend = "hatchling.build"
 [project]
 description = "Link record framing specifications to framing providers."
 name = "tigrbl-framing"
-version = "0.4.0.dev1"
+version = "0.4.0"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = [
     "tigrbl-codecs>=0.4.0.dev1",
-    "tigrbl-codec-jsonrpc>=0.4.0.dev1",
     "tigrbl-core>=0.4.7",
     "tigrbl-framing-app-frame>=0.4.0.dev1",
     "tigrbl-framing-base>=0.4.0.dev1",
@@ -30,7 +29,6 @@ dependencies = [
 
 [tool.uv.sources]
 tigrbl-codecs = { workspace = true }
-tigrbl-codec-jsonrpc = { workspace = true }
 tigrbl-core = { workspace = true }
 tigrbl-framing-app-frame = { workspace = true }
 tigrbl-framing-base = { workspace = true }

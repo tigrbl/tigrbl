@@ -3,4 +3,4 @@
 from .plugin import register
 
 __all__ = ["register", "__version__"]
-__version__ = "0.4.0.dev1"
+__version__ = "0.4.6"

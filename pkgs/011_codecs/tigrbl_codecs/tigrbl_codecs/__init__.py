@@ -19,10 +19,15 @@ class Codec:
 def link_codec(spec: CodecSpec, *, target: str = "python") -> Codec:
     if target != "python":
         raise ValueError(f"{spec.kind}: unsupported target {target}")
+    if spec.kind == "jsonrpc":
+        raise ValueError(
+            "The JSON-RPC codec was retired before publication. "
+            "Use tigrbl_framing.link_record(JsonRpcFramingSpec().record())."
+        )
     caps = CodecCapabilities(
-        spec.kind, spec.kind not in ("json", "jsonrpc", "text"), spec.kind in ("fixed", "protobuf")
+        spec.kind, spec.kind not in ("json", "text"), spec.kind in ("fixed", "protobuf")
     )
-    if spec.kind not in ("json", "jsonrpc", "text", "bytes", "msgpack", "cbor", "fixed", "protobuf"):
+    if spec.kind not in ("json", "text", "bytes", "msgpack", "cbor", "fixed", "protobuf"):
         raise ValueError(f"unknown codec {spec.kind}")
     try:
         provider = import_module("tigrbl_codec_" + spec.kind)

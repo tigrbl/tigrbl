@@ -37,7 +37,7 @@ Discovery is opt-in. Call `registry.discover()` to load installed entry points f
 
 ### JSON-RPC records
 
-Use `tigrbl_codec_json` to serialize JSON and `tigrbl_framing_jsonrpc` to prepare and validate JSON-RPC envelopes. Replace `JsonRpcCodecSpec()` and `tigrbl_codec_jsonrpc` with the composed record below. The deprecated codec continues to read and write existing wire data.
+Use `tigrbl_codec_json` to serialize JSON and `tigrbl_framing_jsonrpc` to prepare and validate JSON-RPC envelopes. Replace `JsonRpcCodecSpec()` and `tigrbl_codec_jsonrpc` with the composed record below. The retired codec is retained in layer 990 for source reference and was never published.
 
 ```python
 from tigrbl_core._spec import JsonRpcFramingSpec, LengthPrefixedFramingSpec

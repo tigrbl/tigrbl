@@ -27,7 +27,6 @@ members = [
     "tigrbl-codec-cbor",
     "tigrbl-codec-fixed",
     "tigrbl-codec-json",
-    "tigrbl-codec-jsonrpc",
     "tigrbl-codec-msgpack",
     "tigrbl-codec-protobuf",
     "tigrbl-codec-text",
@@ -4935,15 +4934,15 @@ wheels = [
 
 [[package]]
 name = "tigr-asgi-contract"
-version = "0.3.5"
+version = "0.3.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "pydantic", version = "2.14.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4e/6f/e66e952d9134603f99504e3ea417ea683d56a706cf64fd8c58ee449007c3/tigr_asgi_contract-0.3.5.tar.gz", hash = "sha256:eb9f2b5d68f3d6512ca0ce261d6b55e2442be19d7f63fe1105129e723c2e032f", size = 35124, upload-time = "2026-11-10T01:24:27.764Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f9/b8/2259a1f4dc183d4a4d407b7b572c64a4138314e8315b9865fdc094bd4f8d/tigr_asgi_contract-0.3.6.tar.gz", hash = "sha256:a4534ea2c9c0284a5045ca9eff5d555cd3f98504abb6980d4ab0398857124813", size = 36087, upload-time = "2026-12-13T09:31:50.769Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/07/69/16229f792cdfecb8627c6101d4bb5bd05019206f98f9ad707bb66ea08d3e/tigr_asgi_contract-0.3.5-py3-none-any.whl", hash = "sha256:ade3f5a1388f10b991f8b0bc7519e96c971ff29c15244e050ddfe6337c75a151", size = 36071, upload-time = "2026-11-10T01:24:26.592Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/0f/e0b9470c44afe9959a76c76e2acfd200d63d301e845ccfa15e361f6598d3/tigr_asgi_contract-0.3.6-py3-none-any.whl", hash = "sha256:189a815c05158832a7bc24df445bbe6ff301610ba42d01f1acb587a8ee31a630", size = 37381, upload-time = "2026-12-13T09:31:49.636Z" },
 ]
 
 [[package]]
@@ -5011,6 +5010,7 @@ protobuf = [
 servers = [
     { name = "gunicorn" },
     { name = "hypercorn" },
+    { name = "tigr-asgi-contract" },
     { name = "tigrcorn" },
     { name = "uvicorn" },
 ]
@@ -5021,6 +5021,7 @@ tests = [
     { name = "tigrbl-tests" },
 ]
 tigrcorn = [
+    { name = "tigr-asgi-contract" },
     { name = "tigrcorn" },
 ]
 uvicorn = [
@@ -5059,6 +5060,8 @@ requires-dist = [
     { name = "psycopg2-binary", marker = "extra == 'postgres'", specifier = ">=2.9.9" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "tigr-asgi-contract", marker = "extra == 'servers'", specifier = "==0.3.6" },
+    { name = "tigr-asgi-contract", marker = "extra == 'tigrcorn'", specifier = "==0.3.6" },
     { name = "tigrbl-atoms", editable = "pkgs/040_atoms/tigrbl_atoms" },
     { name = "tigrbl-base", editable = "pkgs/020_base/tigrbl_base" },
     { name = "tigrbl-codec-cbor", marker = "extra == 'cbor'", editable = "pkgs/011_codecs/tigrbl_codec_cbor" },
@@ -5080,8 +5083,8 @@ requires-dist = [
     { name = "tigrbl-subprotocol-moqt", marker = "extra == 'moqt'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt" },
     { name = "tigrbl-subprotocol-mqtt", marker = "extra == 'mqtt'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt" },
     { name = "tigrbl-tests", marker = "extra == 'tests'", editable = "pkgs/210_tests/tigrbl_tests" },
-    { name = "tigrcorn", marker = "extra == 'servers'" },
-    { name = "tigrcorn", marker = "extra == 'tigrcorn'" },
+    { name = "tigrcorn", marker = "extra == 'servers'", specifier = ">=0.3.20" },
+    { name = "tigrcorn", marker = "extra == 'tigrcorn'", specifier = ">=0.3.20" },
     { name = "uvicorn", marker = "extra == 'servers'" },
     { name = "uvicorn", marker = "extra == 'uvicorn'" },
 ]
@@ -5163,7 +5166,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-base"
-version = "0.4.6.dev3"
+version = "0.4.7"
 source = { editable = "pkgs/020_base/tigrbl_base" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -5238,7 +5241,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-client"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/150_client/tigrbl_client" }
 dependencies = [
     { name = "httpx" },
@@ -5284,12 +5287,12 @@ dev = [
 
 [[package]]
 name = "tigrbl-codec-bytes"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_bytes" }
 
 [[package]]
 name = "tigrbl-codec-cbor"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_cbor" }
 dependencies = [
     { name = "cbor2" },
@@ -5300,12 +5303,12 @@ requires-dist = [{ name = "cbor2", specifier = ">=6.1" }]
 
 [[package]]
 name = "tigrbl-codec-fixed"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_fixed" }
 
 [[package]]
 name = "tigrbl-codec-json"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_json" }
 dependencies = [
     { name = "tigrbl-codec-text" },
@@ -5315,23 +5318,8 @@ dependencies = [
 requires-dist = [{ name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" }]
 
 [[package]]
-name = "tigrbl-codec-jsonrpc"
-version = "0.4.0.dev1"
-source = { editable = "pkgs/014_framing/tigrbl_codec_jsonrpc" }
-dependencies = [
-    { name = "tigrbl-codec-json" },
-    { name = "tigrbl-framing-jsonrpc" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "tigrbl-codec-json", editable = "pkgs/011_codecs/tigrbl_codec_json" },
-    { name = "tigrbl-framing-jsonrpc", editable = "pkgs/013_application_framing/tigrbl_framing_jsonrpc" },
-]
-
-[[package]]
 name = "tigrbl-codec-msgpack"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_msgpack" }
 dependencies = [
     { name = "msgpack" },
@@ -5342,7 +5330,7 @@ requires-dist = [{ name = "msgpack", specifier = ">=1.0" }]
 
 [[package]]
 name = "tigrbl-codec-protobuf"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_protobuf" }
 dependencies = [
     { name = "protobuf" },
@@ -5353,7 +5341,7 @@ requires-dist = [{ name = "protobuf", specifier = ">=5.29" }]
 
 [[package]]
 name = "tigrbl-codec-text"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_text" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -5364,7 +5352,7 @@ requires-dist = [{ name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigr
 
 [[package]]
 name = "tigrbl-codecs"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/011_codecs/tigrbl_codecs" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -5439,7 +5427,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-core"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/010_core/tigrbl_core" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -5477,7 +5465,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-bigquery"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_bigquery" }
 dependencies = [
     { name = "google-cloud-bigquery" },
@@ -5522,7 +5510,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-clickhouse"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_clickhouse" }
 dependencies = [
     { name = "clickhouse-connect" },
@@ -5567,7 +5555,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-csv"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_csv" }
 dependencies = [
     { name = "pandas" },
@@ -5604,7 +5592,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-dataframe"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_dataframe" }
 dependencies = [
     { name = "pandas" },
@@ -5649,7 +5637,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-duckdb"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_duckdb" }
 dependencies = [
     { name = "duckdb" },
@@ -5698,7 +5686,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-iceberg"
-version = "0.4.6"
+version = "0.4.7"
 source = { editable = "pkgs/090_engines/tigrbl_engine_iceberg" }
 dependencies = [
     { name = "pyiceberg", extra = ["pyarrow"] },
@@ -5735,7 +5723,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-inmemcache"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_inmemcache" }
 dependencies = [
     { name = "tigrbl" },
@@ -5758,7 +5746,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-inmemory"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_inmemory" }
 dependencies = [
     { name = "tigrbl" },
@@ -5781,7 +5769,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-mariadb"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_mariadb" }
 dependencies = [
     { name = "pymysql" },
@@ -5814,7 +5802,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-membloom"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_membloom" }
 dependencies = [
     { name = "tigrbl" },
@@ -5837,7 +5825,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-memdedupe"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memdedupe" }
 dependencies = [
     { name = "tigrbl" },
@@ -5860,7 +5848,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-memkv"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memkv" }
 dependencies = [
     { name = "tigrbl" },
@@ -5879,7 +5867,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memlru"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memlru" }
 dependencies = [
     { name = "tigrbl" },
@@ -5902,7 +5890,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-mempubsub"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_mempubsub" }
 dependencies = [
     { name = "tigrbl" },
@@ -5921,7 +5909,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memqueue"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memqueue" }
 dependencies = [
     { name = "tigrbl" },
@@ -5940,7 +5928,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memrate"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memrate" }
 dependencies = [
     { name = "tigrbl" },
@@ -5959,7 +5947,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-numpy"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_numpy" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -5993,7 +5981,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-pandas"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_pandas" }
 dependencies = [
     { name = "pandas" },
@@ -6038,7 +6026,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-pgsqli-wal"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_pgsqli_wal" }
 dependencies = [
     { name = "psycopg", extra = ["binary"] },
@@ -6087,7 +6075,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-postgres"
-version = "0.4.6.dev2"
+version = "0.4.7"
 source = { editable = "pkgs/090_engines/tigrbl_engine_postgres" }
 dependencies = [
     { name = "psycopg", extra = ["binary"] },
@@ -6122,7 +6110,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-pyspark"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_pyspark" }
 dependencies = [
     { name = "pyspark" },
@@ -6151,7 +6139,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-redis"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_redis" }
 dependencies = [
     { name = "redis" },
@@ -6200,7 +6188,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-rediscachethrough"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_rediscachethrough" }
 dependencies = [
     { name = "redis" },
@@ -6245,7 +6233,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-rom"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_rom" }
 dependencies = [
     { name = "tigrbl" },
@@ -6278,7 +6266,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-s3"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_s3" }
 dependencies = [
     { name = "boto3" },
@@ -6309,7 +6297,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-s3fs"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_s3fs" }
 dependencies = [
     { name = "s3fs" },
@@ -6340,7 +6328,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-sqlite"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_sqlite" }
 dependencies = [
     { name = "sqlalchemy" },
@@ -6371,7 +6359,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-xlsx"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/090_engines/tigrbl_engine_xlsx" }
 dependencies = [
     { name = "openpyxl" },
@@ -6497,12 +6485,13 @@ dev = [
 
 [[package]]
 name = "tigrbl-examples"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/170_examples/tigrbl_examples" }
 dependencies = [
     { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "tigr-asgi-contract" },
     { name = "tigrbl" },
     { name = "tigrbl-client" },
     { name = "tigrcorn" },
@@ -6520,6 +6509,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27.0,<0.28" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
+    { name = "tigr-asgi-contract", specifier = "==0.3.6" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-client", editable = "pkgs/150_client/tigrbl_client" },
     { name = "tigrcorn", specifier = ">=0.3.20" },
@@ -6534,10 +6524,9 @@ dev = [
 
 [[package]]
 name = "tigrbl-framing"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/014_framing/tigrbl_framing" }
 dependencies = [
-    { name = "tigrbl-codec-jsonrpc" },
     { name = "tigrbl-codecs" },
     { name = "tigrbl-core" },
     { name = "tigrbl-framing-app-frame" },
@@ -6557,7 +6546,6 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "tigrbl-codec-jsonrpc", editable = "pkgs/014_framing/tigrbl_codec_jsonrpc" },
     { name = "tigrbl-codecs", editable = "pkgs/011_codecs/tigrbl_codecs" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-framing-app-frame", editable = "pkgs/013_application_framing/tigrbl_framing_app_frame" },
@@ -6577,7 +6565,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-app-frame"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_app_frame" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6592,7 +6580,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-base"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_base" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6603,7 +6591,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-framing-datagram"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_datagram" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6618,7 +6606,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-delimiter"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_delimiter" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6633,7 +6621,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-fixed-size"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_fixed_size" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6648,7 +6636,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-jsonrpc"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_jsonrpc" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6659,7 +6647,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-framing-length-prefixed"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_length_prefixed" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6674,7 +6662,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-multipart"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_multipart" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -6691,7 +6679,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-ndjson"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/014_framing/tigrbl_framing_ndjson" }
 dependencies = [
     { name = "tigrbl-codec-json" },
@@ -6708,7 +6696,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-sse"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_sse" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6719,7 +6707,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-framing-stream"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_stream" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6734,7 +6722,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-varint-length"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_varint_length" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6749,7 +6737,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-whole-message"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_whole_message" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6801,7 +6789,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-mcp"
-version = "0.4.0"
+version = "0.4.1"
 source = { editable = "pkgs/800_experimental/tigrbl_mcp" }
 dependencies = [
     { name = "mcp" },
@@ -6836,7 +6824,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-migrations"
-version = "0.4.6.dev2"
+version = "0.4.7"
 source = { editable = "pkgs/010_core/tigrbl_migrations" }
 dependencies = [
     { name = "packaging" },
@@ -6870,7 +6858,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-model"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/002_model/tigrbl_model" }
 dependencies = [
     { name = "pyyaml" },
@@ -6902,7 +6890,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-control"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/060_ops/tigrbl_ops_control" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6913,7 +6901,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-ops-ltap"
-version = "0.4.6"
+version = "0.4.7"
 source = { editable = "pkgs/060_ops/tigrbl_ops_ltap" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -6931,7 +6919,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-ops-olap"
-version = "0.4.6.dev2"
+version = "0.4.7"
 source = { editable = "pkgs/060_ops/tigrbl_ops_olap" }
 
 [package.dev-dependencies]
@@ -6952,7 +6940,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-oltp"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/060_ops/tigrbl_ops_oltp" }
 dependencies = [
     { name = "tigrbl-base" },
@@ -6983,7 +6971,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-realtime"
-version = "0.4.6.dev2"
+version = "0.4.7"
 source = { editable = "pkgs/060_ops/tigrbl_ops_realtime" }
 dependencies = [
     { name = "tigrbl-typing" },
@@ -7010,7 +6998,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-stream"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/060_ops/tigrbl_ops_stream" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7021,7 +7009,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-ops-webtransport"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/060_ops/tigrbl_ops_webtransport" }
 dependencies = [
     { name = "tigrbl-ops-control" },
@@ -7050,7 +7038,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-orm"
-version = "0.4.6.dev3"
+version = "0.4.7"
 source = { editable = "pkgs/030_orm/tigrbl_orm" }
 dependencies = [
     { name = "sqlalchemy" },
@@ -7075,7 +7063,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-protocol-jsonrpc"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/015_protocols/tigrbl_protocol_jsonrpc" }
 dependencies = [
     { name = "tigrbl-framing-jsonrpc" },
@@ -7086,7 +7074,7 @@ requires-dist = [{ name = "tigrbl-framing-jsonrpc", editable = "pkgs/013_applica
 
 [[package]]
 name = "tigrbl-protocols"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/015_protocols/tigrbl_protocols" }
 dependencies = [
     { name = "tigrbl-framing-jsonrpc" },
@@ -7145,7 +7133,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-spec"
-version = "0.4.6.dev2"
+version = "0.4.7"
 source = { editable = "pkgs/001_spec/tigrbl_spec" }
 dependencies = [
     { name = "jsonschema" },
@@ -7175,7 +7163,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-subprotocol-agentbus"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7192,7 +7180,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-haptics"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_haptics" }
 dependencies = [
     { name = "tigrbl-codec-fixed" },
@@ -7211,7 +7199,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-moqt"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7226,7 +7214,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-mqtt"
-version = "0.4.0.dev1"
+version = "0.4.0"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7241,7 +7229,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-tests"
-version = "0.4.6.dev2"
+version = "0.4.6"
 source = { editable = "pkgs/210_tests/tigrbl_tests" }
 dependencies = [
     { name = "asyncpg" },
@@ -7345,7 +7333,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "sqlalchemy", specifier = ">=2,<3" },
-    { name = "tigr-asgi-contract" },
+    { name = "tigr-asgi-contract", specifier = "==0.3.6" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
@@ -7393,7 +7381,7 @@ dependencies = [
 requires-dist = [
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "sqlalchemy", specifier = ">=2,<3" },
-    { name = "tigr-asgi-contract" },
+    { name = "tigr-asgi-contract", specifier = "==0.3.6" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
@@ -7403,7 +7391,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-typing"
-version = "0.4.6.dev3"
+version = "0.4.7"
 source = { editable = "pkgs/000_typing/tigrbl_typing" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },

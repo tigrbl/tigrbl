@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-examples"
-version = "0.4.6.dev2"
+version = "0.4.6"
 description = "Packaged Tigrbl example modules migrated from the test support package."
 readme = "README.md"
 license = "Apache-2.0"
@@ -46,6 +46,7 @@ dependencies = [
     "pytest>=8.0",
     "pytest-asyncio>=0.24.0",
     "tigrcorn>=0.3.20",
+    "tigr-asgi-contract==0.3.6",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

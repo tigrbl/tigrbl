@@ -41,4 +41,4 @@ __all__ = [
     "with_identity",
 ]
 
-__version__ = "0.4.0.dev1"
+__version__ = "0.4.7"
