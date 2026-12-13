@@ -5,14 +5,14 @@ build-backend = "hatchling.build"
 [project]
 description = "Separate newline-delimited JSON records."
 name = "tigrbl-framing-ndjson"
-version = "0.4.0"
+version = "0.4.1"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = [
-    "tigrbl-codec-json>=0.4.0.dev1",
-    "tigrbl-codec-text>=0.4.0.dev1",
-    "tigrbl-core>=0.4.7",
+    "tigrbl-codec-json>=0.4.1",
+    "tigrbl-codec-text>=0.4.1",
+    "tigrbl-core>=0.4.9",
 ]
 
 [tool.uv.sources]

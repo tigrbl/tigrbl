@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_postgres"
-version = "0.4.7"
+version = "0.4.8"
 description = "PostgreSQL engine plugin for SQLAlchemy sessions, async database workflows, and Tigrbl application persistence."
 readme = "README.md"
 license = "Apache-2.0"
@@ -50,8 +50,8 @@ requires-python = ">=3.11,<3.16"
 dependencies = [
     "SQLAlchemy>=2.0,<3.0",
     "psycopg[binary]>=3.1,<4.0",
-    "tigrbl>=0.3.0.dev4",
-    "tigrbl-migrations>=0.4.6.dev2",
+    "tigrbl>=0.4.8",
+    "tigrbl-migrations>=0.4.8",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

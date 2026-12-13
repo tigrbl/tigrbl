@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_numpy"
-version = "0.4.6"
+version = "0.4.7"
 description = "NumPy engine plugin for array-to-table helpers, analytical workflows, and Tigrbl data integration."
 readme = "README.md"
 license = "Apache-2.0"
@@ -49,7 +49,7 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 requires-python = ">=3.11,<3.16"
 dependencies = [
     "numpy>=1.26",
-    "tigrbl>=0.3.0.dev4",
+    "tigrbl>=0.4.8",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

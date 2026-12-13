@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_csv"
-version = "0.4.6"
+version = "0.4.7"
 description = "CSV engine plugin for file-backed tables, pandas DataFrames, and lightweight Tigrbl data workflows."
 readme = "README.md"
 license = "Apache-2.0"
@@ -50,9 +50,9 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 requires-python = ">=3.11,<3.16"
 dependencies = [
     "pandas>=2.0",
-    "tigrbl>=0.3.0.dev4",
-    "tigrbl-migrations>=0.4.6.dev2",
-    "tigrbl_engine_pandas>=0.1.0",
+    "tigrbl>=0.4.8",
+    "tigrbl-migrations>=0.4.8",
+    "tigrbl_engine_pandas>=0.4.7",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

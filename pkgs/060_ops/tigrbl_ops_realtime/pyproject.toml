@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-ops-realtime"
-version = "0.4.7"
+version = "0.4.8"
 description = "Realtime, streaming, datagram, websocket, and event operation handlers for Tigrbl ASGI runtimes."
 readme = "README.md"
 license = "Apache-2.0"
@@ -39,7 +39,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 requires-python = ">=3.11,<3.16"
-dependencies = ["tigrbl-typing>=0.4.6.dev2"]
+dependencies = ["tigrbl-typing>=0.4.8"]
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 license-files = ["LICENSE", "NOTICE"]
 

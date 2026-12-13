@@ -5,11 +5,11 @@ build-backend = "hatchling.build"
 [project]
 description = "Define shared framing capabilities and contracts."
 name = "tigrbl-framing-base"
-version = "0.4.0"
+version = "0.4.1"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
-dependencies = ["tigrbl-core>=0.4.7"]
+dependencies = ["tigrbl-core>=0.4.9"]
 
 [tool.uv.sources]
 tigrbl-core = { workspace = true }

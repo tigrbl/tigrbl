@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-kernel"
-version = "0.4.7"
+version = "0.4.8"
 description = "Kernel orchestration for composing Tigrbl runtime plans, bindings, operation dispatch, and optimized ASGI execution."
 readme = "README.md"
 license = "Apache-2.0"
@@ -41,10 +41,10 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl-typing",
-    "tigrbl-atoms>=0.4.7",
-    "tigrbl-framing>=0.4.0.dev1",
-    "tigrbl-core>=0.4.7",
+    "tigrbl-typing>=0.4.8",
+    "tigrbl-atoms>=0.4.8",
+    "tigrbl-framing>=0.4.1",
+    "tigrbl-core>=0.4.9",
 ]
 license-files = ["LICENSE", "NOTICE"]
 
