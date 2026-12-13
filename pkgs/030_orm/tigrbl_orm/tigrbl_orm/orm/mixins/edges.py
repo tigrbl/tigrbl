@@ -1,19 +1,17 @@
 from __future__ import annotations
 
 from tigrbl.specs import ColumnSpec, F, S, acol
-from tigrbl.types import Integer, String, declarative_mixin, Mapped
+from tigrbl.types import Integer, String, Mapped
 
 from .utils import CRUD_IO
 
 
-@declarative_mixin
 class RelationEdge:
     """Marker: row itself is an association—no extra columns required."""
 
     pass
 
 
-@declarative_mixin
 class MaskableEdge:
     """Edge row with bitmap of verbs/roles."""
 
@@ -26,7 +24,6 @@ class MaskableEdge:
     )
 
 
-@declarative_mixin
 class TaggableEdge:
     tag: Mapped[str] = acol(
         spec=ColumnSpec(

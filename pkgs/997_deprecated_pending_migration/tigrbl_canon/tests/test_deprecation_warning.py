@@ -63,5 +63,6 @@ def test_each_tigrbl_canon_module_import_emits_deprecation_warning(
 
     sys.modules.pop(module_name, None)
 
-    with pytest.deprecated_call(match="tigrbl_canon is deprecated"):
+    with pytest.deprecated_call() as emitted:
         importlib.import_module(module_name)
+    assert any("tigrbl_canon is deprecated" in str(item.message) for item in emitted)

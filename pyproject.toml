@@ -93,7 +93,7 @@ members = [
   "pkgs/110_backend/*",
   "pkgs/150_client/*",
   "pkgs/170_examples/*",
-  "pkgs/210_tests/*",
+  "pkgs/210_tests/tigrbl_tests",
   "pkgs/800_experimental/*",
   "pkgs/997_deprecated_pending_migration/*",
 ]

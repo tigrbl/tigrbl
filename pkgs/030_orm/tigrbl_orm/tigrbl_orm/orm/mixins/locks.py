@@ -4,12 +4,11 @@ import datetime as dt
 
 from tigrbl.specs import ColumnSpec, F, S, acol
 from tigrbl._spec.storage_spec import ForeignKeySpec
-from tigrbl.types import PgUUID, TZDateTime, UUID, declarative_mixin, Mapped
+from tigrbl.types import PgUUID, TZDateTime, UUID, Mapped
 
 from .utils import CRUD_IO
 
 
-@declarative_mixin
 class RowLock:
     lock_token: Mapped[UUID | None] = acol(
         spec=ColumnSpec(
@@ -27,7 +26,6 @@ class RowLock:
     )
 
 
-@declarative_mixin
 class SoftLock:
     locked_by: Mapped[UUID | None] = acol(
         spec=ColumnSpec(

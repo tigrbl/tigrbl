@@ -4,14 +4,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_s3"
-version = "0.4.6"
+version = "0.4.7"
 description = "Direct S3 API-backed object storage engine plugin for Tigrbl with optional content-addressed storage."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11,<3.16"
 dependencies = [
     "boto3>=1.35.0",
-    "tigrbl>=0.3.0.dev4",
+    "tigrbl>=0.4.8",
 ]
 keywords = ["tigrbl", "engine", "s3", "boto3", "object-storage", "cas"]
 classifiers = [

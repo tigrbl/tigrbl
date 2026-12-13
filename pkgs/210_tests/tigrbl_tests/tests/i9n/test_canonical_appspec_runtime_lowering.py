@@ -191,7 +191,7 @@ def _spec() -> AppSpec:
                     PathSpec(
                         path="/lens",
                         kind="docs-uix",
-                        docs_uix=DocsUixSpec(kind="lens", payload_path="/openrpc.json"),
+                        docs_uix=DocsUixSpec(kind="zdoc", payload_path="/openrpc.json"),
                     ),
                     PathSpec(
                         path="/admin",

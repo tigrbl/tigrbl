@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from tigrbl import TableBase, TigrblRouter, TigrblApp
 from tigrbl.orm.mixins import GUIDPk
 from tigrbl.factories.engine import mem
-from tigrbl.system import mount_lens, mount_swagger
+from tigrbl.system import mount_zdoc, mount_swagger
 from tigrbl_runtime.executors.packed import PackedPlanExecutor
 from tigrbl_runtime.executors.types import _Ctx
 
@@ -334,10 +334,10 @@ def test_packed_executor_http_persistence_exception_payload_is_sanitized() -> No
     assert PackedPlanExecutor._is_persistence_exception(raw)
 
 
-def test_mount_lens_uses_latest_openrpc_path_by_default() -> None:
+def test_mount_zdoc_uses_latest_openrpc_path_by_default() -> None:
     app, _ = _build_app()
     app.mount_openrpc(path="/schema/openrpc.json")
-    app.mount_lens(path="/lens-custom")
+    app.mount_zdoc(path="/lens-custom")
 
     async def _fetch():
         transport = ASGITransport(app=app)
@@ -432,7 +432,7 @@ def test_docs_endpoint_failures_do_not_break_runtime_routes() -> None:
 def test_custom_docs_and_lens_paths_coexist_with_default_ui_paths() -> None:
     app, _ = _build_app()
     mount_swagger(app, path="/api-docs", name="custom_docs")
-    mount_lens(app, path="/rpc-ui", name="custom_lens")
+    mount_zdoc(app, path="/rpc-ui", name="custom_lens")
 
     async def _fetch():
         transport = ASGITransport(app=app)

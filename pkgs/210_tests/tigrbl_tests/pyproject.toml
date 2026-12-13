@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl_tests"
-version = "0.4.6"
+version = "0.4.7"
 description = "Reusable Tigrbl pytest fixtures, conformance assertions, integration helpers, and package test utilities."
 readme = "README.md"
 license = "Apache-2.0"
@@ -46,9 +46,9 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl",
-    "tigrbl-examples",
-    "tigrbl_client",
+    "tigrbl>=0.4.8",
+    "tigrbl-examples>=0.4.7",
+    "tigrbl_client>=0.4.7",
     "psycopg2-binary>=2.9.9",
     "asyncpg>=0.30.0",
     "pytest>=8.0",

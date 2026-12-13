@@ -129,7 +129,7 @@ def test_load_prepared_app_uses_shared_loader_initialization_and_docs_mounts() -
         docs_path="/docs-ui",
         openapi_path="/schema.json",
         openrpc_path="/rpc.json",
-        lens_path="/rpc-ui",
+        zdoc_path="/rpc-ui",
     )
 
     app = tigrbl_cli._load_prepared_app(f"{FIXTURE}:build_app", cfg)

@@ -73,7 +73,7 @@ def _start_asgi_server(app: Any) -> RunningHttpServer:
 
     port = _free_http_port()
     server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, lifespan="off", log_level="warning")
+        uvicorn.Config(app, ws="websockets-sansio", host="127.0.0.1", port=port, lifespan="off", log_level="warning")
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

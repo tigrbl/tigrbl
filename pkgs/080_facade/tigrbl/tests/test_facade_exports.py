@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import subprocess
+import sys
 from pathlib import Path
 from typing import get_args
 
@@ -114,3 +116,16 @@ def test_control_hooks_run_in_order_only_on_the_selected_operation():
     assert result == {"type": "pong", "correlation_id": 1}
     asyncio.run(invoke_op(model=AppControl, alias="pong", ctx={"payload": result}))
     assert seen == [1, "last"]
+
+
+def test_facade_does_not_eagerly_import_deprecated_framing_shim():
+    subprocess.run(
+        [
+            sys.executable,
+            "-W", "error::DeprecationWarning",
+            "-c",
+            "import sys, tigrbl.types; "
+            "assert 'tigrbl_core._spec.framing.compatibility' not in sys.modules",
+        ],
+        check=True,
+    )

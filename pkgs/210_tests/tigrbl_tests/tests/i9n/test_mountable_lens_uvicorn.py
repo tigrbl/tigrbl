@@ -10,7 +10,8 @@ from .uvicorn_utils import run_uvicorn_in_task, stop_uvicorn_server
 @pytest.mark.asyncio
 async def test_lens_mountable_on_tigrbl_app_uvicorn():
     app = TigrblApp()
-    mount_lens(app, path="/custom/lens", name="lens_custom")
+    with pytest.deprecated_call(match="mount_lens is deprecated"):
+        mount_lens(app, path="/custom/lens", name="lens_custom")
 
     base_url, server, task = await run_uvicorn_in_task(app)
     try:
@@ -39,7 +40,8 @@ async def test_lens_mountable_on_tigrbl_app_uvicorn():
 @pytest.mark.asyncio
 async def test_lens_mountable_on_tigrbl_router_uvicorn():
     app = TigrblApp()
-    mount_lens(app, path="/custom/lens", name="lens_custom")
+    with pytest.deprecated_call(match="mount_lens is deprecated"):
+        mount_lens(app, path="/custom/lens", name="lens_custom")
 
     base_url, server, task = await run_uvicorn_in_task(app)
     try:
@@ -58,12 +60,13 @@ async def test_lens_mountable_on_tigrbl_router_uvicorn():
 @pytest.mark.asyncio
 async def test_lens_mountable_with_openrpc_spec_path_uvicorn():
     app = TigrblApp()
-    mount_lens(
-        app,
-        path="/custom/lens",
-        name="lens_custom",
-        spec_path="/custom/openrpc.json",
-    )
+    with pytest.deprecated_call(match="mount_lens is deprecated"):
+        mount_lens(
+            app,
+            path="/custom/lens",
+            name="lens_custom",
+            spec_path="/custom/openrpc.json",
+        )
 
     base_url, server, task = await run_uvicorn_in_task(app)
     try:
@@ -80,9 +83,10 @@ async def test_lens_mountable_with_openrpc_spec_path_uvicorn():
 @pytest.mark.asyncio
 async def test_lens_mountable_with_tigrbl_app_method_uvicorn():
     app = TigrblApp()
-    app.mount_lens(
-        path="/custom/lens", name="lens_custom", spec_path="/custom/openrpc.json"
-    )
+    with pytest.deprecated_call(match="mount_lens is deprecated"):
+        app.mount_lens(
+            path="/custom/lens", name="lens_custom", spec_path="/custom/openrpc.json"
+        )
 
     base_url, server, task = await run_uvicorn_in_task(app)
     try:
@@ -98,7 +102,8 @@ async def test_lens_mountable_with_tigrbl_app_method_uvicorn():
 @pytest.mark.asyncio
 async def test_lens_mountable_with_tigrbl_router_method_uvicorn():
     app = TigrblApp()
-    app.mount_lens(path="/custom/lens", name="lens_custom")
+    with pytest.deprecated_call(match="mount_lens is deprecated"):
+        app.mount_lens(path="/custom/lens", name="lens_custom")
 
     base_url, server, task = await run_uvicorn_in_task(app)
     try:

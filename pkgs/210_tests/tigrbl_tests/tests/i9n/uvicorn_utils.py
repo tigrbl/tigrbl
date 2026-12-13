@@ -20,7 +20,7 @@ async def run_uvicorn_in_task(
         sock.bind((host, 0))
         _, port = sock.getsockname()
 
-        cfg = uvicorn.Config(app, host=host, port=port, log_level=log_level)
+        cfg = uvicorn.Config(app, ws="websockets-sansio", host=host, port=port, log_level=log_level)
         server = uvicorn.Server(cfg)
         # Hand off the bound socket so parallel jobs cannot take its port.
         task = asyncio.create_task(

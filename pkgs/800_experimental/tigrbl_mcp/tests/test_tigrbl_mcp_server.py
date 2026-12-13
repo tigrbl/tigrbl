@@ -28,6 +28,14 @@ from tigrbl.factories.engine import mem  # noqa: E402
 from tigrbl_mcp import TigrblMCP, TigrblMCPDefinition  # noqa: E402
 
 
+@pytest.fixture(scope="module", autouse=True)
+def close_example_database():
+    from tigrbl.engine.resolver import reset
+
+    yield
+    reset(dispose=True)
+
+
 @pytest.mark.asyncio
 async def test_catalog_projects_only_explicit_tigrbl_mcp_operations() -> None:
     assert isinstance(NOTE_MCP, TigrblMCPDefinition)
