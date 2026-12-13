@@ -200,14 +200,6 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                 payload={"session_id": session_id},
             )
     if payload is not None:
-        base = {**message, "session_id": session_id}
-        temp = getattr(ctx, "temp", None)
-        dispatch = temp.get("dispatch") if isinstance(temp, Mapping) else None
-        if isinstance(dispatch, Mapping):
-            request = dispatch.get("rpc") or dispatch.get("rpc_envelope")
-            if isinstance(request, Mapping) and request.get("id") is not None:
-                base["jsonrpc_request_id"] = request.get("id")
-
         if structured_payload:
             for event in _webtransport_structured_payload_events(
                 session_id=session_id,
@@ -224,17 +216,12 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                 elif isinstance(raw_queue, list):
                     del raw_queue[:consumed]
         else:
-            if base.get("framing") == "jsonrpc" or "jsonrpc_request_id" in base:
-                from ...framing.webtransport_records import bind_jsonrpc_writer
-
-                writer = shared_state.get("_rpc_writer")
-                if writer is None:
-                    writer = shared_state["_rpc_writer"] = bind_jsonrpc_writer()
-                event = _webtransport_payload_event(
-                    base=base, payload=payload, encode_record=writer
-                )
-            else:
-                event = _webtransport_payload_event(base=base, payload=payload)
+            event = _webtransport_payload_event(
+                base={**message, "session_id": session_id},
+                payload=payload,
+                ctx=ctx,
+                state=shared_state,
+            )
             await emit_stream_event(session, shared_state, ctx, send, event)
     close_after_response = bool(
         shared_state.get("close_after_response") or shared_state.get("disconnected")

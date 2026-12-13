@@ -38,7 +38,12 @@ class JsonFramingSpec(FramingSpec):
 
 
 @dataclass(frozen=True, slots=True)
-class JsonRpcFramingSpec(FramingSpec):
+class ApplicationFramingSpec(FramingSpec):
+    """Envelope applied to deserialized values."""
+
+
+@dataclass(frozen=True, slots=True)
+class JsonRpcFramingSpec(ApplicationFramingSpec):
     kind: Literal["jsonrpc"] = "jsonrpc"
     required_subprotocol: str | None = "jsonrpc"
 
@@ -54,6 +59,7 @@ class JsonRpcFramingSpec(FramingSpec):
             JsonCodecSpec(ensure_ascii=ensure_ascii),
             WholeMessageFramingSpec() if boundary is None else boundary,
             max_record_bytes=max_record_bytes,
+            application_frame=self,
         )
 
 

@@ -16,6 +16,7 @@ from tigrbl_core._spec import (
     HttpJsonRpcBindingSpec,
     JsonCodecSpec,
     JsonRpcProtocolSpec,
+    JsonRpcFramingSpec,
     LengthPrefixedFramingSpec,
     MessagePackCodecSpec,
     NegotiationSpec,
@@ -185,6 +186,9 @@ def test_jsonrpc_presets():
     )
     with pytest.raises(ValueError):
         control.encode({"id":1})
+    for record in (plan.records["message"], control):
+        assert type(record.spec.codec) is JsonCodecSpec
+        assert isinstance(record.spec.application_frame, JsonRpcFramingSpec)
     x = control.encode(message)
     assert x == len(raw).to_bytes(4,"big") + raw
     a, b = control.reader(), control.reader()

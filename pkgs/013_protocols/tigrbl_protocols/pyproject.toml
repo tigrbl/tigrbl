@@ -9,10 +9,10 @@ version = "0.4.0.dev1"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license = "Apache-2.0"
-dependencies = ["tigrbl-codec-jsonrpc", "tigrbl-protocol-jsonrpc"]
+dependencies = ["tigrbl-framing-jsonrpc", "tigrbl-protocol-jsonrpc"]
 
 [tool.uv.sources]
-tigrbl-codec-jsonrpc = { workspace = true }
+tigrbl-framing-jsonrpc = { workspace = true }
 tigrbl-protocol-jsonrpc = { workspace = true }
 
 [tool.readme_standards]

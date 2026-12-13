@@ -16,7 +16,22 @@ The runtime forwards ASGI inputs and executes the selected chain. The kernel sel
 4. A transaction-free handler can supply the operation result directly. Transactional create operations still run persistence. The operation shapes and masks its output. The protocol preserves staged operation errors and builds a reply when required, then record atoms serialize and frame it. POST_RESPONSE runs after finalization and before sending. A notification produces no reply.
 5. The kernel continues receiving or terminates the session. Session cleanup and stream factory ownership live in tigrbl_kernel.session_lifecycle and tigrbl_kernel.stream_factory. WebTransport buffering lives in tigrbl_atoms.atoms.transport.webtransport_reader, with continuation in tigrbl_kernel.webtransport_session_plan.
 
-The tigrbl_codecs linker uses concrete providers including tigrbl_codec_bytes, tigrbl_codec_text, tigrbl_codec_json and tigrbl_codec_jsonrpc. The JSON-RPC codec validates envelopes. The tigrbl_protocol_jsonrpc package builds protocol results and errors. Choose StreamRecordFramingSpec for raw chunks in a RecordSpec and StreamFramingSpec for legacy HTTP streaming bindings.
+Use `tigrbl_codec_json` to serialize JSON and `tigrbl_framing_jsonrpc` to prepare and validate JSON-RPC envelopes. Replace `JsonRpcCodecSpec()` and `tigrbl_codec_jsonrpc` with the composed record below. The deprecated codec continues to read and write existing wire data.
+
+```python
+from tigrbl_core._spec import JsonRpcFramingSpec, LengthPrefixedFramingSpec
+from tigrbl_atoms.atoms.framing.records import RecordPlan
+
+envelope = JsonRpcFramingSpec()
+message = RecordPlan.link(envelope.record())
+control = RecordPlan.link(envelope.record(LengthPrefixedFramingSpec()))
+request = {"method": "ping", "id": 1}
+assert message.encode(request) == control.encode(request)[4:]
+```
+
+The record declares a JSON codec, a byte boundary and an optional application frame. Link the provider once. Create a reader and bound writer per stream direction. On ingress, extract complete records, deserialize each body and validate each envelope. On egress, prepare the envelope, serialize it and apply the byte boundary. Plain JSON records omit the application frame.
+
+The tigrbl_protocol_jsonrpc package builds protocol results and errors. Choose StreamRecordFramingSpec for raw chunks in a RecordSpec and StreamFramingSpec for legacy HTTP streaming bindings.
 
 ### Migrating internal imports
 
@@ -159,7 +174,7 @@ assert reader.feed(wire[:3]) == []
 assert reader.feed(wire[3:] + wire, final=True) == [{"id": 1}, {"id": 1}]
 ```
 
-Create one reader per direction per stream. Call `feed` with `final=True` on normal completion. Discard an aborted reader. A whole-message or datagram reader requires a complete carrier message per call. Use the multipart adapter for MIME bodies. The existing frame codec API continues to wrap ASGI events and JSON-RPC envelopes. A record plan handles value encoding and boundaries only.
+Create one reader per direction per stream. Call `feed` with `final=True` on normal completion. Discard an aborted reader. A whole-message or datagram reader requires a complete carrier message per call. Use the multipart adapter for MIME bodies. The existing frame codec API continues to wrap ASGI events and JSON-RPC envelopes. A record plan can also apply the declared application frame.
 
 Core declarations have no optional serializer dependencies. Install the matching facade extra for `msgpack`, `cbor`, `protobuf` or `fixed`. Protobuf requires a complete binary FileDescriptorSet and fully qualified message name. The fixed layout provider uses explicit endian order and scalar fields. Native linking currently fails for these record plans. Python is the supported target.
 

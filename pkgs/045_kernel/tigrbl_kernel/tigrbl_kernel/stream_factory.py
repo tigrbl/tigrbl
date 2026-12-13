@@ -84,7 +84,7 @@ class StreamFactories:
         plan = self.active[stream_id][1].plan
         if state.writer is None:
             state.writer = plan.new_framer()
-        data = state.writer.frame(plan.codec.encode(value))
+        data = state.writer.frame(plan.encode_body(value))
         if state.credit is not None:
             state.credit -= 1
         return data

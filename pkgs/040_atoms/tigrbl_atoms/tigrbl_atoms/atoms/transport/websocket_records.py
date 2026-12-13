@@ -107,8 +107,8 @@ class SocketRecords(BoundStream):
         plan = self.plans.get(token, self.plans[None])
         self.reader = plan.reader()
         self.writer = plan.new_framer()
-        self.encode = plan.codec.encode
-        self.decode = plan.codec.decode
+        self.encode = plan.encode_body
+        self.decode = plan.decode_body
         self.native = isinstance(plan.spec.framing, WholeMessageFramingSpec)
         self.text = (
             self.native
@@ -136,7 +136,7 @@ class SocketRecords(BoundStream):
                 if event["type"] == "websocket.disconnect":
                     self.closed = True
                     self.pending.extend(
-                        self.reader.plan.codec.decode(data)
+                        self.reader.plan.decode_body(data)
                         for data in self.reader.framer.finish()
                     )
                     continue

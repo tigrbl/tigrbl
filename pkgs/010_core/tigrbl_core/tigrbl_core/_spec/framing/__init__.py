@@ -13,6 +13,7 @@ from .binding_framing_spec import MULTIPART_SPEC_BY_KIND as MULTIPART_SPEC_BY_KI
 from .binding_framing_spec import Framing as Framing
 from .binding_framing_spec import FramingSpec as FramingSpec
 from .binding_framing_spec import JsonFramingSpec as JsonFramingSpec
+from .binding_framing_spec import ApplicationFramingSpec as ApplicationFramingSpec
 from .binding_framing_spec import JsonRpcFramingSpec as JsonRpcFramingSpec
 from .binding_framing_spec import (
     MultipartFormDataFramingSpec as MultipartFormDataFramingSpec,

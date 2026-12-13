@@ -1,27 +1,15 @@
 from __future__ import annotations
 
 import asyncio
-import struct
 from collections import deque
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from tigrbl_atoms.atoms.framing import WebTransportRecordDecoder
+from ..session.control_records import DecodedRecordEvent, project_control_record
 from tigrbl_atoms.atoms.transport.asgi_channel import STREAM_TERMINATION_EVENTS
 
 MAX_EAGER_DRAIN_EVENTS = 16
-
-
-class DecodedRecordEvent(dict):
-    """Internal projection. ASGI event keys cannot supply trusted decoded data."""
-
-    __slots__ = ("body", "envelope")
-
-    def __init__(self, event, body, envelope):
-        super().__init__(event)
-        self.body = self["data"] = body
-        self.envelope = envelope
 
 
 @dataclass(slots=True)
@@ -29,7 +17,7 @@ class WebTransportReader:
     """Buffer a single carrier's fragmented, multiplexed input records."""
 
     pending: deque[dict[str, Any]] = field(default_factory=deque)
-    control_decoders: dict[str, WebTransportRecordDecoder] = field(default_factory=dict)
+    control_decoders: dict[str, Any] = field(default_factory=dict)
 
     lane_defaults: dict[str, str] = field(default_factory=dict)
     partial: dict[str, bytearray] = field(default_factory=dict)
@@ -77,7 +65,7 @@ class WebTransportReader:
             await record(event)
             event = await self._read(receive)
         await record(event)
-        if not eager_drain or event.get("jsonrpc_complete"):
+        if not eager_drain or isinstance(event, DecodedRecordEvent):
             return
         for _ in range(MAX_EAGER_DRAIN_EVENTS):
             if event.get("type") == "webtransport.disconnect":
@@ -87,7 +75,7 @@ class WebTransportReader:
                 break
             event = next_event
             if (
-                event.get("jsonrpc_complete")
+                isinstance(event, DecodedRecordEvent)
                 or event.get("type") in STREAM_TERMINATION_EVENTS
             ):
                 self.pending.appendleft(event)
@@ -147,42 +135,10 @@ class WebTransportReader:
         if (
             event_type != "webtransport.stream.receive"
             or str(event.get("stream_direction") or "bidi") != "bidi"
-            or event.get("framing") not in {None, "jsonrpc"}
         ):
             self.pending.append(event)
             return
-        data = event.get("data")
-        if data is None:
-            data = event.get("bytes")
-        if not isinstance(data, (bytes, bytearray, memoryview)):
-            self.pending.append(event)
-            return
-        raw = bytes(data)
-        decoder = self.control_decoders.get(stream_id)
-        if decoder is None and raw.lstrip().startswith((b"{", b"[")):
-            # Compatibility for unframed peers while declared framed bindings
-            # migrate. New peers must use uint32 big-endian record boundaries.
-            self.pending.append(event)
-            return
-        if decoder is None and len(raw) >= 4:
-            declared_size = struct.unpack_from("!I", raw, 0)[0]
-            if declared_size > 3 * 1024 * 1024:
-                self.pending.append(event)
-                return
-        if decoder is None:
-            decoder = WebTransportRecordDecoder()
-            self.control_decoders[stream_id] = decoder
-        more = event.get("more")
-        records = decoder.feed_bodies(raw, final=more is False)
-        if more is False:
-            self.control_decoders.pop(stream_id, None)
-        for index, (body, record) in enumerate(records):
-            projected = DecodedRecordEvent(event, body, record)
-            projected.pop("bytes", None)
-            projected["framing"] = "jsonrpc"
-            projected["jsonrpc_complete"] = True
-            projected["more"] = more is not False or index < len(records) - 1
-            self.pending.append(projected)
+        project_control_record(event, stream_id, self.control_decoders, self.pending)
 
     def close(self) -> None:
         self.partial.clear()

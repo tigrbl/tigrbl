@@ -6,7 +6,6 @@ from functools import partial
 from typing import Any
 from uuid import uuid4
 
-from tigrbl_atoms.atoms.framing import websocket_jsonrpc as _jsonrpc_framing
 from tigrbl_atoms.atoms.framing.codec import decode_frame
 from tigrbl_atoms.atoms.framing.records import RecordPlan
 from tigrbl_atoms.atoms.ingress.identity import invocation_identity
@@ -240,7 +239,9 @@ def build_websocket_jsonrpc_session_handler(
         completed = []
         async with AsyncExitStack() as cleanup:
             try:
-                decoded = await _jsonrpc_framing.decode(ctx, record=record)
+                data = _websocket_transport.message_bytes(state["message"])
+                (decoded,) = state["_record_reader"].feed(data, final=True)
+                state["decoded"] = decoded
             except ValueError:
                 response = _jsonrpc_error(-32700, "Parse error", None)
             else:
@@ -255,7 +256,8 @@ def build_websocket_jsonrpc_session_handler(
                 )
             if response is not None:
                 state["response"] = response
-                await _jsonrpc_framing.encode(ctx, record=record)
+                data = state["_record_writer"](response)
+                state["outbound"] = _websocket_transport.text_message(data)
             # Match packed execution: finalize the response, run hooks, then send.
             for complete in completed:
                 await complete()
@@ -268,6 +270,8 @@ def build_websocket_jsonrpc_session_handler(
         if not isinstance(temp, dict):
             temp = ctx["temp"] = {}
         ws_state = temp.setdefault("websocket", {})
+        ws_state["_record_reader"] = record.reader()
+        ws_state["_record_writer"] = record.bind_writer()
         realtime_state = temp.setdefault("realtime", {})
         carrier = temp.get("identity", {})
         session_id = ws_state.setdefault(

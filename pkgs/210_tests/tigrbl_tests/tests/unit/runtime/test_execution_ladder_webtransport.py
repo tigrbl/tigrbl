@@ -150,7 +150,7 @@ async def test_decoded_stream_entry_keeps_request_and_validated_input(monkeypatc
 @pytest.mark.asyncio
 async def test_persistent_rpc_binds_writer_and_operation_once(monkeypatch):
     from unittest.mock import Mock, patch
-    from tigrbl_atoms.atoms.framing import webtransport_records as framing
+    from tigrbl_atoms.atoms.framing import jsonrpc_records as framing
     from tigrbl_kernel.packed_access import BoundOperation
     from tigrbl_atoms.runtime_channel import WebTransportSessionState
 

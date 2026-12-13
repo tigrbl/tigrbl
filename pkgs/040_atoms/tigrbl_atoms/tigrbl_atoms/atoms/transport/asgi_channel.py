@@ -9,8 +9,8 @@ from typing import Any
 from tigrbl_typing.trace import TraceSink, emit_trace, transport_name
 
 from ...protocol_scope import AsgiScope
-from ..framing.webtransport_records import encode_jsonrpc_record
 from ..ingress.identity import prepare_transport_identity
+from ..session.control_records import control_reply
 
 
 def disconnect_realtime_broker(broker: Any, session_id: Any) -> Any:
@@ -171,7 +171,9 @@ def session_payload_events(
 
 def webtransport_payload_event(
     *,
-    encode_record=encode_jsonrpc_record,
+    ctx=None,
+    state=None,
+    encode_record=None,
     base: Mapping[str, Any],
     payload: Any,
 ) -> dict[str, Any]:
@@ -196,48 +198,18 @@ def webtransport_payload_event(
             out["stream_initiator"] = "client"
         if base.get("framing") is not None:
             out["framing"] = base.get("framing")
-        request_id = base.get("jsonrpc_request_id")
-        persistent_control = request_id is not None or base.get("framing") == "jsonrpc"
-        if persistent_control and isinstance(payload, (bytes, bytearray)):
-            raw_payload = bytes(payload)
-            if (
-                len(raw_payload) >= 4
-                and int.from_bytes(raw_payload[:4], "big") == len(raw_payload) - 4
-            ):
-                out["data"] = raw_payload
-            else:
-                response = json.loads(raw_payload)
-                if not isinstance(response, Mapping):
-                    raise TypeError(
-                        "persistent WebTransport control bytes must encode a JSON object"
-                    )
-                out["data"] = encode_record(response)
-            out["framing"] = "jsonrpc"
-        elif persistent_control and isinstance(payload, str):
-            response = json.loads(payload)
-            if not isinstance(response, Mapping):
-                raise TypeError(
-                    "persistent WebTransport control text must encode a JSON object"
-                )
-            out["data"] = encode_record(response)
-            out["framing"] = "jsonrpc"
+        control = control_reply(base, payload, ctx=ctx, state=state, writer=encode_record)
+        if control is not None:
+            out["framing"], out["data"] = control
         elif isinstance(payload, (bytes, bytearray)):
             out["data"] = bytes(payload)
         elif isinstance(payload, str):
             out["data"] = payload.encode("utf-8")
-        elif persistent_control:
-            response = payload
-            if isinstance(payload, Mapping) and payload.get("jsonrpc") == "2.0":
-                response = payload
-            elif request_id is not None:
-                response = {"jsonrpc": "2.0", "id": request_id, "result": payload}
-            out["data"] = encode_record(response)
-            out["framing"] = "jsonrpc"
         else:
             out["data"] = json.dumps(
                 payload, separators=(",", ":"), default=str
             ).encode("utf-8")
-        out["more"] = persistent_control
+        out["more"] = control is not None
         return out
     if event_type == "webtransport.datagram.receive":
         out = {

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ..serde import SerdeMixin
 from ..serialization import CodecSpec, FixedLayoutCodecSpec
+from .binding_framing_spec import ApplicationFramingSpec
 from .fixed_size_spec import FixedSizeFramingSpec
 from .record_framing_spec import RecordFramingSpec
 
@@ -15,7 +16,17 @@ class RecordSpec(SerdeMixin):
     framing: RecordFramingSpec
     max_record_bytes: int = 3 * 1024 * 1024
 
+    application_frame: ApplicationFramingSpec | None = None
+
     def __post_init__(self):
+        if self.application_frame is not None:
+            if not isinstance(self.application_frame, ApplicationFramingSpec):
+                raise TypeError("invalid application frame")
+            if (
+                getattr(self.codec, "kind", None) != "json"
+                and self.application_frame.kind == "jsonrpc"
+            ):
+                raise ValueError("JSON-RPC requires JSON serialization")
         if not isinstance(self.codec, CodecSpec) or not isinstance(
             self.framing, RecordFramingSpec
         ):

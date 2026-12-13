@@ -73,6 +73,7 @@ from .framing import BytesFramingSpec as BytesFramingSpec
 from .framing import Framing as Framing
 from .framing import FramingSpec as FramingSpec
 from .framing import JsonFramingSpec as JsonFramingSpec
+from .framing import ApplicationFramingSpec as ApplicationFramingSpec
 from .framing import JsonRpcFramingSpec as JsonRpcFramingSpec
 from .framing import (
     MultipartMixedFramingSpec as MultipartMixedFramingSpec,
@@ -111,6 +112,7 @@ __all__ = [
     "HttpRestProtocolBindingSpec",
     "HttpStreamBindingSpec",
     "JsonFramingSpec",
+    "ApplicationFramingSpec",
     "JsonRpcFramingSpec",
     "MessageBindingSpec",
     "MultipartMixedFramingSpec",

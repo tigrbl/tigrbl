@@ -37,6 +37,7 @@ _EXPORTS = {
     "WebTransportDatagramSpec": "binding_spec",
     "WebSocketBindingSpec": "binding_spec",
     "JsonFramingSpec": "binding_spec",
+    "ApplicationFramingSpec": "binding_spec",
     "JsonRpcFramingSpec": "binding_spec",
     "MultipartMixedFramingSpec": "binding_spec",
     "MultipartRelatedFramingSpec": "binding_spec",

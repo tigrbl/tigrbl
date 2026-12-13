@@ -20,15 +20,17 @@ from .codec import (
     get_frame_codec,
     supported_frame_codecs,
 )
-from . import websocket_jsonrpc as websocket_jsonrpc
-from .webtransport_records import (
+from .jsonrpc_records import (
     DEFAULT_MAX_RECORD_BYTES,
-    WebTransportRecordDecoder,
+    JsonRpcRecordDecoder,
     decode_jsonrpc_records,
     encode_jsonrpc_record,
 )
 
+WebTransportRecordDecoder = JsonRpcRecordDecoder
+
 __all__ = [
+    "JsonRpcRecordDecoder",
     "DEFAULT_MAX_PAYLOAD_SIZE",
     "DEFAULT_MAX_RECORD_BYTES",
     "FRAME_CODECS",
@@ -49,5 +51,4 @@ __all__ = [
     "encode_webtransport_inner_frame",
     "get_frame_codec",
     "supported_frame_codecs",
-    "websocket_jsonrpc",
 ]

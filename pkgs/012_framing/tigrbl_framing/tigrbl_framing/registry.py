@@ -12,6 +12,7 @@ import tigrbl_framing_fixed_size as fixed_size
 import tigrbl_framing_delimiter as delimiter
 import tigrbl_framing_varint_length as varint_length
 import tigrbl_framing_multipart as multipart
+import tigrbl_framing_jsonrpc as jsonrpc
 import tigrbl_framing_ndjson as ndjson
 import tigrbl_framing_sse as sse
 
@@ -27,6 +28,7 @@ PROVIDERS = MappingProxyType(
         framing.VarintLengthFramingSpec: varint_length,
         framing.MultipartFramingSpec: multipart,
         **{cls: multipart for cls in framing.MULTIPART_SPEC_BY_KIND.values()},
+        framing.JsonRpcFramingSpec: jsonrpc,
         framing.NdjsonFramingSpec: ndjson,
         framing.SseFramingSpec: sse,
     }

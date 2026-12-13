@@ -33,6 +33,8 @@
 
 ### Summary
 
+Deprecated. Use `JsonRpcFramingSpec().record()` for JSON records or `tigrbl_framing_jsonrpc` for envelope functions.
+
 Validate and serialize JSON-RPC envelopes.
 
 ### Why This Package
@@ -231,7 +233,7 @@ The [example tests](./docs/readme/test_examples.py) check source syntax. Integra
 
 ### Related Packages
 
-`tigrbl_codec_json`, `tigrbl_codec_bytes`
+`tigrbl_codec_json`, `tigrbl_framing_jsonrpc`
 
 ### Project Links
 

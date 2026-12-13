@@ -1,7 +1,7 @@
 """Carrier-independent JSON-RPC response semantics."""
 
 from typing import Any
-from tigrbl_codec_jsonrpc import (
+from tigrbl_framing_jsonrpc import (
     prepare_jsonrpc as prepare_jsonrpc,
     validate_jsonrpc as validate_jsonrpc,
 )
