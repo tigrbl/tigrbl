@@ -3,6 +3,8 @@
 import json
 from collections.abc import Mapping
 
+from tigrbl_protocols import result_response
+
 from ..framing import jsonrpc_records
 
 
@@ -39,7 +41,7 @@ def encode_control_reply(payload, request_id, writer):
         isinstance(payload, Mapping) and payload.get("jsonrpc") == "2.0"
     ):
         # Keep the existing control wire order for byte-stable replies.
-        payload = {"jsonrpc": "2.0", "id": request_id, "result": payload}
+        payload = result_response(payload, request_id, id_first=True)
     return writer(payload)
 
 

@@ -25,7 +25,7 @@ The runtime forwards ASGI inputs and executes the selected chain. The kernel sel
 | 012 record framing | Byte boundaries, buffering and byte limits | `link_record_framing` |
 | 013 application framing | JSON-RPC values, binary application frames, multipart containers and SSE events | `link_application_framing` |
 | 014 framing | Composition, registration, discovery, presets and legacy adapters | `tigrbl_framing.link_record` |
-| 015 protocols | Application behavior and response semantics | `tigrbl_protocols` |
+| 015 protocols | Public protocol facade | `tigrbl_protocols` |
 
 Existing distribution names are unchanged. Import `RecordPlan` and `RecordReader` from `tigrbl_framing`. The old atoms module re-exports those types. Pass `record_framing=` to `RecordSpec`. The old `framing=` argument and old saved declarations still load with a deprecation warning. Positional declarations retain their original order.
 
@@ -52,7 +52,35 @@ assert message.encode(request) == control.encode(request)[4:]
 
 The record declares a JSON codec, a byte boundary and an optional application frame. Link the provider once. Create a reader and bound writer per stream direction. On ingress, extract complete records, deserialize each body and validate each envelope. On egress, prepare the envelope, serialize it and apply the byte boundary. Plain JSON records omit the application frame.
 
-The tigrbl_protocol_jsonrpc package builds protocol results and errors. Choose StreamRecordFramingSpec for raw chunks in a RecordSpec and StreamFramingSpec for legacy HTTP streaming bindings.
+### JSON-RPC envelope ownership and migration
+
+Import `result_response`, `error_response`, `error_envelope`, `prepare_jsonrpc` and `validate_jsonrpc` from `tigrbl_framing_jsonrpc`. The layer 015 `tigrbl_protocols` facade re-exports those same functions for existing callers. Replace imports from `tigrbl_protocol_jsonrpc` with the framing provider. The former standalone package had no independent execution behavior and was archived in layer 990 before its first release.
+
+```python
+from tigrbl_framing_jsonrpc import result_response, error_response
+
+success = result_response({"ok": True}, request_id=0)
+failure = error_response(-32601, "Method not found", request_id="b")
+```
+
+The builders wrap the supplied ID and payload. Callers decide when to reply and which error to return. `error_response` omits data when given `None`. Use `error_envelope` with an existing error mapping to preserve explicit JSON null and extension fields.
+
+### Where JSON-RPC behavior runs
+
+Paths below are relative to `tigrbl_atoms/atoms` for layer 040 and `tigrbl_kernel` for layer 045.
+
+| Stage | Owner | Behavior |
+|---|---|---|
+| Binding compilation | 045 `application_protocol.py`, `protocol_chains/http_unary.py` | Select the 2.0 preset, HTTP binding, WebSocket message boundary or WebTransport length-prefixed bidirectional control stream. |
+| HTTP ingress | 040 `transport/asgi/_asgi_jsonrpc.py`, `ingress/route.py`, `dispatch/binding_parse.py` | Resolve configured endpoints, select method and bind parameters. |
+| HTTP execution | 045 `ingress.py` and 040 `ingress/jsonrpc_batch.py` | Branch to unary or batch execution. Both HTTP batch entry points use the same child request loop. It carries item identity and collects nonempty responses. |
+| WebSocket invocation | 045 `protocol_chains/jsonrpc.py` and 040 `session/jsonrpc.py` | Resolve operation targets, correlate IDs, construct invocation context, run operations, translate errors, filter replies and collect batch results. |
+| WebTransport invocation | 045 `webtransport_selection.py` and 040 `session/control_records.py` | Select targets from the control record, retain the request ID and project replies onto the bound writer. |
+| HTTP egress | 040 `response/error_to_transport.py`, `egress/envelope_apply.py`, `egress/to_transport_response.py`, `egress/asgi_send.py` | Choose HTTP and RPC status, map errors, preserve existing envelopes and emit responses or stream notifications. |
+
+The preset and session behavior above remain in the kernel. A future change can extract method and parameter checks, notification decisions and error mapping into shared atoms while keeping scheduling and lifecycle in the kernel. Test each transport before changing policy. For example, the WebSocket payload path returns an invalid-params error before its final notification filter, and the decoded batch loop returns no reply for an empty list if it reaches that loop. Framing validation may reject the input earlier. These are separate decisions from envelope construction.
+
+Choose StreamRecordFramingSpec for raw chunks in a RecordSpec and StreamFramingSpec for legacy HTTP streaming bindings.
 
 ### Migrating internal imports
 

@@ -1,3 +1,0 @@
-import tigrbl_protocol_jsonrpc
-
-print(tigrbl_protocol_jsonrpc.__name__)

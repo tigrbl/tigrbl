@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tigrbl_protocols import error_response
+
 from ...types import Atom, Ctx, EncodedCtx
 from ...stages import Failed, Encoded
 
@@ -97,15 +99,12 @@ async def _run(obj: object | None, ctx: Any) -> None:
         egress["transport_response"] = {
             "status_code": 200,
             "headers": {"content-type": "application/json"},
-            "body": {
-                "jsonrpc": "2.0",
-                "error": {
-                    "code": rpc_code,
-                    "message": ERROR_MESSAGES.get(rpc_code, "Internal error"),
-                    "data": data,
-                },
-                "id": _jsonrpc_request_id(ctx),
-            },
+            "body": error_response(
+                rpc_code,
+                ERROR_MESSAGES.get(rpc_code, "Internal error"),
+                _jsonrpc_request_id(ctx),
+                data=data,
+            ),
         }
         setattr(ctx, "status_code", 200)
         return

@@ -8,6 +8,7 @@ from tigrbl_core._spec.binding_spec import RestRequestJson
 from tigrbl_typing.status.exceptions import HTTPException
 
 from ... import events as _ev
+from ..ingress.jsonrpc_batch import execute_http_batch
 from ...stages import Bound
 from ...types import Atom, Ctx
 
@@ -247,133 +248,8 @@ class AtomImpl(Atom[Bound, Bound, Exception]):
     async def _execute_rpc_batch(
         ctx: Any, batch_payload: list[Any]
     ) -> list[dict[str, Any]]:
-        router_or_app = getattr(ctx, "router", None) or getattr(ctx, "app", None)
         raw = getattr(ctx, "raw", None)
-        scope = dict(getattr(raw, "scope", {}) or {})
-        if scope:
-            scope["method"] = "POST"
-            headers = list(scope.get("headers", ()) or ())
-            if not any(
-                bytes(key).lower() == b"content-type"
-                for key, _value in headers
-                if isinstance(key, (bytes, bytearray))
-            ):
-                headers.append((b"content-type", b"application/json"))
-            scope["headers"] = headers
-        responses: list[dict[str, Any]] = []
-
-        for item_index, item in enumerate(batch_payload):
-            if not isinstance(item, Mapping):
-                responses.append(
-                    {
-                        "jsonrpc": "2.0",
-                        "error": {"code": -32600, "message": "Invalid Request"},
-                        "id": None,
-                    }
-                )
-                continue
-
-            rpc_id = item.get("id")
-            method = item.get("method")
-            if not isinstance(method, str):
-                responses.append(
-                    {
-                        "jsonrpc": "2.0",
-                        "error": {"code": -32601, "message": "Method not found"},
-                        "id": rpc_id,
-                    }
-                )
-                continue
-
-            if not callable(router_or_app) or not scope:
-                responses.append(
-                    {
-                        "jsonrpc": "2.0",
-                        "error": {
-                            "code": -32603,
-                            "message": "Internal error",
-                            "data": {"detail": "RPC invoker unavailable."},
-                        },
-                        "id": rpc_id,
-                    }
-                )
-                continue
-
-            body = json.dumps(dict(item), separators=(",", ":")).encode("utf-8")
-            messages = [{"type": "http.request", "body": body, "more_body": False}]
-            sent: list[dict[str, Any]] = []
-
-            try:
-                async def _receive() -> dict[str, Any]:
-                    if messages:
-                        return messages.pop(0)
-                    return {"type": "http.request", "body": b"", "more_body": False}
-
-                async def _send(message: dict[str, Any]) -> None:
-                    sent.append(dict(message))
-
-                child_scope = dict(scope)
-                child_state = dict(scope.get("state") or {})
-                child_state["_tigrbl_rpc_batch_item"] = {"rpc_item_index": item_index}
-                if "id" in item:
-                    child_state["_tigrbl_rpc_batch_item"]["rpc_id"] = rpc_id
-                child_scope["state"] = child_state
-                await router_or_app(child_scope, _receive, _send)
-            except Exception as exc:
-                responses.append(
-                    {
-                        "jsonrpc": "2.0",
-                        "error": {
-                            "code": -32603,
-                            "message": "Internal error",
-                            "data": {"detail": str(exc)},
-                        },
-                        "id": rpc_id,
-                    }
-                )
-                continue
-
-            body_parts = [
-                message.get("body", b"")
-                for message in sent
-                if message.get("type") == "http.response.body"
-            ]
-            response_body = b"".join(
-                bytes(part) if isinstance(part, (bytes, bytearray)) else b""
-                for part in body_parts
-            )
-            if not response_body:
-                continue
-            try:
-                decoded = json.loads(response_body.decode("utf-8"))
-            except Exception:
-                decoded = {
-                    "jsonrpc": "2.0",
-                    "error": {
-                        "code": -32603,
-                        "message": "Internal error",
-                        "data": {"detail": response_body.decode("utf-8", errors="replace")},
-                    },
-                    "id": rpc_id,
-                }
-            if isinstance(decoded, Mapping):
-                response = dict(decoded)
-                if response.get("id") is None:
-                    response["id"] = rpc_id
-                error = response.get("error")
-                if isinstance(error, dict):
-                    data = error.get("data")
-                    detail = data.get("detail") if isinstance(data, Mapping) else None
-                    if detail == "No runtime operation matched request.":
-                        error["code"] = -32601
-                        error["message"] = "Method not found"
-                responses.append(response)
-                continue
-            responses.append(
-                {"jsonrpc": "2.0", "result": decoded, "id": rpc_id}
-            )
-
-        return responses
+        return await execute_http_batch(ctx, getattr(raw, "scope", None), batch_payload, {})
 
     async def __call__(self, obj: object | None, ctx: Ctx[Bound]) -> Ctx[Bound]:
         _run(obj, ctx)

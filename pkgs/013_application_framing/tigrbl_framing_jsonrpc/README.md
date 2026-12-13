@@ -113,6 +113,8 @@ The example prints `tigrbl_framing_jsonrpc`.
 
 ## Usage
 
+Use `result_response(result, request_id)` and `error_response(code, message, request_id, data=...)` to build replies. Use `error_envelope(error, request_id)` to preserve an existing error object, including explicit null data. The caller decides whether a reply is due.
+
 ### Common Workflows
 
 <!-- readme-standards:begin example.usage -->
