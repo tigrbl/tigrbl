@@ -84,6 +84,7 @@ class OpMeta:
     target: str
     security: OperationSecurity | None = None
     tx_scope: str = "inherit"
+    requires_db: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,6 +151,7 @@ class HotOpPlan:
     direct_session_runner: Any = None
     direct_operation: Any = None
     tx_scope: str = "inherit"
+    requires_db: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,6 +409,10 @@ class KernelPlan:
             key = (id(meta.model), meta.alias)
             # An alias alone cannot choose between multiple bound operations.
             self._operation_ids[key] = None if key in self._operation_ids else index
+
+    def binding_index(self, protocol, selector):
+        """Resolve compiled keys without scanning the app's operations."""
+        return self.opkey_to_meta.get(OpKey(protocol, selector))
 
     def operation_id(self, model: Any, alias: str) -> int | None:
         return self._operation_ids.get((id(model), alias))

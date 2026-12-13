@@ -356,7 +356,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
                 error_phase=seed_values.get("error_phase"),
             )
         else:
-            seed_values = dict(seed)
+            seed_values = seed.copy() if type(seed) is dict else dict(seed)
             seed_fields = {
                 name: seed_values.pop(name)
                 for name in cls._FIELD_NAMES

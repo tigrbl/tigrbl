@@ -33,8 +33,6 @@ class _PackedExecuteMixin:
         packed: PackedKernel,
         execution: OperationTrace | None = None,
     ) -> None:
-        StatusDetailError, create_standardized_error = self._resolve_error_helpers()
-
         temp = getattr(ctx, "temp", None)
         if not isinstance(temp, dict):
             ctx.temp = {}
@@ -47,10 +45,21 @@ class _PackedExecuteMixin:
             ctx.method = hot.method
         if hot.path and getattr(ctx, "path", None) in (None, ""):
             ctx.path = hot.path
+        bound = temp.get("_bound_operation")
         program_id = await resolve_ingress(self, ctx, env, plan, packed, hot)
         if program_id is None:
             return
 
+        await self._execute_selected(
+            env, ctx, plan, packed, execution, hot, program_id, bound
+        )
+
+    async def _execute_selected(
+        self, env, ctx, plan, packed, execution, hot, program_id, bound
+    ):
+        """One operation boundary for preselected and freshly routed requests."""
+        StatusDetailError, create_standardized_error = self._resolve_error_helpers()
+        temp = ctx.temp
         hot_op_plan = (
             packed.hot_op_plans[program_id]
             if program_id < len(getattr(packed, "hot_op_plans", ()))
@@ -90,7 +99,16 @@ class _PackedExecuteMixin:
         acquire_db = None
         if (
             not direct_session
-            and (direct is None or getattr(direct, "__tigrbl_requires_acquire__", False))
+            and (
+                direct is None or getattr(direct, "__tigrbl_requires_acquire__", False)
+            )
+            and (
+                batch_enabled
+                or getattr(hot_op_plan, "requires_db", None) is not False
+                or getattr(hot_op_plan, "tx_scope", None) != "none"
+                or getattr(hot_op_plan, "db_acquire_hint", None) == "model_get_db"
+                or getattr(direct, "__tigrbl_requires_acquire__", False)
+            )
             and not temp.get("_long_lived")
             and getattr(ctx, "_raw_db", None) is None
         ):
@@ -148,7 +166,6 @@ class _PackedExecuteMixin:
                     ctx.phase = "HANDLER"
                     await direct(ctx)
                 else:
-                    bound = temp.get("_bound_operation")
                     if (
                         isinstance(bound, BoundOperation)
                         and bound.packed is packed
@@ -266,12 +283,38 @@ class _PackedExecuteMixin:
         if not isinstance(packed_plan, PackedKernel):
             raise TypeError("PackedPlanExecutor requires a PackedKernel instance")
 
+        mapped = type(ctx) is dict or isinstance(ctx, Mapping)
         base_ctx = _Ctx.ensure(
-            request=ctx.get("request") if isinstance(ctx, Mapping) else None,
-            db=ctx.get("db") if isinstance(ctx, Mapping) else None,
+            request=ctx.get("request") if mapped else None,
+            db=ctx.get("db") if mapped else None,
             seed=ctx,
         )
         sink = getattr(runtime, "trace_sink", None)
+        if sink is None:
+            temp = base_ctx.temp
+            bound = temp.get("_bound_operation")
+            hot = temp.get("hot_ctx")
+            if (
+                isinstance(bound, BoundOperation)
+                and bound.packed is packed_plan
+                and plan.packed is packed_plan
+                and hot is not None
+                and bound.index == hot.program_id
+                and bound.index >= 0
+                and temp.get("program_id") == bound.index
+            ):
+                base_ctx.plan = plan
+                base_ctx.kernel_plan = plan
+                if hot.method and not base_ctx.get("method"):
+                    base_ctx.method = hot.method
+                if hot.path and not base_ctx.get("path"):
+                    base_ctx.path = hot.path
+                await self._execute_selected(
+                    env, base_ctx, plan, packed_plan, None, hot, bound.index, bound
+                )
+            else:
+                await self._execute_packed(env, base_ctx, plan, packed_plan)
+            return base_ctx.get("result")
         scope = getattr(env, "scope", None)
         execution = (
             OperationTrace()

@@ -38,7 +38,7 @@ class _PackedInputCompileMixin:
         def validate_and_publish(ctx: _Ctx) -> None:
             hot = ctx.temp["hot_ctx"]
             if hot.compiled_input_ready:
-                plan = self._resolve_compiled_param_plan(
+                plan = hot.input_plan or self._resolve_compiled_param_plan(
                     ctx,
                     packed,
                     program_id,

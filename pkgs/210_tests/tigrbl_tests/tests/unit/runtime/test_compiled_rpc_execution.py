@@ -10,6 +10,10 @@ import pytest
 @pytest.fixture
 def ladder(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    # The autouse fixture clears ORM mappings between tests.
+    import sys
+
+    monkeypatch.delitem(sys.modules, "tigrbl_execution_ladder", raising=False)
     import tigrbl_execution_ladder
 
     return tigrbl_execution_ladder
@@ -201,3 +205,246 @@ def test_bound_identity_tracks_connect_without_leaking_invocation_fields():
         "transport_session_id": "negotiated"
     }
     assert snapshot() == {"transport_session_id": "negotiated"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["rpc", "ws_persistent", "wt_persistent"])
+async def test_plain_rpc_reuses_view_and_preserves_lazy_input(
+    ladder, monkeypatch, carrier
+):
+    from tigrbl_atoms.atoms.wire import plain_output
+    from tigrbl_atoms.atoms.ingress import binding_inputs
+    from tigrbl_runtime.executors.packed import input_extract
+
+    app = ladder.build_app()
+    hooks = app.tables["Probe"].hooks.create
+    published, prepared = [], []
+    original = plain_output.bind
+
+    def bind(view):
+        run = original(view)
+
+        def capture(ctx):
+            assert ctx.opview is view
+            published.append(ctx.temp)
+            return run(ctx)
+
+        return capture
+
+    snapshots = []
+
+    async def check_slots(ctx):
+        snapshots.append(
+            (
+                ctx.temp.setdefault("assembled_values", {}),
+                ctx.temp["storage_errors"],
+                ctx.temp["paired_values"],
+                ctx.get("payload"),
+            )
+        )
+
+    async def prepare(*args, **kwargs):
+        prepared.append(args[2].scope_type)
+        return await binding_inputs.prepare_request(*args, **kwargs)
+
+    monkeypatch.setattr(plain_output, "bind", bind)
+    monkeypatch.setattr(input_extract, "prepare_request", prepare)
+    monkeypatch.setattr(hooks, "POST_HANDLER", [check_slots])
+    count = 1 if carrier == "rpc" else 3
+    await ladder.exchange(app, carrier, count=count)
+    assert snapshots == [(ladder.DATA, [], {}, ladder.DATA)] * count
+    assert len(published) == count
+    assert len({id(temp["emit_aliases"]) for temp in published}) == count
+    assert all(temp["schema_out"]["by_field"] == {} for temp in published)
+    assert "http" not in prepared and "webtransport" not in prepared
+
+
+def test_compiled_result_honors_dynamic_masking_and_extras():
+    from tigrbl_atoms.atoms.wire import plain_output
+
+    view = SimpleNamespace(
+        schema_out=SimpleNamespace(fields=(), by_field={}, expose=()),
+        refresh_hints=(),
+        paired_index={},
+    )
+    publish = plain_output.bind(view)
+    temp = {
+        "schema_out": {
+            "fields": ("secret",),
+            "expose": ("secret",),
+            "by_field": {"secret": {"sensitive": True, "mask_last": 2}},
+        },
+        "response_extras": {"extra": "added"},
+    }
+    ctx = SimpleNamespace(temp=temp, opview=view, result={"secret": "abcdef"})
+    ctx.response_payload = ctx.result
+    publish(ctx)
+    assert ctx.result == {"secret": "\u2022" * 4 + "ef", "extra": "added"}
+    other = SimpleNamespace(
+        temp={
+            "emit_aliases": {"pre": [], "post": [], "read": []},
+            "response_extras": {},
+            "used_returning": True,
+        },
+        opview=view,
+        result={"secret": "abcdef"},
+    )
+    publish(other)
+    assert other.result["secret"] == "abcdef"
+    assert other.temp["refresh_demand"] is False
+    assert (
+        other.temp["refresh_reason"] == "skipped: returning_satisfied or policy=false"
+    )
+
+
+def test_output_fusion_keeps_interleaved_user_step():
+    from tigrbl_atoms.atoms.wire import plain_output
+    from tigrbl_kernel.packed_access import (
+        link_phase_steps,
+        DIRECT_INVOKE_RUN_WITH_NONE,
+    )
+
+    view = SimpleNamespace(
+        schema_out=SimpleNamespace(fields=(), by_field={}, expose=()),
+        paired_index={},
+        to_stored_transforms={},
+        refresh_hints=(),
+    )
+    op = SimpleNamespace(opview=view)
+    steps = [
+        ("POST_COMMIT", DIRECT_INVOKE_RUN_WITH_NONE, fn, None, False)
+        for fn in plain_output.STEPS
+    ]
+
+    def user_step(_, ctx):
+        ctx.result = 1
+
+    assert len(next(link_phase_steps(steps, op))[2]) == 1
+    steps.insert(
+        2, ("POST_COMMIT", DIRECT_INVOKE_RUN_WITH_NONE, user_step, None, False)
+    )
+    calls = next(link_phase_steps(steps, op))[2]
+    assert len(calls) == len(steps)
+    assert calls[2][0].func is user_step
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("requires_db", [None, False, True])
+async def test_declared_database_requirement(ladder, monkeypatch, requires_db):
+    from dataclasses import replace
+    from tigrbl_runtime.executors.packed import error_edges
+
+    (spec,) = ladder.Probe.__tigrbl_ops__
+    monkeypatch.setattr(
+        ladder.Probe, "__tigrbl_ops__", (replace(spec, requires_db=requires_db),)
+    )
+    app = ladder.build_app()
+    mixin = next(
+        cls
+        for cls in vars(error_edges).values()
+        if isinstance(cls, type) and "_resolve_db_acquire" in vars(cls)
+    )
+    acquired = []
+    original = mixin._resolve_db_acquire
+
+    def resolve(self, plan, index, op):
+        acquired.append(op.requires_db)
+        return original(self, plan, index, op)
+
+    monkeypatch.setattr(mixin, "_resolve_db_acquire", resolve)
+    await ladder.exchange(app, "rpc")
+    assert acquired == ([] if requires_db is False else [requires_db])
+
+
+@pytest.mark.asyncio
+async def test_unary_emitter_preserves_custom_headers_and_head():
+    from tigrbl_atoms.atoms.egress.asgi_send import bind_unary_sender
+
+    model = SimpleNamespace(ops=SimpleNamespace(all=()))
+    send_rpc = bind_unary_sender(model, "probe")
+    events = []
+
+    async def send(event):
+        events.append(event)
+
+    raw = SimpleNamespace(scope={"type": "http", "method": "HEAD"}, send=send)
+    for headers in ({}, {"x-hook": "yes"}):
+        events.clear()
+        tr = {
+            "status_code": 200,
+            "body": {"jsonrpc": "2.0", "id": 2, "result": 3},
+            "headers": headers,
+        }
+        ctx = SimpleNamespace(
+            raw=raw,
+            op="probe",
+            model=model,
+            temp={"egress": {"transport_response": tr}},
+        )
+        await send_rpc(ctx)
+        assert events[1]["body"] == b""
+        assert events[0]["headers"] == ([(b"x-hook", b"yes")] if headers else [])
+    stream = SimpleNamespace(proto="http.stream")
+    model.ops.all = (SimpleNamespace(alias="probe", bindings=(stream,)),)
+    assert bind_unary_sender(model, "probe") is None
+
+
+@pytest.mark.asyncio
+async def test_bound_lane_reply_isolated_and_validated(ladder, monkeypatch):
+    from tigrbl_atoms.atoms.transport.asgi import _asgi_send
+
+    original = _asgi_send._bound_control_event
+    events = []
+    bindings = []
+
+    def capture(session, state, message, session_id, payload):
+        event = original(session, state, message, session_id, payload)
+        if event is not None:
+            events.append(event)
+            bindings.append(session.streams[str(message["stream_id"])].rpc_reply)
+        return event
+
+    monkeypatch.setattr(_asgi_send, "_bound_control_event", capture)
+    await ladder.exchange(ladder.build_app(), "wt_persistent", count=3)
+    assert len(events) == 3
+    assert len({id(event) for event in events}) == 3
+    assert len({id(binding) for binding in bindings}) == 1
+    assert len({event["data"] for event in events}) == 3
+
+
+def test_lazy_scratch_preserves_hook_mutations():
+    from tigrbl_runtime.executors.ctx.hot_namespaces import _HotTemp
+
+    state = _HotTemp()
+    state.defer_defaults({"storage_log": list, "storage_errors": list})
+    state["storage_errors"] = ["custom"]
+    assert state.setdefault("storage_log", ["wrong"]) == []
+    assert state.pop("storage_errors") == ["custom"]
+    assert "storage_errors" not in state
+    other = _HotTemp()
+    other.defer_defaults({"storage_log": list})
+    state["storage_log"].append("one")
+    assert dict(other) == {"storage_log": []}
+    assert other["storage_log"] is not state["storage_log"]
+    other.clear()
+    assert not other
+
+
+def test_exact_route_miss_does_not_survive_recompile(monkeypatch):
+    from tigrbl_kernel import packed_selectors
+
+    calls = []
+
+    def resolve(packed, method, path, *_):
+        calls.append((method, path))
+        return packed.index
+
+    monkeypatch.setattr(
+        packed_selectors, "resolve_program_id_from_exact_route", resolve
+    )
+    selectors = packed_selectors.PackedSelectors()
+    first = SimpleNamespace(index=-1)
+    assert selectors.exact_route(first, "POST", "/rpc") == -1
+    assert selectors.exact_route(first, "POST", "/rpc") == -1
+    assert selectors.exact_route(SimpleNamespace(index=2), "POST", "/rpc") == 2
+    assert len(calls) == 2

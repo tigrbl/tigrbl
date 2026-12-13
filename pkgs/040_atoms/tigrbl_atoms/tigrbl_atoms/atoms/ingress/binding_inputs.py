@@ -34,7 +34,7 @@ def _active_transport_kind(hot: Any, fallback: int) -> int:
 def prepare_decoded_request(services, ctx, hot):
     """Keep hook-visible request bytes while reusing named stream parameters."""
     if (
-        hot.dispatch_binding_protocol != "webtransport.jsonrpc"
+        hot.dispatch_binding_protocol not in {"webtransport.jsonrpc", "http.jsonrpc", "https.jsonrpc"}
         or not hot.parsed_json_loaded
         or not isinstance(hot.parsed_json, dict)
         or not isinstance(hot.parsed_json.get("params"), dict)
@@ -43,6 +43,12 @@ def prepare_decoded_request(services, ctx, hot):
         return False
     if hot.raw_headers and not hot.content_type:
         hot.content_type = services._content_type_from_raw_headers(hot.raw_headers)
+    if hot.scope_type == "http":
+        # HTTP ingress has already published the request and body for hooks.
+        hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
+        if hot.path_params is None and hot.route_path_params is not None:
+            hot.path_params = hot.route_path_params
+        return True
     request = services._ensure_hot_request(ctx, hot)
     if request is not None and hasattr(request, "body"):
         request.body = hot.body_bytes

@@ -147,6 +147,7 @@ class _PackedInputExtractMixin:
             return
 
         hot.param_shape_id = param_shape_id
+        hot.input_plan = None
         if (
             not decoded
             and hot.body_bytes is not None
@@ -166,6 +167,7 @@ class _PackedInputExtractMixin:
         plan = self._resolve_compiled_param_plan(
             ctx, packed, program_id, param_shape_id
         )
+        hot.input_plan = plan
         if not plan.descriptor_plans:
             return
 

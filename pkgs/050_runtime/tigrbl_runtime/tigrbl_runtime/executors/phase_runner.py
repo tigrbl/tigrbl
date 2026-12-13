@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Mapping, MutableMapping, Optional, Union
+from collections.abc import Mapping, MutableMapping
+from typing import Any, Optional, Union
 
 from tigrbl_atoms.atoms.sys._db import _in_transaction
 from tigrbl_atoms.types import build_error_ctx, error_phase_for, select_error_edge
@@ -53,9 +54,9 @@ def _normalize_response(ctx):
         if fallback is not None:
             ctx["result"] = fallback
 
-    temp = ctx.get("temp") if isinstance(ctx, Mapping) else None
-    serializer = ctx.get("response_serializer")
-    current_result = ctx.get("result")
+    temp = ctx.temp
+    serializer = ctx.bag.get("response_serializer")
+    current_result = ctx.bag.get("result")
     response_state = getattr(ctx, "response", None)
     if current_result is None and response_state is not None:
         current_result = getattr(response_state, "result", None)

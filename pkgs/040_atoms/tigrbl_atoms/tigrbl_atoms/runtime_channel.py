@@ -241,6 +241,7 @@ class WebTransportLaneState:
     send_closed: bool = False
     chunks_received: int = 0
     chunks_sent: int = 0
+    rpc_reply: object | None = field(default=None, repr=False, compare=False)
     rpc_projection: dict[str, object] | None = field(
         default=None, repr=False, compare=False
     )

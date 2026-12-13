@@ -131,16 +131,52 @@ def bind_plain_storage(view):
     from ..emit import paired_pre
     from ..resolve import paired_gen
 
+    from types import MappingProxyType
+
+    defaults = MappingProxyType(
+        {
+            "paired_values": dict,
+            "persist_from_paired": dict,
+            "assembled_values": dict,
+            "virtual_in": dict,
+            "storage_log": list,
+            "storage_errors": list,
+        }
+    )
+    scratch = frozenset((*defaults, "response_extras", "emit_aliases"))
+
     def prepare(ctx):
         if getattr(ctx, "persist", True) is False:
             return
-        if (getattr(ctx, "opview", None) is not view or view.paired_index
-                or view.to_stored_transforms or not isinstance(getattr(ctx, "model", None), type)):
+        if (
+            getattr(ctx, "opview", None) is not view
+            or view.paired_index
+            or view.to_stored_transforms
+            or not isinstance(getattr(ctx, "model", None), type)
+        ):
             paired_gen._run(None, ctx)
             _run(None, ctx)
             paired_pre._run(None, ctx)
             return
         temp = _ensure_temp(ctx)
+        # Leave assembled and virtual mappings backed by the validated slots.
+        # Keep hook-provided scratch and non-slot contexts on the general path.
+        lazy = getattr(temp, "has_input_slots", None)
+        if (
+            callable(lazy)
+            and lazy()
+            and isinstance(temp.get("schema_in"), dict)
+            and scratch.isdisjoint(temp)
+        ):
+            dict.update(
+                temp,
+                {
+                    "response_extras": {},
+                    "emit_aliases": {"pre": [], "post": [], "read": []},
+                },
+            )
+            temp.defer_defaults(defaults)
+            return
         _ensure_dict(temp, "assembled_values")
         _ensure_dict(temp, "virtual_in")
         paired = _ensure_dict(temp, "paired_values")

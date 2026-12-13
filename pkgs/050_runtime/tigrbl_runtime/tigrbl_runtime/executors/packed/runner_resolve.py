@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from tigrbl_atoms.atoms.sys.phase_db import enter_compiled_phase
-from tigrbl_kernel.packed_access import link_phase_steps
+from tigrbl_kernel.packed_access import link_phase_steps, index_operation_phases
 from tigrbl_kernel.trace import instrument_atom
 
 from ._shared import (
@@ -25,7 +25,10 @@ class _PackedRunnerResolveMixin:
         if packed is None or not 0 <= program_id < len(packed.hot_op_plans):
             return None
         op = packed.hot_op_plans[program_id]
-        if self._resolve_program_hot_runner_id(packed, program_id, op) != _HOT_RUNNER_COMPILED_PARAM:
+        if (
+            self._resolve_program_hot_runner_id(packed, program_id, op)
+            != _HOT_RUNNER_COMPILED_PARAM
+        ):
             return None
         return self._resolve_program_runner(packed, program_id, op)
 
@@ -97,9 +100,12 @@ class _PackedRunnerResolveMixin:
 
         def _skip_compiled_step(phase: str, atom_name: str | None) -> bool:
             nonlocal validation_index
-            if phase == "PRE_HANDLER" and validation_index is None and atom_name in {
-                "wire.build_in", "wire.validate_in", "resolve.assemble"
-            }:
+            if (
+                phase == "PRE_HANDLER"
+                and validation_index is None
+                and atom_name
+                in {"wire.build_in", "wire.validate_in", "resolve.assemble"}
+            ):
                 validation_index = len(compiled_steps)
             return atom_name in skip_names
 
@@ -114,12 +120,8 @@ class _PackedRunnerResolveMixin:
             direct_run = getattr(step, "__tigrbl_direct_run", None)
             if callable(direct_run):
                 direct_dep = getattr(step, "__tigrbl_direct_dep", None)
-                has_direct_dep = bool(
-                    getattr(step, "__tigrbl_has_direct_dep", False)
-                )
-                direct_is_async = bool(
-                    getattr(step, "__tigrbl_direct_is_async", False)
-                )
+                has_direct_dep = bool(getattr(step, "__tigrbl_has_direct_dep", False))
+                direct_is_async = bool(getattr(step, "__tigrbl_direct_is_async", False))
                 use_two_args = bool(getattr(step, "__tigrbl_use_two_args", False))
                 invoke_kind = (
                     _DIRECT_INVOKE_RUN_WITH_DEP
@@ -134,7 +136,11 @@ class _PackedRunnerResolveMixin:
                     (
                         phase_name,
                         invoke_kind,
-                        instrument_atom(step, direct_run, strict_sync=not direct_is_async) if trace_atoms else direct_run,
+                        instrument_atom(
+                            step, direct_run, strict_sync=not direct_is_async
+                        )
+                        if trace_atoms
+                        else direct_run,
                         direct_dep,
                         direct_is_async,
                     )
@@ -144,7 +150,9 @@ class _PackedRunnerResolveMixin:
                 (
                     phase_name,
                     _DIRECT_INVOKE_STEP,
-                    instrument_atom(step, step, strict_sync=not is_async) if trace_atoms else step,
+                    instrument_atom(step, step, strict_sync=not is_async)
+                    if trace_atoms
+                    else step,
                     None,
                     is_async,
                 )
@@ -179,35 +187,43 @@ class _PackedRunnerResolveMixin:
                     _append_compiled_step(
                         phase_name,
                         step,
-                        is_async=bool(async_flags[step_id]) if step_id < len(async_flags) else False,
+                        is_async=bool(async_flags[step_id])
+                        if step_id < len(async_flags)
+                        else False,
                     )
 
         prepare_context = self._prepare_compiled_context
         if trace_atoms:
             prepare_context = instrument_atom(
-                None, prepare_context, label="fused:compiled_context_setup",
-                context_index=0, fixed_phase="INGRESS_BEGIN",
+                None,
+                prepare_context,
+                label="fused:compiled_context_setup",
+                context_index=0,
+                fixed_phase="INGRESS_BEGIN",
             )
         self._schedule_compiled_input(
-            packed, program_id, hot_op_plan, compiled_steps, validation_index, trace_atoms
+            packed,
+            program_id,
+            hot_op_plan,
+            compiled_steps,
+            validation_index,
+            trace_atoms,
         )
 
-        phases = tuple(link_phase_steps(compiled_steps, None if trace_atoms else hot_op_plan))
-
-        phase_entries = {}
-        for entry in phases:
-            phase_entries.setdefault(entry[0], []).append(entry)
+        phases = tuple(
+            link_phase_steps(compiled_steps, None if trace_atoms else hot_op_plan)
+        )
 
         from ..phase_runner import _normalize_response
-        from tigrbl_kernel.packed_access import OPERATION_PHASES, TRANSIENT_PHASES
         from tigrbl_kernel.helpers import _g
 
-        operation = tuple((name, phase_entries[name]) for name in OPERATION_PHASES if name in phase_entries)
-        transient = tuple(pair for pair in operation if pair[0] in TRANSIENT_PHASES)
+        phase_entries, operation, transient = index_operation_phases(phases)
 
         async def prepare_decoded(ctx):
             if "hot_ctx" not in ctx.temp:
-                hot = HotCtx(route_payload=ctx.get("payload"), path_params=ctx.get("path_params"))
+                hot = HotCtx(
+                    route_payload=ctx.get("payload"), path_params=ctx.get("path_params")
+                )
                 ctx.temp["hot_ctx"] = hot
                 prepare_context(ctx, packed, program_id, hot_op_plan)
                 await self._prepare_compiled_input(
@@ -226,14 +242,29 @@ class _PackedRunnerResolveMixin:
                 await prepare_decoded(ctx)
             await execute_entries(ctx, selected)
 
-        async def execute_entries(ctx, selected):
+        async def execute_entries(ctx, selected, invocation=None, chains=None):
+            pending = invocation is not None and "hot_ctx" not in ctx.temp
             for phase_name, caps, calls in selected:
+                if invocation is not None:
+                    if not (chains and chains.get(phase_name)) and not _g(
+                        chains, phase_name
+                    ):
+                        continue
+                    if invocation.phase != phase_name:
+                        invocation.phase = phase_name
+                        ctx.owns_tx = invocation.owns_tx
+                    if pending:
+                        ctx.phase = phase_name
+                        await prepare_decoded(ctx)
+                        pending = False
                 enter_compiled_phase(ctx, phase_name, caps)
                 for call, is_async in calls:
                     rv = call(ctx)
                     if is_async:
                         await rv
-                    elif rv is not None and callable(getattr(type(rv), "__await__", None)):
+                    elif rv is not None and callable(
+                        getattr(type(rv), "__await__", None)
+                    ):
                         close = getattr(rv, "close", None)
                         if callable(close):
                             close()
@@ -244,26 +275,14 @@ class _PackedRunnerResolveMixin:
         async def run_decoded(ctx, chains, invocation):
             # Keep each phase's permissions and rollback boundary, including
             # when a hook changes ctx.phase or the database handle.
-            pending = "hot_ctx" not in ctx.temp
-            for name, entries in transient if invocation.skip_persist else operation:
-                if not (chains and chains.get(name)) and not _g(chains, name):
-                    continue
-                invocation.phase = name
-                ctx.owns_tx = invocation.owns_tx
-                if pending:
-                    ctx.phase = name
-                    await prepare_decoded(ctx)
-                    pending = False
-                await execute_entries(ctx, entries)
+            selected = transient if invocation.skip_persist else operation
+            await execute_entries(ctx, selected, invocation, chains)
             invocation.phase = None
             temp = _normalize_response(ctx)
-            if not invocation.skip_post_commit and _g(chains, "POST_COMMIT"):
-                invocation.phase = "POST_COMMIT"
-                ctx.owns_tx = invocation.owns_tx
-                if pending:
-                    ctx.phase = "POST_COMMIT"
-                    await prepare_decoded(ctx)
-                await execute_entries(ctx, phase_entries.get("POST_COMMIT", ()))
+            if not invocation.skip_post_commit:
+                await execute_entries(
+                    ctx, phase_entries.get("POST_COMMIT", ()), invocation, chains
+                )
             return temp
 
         _runner.run_decoded = run_decoded

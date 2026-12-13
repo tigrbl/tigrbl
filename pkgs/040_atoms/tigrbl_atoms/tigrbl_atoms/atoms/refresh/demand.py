@@ -85,6 +85,27 @@ def _run(obj: Optional[object], ctx: Any) -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 
 
+def bind_empty_refresh():
+    """Link the default policy for operations without refresh hints."""
+    reason = _reason("auto", False, False, ())
+
+    def refresh(ctx, temp):
+        if getattr(ctx, "persist", True) is False:
+            return
+        if getattr(ctx, "cfg", None) is not None:
+            _run(None, ctx)
+            return
+        satisfied = bool(temp.get("used_returning") or temp.get("hydrated_values"))
+        temp["refresh_demand"] = not satisfied
+        temp["refresh_fields"] = ()
+        if not satisfied:
+            temp["refresh_reason"] = reason
+        else:
+            temp["refresh_reason"] = "skipped: returning_satisfied or policy=false"
+
+    return refresh
+
+
 def _get_refresh_policy(ctx: Any) -> str:
     """
     Return 'always' | 'never' | 'auto'.

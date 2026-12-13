@@ -1378,6 +1378,7 @@ def _pack_kernel_plan(
                 fusible_sync_segment_ids=tuple(fusible_sync_segment_ids),
                 nonfusible_segment_ids=tuple(nonfusible_segment_ids),
                 tx_scope=getattr(meta, "tx_scope", "inherit"),
+                requires_db=getattr(meta, "requires_db", None),
                 db_acquire_hint=(
                     "model_get_db"
                     if callable(

@@ -35,6 +35,11 @@ def _lookup_op_index(plan: object, protocol: str, selector: str) -> int | None:
     if isinstance(maybe, int) and maybe >= 0:
         return maybe
 
+    lookup = getattr(plan, "binding_index", None)
+    if callable(lookup):
+        index = lookup(protocol, selector)
+        return index if isinstance(index, int) and index >= 0 else None
+
     for key, value in opkey_to_meta.items():
         if (
             getattr(key, "proto", None) == protocol

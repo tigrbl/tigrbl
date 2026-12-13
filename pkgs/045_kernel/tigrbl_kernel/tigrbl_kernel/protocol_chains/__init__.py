@@ -54,6 +54,9 @@ async def _invoke_selected(
         linked = None
     if linked is not None:
         seed["kernel_plan"] = plan
+        plans = getattr(getattr(linked, "packed", None), "hot_op_plans", ())
+        if seed.get("opview") is None and index < len(plans):
+            seed["opview"] = plans[index].opview
     return await invoke(
         model=meta.model,
         alias=meta.alias,
@@ -95,7 +98,9 @@ def bind_session_handler(
             bound = partial(
                 _invoke_selected, invoke, acquire, router, plan, index, linked, key
             )
-            bindings[method] = meta, bound, row
+            bindings[method] = meta, bound, dict(
+                row, requires_db=getattr(meta, "requires_db", None)
+            )
         meta, bound, row = bindings[method]
         return (
             meta.model,

@@ -50,6 +50,7 @@ class HotCtx(EnvelopeState):
     slot_present: bytearray | None = None
     slot_field_names: tuple[str, ...] = ()
     slot_field_index: dict[str, int] | None = None
+    input_plan: Any = None
     param_shape_id: int = -1
     transport_kind_id: int = 0
     compiled_input_ready: bool = False

@@ -13,11 +13,25 @@ from tigrbl_atoms.transport_kinds import (
 )
 from .models import PackedHotSection, PackedHotSectionDirectory, PackedKernel
 
-TRANSACTION_PHASES = ("PRE_HANDLER", "HANDLER", "POST_HANDLER", "PRE_COMMIT", "TX_COMMIT")
-OPERATION_PHASES = ("SECURITY", "DEPENDENCIES", "PRE_TX_BEGIN", "START_TX", *TRANSACTION_PHASES)
+TRANSACTION_PHASES = (
+    "PRE_HANDLER",
+    "HANDLER",
+    "POST_HANDLER",
+    "PRE_COMMIT",
+    "TX_COMMIT",
+)
+OPERATION_PHASES = (
+    "SECURITY",
+    "DEPENDENCIES",
+    "PRE_TX_BEGIN",
+    "START_TX",
+    *TRANSACTION_PHASES,
+)
 
 
-TRANSIENT_PHASES = tuple(name for name in OPERATION_PHASES if name not in {"START_TX", "TX_COMMIT"})
+TRANSIENT_PHASES = tuple(
+    name for name in OPERATION_PHASES if name not in {"START_TX", "TX_COMMIT"}
+)
 
 HOT_RUNNER_GENERIC = 0
 HOT_RUNNER_LINEAR_DIRECT = 1
@@ -73,29 +87,85 @@ def _specialize_steps(steps, op):
     from tigrbl_atoms.atoms.emit import paired_pre
     from tigrbl_atoms.atoms.resolve import paired_gen
     from tigrbl_atoms.atoms.storage import to_stored
+    from tigrbl_atoms.atoms.wire import plain_output
+    from tigrbl_atoms.atoms.egress import asgi_send
     from tigrbl_atoms.atoms.sys import start_tx, commit_tx
     from tigrbl_atoms.atoms.sys.phase_db import bind_optional_transaction
 
     view = getattr(op, "opview", None)
-    plain = (view is not None and not getattr(view, "paired_index", True)
-             and not getattr(view, "to_stored_transforms", True))
+    plain = (
+        view is not None
+        and not getattr(view, "paired_index", True)
+        and not getattr(view, "to_stored_transforms", True)
+    )
     unscoped = getattr(op, "tx_scope", None) == "none"
     storage = (paired_gen._run, to_stored._run, paired_pre._run)
+    output = plain_output.STEPS
+    plain_result = plain and plain_output.eligible(view)
+
+    def matches(group):
+        return i + len(group) <= len(steps) and all(
+            p == phase and k == kind and c is expected and not asynchronous
+            for (p, k, c, _, asynchronous), expected in zip(
+                steps[i : i + len(group)], group
+            )
+        )
+
     i = 0
     while i < len(steps):
         phase, kind, call, dep, is_async = steps[i]
         if kind == DIRECT_INVOKE_RUN_WITH_NONE:
-            if plain and phase == "PRE_HANDLER" and call is storage[0] and i+3 <= len(steps):
-                if all(p == phase and k == kind and c is expected and not asynchronous
-                       for (p, k, c, _, asynchronous), expected in zip(steps[i:i+3], storage)):
-                    yield phase, DIRECT_INVOKE_RUN, to_stored.bind_plain_storage(view), None, False
-                    i += 3
-                    continue
-            if unscoped and is_async and (call is start_tx._run or call is commit_tx._run):
+            if (
+                plain
+                and phase == "PRE_HANDLER"
+                and call is storage[0]
+                and matches(storage)
+            ):
+                yield (
+                    phase,
+                    DIRECT_INVOKE_RUN,
+                    to_stored.bind_plain_storage(view),
+                    None,
+                    False,
+                )
+                i += len(storage)
+                continue
+            if (
+                plain_result
+                and phase == "POST_COMMIT"
+                and call is output[0]
+                and matches(output)
+            ):
+                yield phase, DIRECT_INVOKE_RUN, plain_output.bind(view), None, False
+                i += len(output)
+                continue
+            if phase == "EGRESS_FINALIZE" and is_async and call is asgi_send._run:
+                sender = asgi_send.bind_unary_sender(
+                    getattr(op, "model", None), getattr(op, "alias", None)
+                )
+                if sender is not None:
+                    kind, call = DIRECT_INVOKE_RUN, sender
+            if (
+                unscoped
+                and is_async
+                and (call is start_tx._run or call is commit_tx._run)
+            ):
                 call = bind_optional_transaction(call, begin=call is start_tx._run)
                 kind = DIRECT_INVOKE_RUN
         yield phase, kind, call, dep, is_async
         i += 1
+
+
+def index_operation_phases(phases):
+    """Select whole phase runs in canonical order, preserving repeated entries."""
+    entries = {}
+    for entry in phases:
+        entries.setdefault(entry[0], []).append(entry)
+    operation = tuple(
+        entry for name in OPERATION_PHASES for entry in entries.get(name, ())
+    )
+    transient = tuple(entry for entry in operation if entry[0] in TRANSIENT_PHASES)
+    return entries, operation, transient
 
 
 def link_phase_steps(steps, op=None):

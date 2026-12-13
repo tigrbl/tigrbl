@@ -176,6 +176,9 @@ class OpSpec(SerdeMixin):
     secdeps: Tuple[StepFn | str, ...] = field(default_factory=tuple)
     security: OperationSecurity | None = None
     engine_requirements: tuple[EngineOpRequirement, ...] = ()
+    # False opts the entire operation (including its hooks) out of implicit DB
+    # acquisition. None preserves provider resolution for undeclared needs.
+    requires_db: bool | None = None
 
     def __post_init__(self) -> None:
         if self.security_deps and not self.secdeps:
@@ -596,6 +599,7 @@ def _mro_collect_decorated_ops(table: type) -> List["OpSpec"]:
                     bindings=tuple(getattr(op_spec, "bindings", ()) or ()),
                     exchange=getattr(op_spec, "exchange", "request_response"),
                     tx_scope=getattr(op_spec, "tx_scope", "inherit"),
+                    requires_db=getattr(op_spec, "requires_db", None),
                     subevents=tuple(getattr(op_spec, "subevents", ()) or ()),
                     engine=getattr(op_spec, "engine", None),
                     response=getattr(op_spec, "response", None),
