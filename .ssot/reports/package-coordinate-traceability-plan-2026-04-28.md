@@ -169,6 +169,7 @@ Tracked under `feat:bindingspec-kernelplan-protocol-compilation-001`. Publicatio
 - `tigrbl-framing-datagram`
 - `tigrbl-framing-delimiter`
 - `tigrbl-framing-fixed-size`
+- `tigrbl-framing-jsonrpc`
 - `tigrbl-framing-length-prefixed`
 - `tigrbl-framing-multipart`
 - `tigrbl-framing-ndjson`
