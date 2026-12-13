@@ -185,6 +185,36 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
         try:
             if not skip_channel_prelude:
                 await asgi.prepare_channel_context(env, ctx)
+                if isinstance(scope, dict) and kind == "websocket":
+                    from .websocket_records import dispatch_socket, socket_route, session_entry
+
+                    channel = ctx["channel"]
+                    entry = session_entry(plan, channel)
+                    if entry is not None:
+                        try:
+                            return await entry(ctx)
+                        finally:
+                            await asgi.complete_channel(env, ctx)
+                    row = socket_route(plan, channel)
+                    if row is not None:
+                        bind = getattr(impl, "bind_scope", None)
+                        create = (
+                            bind(env) if bind and row["lifetime"] == "record" else None
+                        )
+
+                        async def execute(current):
+                            if create:
+                                temp = current["temp"]
+                                temp["hot_ctx"] = create(temp)
+                            return await impl.invoke(
+                                runtime=services,
+                                env=env,
+                                ctx=current,
+                                plan=plan,
+                                packed_plan=packed_plan,
+                            )
+
+                        return await dispatch_socket(env, ctx, row, execute)
             result = await impl.invoke(
                 runtime=services,
                 env=env,
@@ -231,7 +261,7 @@ class KernelAsgiApp:
         }
 
     def _bind_session(self, env, session):
-        from tigrbl_atoms.atoms.ingress.identity import prepare_transport_identity
+        from tigrbl_atoms.atoms.ingress.identity import bind_transport_identity
         from tigrbl_atoms.atoms.transport import asgi
         from tigrbl_atoms.atoms.transport.asgi._asgi_context import (
             bind_webtransport_channel,
@@ -249,28 +279,40 @@ class KernelAsgiApp:
         scope = env.scope
         create = bind_scope(env)
         prepare = bind_webtransport_channel(env)
-        bindings = WebTransportBindings(plan, scope["path"])
+        bindings = WebTransportBindings.for_path(plan, scope["path"])
         from tigrbl_atoms.atoms.transport.asgi._asgi_webtransport import (
             bind_webtransport_events,
         )
 
-        bind_webtransport_events(env, seed, owned=bool(bindings.owned))
-        session.lane_defaults = bindings.lane_defaults
+        bind_webtransport_events(env, seed)
+        session.lane_defaults = dict(bindings.lane_defaults)
         session.linked = True
 
+        carrier = bind_transport_identity(scope)
+
         async def receive_unit(event=None):
-            temp = {"identity": prepare_transport_identity(scope)}
+            temp = {"identity": carrier()}
             ctx = dict(seed, temp=temp)
             if event is not None:
                 ctx["_stream_event"] = event
             await prepare(ctx)
             return ctx
 
+        from .packed_access import BoundOperation
+
+        links = {}
+        link = getattr(impl, "link_operation", None)
+
         async def execute(ctx, message):
             temp = ctx["temp"]
             hot = create(temp)
             selection = bindings.select(message)
             project_webtransport_program(ctx, env, temp, hot, message, selection)
+            if selection.rpc_envelope is not None and selection.program_id >= 0:
+                index = selection.program_id
+                if index not in links:
+                    links[index] = BoundOperation.resolve(plan, index, link)
+                temp["_bound_operation"] = links[index]
             temp["hot_ctx"] = hot
             await impl.invoke(
                 runtime=services,
@@ -288,8 +330,12 @@ class KernelAsgiApp:
 
             return run_streams
 
+        receive = session.bind_receive(env, receive_unit)
+
         async def next_unit():
-            ctx = await receive_unit()
+            ctx = await receive()
+            if ctx is None:
+                return
             # Eager drain may observe disconnect alongside a final payload.
             message = ctx.get("channel_message") or {}
             if message.get("type") == "webtransport.disconnect":

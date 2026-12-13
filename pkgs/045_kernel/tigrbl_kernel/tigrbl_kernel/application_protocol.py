@@ -4,12 +4,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import RecordPlan
 from tigrbl_core._spec.bindings.capabilities import BindingCapabilities
 from tigrbl_core._spec.framing import (
     LengthPrefixedFramingSpec,
-    RecordSpec,
-    WholeMessageFramingSpec,
+    JsonRpcFramingSpec,
 )
 from tigrbl_core._spec.protocols import (
     ApplicationProtocolSpec,
@@ -17,7 +16,6 @@ from tigrbl_core._spec.protocols import (
     StreamFactorySpec,
     SubprotocolSpec,
 )
-from tigrbl_core._spec.serialization import JsonRpcCodecSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +40,7 @@ class SessionPlans:
         return self.plans[self.select_token(offers)]
 
 
-def link_session(binding, capabilities: BindingCapabilities) -> SessionPlans:
+def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -> SessionPlans:
     proto = binding.proto
     if proto not in capabilities.carriers:
         raise ValueError(f"unsupported carrier {proto}")
@@ -88,7 +86,7 @@ def link_session(binding, capabilities: BindingCapabilities) -> SessionPlans:
 
         def attach(name, spec):
             try:
-                records[name] = RecordPlan.link(spec, target=capabilities.target)
+                records[name] = RecordPlan.link(spec, target=capabilities.target, registry=registry)
             except ValueError as e:
                 raise ValueError(f"{binding.path}[{name}]: {e}") from e
 
@@ -104,11 +102,11 @@ def link_session(binding, capabilities: BindingCapabilities) -> SessionPlans:
                 if "client:bidirectional" not in capabilities.streams:
                     raise ValueError("missing control stream capability")
                 attach(
-                    "control", RecordSpec(JsonRpcCodecSpec(), LengthPrefixedFramingSpec())
+                    "control", JsonRpcFramingSpec().record(LengthPrefixedFramingSpec())
                 )
             else:
                 attach(
-                    "message", RecordSpec(JsonRpcCodecSpec(), WholeMessageFramingSpec())
+                    "message", JsonRpcFramingSpec().record()
                 )
         elif protocol.session:
             if proto != "webtransport":
@@ -122,7 +120,7 @@ def link_session(binding, capabilities: BindingCapabilities) -> SessionPlans:
                 attach(stream.name, stream.record)
             for role in protocol.session.datagrams:
                 if (
-                    role.record.framing.max_record_bytes + len(role.discriminator)
+                    role.record.record_framing.max_record_bytes + len(role.discriminator)
                     > capabilities.datagram_bytes
                 ):
                     raise ValueError(f"{role.name}: datagram budget exceeded")

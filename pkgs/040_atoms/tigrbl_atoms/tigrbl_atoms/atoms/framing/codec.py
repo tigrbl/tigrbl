@@ -10,7 +10,7 @@ from tigrbl_core._spec.binding_spec import (
     framing_spec_from_kind,
     validate_webtransport_inner_framing,
 )
-from tigrbl_core._spec.framing import MULTIPART_SPEC_BY_KIND
+from tigrbl_core._spec.framing import MULTIPART_SPEC_BY_KIND, JsonRpcFramingSpec
 from tigrbl_framing import (
     link_framing,
     decode_ndjson as _decode_ndjson,
@@ -19,9 +19,8 @@ from tigrbl_framing import (
 )
 from tigrbl_framing import decode_multipart as _decode_multipart_form_data
 from tigrbl_framing import encode_multipart as _encode_multipart_form_data
-from tigrbl_protocols import prepare_jsonrpc as _prepare_jsonrpc_payload
-from tigrbl_protocols import validate_jsonrpc as _validate_jsonrpc_payload
 
+_JSONRPC = link_framing(JsonRpcFramingSpec())
 _WEBSOCKET_FRAME_TYPES = {"websocket.receive", "websocket.send"}
 
 
@@ -67,7 +66,7 @@ def _decode_json(payload: Any) -> Any:
 
 def _decode_jsonrpc(payload: Any) -> Any:
     data = _loads(payload, "jsonrpc")
-    return _validate_jsonrpc_payload(data)
+    return _JSONRPC.decode(data)
 
 
 def _decode_text(payload: Any) -> str:
@@ -90,15 +89,6 @@ def _decode_websocket_text(payload: Any) -> str:
     return _as_text(_websocket_body(payload, "websocket.text"), "websocket.text")
 
 
-def _decode_websocket_json(payload: Any) -> Any:
-    return _loads(_websocket_body(payload, "websocket.json"), "websocket.json")
-
-
-def _decode_websocket_jsonrpc(payload: Any) -> Any:
-    data = _loads(_websocket_body(payload, "websocket.jsonrpc"), "websocket.jsonrpc")
-    return _validate_jsonrpc_payload(data)
-
-
 def _decode_websocket_ndjson(payload: Any) -> list[Any]:
     return _decode_ndjson(
         _websocket_body(payload, "websocket.ndjson"), "websocket.ndjson"
@@ -118,7 +108,7 @@ def _encode_json(payload: Any) -> bytes:
 
 
 def _encode_jsonrpc(payload: Any) -> bytes:
-    return _dumps(_prepare_jsonrpc_payload(payload))
+    return _dumps(_JSONRPC.encode(payload))
 
 
 def _encode_text(payload: Any) -> bytes:
@@ -146,16 +136,6 @@ def _encode_websocket_text(payload: Any) -> dict[str, Any]:
     return _websocket_text_message(text)
 
 
-def _encode_websocket_json(payload: Any) -> dict[str, Any]:
-    return _websocket_text_message(_dumps(payload).decode("utf-8"))
-
-
-def _encode_websocket_jsonrpc(payload: Any) -> dict[str, Any]:
-    return _websocket_text_message(
-        _dumps(_prepare_jsonrpc_payload(payload)).decode("utf-8")
-    )
-
-
 def _encode_websocket_ndjson(payload: Any) -> dict[str, Any]:
     return _websocket_text_message(_encode_ndjson(payload).decode("utf-8"))
 
@@ -166,6 +146,15 @@ def _encode_websocket_bytes(payload: Any) -> dict[str, Any]:
 
 def _encode_websocket_binary(payload: Any) -> dict[str, Any]:
     return _websocket_bytes_message(_as_bytes(payload, "websocket.binary"))
+
+
+def _text_message_adapter(name, encode, decode):
+    """Keep legacy carrier selectors as wrappers around the same payload functions."""
+    return FrameCodec(
+        name,
+        lambda payload: _websocket_text_message(encode(payload).decode("utf-8")),
+        lambda payload: decode(_websocket_body(payload, name)),
+    )
 
 
 FRAME_CODECS: dict[str, FrameCodec] = {
@@ -187,15 +176,9 @@ FRAME_CODECS: dict[str, FrameCodec] = {
         _encode_websocket_text,
         _decode_websocket_text,
     ),
-    "websocket.json": FrameCodec(
-        "websocket.json",
-        _encode_websocket_json,
-        _decode_websocket_json,
-    ),
-    "websocket.jsonrpc": FrameCodec(
-        "websocket.jsonrpc",
-        _encode_websocket_jsonrpc,
-        _decode_websocket_jsonrpc,
+    "websocket.json": _text_message_adapter("websocket.json", _encode_json, _decode_json),
+    "websocket.jsonrpc": _text_message_adapter(
+        "websocket.jsonrpc", _encode_jsonrpc, _decode_jsonrpc
     ),
     "websocket.ndjson": FrameCodec(
         "websocket.ndjson",

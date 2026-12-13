@@ -9,12 +9,11 @@ from tigrbl._spec import F, IO, S
 from tigrbl.factories import acol
 from tigrbl.types import Integer, Mapped, String
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 
 
 @pytest.mark.asyncio
 @pytest.mark.timeout(5)
-async def test_custom_op_with_hook() -> None:
+async def test_custom_op_with_hook(live_server) -> None:
     class Widget(TableBase):
         __tablename__ = "hook_ops_widgets"
         __resource__ = "widget"
@@ -44,13 +43,9 @@ async def test_custom_op_with_hook() -> None:
     await app.initialize()
     app.include_router(router)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    async with live_server(app) as base_url:
         async with httpx.AsyncClient() as client:
             response = await client.post(f"{base_url}/widget/ping")
         assert response.status_code == 200
         assert response.json()["meta"] == "hooked"
-    finally:
-        await stop_uvicorn(server, task)
 

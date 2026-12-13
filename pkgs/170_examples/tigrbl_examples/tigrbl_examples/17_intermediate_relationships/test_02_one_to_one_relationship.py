@@ -7,14 +7,13 @@ import inspect
 import httpx
 import pytest
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.types import Column, ForeignKey, Integer, String, relationship
 
 
 @pytest.mark.asyncio
-async def test_one_to_one_relationship_via_rest() -> None:
+async def test_one_to_one_relationship_via_rest(live_server) -> None:
     """Show a one-to-one relationship using REST endpoints."""
 
     # Step 1: Define the user with a single profile relationship.
@@ -53,10 +52,8 @@ async def test_one_to_one_relationship_via_rest() -> None:
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    # Step 5: Deploy uvicorn and exercise the REST endpoints.
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    # Step 5: Deploy tigrcorn and exercise the REST endpoints.
+    async with live_server(app) as base_url:
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             # Create the user first to satisfy the profile foreign key.
             create_user = await client.post("/user", json={"username": "grace"})
@@ -75,7 +72,4 @@ async def test_one_to_one_relationship_via_rest() -> None:
             read_profile = await client.get(f"/profile/{profile_id}")
             assert read_profile.status_code == 200
             assert read_profile.json()["user_id"] == user_id
-    finally:
-        # Ensure the uvicorn server is shut down.
-        await stop_uvicorn(server, task)
 

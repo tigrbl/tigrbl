@@ -2,7 +2,7 @@
 
 This example shows how to supply security dependencies for a ``TigrblRouter``
 through its class configuration and verify that the OpenAPI schema marks
-routes as secured when the API runs under Uvicorn.
+routes as secured when the API runs under Tigrcorn.
 """
 
 from tigrbl.security import Security
@@ -14,7 +14,6 @@ import pytest
 from tigrbl import HTTPBearer
 from tigrbl import JSONResponse
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -22,7 +21,7 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_openapi_security_from_router_constructor_deps() -> None:
+async def test_openapi_security_from_router_constructor_deps(live_server) -> None:
     """Confirm Router-level constructor deps appear in OpenAPI security metadata.
 
     This test defines a ``TigrblRouter`` subclass with security deps and verifies
@@ -46,7 +45,7 @@ async def test_openapi_security_from_router_constructor_deps() -> None:
     router = SecuredRouter(engine=mem(async_=False))
     router.include_table(RouterSecdepsWidget)
 
-    # Deployment: initialize storage, attach OpenAPI, mount router, and run with Uvicorn.
+    # Deployment: initialize storage, attach OpenAPI, mount router, and run with Tigrcorn.
     init_result = router.initialize()
     if inspect.isawaitable(init_result):
         await init_result
@@ -59,20 +58,16 @@ async def test_openapi_security_from_router_constructor_deps() -> None:
     app = TigrblApp(engine=mem(async_=False))
     app.include_router(router)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Usage: request the OpenAPI schema from the running API.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
+            schema = response.json()
+            resource_path = f"/{RouterSecdepsWidget.__name__.lower()}"
 
-    # Usage: request the OpenAPI schema from the running API.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-        schema = response.json()
-        resource_path = f"/{RouterSecdepsWidget.__name__.lower()}"
-
-        # Assertion: API routes are secured and scheme is registered.
-        assert response.status_code == 200
-        assert "security" in schema["paths"][resource_path]["get"]
-        assert "security" in schema["paths"][resource_path]["post"]
-        assert "ApiToken" in schema["components"]["securitySchemes"]
-
-    await stop_uvicorn(server, task)
+            # Assertion: API routes are secured and scheme is registered.
+            assert response.status_code == 200
+            assert "security" in schema["paths"][resource_path]["get"]
+            assert "security" in schema["paths"][resource_path]["post"]
+            assert "ApiToken" in schema["components"]["securitySchemes"]
 

@@ -1,10 +1,3 @@
-from __future__ import annotations
+"""Compatibility path for previously serialized declarations."""
 
-from dataclasses import dataclass
-
-from .record_framing_spec import RecordFramingSpec
-
-
-@dataclass(frozen=True, slots=True)
-class StreamRecordFramingSpec(RecordFramingSpec):
-    pass
+from .record.stream_spec import StreamRecordFramingSpec as StreamRecordFramingSpec

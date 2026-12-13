@@ -19,6 +19,10 @@ from tools.release.release_automation import (
 
 @pytest.fixture
 def reviewed_release(tmp_path, monkeypatch):
+    # A caller's Git environment takes precedence over the fixture's cwd.
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+        monkeypatch.delenv(name, raising=False)
+
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
 

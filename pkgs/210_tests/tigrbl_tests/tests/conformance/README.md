@@ -29,7 +29,7 @@ uv pip install --python $python --target $peers "httpx[http2]==0.27.2" websocket
 $env:PYTHONPATH = $peers
 $env:TIGRBL_CONFORMANCE = "1"
 $tests = "pkgs/210_tests/tigrbl_tests/tests"
-& $python -m pytest -q "$tests/conformance" "$tests/i9n/test_webtransport_tigrcorn_bridge.py" "$tests/i9n/test_webtransport_tigrcorn_session_multiplexing.py" "$tests/i9n/test_realtime_session_terminal_cleanup.py" pkgs/012_framing/tigrbl_framing_multipart/tests "$tests/unit/runtime/test_contract_classification_drift_guard.py" pkgs/170_examples/transport_surface_matrix_demo/tests/test_transport_surface_matrix_demo_tigrcorn_e2e_matrix.py
+& $python -m pytest -q "$tests/conformance" "$tests/i9n/test_webtransport_tigrcorn_bridge.py" "$tests/i9n/test_webtransport_tigrcorn_session_multiplexing.py" "$tests/i9n/test_realtime_session_terminal_cleanup.py" pkgs/013_application_framing/tigrbl_framing_multipart/tests "$tests/unit/runtime/test_contract_classification_drift_guard.py" pkgs/170_examples/transport_surface_matrix_demo/tests/test_transport_surface_matrix_demo_tigrcorn_e2e_matrix.py
 ```
 
 ## What the checks establish

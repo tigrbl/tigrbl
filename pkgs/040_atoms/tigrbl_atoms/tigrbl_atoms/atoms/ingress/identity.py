@@ -2,9 +2,17 @@
 
 from collections.abc import Mapping
 import re
-from uuid import uuid4
+from os import urandom
 
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
+
+
+def _uuid_hex():
+    """Build UUIDv4 hex directly without allocating an intermediate UUID."""
+    data = bytearray(urandom(16))
+    data[6] = (data[6] & 0x0F) | 0x40
+    data[8] = (data[8] & 0x3F) | 0x80
+    return data.hex()
 
 
 def _opaque(value):
@@ -50,9 +58,9 @@ def _trace_identity(scope):
         if int(trace_id, 16) and int(parent_id, 16):
             return {
                 "trace_id": trace_id, "parent_span_id": parent_id,
-                "span_id": uuid4().hex[:16], "trace_flags": flags,
+                "span_id": urandom(8).hex(), "trace_flags": flags,
             }
-    return {"trace_id": uuid4().hex, "span_id": uuid4().hex[:16]}
+    return {"trace_id": _uuid_hex(), "span_id": urandom(8).hex()}
 
 
 def prepare_transport_identity(scope):
@@ -100,32 +108,43 @@ def prepare_transport_identity(scope):
 
     if scope_type == "http":
         if "request_id" not in identity:
-            identity["request_id"] = uuid4().hex
-        identity["correlation_id"] = _trusted_correlation(scope) or uuid4().hex
+            identity["request_id"] = _uuid_hex()
+        identity["correlation_id"] = _trusted_correlation(scope) or _uuid_hex()
         identity.update(_trace_identity(scope))
     else:
         if "transport_session_id" not in identity:
-            identity["transport_session_id"] = legacy_session or uuid4().hex
+            identity["transport_session_id"] = legacy_session or _uuid_hex()
         if scope_type == "webtransport":
-            identity["correlation_id"] = uuid4().hex
+            identity["correlation_id"] = _uuid_hex()
     state["_tigrbl_transport_identity"] = identity.copy()
     return identity
+
+
+def bind_transport_identity(scope):
+    """Follow the identity negotiated on connect, isolating each receive."""
+    prepare_transport_identity(scope)
+    state = scope["state"]
+
+    def snapshot():
+        return state["_tigrbl_transport_identity"].copy()
+
+    return snapshot
 
 
 def stream_correlation_id(correlations, stream_id):
     key = str(stream_id)
     correlation = correlations.get(key)
     if correlation is None:
-        correlation = correlations[key] = uuid4().hex
+        correlation = correlations[key] = _uuid_hex()
     return correlation
 
 
 def webtransport_lane_identity(scope, message, carrier):
     """Resolve identity for one lane event without modifying its wire fields."""
-    identity = {
-        key: value for key, value in carrier.items()
-        if key not in {"stream_id", "stream_correlation_id", "datagram_id"}
-    }
+    identity = dict(carrier)
+    identity.pop("stream_id", None)
+    identity.pop("stream_correlation_id", None)
+    identity.pop("datagram_id", None)
     session = message.get("session_id")
     if session is not None and str(session) != identity.get("transport_session_id"):
         # An ASGI adapter with the canonical extension declares the owner.
@@ -146,15 +165,15 @@ def invocation_identity(carrier, *, websocket=False, rpc_envelope=None):
     if rpc_envelope is not None and "id" in rpc_envelope:
         identity["rpc_id"] = rpc_envelope["id"]
     if "invocation_id" not in identity:
-        identity["invocation_id"] = uuid4().hex
+        identity["invocation_id"] = _uuid_hex()
     if websocket:
-        identity["request_id"] = uuid4().hex
-        identity["correlation_id"] = uuid4().hex
+        identity["request_id"] = _uuid_hex()
+        identity["correlation_id"] = _uuid_hex()
     if "attempt_id" not in identity:
-        identity["attempt_id"] = uuid4().hex
+        identity["attempt_id"] = _uuid_hex()
         if "trace_id" not in identity:
-            identity["trace_id"] = uuid4().hex
+            identity["trace_id"] = _uuid_hex()
         if "span_id" in identity:
             identity["parent_span_id"] = identity["span_id"]
-        identity["span_id"] = uuid4().hex[:16]
+        identity["span_id"] = urandom(8).hex()
     return identity

@@ -35,6 +35,8 @@ class _HotNamespaceDict(dict[str, Any]):
                 _sync_hot_namespace_value(kind, hot, key, value)
 
     def _lazy_value(self, key: str) -> Any:
+        if self._kind == "egress" and key not in {"transport_response", "sent"}:
+            return _LAZY_MISSING
         hot = self._temp._hot_ctx()
         if hot is None:
             return _LAZY_MISSING
@@ -42,12 +44,16 @@ class _HotNamespaceDict(dict[str, Any]):
 
     def __setitem__(self, key: str, value: Any) -> None:
         dict.__setitem__(self, key, value)
+        if self._kind == "egress" and key not in {"transport_response", "sent"}:
+            return
         hot = self._temp._hot_ctx()
         if hot is not None:
             _sync_hot_namespace_value(self._kind, hot, key, value)
 
     def __delitem__(self, key: str) -> None:
         dict.__delitem__(self, key)
+        if self._kind == "egress" and key not in {"transport_response", "sent"}:
+            return
         hot = self._temp._hot_ctx()
         if hot is not None:
             _clear_hot_namespace_value(self._kind, hot, key)
@@ -108,17 +114,124 @@ class _HotNamespaceDict(dict[str, Any]):
         return self._lazy_value(key) is not _LAZY_MISSING
 
 
+_LAZY_TEMP_KEYS = frozenset(TEMP_ENVELOPE_KEYS).union(
+    {
+        "route",
+        "dispatch",
+        "egress",
+        "compiled_in_values_ready",
+        "in_values",
+        "in_present",
+        "assembled_values",
+        "virtual_in",
+        "absent_fields",
+        "used_default_factory",
+        "in_invalid",
+        "in_errors",
+        "in_coerced",
+    }
+)
+
+
 class _HotTemp(dict[str, Any]):
-    __slots__ = ()
+    __slots__ = ("_deferred",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._deferred = None
+
+    def defer_defaults(self, factories):
+        """Register isolated scratch defaults on a freshly validated invocation."""
+        self._deferred = factories
+
+    def _materialize(self):
+        factories = self._deferred
+        if factories is None:
+            return
+        self._deferred = None
+        for key, factory in factories.items():
+            if not dict.__contains__(self, key):
+                value = (
+                    self._lazy_value(key) if key in _LAZY_TEMP_KEYS else _LAZY_MISSING
+                )
+                dict.__setitem__(
+                    self, key, factory() if value is _LAZY_MISSING else value
+                )
+
+    def __bool__(self):
+        return bool(dict.__len__(self) or self._deferred)
+
+    def __eq__(self, other):
+        self._materialize()
+        if isinstance(other, _HotTemp):
+            other._materialize()
+        return dict.__eq__(self, other)
+
+    def __ne__(self, other):
+        return not self == other
+
+    def __iter__(self):
+        self._materialize()
+        return dict.__iter__(self)
+
+    def __len__(self):
+        self._materialize()
+        return dict.__len__(self)
+
+    def keys(self):
+        self._materialize()
+        return dict.keys(self)
+
+    def values(self):
+        self._materialize()
+        return dict.values(self)
+
+    def items(self):
+        self._materialize()
+        return dict.items(self)
+
+    def copy(self):
+        self._materialize()
+        return dict.copy(self)
+
+    def clear(self):
+        self._deferred = None
+        dict.clear(self)
+
+    def popitem(self):
+        self._materialize()
+        return dict.popitem(self)
+
+    def pop(self, key, *default):
+        if self._deferred is not None and key in self._deferred:
+            self._materialize()
+        return dict.pop(self, key, *default)
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any] | None) -> "_HotTemp":
         if isinstance(value, cls):
             return value
         temp = cls()
-        if value:
+        if type(value) is dict and "hot_ctx" not in value:
+            dict.update(temp, value)
+            for key in ("route", "dispatch", "egress"):
+                if key in value:
+                    dict.__setitem__(temp, key, temp._wrap_namespace(key, value[key]))
+        elif value:
             temp.update(value)
         return temp
+
+    def has_input_slots(self) -> bool:
+        hot = self._hot_ctx()
+        return (
+            hot is not None
+            and hot.assembled_slot_values is not None
+            and hot.assembled_slot_present is not None
+            and hot.virtual_slot_values is not None
+            and hot.virtual_slot_present is not None
+            and not dict.__contains__(self, "assembled_values")
+            and not dict.__contains__(self, "virtual_in")
+        )
 
     def _hot_ctx(self) -> HotCtx | None:
         hot = dict.get(self, "hot_ctx")
@@ -134,6 +247,11 @@ class _HotTemp(dict[str, Any]):
         return value
 
     def _lazy_value(self, key: str) -> Any:
+        if self._deferred is not None and key in self._deferred:
+            self._materialize()
+            return dict.__getitem__(self, key)
+        if key not in _LAZY_TEMP_KEYS:
+            return _LAZY_MISSING
         hot = self._hot_ctx()
         if hot is None:
             return _LAZY_MISSING
@@ -190,6 +308,9 @@ class _HotTemp(dict[str, Any]):
     def setdefault(self, key: str, default: Any = None) -> Any:
         if dict.__contains__(self, key):
             return dict.__getitem__(self, key)
+        if self._deferred is not None and key in self._deferred:
+            self._materialize()
+            return dict.__getitem__(self, key)
         value = self._wrap_namespace(key, default)
         dict.__setitem__(self, key, value)
         return value
@@ -222,6 +343,8 @@ class _HotTemp(dict[str, Any]):
         return self._lazy_value(key) is not _LAZY_MISSING
 
     def __delitem__(self, key: str) -> None:
+        if self._deferred is not None and key in self._deferred:
+            self._materialize()
         dict.__delitem__(self, key)
         if key not in TEMP_ENVELOPE_KEYS:
             return

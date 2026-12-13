@@ -4,14 +4,13 @@ import httpx
 import pytest
 from tigrbl import TableBase, TigrblApp, hook_ctx, TigrblRouter
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
 from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_diagnostics_hookz_reports_hooks():
+async def test_diagnostics_hookz_reports_hooks(live_server):
     """Test diagnostics hookz reports hooks."""
 
     class Widget(TableBase, GUIDPk):
@@ -36,10 +35,8 @@ async def test_diagnostics_hookz_reports_hooks():
     app.attach_diagnostics(prefix="")
 
     app.bind(Widget)
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/hookz")
-        assert response.status_code == 200
-    await stop_uvicorn(server, task)
+    async with live_server(app) as base_url:
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/hookz")
+            assert response.status_code == 200
 

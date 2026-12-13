@@ -691,7 +691,7 @@ def _program_hot_runner_id(
     return _HOT_RUNNER_GENERIC
 
 
-def _direct_endpoint(steps):
+def _direct_endpoint(steps, *, composed=False):
     """Only an isolated endpoint with no additional required steps can be fused."""
     endpoint = None
     for step in steps:
@@ -730,12 +730,12 @@ def _direct_endpoint(steps):
         or op.returns != "raw"
         or any(
             (
-                op.hooks,
+                None if composed else op.hooks,
                 op.security,
-                op.deps,
+                None if composed else op.deps,
                 op.secdeps,
                 op.batch,
-                op.request_model,
+                None if composed else op.request_model,
                 op.response_model,
                 op.engine,
                 op.engine_name,
@@ -751,12 +751,115 @@ def _direct_endpoint(steps):
     return endpoint
 
 
+def _compose_raw_operation(phased):
+    """Keep the actual compiled wrappers, in order, for raw record operations."""
+    from inspect import (
+        iscoroutinefunction,
+        isgeneratorfunction,
+        isasyncgenfunction,
+        unwrap,
+    )
+
+    retained = []
+    skeleton = []
+    for phase, step in phased:
+        if getattr(step, "__tigrbl_has_direct_dep", False):
+            if not getattr(step, "__tigrbl_label", "").startswith("hook:dep:extra:"):
+                return None
+            retained.append((phase, step))
+        elif phase in ("PRE_HANDLER", "POST_HANDLER") and not getattr(
+            step, "__tigrbl_atom_name__", None
+        ):
+            if not iscoroutinefunction(step) or not hasattr(step, "__wrapped__"):
+                return None
+            retained.append((phase, step))
+        else:
+            skeleton.append(step)
+    endpoint = _direct_endpoint(skeleton, composed=True)
+    if endpoint is None or _direct_operation(endpoint) is None:
+        return None
+    op = endpoint.__tigrbl_declared_op__
+    binding = endpoint.__tigrbl_route_binding__
+    if binding.lifetime != "record" or any(
+        str(getattr(getattr(h, "phase", None), "value", getattr(h, "phase", None)))
+        not in ("PRE_HANDLER", "POST_HANDLER")
+        for h in op.hooks
+    ):
+        return None
+    if not retained and not op.request_model:
+        return None
+    if any(not callable(getattr(h, "fn", None)) for h in op.hooks):
+        return None
+    declared = {id(unwrap(h.fn)) for h in op.hooks}
+    for _, step in retained:
+        if getattr(step, "__tigrbl_has_direct_dep", False):
+            dep = step.__tigrbl_direct_dep
+            fn = getattr(dep, "dependency", dep)
+            if not callable(fn) or isgeneratorfunction(fn) or isasyncgenfunction(fn):
+                return None
+        elif id(unwrap(step)) not in declared:
+            return None
+    if len(retained) != len(op.hooks) + len(op.deps):
+        return None
+    # Dependencies and schema validation may inspect prepared input.
+    # Reuse these exact atoms instead of substituting a second validator.
+    prepare = bool(op.deps or op.request_model)
+    keep = {id(step) for _, step in retained}
+    chain = []
+    for phase, step in phased:
+        name = getattr(step, "__tigrbl_atom_name__", None)
+        if (
+            step is endpoint
+            or id(step) in keep
+            or (
+                name in ("ingress.ctx_init", "transport.sink_bind")
+                or prepare
+                and name
+                in (
+                    "ingress.transport_extract",
+                    "ingress.input_prepare",
+                    "dispatch.binding_match",
+                    "dispatch.binding_parse",
+                    "dispatch.input_normalize",
+                    "dispatch.op_resolve",
+                    "schema.collect_in",
+                    "wire.build_in",
+                    "wire.validate_in",
+                )
+            )
+        ):
+            if not iscoroutinefunction(step):
+                return None
+            chain.append((phase, step))
+    if sum(step is endpoint for _, step in chain) != 1:
+        return None
+    if op.request_model and not any(
+        getattr(step, "__tigrbl_atom_name__", None) == "wire.validate_in"
+        for _, step in chain
+    ):
+        return None
+    linked = tuple(chain)
+
+    async def run(ctx):
+        for phase, step in linked:
+            ctx.phase = phase
+            await step(ctx)
+
+    run.__tigrbl_requires_acquire__ = True
+    return run
+
+
 def _websocket_adapter(step):
     from tigrbl_core._spec.binding_spec import framing_kind
 
     if step is None:
         return None
     binding = step.__tigrbl_route_binding__
+    from tigrbl_atoms.atoms.transport.websocket_records import owns_socket_records
+
+    op = getattr(step, "__tigrbl_declared_op__", None)
+    if owns_socket_records(binding, getattr(op, "handler", None)):
+        return None
     if binding.proto in ("ws", "wss") and framing_kind(binding.framing) == "text":
         return (
             binding.path,
@@ -777,6 +880,10 @@ def _direct_operation(step):
         return None
     binding = step.__tigrbl_route_binding__
     if getattr(binding, "stream_factory", None) is not None:
+        return step
+    from tigrbl_atoms.atoms.transport.websocket_records import owns_socket_records
+
+    if owns_socket_records(binding, getattr(step.__tigrbl_declared_op__, "handler", None)):
         return step
     if (
         binding.proto in ("http.rest", "https.rest")
@@ -1137,6 +1244,23 @@ def _pack_kernel_plan(
             )
         )
 
+        direct_operation = None
+        if meta.security is None:
+            direct_operation = _direct_operation(direct_endpoint)
+            if direct_endpoint is None:
+                direct_operation = _compose_raw_operation(
+                    tuple(
+                        (
+                            str(normalize_phase(segment_phases[seg_id])),
+                            step_table[step_id],
+                        )
+                        for seg_id in (*ordered_segments, *remaining_segments)
+                        for step_id in segment_step_ids[
+                            segment_offsets[seg_id] : segment_offsets[seg_id]
+                            + segment_lengths[seg_id]
+                        ]
+                    )
+                )
         websocket_fast_path = _websocket_adapter(direct_endpoint)
         for seg_id in (*ordered_segments, *remaining_segments):
             if segment_executor_kinds[seg_id] == LOWER_KIND_SYNC_EXTRACTABLE:
@@ -1253,6 +1377,8 @@ def _pack_kernel_plan(
                 },
                 fusible_sync_segment_ids=tuple(fusible_sync_segment_ids),
                 nonfusible_segment_ids=tuple(nonfusible_segment_ids),
+                tx_scope=getattr(meta, "tx_scope", "inherit"),
+                requires_db=getattr(meta, "requires_db", None),
                 db_acquire_hint=(
                     "model_get_db"
                     if callable(
@@ -1270,7 +1396,7 @@ def _pack_kernel_plan(
                 batch=batch_plan,
                 compiled_param_phase_steps=compiled_param_phase_steps,
                 direct_session_runner=direct_session_runner,
-                direct_operation=_direct_operation(direct_endpoint) if meta.security is None else None,
+                direct_operation=direct_operation,
                 websocket_path=websocket_fast_path[0] if websocket_fast_path is not None else "",
                 websocket_protocol=websocket_fast_path[1] if websocket_fast_path is not None else "",
                 websocket_exchange=websocket_fast_path[2] if websocket_fast_path is not None else "",

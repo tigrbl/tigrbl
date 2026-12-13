@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/tigrbl_model/"><img alt="pypi: tigrbl_model" src="https://img.shields.io/pypi/v/tigrbl_model?labelColor=1E293B&amp;color=1D4ED8"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/pyproject.toml"><img alt="Source version: 0.4.6.dev2" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.6.dev2&amp;labelColor=1E293B&amp;color=4338CA"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/pyproject.toml"><img alt="Layer: 002_model" src="https://img.shields.io/static/v1?label=Layer&amp;message=002_model&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/static/v1?label=License&amp;message=Apache-2.0&amp;labelColor=1E293B&amp;color=86198F"></a>
@@ -64,7 +64,7 @@ Choose `tigrbl_model` for the focused model and serialization boundary. Choose t
 
 ### Prerequisites
 
-Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/pyproject.toml) declares runtime dependencies including `pyyaml`, `tomli-w`, `tomli`, `typing-extensions`. Read the example’s inputs and service requirements before execution.
+Python `>=3.11,<3.16` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/pyproject.toml) declares runtime dependencies including `pyyaml`, `tomli-w`. Read the example’s inputs and service requirements before execution.
 
 ### Installation
 
@@ -183,7 +183,7 @@ This package declares no command-line, GUI, or plugin entry points in its manife
 
 ### Injected Dependencies
 
-The direct installation dependencies of `tigrbl_model` are `pyyaml`, `tomli-w`, `tomli`, `typing-extensions`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/tigrbl_model/__init__.py).
+The direct installation dependencies of `tigrbl_model` are `pyyaml`, `tomli-w`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/002_model/tigrbl_model/tigrbl_model/__init__.py).
 
 ### Protocol Consumers
 
@@ -211,7 +211,7 @@ Apply the input, credential, and resource constraints implemented in [package so
 
 ### Compatibility
 
-This source version of `tigrbl_model` declares Python `>=3.10,<3.15`. Consult its dependency constraints before upgrading. Source-version and registry-version badges have separate meanings; this migration makes no additional platform or interoperability certification claim.
+This source version of `tigrbl_model` declares Python `>=3.11,<3.16`. Consult its dependency constraints before upgrading. Source-version and registry-version badges have separate meanings; this migration makes no additional platform or interoperability certification claim.
 
 ---
 
@@ -339,7 +339,7 @@ pip install tigrbl-model
 | Public mixins | `JsonMixin`, `YamlMixin`, `TomlMixin`, `SerdeMixin` |
 | Runtime Pydantic dependency | none |
 | Legal files | `LICENSE`, `NOTICE` |
-| Supported Python | `3.10 | 3.11 | 3.12 | 3.13 | 3.14` |
+| Supported Python | `3.11 | 3.12 | 3.13 | 3.14 | 3.15` |
 
 **Workspace documentation**
 

@@ -17,6 +17,7 @@ from tigrbl_atoms.runtime_channel import WebTransportSessionState
 
 from ._asgi_webtransport import (
     _run_webtransport_hooks,
+    project_payload,
     _trace_webtransport_event,
     _webtransport_scope_session_id,
     _webtransport_scope_state,
@@ -92,17 +93,10 @@ async def _send_session_payload(
 async def emit_stream_event(session, shared_state, ctx, send, event):
     projection = None
     if isinstance(session, WebTransportSessionState):
-        projection = validate_webtransport_event_payload(
-            event=str(event.get("type")),
-            channel="send",
-            payload=event,
-        )
-        session.apply_event(
-            event=str(event.get("type")),
-            channel="send",
-            payload=event,
-            projection=projection,
-        )
+        projection = project_payload(session, str(event.get("type")), "send", event)
+    if not shared_state.get("_observe_events", True):
+        await send(event)
+        return
     metadata = _trace_webtransport_event(
         shared_state,
         direction="send",
@@ -116,23 +110,73 @@ async def emit_stream_event(session, shared_state, ctx, send, event):
     await send(event)
 
 
-async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
+def _bound_control_event(session, shared_state, message, session_id, payload):
+    """Reuse only immutable lane metadata. Every send gets a fresh event."""
+    if (
+        type(payload) is not dict
+        or payload.get("jsonrpc") != "2.0"
+        or message.get("framing") != "jsonrpc"
+        or message.get("type") != "webtransport.stream.receive"
+        or message.get("stream_direction") != "bidi"
+        or message.get("stream_initiator", "client") != "client"
+        or not isinstance(session, WebTransportSessionState)
+    ):
+        return None
+    stream_id = message.get("stream_id")
+    lane = session.streams.get(str(stream_id))
+    if lane is None or lane.rpc_projection is None:
+        return None
+    writer = shared_state.get("_rpc_writer")
+    if writer is None:
+        from ...framing.jsonrpc_records import bind_jsonrpc_writer
+
+        writer = shared_state["_rpc_writer"] = bind_jsonrpc_writer()
+    binding = lane.rpc_reply
+    if (
+        binding is None
+        or binding[0] is not writer
+        or binding[1]["session_id"] != session_id
+        or binding[1]["stream_id"] != stream_id
+    ):
+        template = {
+            "type": "webtransport.stream.send",
+            "session_id": session_id,
+            "stream_id": stream_id,
+            "stream_direction": "bidi",
+            "stream_initiator": "client",
+            "framing": "jsonrpc",
+            "more": True,
+        }
+        binding = lane.rpc_reply = (writer, template)
+    event = binding[1].copy()
+    event["data"] = writer(payload)
+    return event
+
+
+async def close_unobserved_session(env, state, event):
+    """Validate the peer and use the normal close emitter without a channel view."""
+    expected = state["session"].session_id
+    if str(event.get("session_id") or expected) != expected:
+        raise ValueError("WebTransport payload session_id does not match session")
+    state["last_event_type"] = event["type"]
+    state["disconnected"] = True
+    await _send_webtransport_payload(
+        env, {"channel_message": event}, None, {"session_id": expected}
+    )
+
+
+async def _send_webtransport_payload(
+    env: Any, ctx: Any, payload: Any, state=None
+) -> None:
+    if state is None:
+        state = getattr(ctx.get("channel"), "state", None)
     send = getattr(env, "send", None)
     if not callable(send):
         return
     shared_state = _webtransport_scope_state(env)
-    channel = ctx.get("channel")
-    state = getattr(channel, "state", None) if channel is not None else None
     message = ctx.get("channel_message")
     if not isinstance(message, Mapping):
         message = {}
-    queue: list[Mapping[str, Any]] = []
-    if isinstance(state, dict):
-        raw_queue = state.get("receive_queue")
-        if isinstance(raw_queue, deque):
-            queue = [item for item in raw_queue if isinstance(item, Mapping)]
-        elif isinstance(raw_queue, list):
-            queue = [item for item in raw_queue if isinstance(item, Mapping)]
     session_id = None
     if isinstance(state, dict):
         session_id = state.get("session_id")
@@ -161,11 +205,18 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         await send(close)
         shared_state["closed"] = True
         return
-    structured_payload = isinstance(payload, Mapping) and any(
-        key in payload
-        for key in ("bidirectional_streams", "unidirectional_streams", "datagrams")
+    structured_payload = (type(payload) is dict or isinstance(payload, Mapping)) and (
+        "bidirectional_streams" in payload
+        or "unidirectional_streams" in payload
+        or "datagrams" in payload
     )
     if structured_payload:
+        raw_queue = state.get("receive_queue") if isinstance(state, dict) else None
+        queue = (
+            [item for item in raw_queue if isinstance(item, Mapping)]
+            if isinstance(raw_queue, (deque, list))
+            else []
+        )
         if (
             message_type
             in {
@@ -186,11 +237,11 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                 channel="receive",
                 payload={**item, "session_id": session_id},
             )
-    accept: dict[str, Any] = {"type": "webtransport.accept"}
-    if session_id is not None:
-        accept["session_id"] = session_id
     session = state.get("webtransport_session") if isinstance(state, dict) else None
     if shared_state.get("accepted") is not True:
+        accept: dict[str, Any] = {"type": "webtransport.accept"}
+        if session_id is not None:
+            accept["session_id"] = session_id
         metadata = _trace_webtransport_event(
             shared_state,
             direction="send",
@@ -203,20 +254,12 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         await send(accept)
         shared_state["accepted"] = True
         if isinstance(session, WebTransportSessionState):
-            session.apply_event(
+            session.advance_event(
                 event="webtransport.accept",
                 channel="send",
                 payload={"session_id": session_id},
             )
     if payload is not None:
-        base = {**message, "session_id": session_id}
-        temp = getattr(ctx, "temp", None)
-        dispatch = temp.get("dispatch") if isinstance(temp, Mapping) else None
-        if isinstance(dispatch, Mapping):
-            request = dispatch.get("rpc") or dispatch.get("rpc_envelope")
-            if isinstance(request, Mapping) and request.get("id") is not None:
-                base["jsonrpc_request_id"] = request.get("id")
-
         if structured_payload:
             for event in _webtransport_structured_payload_events(
                 session_id=session_id,
@@ -233,7 +276,16 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
                 elif isinstance(raw_queue, list):
                     del raw_queue[:consumed]
         else:
-            event = _webtransport_payload_event(base=base, payload=payload)
+            event = _bound_control_event(
+                session, shared_state, message, session_id, payload
+            )
+            if event is None:
+                event = _webtransport_payload_event(
+                    base={**message, "session_id": session_id},
+                    payload=payload,
+                    ctx=ctx,
+                    state=shared_state,
+                )
             await emit_stream_event(session, shared_state, ctx, send, event)
     close_after_response = bool(
         shared_state.get("close_after_response") or shared_state.get("disconnected")
@@ -248,7 +300,7 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         if session_id is not None:
             close["session_id"] = session_id
         if isinstance(session, WebTransportSessionState):
-            session.apply_event(
+            session.advance_event(
                 event="webtransport.close", channel="send", payload=close
             )
         metadata = _trace_webtransport_event(
@@ -301,7 +353,10 @@ async def send_transport_via_channel(env: Any, ctx: Any) -> None:
                 if payload is not None:
                     await stream.send(payload)
             else:
-                await _send_webtransport_payload(env, ctx, payload)
+                await _send_webtransport_payload(env, ctx, payload, state)
+        elif (stream := ctx.get("_record_stream")) is not None:
+            if payload is not None:
+                await stream.send(payload)
         else:
             await _send_session_payload(
                 env,

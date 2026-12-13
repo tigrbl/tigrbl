@@ -6,11 +6,10 @@ from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
 from tigrbl.types import Column, String
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 
 
 @pytest.mark.asyncio
-async def test_diagnostics_show_in_openapi_schema():
+async def test_diagnostics_show_in_openapi_schema(live_server):
     """Test diagnostics show in openapi schema."""
 
     class Widget(TableBase, GUIDPk):
@@ -30,11 +29,9 @@ async def test_diagnostics_show_in_openapi_schema():
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-        assert "/healthz" in response.json()["paths"]
-        assert "/kernelz" in response.json()["paths"]
-    await stop_uvicorn(server, task)
+    async with live_server(app) as base_url:
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
+            assert "/healthz" in response.json()["paths"]
+            assert "/kernelz" in response.json()["paths"]
 

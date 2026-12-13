@@ -65,7 +65,7 @@ class _PackedErrorEdgesMixin:
                 pass
             return None
 
-        def _acquire(ctx: _Ctx) -> tuple[Any, Any]:
+        def _optional(ctx: _Ctx) -> tuple[Any, Any] | None:
             # Cache the linked operation, never a provider selected by another owner.
             owner = ctx.get("router") or ctx.get("app")
             acquire = getattr(owner, "_tigrbl_runtime_acquire_db", None)
@@ -79,8 +79,15 @@ class _PackedErrorEdgesMixin:
                 if provider is not None:
                     db = provider.session()
                     return db, lambda: _release(db)
+            return None
+
+        def _acquire(ctx: _Ctx) -> tuple[Any, Any]:
+            session = _optional(ctx)
+            if session is not None:
+                return session
             raise RuntimeError("No runtime database acquisition callback is configured")
 
+        _acquire._optional_acquire = _optional
         self._db_acquire_cache[cache_key] = _acquire
         return _acquire
 

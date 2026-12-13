@@ -2,7 +2,7 @@
 name = "tigrbl-trace-transport"
 version = "0.1.0"
 description = "HTTP export for Tigrbl traces."
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.16"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

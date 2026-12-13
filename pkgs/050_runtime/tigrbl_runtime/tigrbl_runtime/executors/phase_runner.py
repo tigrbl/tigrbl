@@ -1,13 +1,23 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Mapping, MutableMapping, Optional, Union
+from collections.abc import Mapping, MutableMapping
+from typing import Any, Optional, Union
 
 from tigrbl_atoms.atoms.sys._db import _in_transaction
 from tigrbl_atoms.types import build_error_ctx, error_phase_for, select_error_edge
 from tigrbl_kernel.helpers import _g, _run_chain
+from tigrbl_kernel.packed_access import (
+    OPERATION_PHASES,
+    TRANSACTION_PHASES,
+    TRANSIENT_PHASES,
+)
 from tigrbl_typing.status import create_standardized_error
-from tigrbl_atoms.atoms.ingress.envelopes import prepare_error_builders, has_error_response
+from tigrbl_atoms.atoms.ingress.envelopes import (
+    prepare_error_builders,
+    has_error_response,
+)
 
 from ..config.constants import CTX_SKIP_PERSIST_FLAG
 from ._invoke_support import (
@@ -20,6 +30,63 @@ from ._invoke_support import (
     logger as logger,
 )
 from .types import AsyncSession, PhaseChains, Request, Session, _Ctx
+
+
+@dataclass(slots=True)
+class DecodedInvocation:
+    owns_tx: bool
+    skip_persist: bool
+    skip_post_commit: bool
+    phase: str | None = None
+
+
+def _normalize_response(ctx):
+    if ctx.get("result") is None:
+        fallback = (
+            ctx.get("obj")
+            or ctx.get("objs")
+            or (
+                ctx.get("temp", {}).get("egress", {}).get("result")
+                if isinstance(ctx.get("temp"), Mapping)
+                else None
+            )
+        )
+        if fallback is not None:
+            ctx["result"] = fallback
+
+    temp = ctx.temp
+    serializer = ctx.bag.get("response_serializer")
+    current_result = ctx.bag.get("result")
+    response_state = getattr(ctx, "response", None)
+    if current_result is None and response_state is not None:
+        current_result = getattr(response_state, "result", None)
+    if current_result is None:
+        current_result = getattr(ctx, "obj", None)
+
+    current_result = _unwrap_ctx_result(current_result)
+
+    if has_error_response(ctx):
+        ctx["result"] = None
+    elif callable(serializer):
+        try:
+            ctx["result"] = serializer(current_result)
+        except Exception:
+            logger.exception("response serialization failed", exc_info=True)
+    else:
+        ctx["result"] = _normalize_result_payload(current_result)
+
+    if getattr(ctx, "status_code", None) is None:
+        ctx.status_code = _default_status_for_alias(
+            getattr(ctx, "op", None), getattr(ctx, "target", None)
+        )
+
+    response_obj = getattr(ctx, "response", None)
+    if response_obj is None:
+        ctx.response = SimpleNamespace(result=ctx.get("result"))
+    else:
+        setattr(response_obj, "result", ctx.get("result"))
+
+    return temp
 
 
 async def _invoke(
@@ -61,25 +128,13 @@ async def _invoke(
 
     existed_tx_before = _in_transaction(db) if db is not None else False
 
-    async def _run_phase(
-        name: str,
-        *,
-        allow_flush: bool,
-        allow_commit: bool,
-        in_tx: bool,
-        require_owned_for_commit: bool = True,
-        nonfatal: bool = False,
-        owns_tx_for_phase: Optional[bool] = None,
-    ) -> None:
+    async def _run_phase(name: str, *, nonfatal: bool = False) -> None:
         chain = _g(phases, name)
         if not chain:
             return
 
-        owns_tx_now = bool(owns_tx_for_phase)
-        if owns_tx_for_phase is None:
-            owns_tx_now = not existed_tx_before
-
-        del allow_flush, allow_commit, require_owned_for_commit
+        owns_tx_now = not existed_tx_before
+        in_tx = not skip_persist and name in TRANSACTION_PHASES
         ctx.phase = name
         ctx.owns_tx = owns_tx_now
 
@@ -89,152 +144,67 @@ async def _invoke(
             else:
                 await linked(ctx, phase=name)
         except Exception as exc:
-            edge = select_error_edge(
-                name,
-                rollback_required=bool(in_tx and owns_tx_now),
+            await _fail(name, exc, in_tx, owns_tx_now, nonfatal)
+
+    async def _fail(name, exc, in_tx, owns_tx_now, nonfatal):
+        edge = select_error_edge(
+            name,
+            rollback_required=bool(in_tx and owns_tx_now),
+        )
+        build_error_ctx(
+            ctx,
+            exc,
+            failed_phase=name,
+            err_target=edge.target,
+            rollback_required=edge.target.kind == "rollback",
+        )
+        if in_tx:
+            await _rollback_if_owned(db, owns_tx_now, phases=phases, ctx=ctx)
+        err_name = error_phase_for(name)
+        try:
+            await _run_chain(
+                ctx, _g(phases, err_name) or _g(phases, "ON_ERROR"), phase=err_name
             )
-            build_error_ctx(
-                ctx,
-                exc,
-                failed_phase=name,
-                err_target=edge.target,
-                rollback_required=edge.target.kind == "rollback",
-            )
-            if in_tx:
-                await _rollback_if_owned(db, owns_tx_now, phases=phases, ctx=ctx)
-            err_name = error_phase_for(name)
-            try:
-                await _run_chain(
-                    ctx, _g(phases, err_name) or _g(phases, "ON_ERROR"), phase=err_name
-                )
-            except Exception:  # pragma: no cover
-                pass
-            if nonfatal:
-                logger.exception("%s failed (nonfatal): %s", name, exc)
-                return
-            raise create_standardized_error(exc)
+        except Exception:  # pragma: no cover
+            pass
+        if nonfatal:
+            logger.exception("%s failed (nonfatal): %s", name, exc)
+            return
+        raise create_standardized_error(exc)
 
     if not skip_ingress:
-        await _run_phase(
-            "INGRESS_BEGIN", allow_flush=False, allow_commit=False, in_tx=False
+        for phase in ("INGRESS_BEGIN", "INGRESS_PARSE", "INGRESS_ROUTE"):
+            await _run_phase(phase)
+    decoded = None
+    if linked is not None and skip_ingress and skip_egress:
+        decoded = getattr(getattr(linked, "runner", linked), "run_decoded", None)
+    if decoded is not None:
+        invocation = DecodedInvocation(
+            not existed_tx_before, skip_persist, skip_post_commit
         )
-        await _run_phase(
-            "INGRESS_PARSE", allow_flush=False, allow_commit=False, in_tx=False
-        )
-        await _run_phase(
-            "INGRESS_ROUTE", allow_flush=False, allow_commit=False, in_tx=False
-        )
-    for phase in ("SECURITY", "DEPENDENCIES", "PRE_TX_BEGIN"):
-        await _run_phase(phase, allow_flush=False, allow_commit=False, in_tx=False)
-
-    if not skip_persist:
-        await _run_phase(
-            "START_TX",
-            allow_flush=False,
-            allow_commit=False,
-            in_tx=False,
-            require_owned_for_commit=False,
-        )
-
-    await _run_phase(
-        "PRE_HANDLER", allow_flush=True, allow_commit=False, in_tx=not skip_persist
-    )
-
-    await _run_phase(
-        "HANDLER", allow_flush=True, allow_commit=False, in_tx=not skip_persist
-    )
-
-    await _run_phase(
-        "POST_HANDLER", allow_flush=True, allow_commit=False, in_tx=not skip_persist
-    )
-
-    await _run_phase(
-        "PRE_COMMIT", allow_flush=False, allow_commit=False, in_tx=not skip_persist
-    )
-
-    if not skip_persist:
-        # If this invocation started outside a transaction, the runtime owns the
-        # commit decision even when the backend uses implicit/autobegin semantics.
-        owns_tx_for_commit = not existed_tx_before
-        await _run_phase(
-            "TX_COMMIT",
-            allow_flush=True,
-            allow_commit=True,
-            in_tx=True,
-            require_owned_for_commit=False,
-            owns_tx_for_phase=owns_tx_for_commit,
-        )
-
-    from types import SimpleNamespace as _NS
-
-    if ctx.get("result") is None:
-        fallback = (
-            ctx.get("obj")
-            or ctx.get("objs")
-            or (
-                ctx.get("temp", {}).get("egress", {}).get("result")
-                if isinstance(ctx.get("temp"), Mapping)
-                else None
-            )
-        )
-        if fallback is not None:
-            ctx["result"] = fallback
-
-    temp = ctx.get("temp") if isinstance(ctx, Mapping) else None
-    serializer = ctx.get("response_serializer")
-    current_result = ctx.get("result")
-    response_state = getattr(ctx, "response", None)
-    if current_result is None and response_state is not None:
-        current_result = getattr(response_state, "result", None)
-    if current_result is None:
-        current_result = getattr(ctx, "obj", None)
-
-    current_result = _unwrap_ctx_result(current_result)
-
-    if has_error_response(ctx):
-        ctx["result"] = None
-    elif callable(serializer):
         try:
-            ctx["result"] = serializer(current_result)
-        except Exception:
-            logger.exception("response serialization failed", exc_info=True)
+            temp = await decoded(ctx, phases, invocation)
+        except Exception as exc:
+            name = invocation.phase
+            if name is None:  # normalization is outside the phase error boundary
+                raise
+            in_tx = not skip_persist and name in TRANSACTION_PHASES
+            await _fail(name, exc, in_tx, invocation.owns_tx, False)
     else:
-        ctx["result"] = _normalize_result_payload(current_result)
-
-    if getattr(ctx, "status_code", None) is None:
-        ctx.status_code = _default_status_for_alias(
-            getattr(ctx, "op", None), getattr(ctx, "target", None)
-        )
-
-    response_obj = getattr(ctx, "response", None)
-    if response_obj is None:
-        ctx.response = _NS(result=ctx.get("result"))
-    else:
-        setattr(response_obj, "result", ctx.get("result"))
-
-    if not skip_post_commit:
-        await _run_phase(
-            "POST_COMMIT", allow_flush=True, allow_commit=False, in_tx=False
-        )
+        for phase in TRANSIENT_PHASES if skip_persist else OPERATION_PHASES:
+            await _run_phase(phase)
+        temp = _normalize_response(ctx)
+        if not skip_post_commit:
+            await _run_phase("POST_COMMIT")
 
     async def complete_response():
-        await _run_phase(
-            "POST_RESPONSE",
-            allow_flush=False,
-            allow_commit=False,
-            in_tx=False,
-            nonfatal=True,
-        )
+        await _run_phase("POST_RESPONSE", nonfatal=True)
 
     if skip_egress and defer_response is not None:
         defer_response(complete_response, ctx)
     if not skip_egress:
-        await _run_phase(
-            "EGRESS_SHAPE", allow_flush=False, allow_commit=False, in_tx=False
-        )
-        await _run_phase(
-            "EGRESS_FINALIZE", allow_flush=False, allow_commit=False, in_tx=False
-        )
+        await _run_phase("EGRESS_SHAPE")
+        await _run_phase("EGRESS_FINALIZE")
         await complete_response()
     if ctx.get("result") is not None and getattr(ctx, "response", None) is not None:
         setattr(ctx.response, "result", ctx.get("result"))
@@ -291,5 +261,6 @@ async def _invoke(
     if result is not None:
         ctx["result"] = result
     return result
+
 
 __all__ = ["_invoke"]

@@ -78,6 +78,20 @@ async def receive(ctx: Any) -> dict[str, Any]:
     return message
 
 
+def message_bytes(message):
+    text = message.get("text")
+    data = message.get("bytes")
+    if isinstance(text, str) and data is None:
+        return text.encode("utf-8")
+    if isinstance(data, bytes) and text is None:
+        return data
+    raise ValueError("expected one WebSocket payload")
+
+
+def text_message(data):
+    return {"type": "websocket.send", "text": data.decode("utf-8")}
+
+
 async def emit(ctx: Any) -> None:
     channel = _channel(ctx)
     send = getattr(channel, "send", None)

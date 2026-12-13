@@ -1,48 +1,15 @@
-from __future__ import annotations
+"""Live HTTP examples use the listener owned by Tigrcorn."""
 
-import asyncio
-import socket
-from typing import Tuple
-
-import httpx
-import uvicorn
-
-from tigrbl.system import stop_uvicorn_server
+from contextlib import asynccontextmanager
 
 
-def pick_unique_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
+@asynccontextmanager
+async def serve_tigrcorn(app):
+    from tigrcorn import EmbeddedServer
+    from tigrcorn.config.load import build_config
 
-
-async def start_uvicorn(
-    app,
-    *,
-    host: str = "127.0.0.1",
-    port: int,
-    log_level: str = "warning",
-) -> Tuple[str, uvicorn.Server, asyncio.Task]:
-    config = uvicorn.Config(app, host=host, port=port, log_level=log_level)
-    server = uvicorn.Server(config)
-    task = asyncio.create_task(server.serve(), name=f"uvicorn-{host}:{port}")
-    base_url = f"http://{host}:{port}"
-
-    async with httpx.AsyncClient(timeout=5.0) as client:
-        deadline = asyncio.get_event_loop().time() + 5.0
-        while True:
-            try:
-                response = await client.get(f"{base_url}/healthz")
-                if response.status_code < 500:
-                    break
-            except httpx.HTTPError:
-                pass
-            await asyncio.sleep(0.1)
-            if asyncio.get_event_loop().time() > deadline:
-                raise RuntimeError(f"Timed out waiting for {base_url}/healthz")
-
-    return base_url, server, task
-
-
-async def stop_uvicorn(server: uvicorn.Server, task: asyncio.Task) -> None:
-    await stop_uvicorn_server(server, task)
+    host = "127.0.0.1"
+    config = build_config(host=host, port=0, http_versions=["1.1"])
+    async with EmbeddedServer(app, config) as server:
+        port = server.bound_endpoints()[0][1]
+        yield f"http://{host}:{port}"

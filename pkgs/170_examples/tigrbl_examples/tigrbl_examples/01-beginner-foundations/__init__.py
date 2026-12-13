@@ -14,10 +14,7 @@ import httpx
 async def _run_request_response_benchmark(
     *, ops: int, warmup_ops: int
 ) -> dict[str, Any]:
-    from tigrbl_tests.tests.i9n.uvicorn_utils import (
-        run_uvicorn_in_task,
-        stop_uvicorn_server,
-    )
+    from tigrbl_examples._support import serve_tigrcorn
     from tigrbl_tests.tests.perf.helper_tigrbl_create_app import (
         create_tigrbl_app,
         initialize_tigrbl_app,
@@ -28,9 +25,7 @@ async def _run_request_response_benchmark(
         db_path = Path(tmpdir) / "request_response.sqlite3"
         app = create_tigrbl_app(db_path)
         await initialize_tigrbl_app(app)
-        base_url, server, task = await run_uvicorn_in_task(app)
-
-        try:
+        async with serve_tigrcorn(app) as base_url:
             async with httpx.AsyncClient(base_url=base_url, timeout=20.0) as client:
                 for _ in range(40):
                     ready = await client.get("/healthz")
@@ -51,8 +46,6 @@ async def _run_request_response_benchmark(
                     )
                     assert response.status_code in {200, 201}, response.text
                 elapsed = perf_counter() - start
-        finally:
-            await stop_uvicorn_server(server, task)
 
     return {
         "ops": ops,

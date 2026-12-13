@@ -10,7 +10,7 @@ import pytest
 from tigrbl import Request
 from tigrbl import TigrblApp
 from tigrbl import TigrblRouter
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
+from tigrbl_tests.tests.i9n.uvicorn_utils import run_uvicorn_in_task, stop_uvicorn_server
 
 
 async def _probe_http3_over_quic(host: str, port: int) -> dict[str, Any]:
@@ -73,8 +73,7 @@ async def test_tigrblapp_uvicorn_h1_h2_h3_behavior() -> None:
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    base_url, server, task = await run_uvicorn_in_task(app)
 
     try:
         async with httpx.AsyncClient(base_url=base_url, timeout=5.0) as client:
@@ -103,7 +102,7 @@ async def test_tigrblapp_uvicorn_h1_h2_h3_behavior() -> None:
                 },
             )
 
-        h3 = await _probe_http3_over_quic("127.0.0.1", port)
+        h3 = await _probe_http3_over_quic("127.0.0.1", httpx.URL(base_url).port)
 
         out = {
             "http1": {
@@ -147,4 +146,4 @@ async def test_tigrblapp_uvicorn_h1_h2_h3_behavior() -> None:
 
         assert out["http3"]["supported"] is False
     finally:
-        await stop_uvicorn(server, task)
+        await stop_uvicorn_server(server, task)

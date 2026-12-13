@@ -5,7 +5,7 @@ import os
 import struct
 
 import pytest
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import RecordPlan
 from tigrbl_core import _spec as spec
 
 
@@ -20,7 +20,7 @@ def vector(kind):
     if kind == "jsonrpc":
         value = {"jsonrpc": "2.0", "method": "ping", "id": 42}
         return (
-            spec.JsonRpcCodecSpec(),
+            spec.JsonCodecSpec(),
             value,
             json.dumps(value, separators=(",", ":")).encode(),
         )
@@ -83,7 +83,10 @@ def test_wire(kind, frame):
         "fixed": (spec.FixedSizeFramingSpec(size), body),
         "delimiter": (spec.DelimiterFramingSpec(b"\r\n"), body + b"\r\n"),
     }[frame]
-    plan = RecordPlan.link(spec.RecordSpec(codec, framing))
+    application_frame = spec.JsonRpcFramingSpec() if kind == "jsonrpc" else None
+    plan = RecordPlan.link(
+        spec.RecordSpec(codec, framing, application_frame=application_frame)
+    )
     assert plan.encode(value) == wire
 
     def normalize(items):
@@ -187,3 +190,55 @@ def test_multipart_mime_interop():
     assert not mime.defects
     assert json.loads(mime.get_payload(0).get_payload(decode=True)) == {"id": 7}
     assert mime.get_payload(1).get_payload(0).get_payload(decode=True) == b"\x00\xff"
+
+
+def test_application_frame_is_independent_of_byte_boundaries():
+    from tigrbl_framing import link_byte_framing, link_framing, provider_for
+    import tigrbl_framing_jsonrpc
+
+    envelope = spec.JsonRpcFramingSpec()
+    assert provider_for(envelope) is tigrbl_framing_jsonrpc
+    with pytest.raises(ValueError):
+        link_byte_framing(envelope)
+    linked = link_framing(envelope)
+    batch = [{"method": "notify"}, {"id": 2, "result": None}]
+    encoded = linked.encode(batch)
+    assert encoded == [{"jsonrpc": "2.0", **item} for item in batch]
+    assert linked.decode(encoded) == encoded
+    assert "jsonrpc" not in batch[0]
+    with pytest.raises(ValueError):
+        linked.decode([{"jsonrpc": "2.0", "id": 3}])
+    with pytest.raises(ValueError):
+        spec.RecordSpec(
+            spec.BytesCodecSpec(),
+            spec.WholeMessageFramingSpec(),
+            application_frame=envelope,
+        )
+
+
+def test_composed_record_and_plain_json_have_distinct_semantics():
+    boundary = spec.LengthPrefixedFramingSpec()
+    plain = RecordPlan.link(spec.RecordSpec(spec.JsonCodecSpec(), boundary))
+    rpc = RecordPlan.link(spec.JsonRpcFramingSpec().record(boundary))
+    writer = rpc.bind_writer()
+    wire = writer({"method": "ping"}) + writer({"method": "pong"})
+    reader = rpc.reader()
+    assert reader.feed(wire[:3]) == []
+    assert reader.feed(wire[3:], final=True) == [
+        {"jsonrpc": "2.0", "method": name} for name in ("ping", "pong")
+    ]
+    invalid = plain.encode({"id": 1})
+    with pytest.raises(ValueError):
+        rpc.reader().feed(invalid)
+    with pytest.raises(ValueError):
+        writer({"id": 1})
+    assert plain.reader().feed(invalid) == [{"id": 1}]
+
+
+def test_deprecated_rpc_codec_still_roundtrips_with_migration_guidance():
+    from tigrbl_codecs import link_codec
+
+    with pytest.warns(DeprecationWarning, match="JsonRpcFramingSpec"):
+        legacy = link_codec(spec.JsonRpcCodecSpec())
+    value = {"method": "ping"}
+    assert legacy.decode(legacy.encode(value)) == {"jsonrpc": "2.0", **value}

@@ -52,6 +52,9 @@ def _run(obj: Optional[object], ctx: Any) -> None:
     if isinstance(target_obj, type):
         target_obj = None
 
+    if target_obj is None and not ov.paired_index and not ov.to_stored_transforms:
+        return
+
     # Ensure paired fields are considered even when absent from inbound schema.
     # schema_in["fields"] may omit columns like "digest" that generate their
     # values server-side via IO(...).paired. To derive their stored values, merge
@@ -121,6 +124,73 @@ def _run(obj: Optional[object], ctx: Any) -> None:
 # ──────────────────────────────────────────────────────────────────────────────
 # Internals (tolerant to spec shapes)
 # ──────────────────────────────────────────────────────────────────────────────
+
+
+def bind_plain_storage(view):
+    """Coalesce paired preparation, storage and emission for a plain schema."""
+    from ..emit import paired_pre
+    from ..resolve import paired_gen
+
+    from types import MappingProxyType
+
+    defaults = MappingProxyType(
+        {
+            "paired_values": dict,
+            "persist_from_paired": dict,
+            "assembled_values": dict,
+            "virtual_in": dict,
+            "storage_log": list,
+            "storage_errors": list,
+        }
+    )
+    scratch = frozenset((*defaults, "response_extras", "emit_aliases"))
+
+    def prepare(ctx):
+        if getattr(ctx, "persist", True) is False:
+            return
+        if (
+            getattr(ctx, "opview", None) is not view
+            or view.paired_index
+            or view.to_stored_transforms
+            or not isinstance(getattr(ctx, "model", None), type)
+        ):
+            paired_gen._run(None, ctx)
+            _run(None, ctx)
+            paired_pre._run(None, ctx)
+            return
+        temp = _ensure_temp(ctx)
+        # Leave assembled and virtual mappings backed by the validated slots.
+        # Keep hook-provided scratch and non-slot contexts on the general path.
+        lazy = getattr(temp, "has_input_slots", None)
+        if (
+            callable(lazy)
+            and lazy()
+            and isinstance(temp.get("schema_in"), dict)
+            and scratch.isdisjoint(temp)
+        ):
+            dict.update(
+                temp,
+                {
+                    "response_extras": {},
+                    "emit_aliases": {"pre": [], "post": [], "read": []},
+                },
+            )
+            temp.defer_defaults(defaults)
+            return
+        _ensure_dict(temp, "assembled_values")
+        _ensure_dict(temp, "virtual_in")
+        paired = _ensure_dict(temp, "paired_values")
+        _ensure_dict(temp, "persist_from_paired")
+        _ensure_dict(temp, "response_extras")
+        _ensure_schema_in(ctx)
+        _ensure_list(temp, "storage_log")
+        _ensure_list(temp, "storage_errors")
+        if paired:
+            paired_pre._run(None, ctx)
+        else:
+            paired_pre._ensure_emit_buf(temp)
+
+    return prepare
 
 
 def _assign_to_model(target: Optional[object], field: str, value: Any) -> None:

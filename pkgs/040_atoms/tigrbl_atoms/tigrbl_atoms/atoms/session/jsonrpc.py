@@ -5,8 +5,6 @@ from typing import Any
 from tigrbl_protocols import (
     error_response as error_response,
     result_response as result_response,
-    validate_jsonrpc,
-    prepare_jsonrpc,
 )
 
 from tigrbl_atoms.atoms.ingress.identity import invocation_identity
@@ -64,19 +62,3 @@ def _session_rpc_context(
     if channel is not None:
         rpc_ctx["channel"] = channel
     return rpc_ctx
-
-
-def decode_envelope(value):
-    return validate_jsonrpc(value)
-
-
-def encode_envelope(value):
-    return prepare_jsonrpc(value)
-
-
-for action, name in (
-    (decode_envelope, "protocol.decode"),
-    (encode_envelope, "protocol.encode"),
-):
-    action.__tigrbl_atom_name__ = name
-    action.__tigrbl_label = "atom:" + name

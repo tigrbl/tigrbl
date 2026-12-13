@@ -2,97 +2,30 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Literal
 
-from ..serde import SerdeMixin
-
-Framing = Literal[
-    "json",
-    "jsonrpc",
-    "ndjson",
-    "sse",
-    "stream",
-    "text",
-    "binary",
-    "bytes",
-    "multipart/form-data",
-    "multipart/mixed",
-    "multipart/related",
-    "multipart/alternative",
-]
+from .application.binding import ApplicationFramingSpec as ApplicationFramingSpec
+from .application.binding import Framing as Framing
+from .application.binding import FramingSpec as FramingSpec
+from .application.binding import JsonFramingSpec as JsonFramingSpec
+from .application.binding import JsonRpcFramingSpec as JsonRpcFramingSpec
 
 
-@dataclass(frozen=True, slots=True)
-class FramingSpec(SerdeMixin):
-    kind: Framing
-    required_subprotocol: str | None = None
-
-    def __str__(self) -> str:
-        return self.kind
-
-
-@dataclass(frozen=True, slots=True)
-class JsonFramingSpec(FramingSpec):
-    kind: Literal["json"] = "json"
-
-
-@dataclass(frozen=True, slots=True)
-class JsonRpcFramingSpec(FramingSpec):
-    kind: Literal["jsonrpc"] = "jsonrpc"
-    required_subprotocol: str | None = "jsonrpc"
-
-
-@dataclass(frozen=True, slots=True)
-class NdjsonFramingSpec(FramingSpec):
-    kind: Literal["ndjson"] = "ndjson"
-    required_subprotocol: str | None = "ndjson"
-
-
-@dataclass(frozen=True, slots=True)
-class SseFramingSpec(FramingSpec):
-    kind: Literal["sse"] = "sse"
-
-
-@dataclass(frozen=True, slots=True)
-class StreamFramingSpec(FramingSpec):
-    kind: Literal["stream"] = "stream"
-
-
-@dataclass(frozen=True, slots=True)
-class TextFramingSpec(FramingSpec):
-    kind: Literal["text"] = "text"
-
-
-@dataclass(frozen=True, slots=True)
-class BytesFramingSpec(FramingSpec):
-    kind: Literal["bytes"] = "bytes"
-
-
-@dataclass(frozen=True, slots=True)
-class BinaryFramingSpec(FramingSpec):
-    kind: Literal["binary"] = "binary"
-
-
-@dataclass(frozen=True, slots=True)
-class MultipartFormDataFramingSpec(FramingSpec):
-    kind: Literal["multipart/form-data"] = "multipart/form-data"
-
-
-@dataclass(frozen=True, slots=True)
-class MultipartMixedFramingSpec(FramingSpec):
-    kind: Literal["multipart/mixed"] = "multipart/mixed"
-
-
-@dataclass(frozen=True, slots=True)
-class MultipartRelatedFramingSpec(FramingSpec):
-    kind: Literal["multipart/related"] = "multipart/related"
-
-
-@dataclass(frozen=True, slots=True)
-class MultipartAlternativeFramingSpec(FramingSpec):
-    kind: Literal["multipart/alternative"] = "multipart/alternative"
-
+from .application.binding import NdjsonFramingSpec as NdjsonFramingSpec
+from .application.binding import SseFramingSpec as SseFramingSpec
+from .application.binding import StreamFramingSpec as StreamFramingSpec
+from .application.binding import TextFramingSpec as TextFramingSpec
+from .application.binding import BytesFramingSpec as BytesFramingSpec
+from .application.binding import BinaryFramingSpec as BinaryFramingSpec
+from .application.binding import (
+    MultipartFormDataFramingSpec as MultipartFormDataFramingSpec,
+)
+from .application.binding import MultipartMixedFramingSpec as MultipartMixedFramingSpec
+from .application.binding import (
+    MultipartRelatedFramingSpec as MultipartRelatedFramingSpec,
+)
+from .application.binding import (
+    MultipartAlternativeFramingSpec as MultipartAlternativeFramingSpec,
+)
 
 MULTIPART_SPEC_BY_KIND: dict[str, type[FramingSpec]] = {
     "multipart/form-data": MultipartFormDataFramingSpec,

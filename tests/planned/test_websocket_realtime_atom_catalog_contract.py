@@ -7,15 +7,19 @@ from tigrbl_kernel.protocol_chains.websocket import (
 
 
 def test_websocket_realtime_transport_and_framing_atoms_are_exported() -> None:
-    from tigrbl_atoms.atoms.framing import websocket_jsonrpc
+    from tigrbl_atoms.atoms.framing import records
     from tigrbl_atoms.atoms.transport import websocket
 
     assert callable(websocket.accept)
     assert callable(websocket.receive)
     assert callable(websocket.emit)
     assert callable(websocket.close)
-    assert callable(websocket_jsonrpc.decode)
-    assert callable(websocket_jsonrpc.encode)
+    assert records.decode.__tigrbl_atom_name__ == "framing.decode"
+    assert records.encode.__tigrbl_atom_name__ == "framing.encode"
+    assert records.deserialize.__tigrbl_atom_name__ == "serialization.decode"
+    assert records.serialize.__tigrbl_atom_name__ == "serialization.encode"
+    assert records.decode_envelope.__tigrbl_atom_name__ == "protocol.decode"
+    assert records.encode_envelope.__tigrbl_atom_name__ == "protocol.encode"
 
 
 def test_websocket_realtime_required_atoms_contract() -> None:

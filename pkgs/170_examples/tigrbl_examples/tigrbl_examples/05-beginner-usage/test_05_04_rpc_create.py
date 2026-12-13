@@ -5,7 +5,6 @@ import inspect
 import pytest
 from tigrbl_client import TigrblClient
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -13,7 +12,7 @@ from tigrbl.types import F, IO, S, String, acol
 
 
 @pytest.mark.asyncio
-async def test_rpc_create_via_client() -> None:
+async def test_rpc_create_via_client(live_server) -> None:
     class Widget(TableBase, GUIDPk):
         __tablename__ = "lesson_rpc_widget"
         __allow_unmapped__ = True
@@ -33,12 +32,8 @@ async def test_rpc_create_via_client() -> None:
 
     app.attach_diagnostics(prefix="", app=app)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    async with live_server(app) as base_url:
         client = TigrblClient(f"{base_url}/rpc")
         result = await client.acall("Widget.create", params={"name": "Bravo"})
         assert result["name"] == "Bravo"
-    finally:
-        await stop_uvicorn(server, task)
 

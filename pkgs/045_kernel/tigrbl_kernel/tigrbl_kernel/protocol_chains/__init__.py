@@ -54,6 +54,9 @@ async def _invoke_selected(
         linked = None
     if linked is not None:
         seed["kernel_plan"] = plan
+        plans = getattr(getattr(linked, "packed", None), "hot_op_plans", ())
+        if seed.get("opview") is None and index < len(plans):
+            seed["opview"] = plans[index].opview
     return await invoke(
         model=meta.model,
         alias=meta.alias,
@@ -86,14 +89,24 @@ def bind_session_handler(
             index = row["meta_index"]
             meta = plan.opmeta[index]
             link = ctx.get("link_operation")
-            linked = link(plan.packed, index) if link else None
-            table = getattr(meta.model, "__table__", None)
-            columns = tuple(table.primary_key.columns) if table is not None else ()
-            key = columns[0].name if len(columns) == 1 else None
+            from ..packed_access import BoundOperation
+
+            linked = BoundOperation.resolve(plan, index, link)
+            cache = getattr(plan, "_session_bindings", {})
+            target = (transport, path, method)
+            if target not in cache:
+                table = getattr(meta.model, "__table__", None)
+                columns = tuple(table.primary_key.columns) if table is not None else ()
+                key = columns[0].name if len(columns) == 1 else None
+                cache[target] = (
+                    key,
+                    dict(row, requires_db=getattr(meta, "requires_db", None)),
+                )
+            key, policy = cache[target]
             bound = partial(
                 _invoke_selected, invoke, acquire, router, plan, index, linked, key
             )
-            bindings[method] = meta, bound, row
+            bindings[method] = meta, bound, policy
         meta, bound, row = bindings[method]
         return (
             meta.model,
@@ -107,3 +120,38 @@ def bind_session_handler(
         realtime_broker=realtime_broker,
         resolve=resolve,
     )
+
+
+class _SessionContext(dict):
+    """Session ingress atoms use both mapping and attribute access."""
+
+    __setattr__ = dict.__setitem__
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+def link_carrier(handler):
+    """Link only session ingress. Application operations own their phases."""
+    from tigrbl_atoms.atoms.ingress import ctx_init, transport_extract, input_prepare
+    from tigrbl_atoms.atoms.transport import sink_bind
+
+    async def enter(seed):
+        ctx = _SessionContext(seed)
+        if ctx.channel.path_params:
+            ctx.temp["dispatch"]["path_params"] = dict(ctx.channel.path_params)
+        # Route selection, negotiation and error routing stay in their owners.
+        # Each RPC invocation runs its own schema, DB and response atoms.
+        ctx.phase = "INGRESS_BEGIN"
+        ctx_init._run(None, ctx)
+        ctx.phase = "INGRESS_PARSE"
+        await transport_extract._run(None, ctx)
+        sink_bind._run(None, ctx)
+        input_prepare._run(None, ctx)
+        ctx.phase = "HANDLER"
+        await handler(ctx)
+
+    return enter

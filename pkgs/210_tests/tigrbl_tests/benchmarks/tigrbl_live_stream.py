@@ -1,4 +1,4 @@
-"""Local QUIC benchmark using Tigrcorn's own integration client and ephemeral certificates.
+"""Local WSS and QUIC benchmarks using Tigrcorn's own integration client and ephemeral certificates.
 
 Set TIGRCORN_SOURCE_ROOT to the matching checkout and install its QUIC dependencies.
 Measurements include the connection handshake, stream echo and connection close.
@@ -9,6 +9,7 @@ from importlib.util import spec_from_file_location, module_from_spec
 import json
 import os
 import sys
+import ssl
 from pathlib import Path
 from statistics import median
 from tempfile import TemporaryDirectory
@@ -33,12 +34,75 @@ async def run(root):
     sys.modules[spec.name] = client
     spec.loader.exec_module(client)
 
-    counts = dict(operations=0, records=0)
-    app, plan = echo_app("stream", counts)
     cert, key = generate_self_signed_certificate("server.example")
     certfile, keyfile = root / "cert.pem", root / "key.pem"
     certfile.write_bytes(cert)
     keyfile.write_bytes(key)
+    from websockets.asyncio.client import connect
+    from tigrbl_socket_records import build
+    from tigrbl_core._spec import LengthPrefixedFramingSpec, RecordSpec, TextCodecSpec
+    from tigrbl_atoms.atoms.framing.records import RecordPlan
+
+    record = RecordSpec(TextCodecSpec(), LengthPrefixedFramingSpec())
+    plan = RecordPlan.link(record)
+    counts = dict(operations=0, records=0)
+    app = build("stream", counts, record=record, proto="wss", path="/ws")
+    server = TigrCornServer(
+        app,
+        build_config(
+            host="127.0.0.1",
+            port=0,
+            lifespan="off",
+            http_versions=["1.1"],
+            ssl_certfile=str(certfile),
+            ssl_keyfile=str(keyfile),
+        ),
+    )
+    tls = ssl.create_default_context(cafile=str(certfile))
+    tls.set_alpn_protocols(["http/1.1"])
+    tls.set_ecdh_curve("X25519")
+    await server.start()
+    times = []
+    try:
+        port = server._listeners[0].server.sockets[0].getsockname()[1]
+        for i in range(11):
+            payload = plan.encode(f"probe-{i:010}")
+            start = perf_counter_ns()
+            async with connect(
+                f"wss://127.0.0.1:{port}/ws",
+                ssl=tls,
+                server_hostname="server.example",
+                compression=None,
+                proxy=None,
+                close_timeout=2,
+            ) as socket:
+                await socket.send(payload)
+                assert await asyncio.wait_for(socket.recv(), 5) == payload
+            times.append((perf_counter_ns() - start) / 1e6)
+        assert counts == dict(operations=11, records=11), counts
+        print(
+            json.dumps(
+                dict(
+                    case="live_wss",
+                    counts=counts,
+                    ms=median(times[1:]),
+                    blocks=times[1:],
+                )
+            )
+        )
+    finally:
+        await server.close()
+    for exclusive in (True, False):
+        await quic(
+            client, TigrCornServer, build_config, certfile, keyfile, cert, exclusive
+        )
+
+
+async def quic(
+    client, TigrCornServer, build_config, certfile, keyfile, cert, exclusive
+):
+    counts = dict(operations=0, records=0)
+    app, plan = echo_app("stream", counts, exclusive_receive=exclusive)
     server = TigrCornServer(
         app,
         build_config(
@@ -73,7 +137,7 @@ async def run(root):
         print(
             json.dumps(
                 dict(
-                    case="live_quic",
+                    case="live_quic_exclusive" if exclusive else "live_quic",
                     counts=counts,
                     ms=median(times[1:]),
                     blocks=times[1:],

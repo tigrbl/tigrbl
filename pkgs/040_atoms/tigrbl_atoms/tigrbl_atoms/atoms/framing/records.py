@@ -1,58 +1,19 @@
-"""Composable byte records. One reader per stream and direction."""
+"""Generic atom actions. Provider composition belongs to tigrbl_framing."""
 
-from dataclasses import dataclass, field
-
-from tigrbl_codecs import Codec, link_codec
-from tigrbl_core._spec.framing import RecordSpec
-from tigrbl_framing import ByteFramer, FramingPlan, link_byte_framing
-
-
-@dataclass(frozen=True, slots=True)
-class RecordPlan:
-    spec: RecordSpec
-    codec: Codec
-    framing: FramingPlan = field(init=False)
-
-    def __post_init__(self):
-        object.__setattr__(
-            self,
-            "framing",
-            link_byte_framing(self.spec.framing, self.spec.max_record_bytes),
-        )
-
-    @classmethod
-    def link(cls, spec, *, target="python"):
-        return cls(spec, link_codec(spec.codec, target=target))
-
-    def new_framer(self):
-        return self.framing.new_framer()
-
-    def encode(self, value):
-        return frame(self.new_framer(), serialize(self.codec, value))
-
-    def reader(self):
-        return RecordReader(self, self.new_framer())
-
-
-@dataclass(slots=True)
-class RecordReader:
-    plan: RecordPlan
-    framer: ByteFramer
-
-    def feed(self, data: bytes, *, final: bool = False):
-        try:
-            records = deframe(self.framer, data, final=final)
-            return [deserialize(self.plan.codec, b) for b in records]
-        except Exception:
-            self.framer.abort()
-            raise
+from tigrbl_framing import RecordPlan as RecordPlan, RecordReader as RecordReader
+from tigrbl_framing.composition import deframe as _deframe
 
 
 def deframe(framer, data, *, final=False):
-    records = framer.feed(data)
-    if final:
-        records.extend(framer.finish())
-    return records
+    return _deframe(framer, data, final=final)
+
+
+def decode_envelope(validate, value):
+    return validate(value)
+
+
+def encode_envelope(prepare, value):
+    return prepare(value)
 
 
 def deserialize(codec, data):
@@ -68,6 +29,8 @@ def frame(framer, data):
 
 
 for action, name in (
+    (decode_envelope, "protocol.decode"),
+    (encode_envelope, "protocol.encode"),
     (deframe, "framing.decode"),
     (deserialize, "serialization.decode"),
     (serialize, "serialization.encode"),

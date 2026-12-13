@@ -6,9 +6,8 @@ from functools import partial
 from typing import Any
 from uuid import uuid4
 
-from tigrbl_atoms.atoms.framing import websocket_jsonrpc as _jsonrpc_framing
 from tigrbl_atoms.atoms.framing.codec import decode_frame
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import RecordPlan
 from tigrbl_atoms.atoms.ingress.identity import invocation_identity
 from tigrbl_atoms.atoms.session.binding_lookup import (
     _binding_path,
@@ -27,7 +26,7 @@ from tigrbl_atoms.atoms.transport.asgi_channel import (
     disconnect_presentation_hub,
     disconnect_realtime_broker,
 )
-from tigrbl_core._spec import JsonCodecSpec, RecordSpec, WholeMessageFramingSpec
+from tigrbl_core._spec.framing import JsonRpcFramingSpec
 from tigrbl_typing.status.converters import http_exc_to_rpc
 from tigrbl_typing.status.exceptions import HTTPException
 
@@ -97,7 +96,7 @@ async def _dispatch_jsonrpc_payload(
     realtime = dict(kwargs["ctx"].get("realtime", {}))
     realtime["subscription_ack_version"] = policy["ack_version"]
     kwargs["ctx"]["realtime"] = realtime
-    if policy["tx_scope"] == "none":
+    if policy["tx_scope"] == "none" and policy.get("requires_db") is not True:
         kwargs["db"] = {}
     app = _ctx_get(session_ctx, "app")
     sink = getattr(router, "trace_sink", None) or getattr(app, "trace_sink", None)
@@ -202,7 +201,8 @@ def build_websocket_jsonrpc_session_handler(
 ) -> Any:
     """Build a record-driven WebSocket JSON-RPC session handler step."""
 
-    record = RecordPlan.link(RecordSpec(JsonCodecSpec(), WholeMessageFramingSpec()))
+    record = RecordPlan.link(JsonRpcFramingSpec().record())
+    broker_factory = getattr(router, "__realtime_broker_factory__", None)
     if resolve is None:
         # Standalone handler callers supply their own operation adapter.
         def resolve(ctx, method, **_):
@@ -240,7 +240,12 @@ def build_websocket_jsonrpc_session_handler(
         completed = []
         async with AsyncExitStack() as cleanup:
             try:
-                decoded = await _jsonrpc_framing.decode(ctx, record=record)
+                data = _websocket_transport.message_bytes(state["message"])
+                reader = state.get("_record_reader")
+                if reader is None:
+                    reader = state["_record_reader"] = record.bind_message_reader()
+                decoded = reader(data)
+                state["decoded"] = decoded
             except ValueError:
                 response = _jsonrpc_error(-32700, "Parse error", None)
             else:
@@ -255,7 +260,11 @@ def build_websocket_jsonrpc_session_handler(
                 )
             if response is not None:
                 state["response"] = response
-                await _jsonrpc_framing.encode(ctx, record=record)
+                writer = state.get("_record_writer")
+                if writer is None:
+                    writer = state["_record_writer"] = record.bind_writer()
+                data = writer(response)
+                state["outbound"] = _websocket_transport.text_message(data)
             # Match packed execution: finalize the response, run hooks, then send.
             for complete in completed:
                 await complete()
@@ -268,6 +277,9 @@ def build_websocket_jsonrpc_session_handler(
         if not isinstance(temp, dict):
             temp = ctx["temp"] = {}
         ws_state = temp.setdefault("websocket", {})
+        # The close-only path needs neither a decoder nor an encoder.
+        ws_state.pop("_record_reader", None)
+        ws_state.pop("_record_writer", None)
         realtime_state = temp.setdefault("realtime", {})
         carrier = temp.get("identity", {})
         session_id = ws_state.setdefault(
@@ -279,9 +291,9 @@ def build_websocket_jsonrpc_session_handler(
         realtime_state.setdefault("sink", channel)
         if realtime_broker is not None:
             realtime_state.setdefault("broker", realtime_broker)
+        elif broker_factory is not None and "broker" not in realtime_state:
+            realtime_state["broker_factory"] = broker_factory
         app = ctx.get("app")
-        hub = getattr(app, "__presentation_hub__", None)
-        termination = SessionTermination()
         try:
             scope = ctx.get("scope") or getattr(channel, "scope", None)
             if (
@@ -302,13 +314,29 @@ def build_websocket_jsonrpc_session_handler(
             temp["session_failure"] = exc
             raise
         finally:
-            await termination.run(
-                lambda: disconnect_realtime_broker(
-                    realtime_state.get("broker"), realtime_state["session_id"]
-                ),
-                lambda: _websocket_transport.close(ctx),
-                lambda: disconnect_presentation_hub(hub, realtime_state["session_id"]),
-            )
+            effects = []
+            broker = realtime_state.get("broker")
+            if broker is None and broker_factory is not None:
+                broker = getattr(router, "__realtime_broker__", None)
+            hub = getattr(app, "__presentation_hub__", None)
+            if broker is not None:
+                effects.append(
+                    lambda: disconnect_realtime_broker(
+                        broker, realtime_state["session_id"]
+                    )
+                )
+            effects.append(lambda: _websocket_transport.close(ctx))
+            if hub is not None:
+                effects.append(
+                    lambda: disconnect_presentation_hub(
+                        hub, realtime_state["session_id"]
+                    )
+                )
+            if broker is None and hub is None and ws_state.get("disconnected"):
+                # Peer already closed. The close atom only sets terminal flags.
+                await _websocket_transport.close(ctx)
+            else:
+                await SessionTermination().run(*effects)
 
     setattr(
         _websocket_jsonrpc_session,

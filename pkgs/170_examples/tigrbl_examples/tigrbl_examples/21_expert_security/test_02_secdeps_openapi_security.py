@@ -11,7 +11,6 @@ import httpx
 import pytest
 from tigrbl import HTTPBearer
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblRouter, TigrblApp
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -19,7 +18,7 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_openapi_security_from_op_secdeps_on_mounted_api() -> None:
+async def test_openapi_security_from_op_secdeps_on_mounted_api(live_server) -> None:
     """Confirm op-level sec deps annotate only intended routes in OpenAPI.
 
     This test adds a bearer-token dependency to the list operation on a
@@ -51,25 +50,21 @@ async def test_openapi_security_from_op_secdeps_on_mounted_api() -> None:
     app = TigrblApp(engine=mem(async_=False))
     app.include_router(router)
 
-    # Deployment: initialize storage and run the app with Uvicorn.
+    # Deployment: initialize storage and run the app with Tigrcorn.
     init_result = app.initialize()
     if inspect.isawaitable(init_result):
         await init_result
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Usage: request the OpenAPI schema from the running app.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
+            schema = response.json()
+            resource_path = f"/{SecDepsWidget.__name__.lower()}"
 
-    # Usage: request the OpenAPI schema from the running app.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-        schema = response.json()
-        resource_path = f"/{SecDepsWidget.__name__.lower()}"
-
-        # Assertion: list is secured, create remains open, schema lists schemes.
-        assert response.status_code == 200
-        assert "security" in schema["paths"][resource_path]["get"]
-        assert "security" not in schema["paths"][resource_path]["post"]
-        assert schema["components"]["securitySchemes"]
-
-    await stop_uvicorn(server, task)
+            # Assertion: list is secured, create remains open, schema lists schemes.
+            assert response.status_code == 200
+            assert "security" in schema["paths"][resource_path]["get"]
+            assert "security" not in schema["paths"][resource_path]["post"]
+            assert schema["components"]["securitySchemes"]
 

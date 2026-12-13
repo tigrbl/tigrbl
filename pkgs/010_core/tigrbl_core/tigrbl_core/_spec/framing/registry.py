@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..serde import SerdeMixin
-from .record_framing_spec import RecordFramingSpec
+from .record.record_framing_spec import RecordFramingSpec
 
 
 @dataclass(frozen=True, slots=True)

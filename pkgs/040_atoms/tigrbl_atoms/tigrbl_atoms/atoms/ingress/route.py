@@ -225,6 +225,11 @@ async def prime_exact_jsonrpc_program(
     if not endpoint:
         return -1
 
+    await prepare_jsonrpc_request(services, ctx, hot)
+    return select_jsonrpc_method(services, ctx, plan, hot, endpoint)
+
+
+async def prepare_jsonrpc_request(services, ctx, hot):
     request = services._ensure_hot_request(ctx, hot)
     body_bytes = await services._ensure_body_bytes(ctx, hot)
     if request is not None and body_bytes is not None and hasattr(request, "body"):
@@ -240,6 +245,8 @@ async def prime_exact_jsonrpc_program(
         hot.parsed_json = parsed
         hot.parsed_json_loaded = True
 
+
+def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
     rpc_envelope = hot.parsed_json
     if not isinstance(rpc_envelope, dict) or rpc_envelope.get("jsonrpc") != "2.0":
         return -1
@@ -288,8 +295,9 @@ async def prime_exact_jsonrpc_program(
     return int(program_id)
 
 
-def prime_exact_route_program(services, ctx: Any, env: Any, packed: Any) -> int:
-    hot = services._ensure_hot_ctx(ctx, env)
+def prime_exact_route_program(services, ctx: Any, env: Any, packed: Any, hot=None) -> int:
+    if hot is None:
+        hot = services._ensure_hot_ctx(ctx, env)
     if hot.scope_type != "http" or not hot.method or not hot.path:
         return -1
     program_id = services.selectors.exact_route(packed, hot.method, hot.path)

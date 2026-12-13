@@ -22,5 +22,13 @@ class JsonRpcCodecSpec(JsonCodecSpec):
     kind: str = field(default="jsonrpc", kw_only=True)
 
     def __post_init__(self):
+        import warnings
+
+        warnings.warn(
+            "JsonRpcCodecSpec is deprecated. Use JsonRpcFramingSpec().record() "
+            "with JsonCodecSpec for serialization.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
         if self.kind != "jsonrpc":
             raise ValueError("wrong codec discriminator")

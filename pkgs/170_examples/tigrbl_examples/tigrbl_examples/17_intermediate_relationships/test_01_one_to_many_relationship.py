@@ -9,11 +9,10 @@ import pytest
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.types import Column, ForeignKey, Integer, String, relationship
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 
 
 @pytest.mark.asyncio
-async def test_one_to_many_relationship_via_rest() -> None:
+async def test_one_to_many_relationship_via_rest(live_server) -> None:
     """Show a one-to-many relationship using REST endpoints."""
 
     # Step 1: Define the parent model for the relationship.
@@ -53,10 +52,8 @@ async def test_one_to_many_relationship_via_rest() -> None:
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    # Step 5: Launch uvicorn and exercise the REST endpoints.
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    # Step 5: Launch tigrcorn and exercise the REST endpoints.
+    async with live_server(app) as base_url:
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             # Create the parent record first.
             create_author = await client.post("/author", json={"name": "Ada"})
@@ -78,7 +75,4 @@ async def test_one_to_many_relationship_via_rest() -> None:
             assert listing.status_code == 200
             books = [item for item in listing.json() if item["author_id"] == author_id]
             assert len(books) == 2
-    finally:
-        # Always stop uvicorn to avoid leaking tasks.
-        await stop_uvicorn(server, task)
 

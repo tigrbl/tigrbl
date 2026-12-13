@@ -41,10 +41,12 @@ def test_websocket_realtime_ops_demo_declares_jsonrpc_websocket_route() -> None:
     assert module.REALTIME_PATH.kind == "ws-jsonrpc"
     assert module.WEBSOCKET_BINDING.subprotocols == ("jsonrpc",)
     assert app.title == module.APP_SPEC.title
-    from tigrbl_concrete._mapping.bound_ops import bound_operations
-    assert {b.path for _,b in bound_operations(app) if b.proto in ("ws","wss")} == {
-        module.WEBSOCKET_PATH
-    }
+    plan = app.runtime.kernel.kernel_plan(app)
+    assert {
+        (proto, path)
+        for proto, path in plan.session_entries
+        if proto in ("ws", "wss")
+    } == {("ws", module.WEBSOCKET_PATH)}
 
 
 def test_websocket_realtime_ops_demo_declares_table_owned_opspecs() -> None:

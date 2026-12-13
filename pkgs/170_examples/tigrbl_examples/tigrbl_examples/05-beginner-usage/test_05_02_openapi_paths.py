@@ -5,7 +5,6 @@ import inspect
 import httpx
 import pytest
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -13,7 +12,7 @@ from tigrbl.types import F, IO, S, String, acol
 
 
 @pytest.mark.asyncio
-async def test_openapi_includes_widget_paths() -> None:
+async def test_openapi_includes_widget_paths(live_server) -> None:
     class Widget(TableBase, GUIDPk):
         __tablename__ = "lesson_openapi_widget"
         __allow_unmapped__ = True
@@ -32,15 +31,11 @@ async def test_openapi_includes_widget_paths() -> None:
 
     app.attach_diagnostics(prefix="", app=app)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    async with live_server(app) as base_url:
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             response = await client.get("/openapi.json")
         assert response.status_code == 200
         paths = response.json()["paths"]
         assert "/widget" in paths
         assert "/widget/{item_id}" in paths
-    finally:
-        await stop_uvicorn(server, task)
 

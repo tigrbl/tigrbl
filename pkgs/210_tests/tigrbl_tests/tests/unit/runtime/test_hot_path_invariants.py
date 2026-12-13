@@ -124,7 +124,7 @@ def test_invocation_reuses_assigned_ids_without_allocating(monkeypatch):
     first = identity.invocation_identity(carrier)
     second = identity.invocation_identity(carrier)
     assert first["invocation_id"] != second["invocation_id"]
-    monkeypatch.setattr(identity, "uuid4", lambda: pytest.fail("redundant UUID"))
+    monkeypatch.setattr(identity, "urandom", lambda size: pytest.fail("redundant random ID"))
     assert identity.invocation_identity(first) == first
 
 

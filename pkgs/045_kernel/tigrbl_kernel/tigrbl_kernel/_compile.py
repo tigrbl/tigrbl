@@ -275,7 +275,13 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                 if security.action_id in actions:
                     raise ValueError(f"Duplicate operation action: {security.action_id}")
                 actions.add(security.action_id)
-            opmeta.append(OpMeta(model=model, alias=sp.alias, target=target, security=security))
+            opmeta.append(OpMeta(
+                model=model, alias=sp.alias, target=target, security=security,
+                tx_scope=str(getattr(sp, "tx_scope", None) or "inherit"),
+                requires_db=(True if getattr(sp, "engine_requirements", None)
+                             or getattr(sp, "engine", None) is not None
+                             else getattr(sp, "requires_db", None)),
+            ))
             try:
                 opviews.append(
                     self._compile_opview_from_specs(self.get_specs(model), sp)
@@ -422,16 +428,29 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             ),
                             "tx_scope": getattr(sp, "tx_scope", "inherit"),
                         }
-                        # JSON-RPC method operations are dispatched inside the
-                        # framework-owned WebSocket session. Only the hidden
-                        # transport operation may own the socket path itself.
+                        # The session entry owns the path. Methods own only their RPC keys.
                         continue
                     selector = binding.path
                     route_metadata = _route_metadata_for_binding(binding)
+                    if (
+                        isinstance(binding, WsBindingSpec)
+                        and binding.lifetime is not None
+                    ):
+                        from tigrbl_atoms.atoms.transport.websocket_records import (
+                            link_socket_records,
+                            owns_socket_records,
+                        )
+
+                        if owns_socket_records(binding, sp.handler):
+                            if binding.lifetime != "record" and sp.persist != "skip":
+                                raise ValueError(
+                                    "long-lived handlers require persist='skip'"
+                                )
+                            route_metadata.update(link_socket_records(binding))
                     if binding.proto == "webtransport" and getattr(
                         binding, "stream_factory", None
                     ):
-                        from tigrbl_atoms.atoms.framing.records import RecordPlan
+                        from tigrbl_framing import RecordPlan
 
                         if binding.lifetime != "record" and sp.persist != "skip":
                             raise ValueError(
@@ -442,6 +461,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             factory=binding.stream_factory,
                             record_plan=RecordPlan.link(binding.record),
                             capacity=binding.queue_capacity,
+                            exclusive=binding.exclusive_receive,
                         )
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
                         meta_index
@@ -480,7 +500,22 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                                 route_row
                             )
 
+    from .protocol_chains import link_carrier
+
+    session_entries = {}
+    for (proto, path), handler in getattr(app, "_tigrbl_session_entries", {}).items():
+        bucket = route_data.get(proto, {})
+        if path in bucket.get("exact", {}):
+            raise ValueError(f"conflicting session and operation binding {proto} {path}")
+        entry = link_carrier(handler)
+        if "{" in path and "}" in path:
+            pattern, _ = _compile_path_pattern(path)
+            session_entries.setdefault((proto, None), []).append((pattern, entry))
+        else:
+            session_entries[proto, path] = entry
+
     semantic = KernelPlan(
+        session_entries=session_entries,
         proto_indices=route_data,
         rest_exact_request_json=rest_exact_request_json,
         rest_array_programs=frozenset(rest_array_programs),

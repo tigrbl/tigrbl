@@ -261,15 +261,24 @@ class PackedSelectors:
         self._verify: ExactRouteVerifyCache = {}
         self._sessions: ExactWebSocketCache = {}
         self._rpc: ExactJsonRpcCache = {}
+        self._last_route = None
 
     def exact_route(self, packed, method, path):
         self._bind_packed(packed)
-        return resolve_program_id_from_exact_route(
+        # Cache one exact result, including REST misses at an RPC mount.
+        # Never grow an index from untrusted request paths.
+        last = self._last_route
+        if last is not None and method == last[0] and path == last[1]:
+            return last[2]
+        index = resolve_program_id_from_exact_route(
             packed, method, path, self._routes, self._verify
         )
+        self._last_route = (method, path, index)
+        return index
 
     def _bind_packed(self, packed):
         if self._packed is not packed:
+            self._last_route = None
             self._routes.clear()
             self._verify.clear()
             self._sessions.clear()

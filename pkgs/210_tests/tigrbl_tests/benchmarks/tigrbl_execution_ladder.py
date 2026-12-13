@@ -76,11 +76,12 @@ class Probe(TableBase):
 CARRIERS = ("rest", "rpc", "ws", "ws_persistent", "wt", "wt_persistent", "direct")
 
 
-async def exchange(app, carrier, *, count=1):
-    """Use one ASGI scope per exchange and one bidi stream for all WT records."""
+async def exchange(app, carrier, *, count=1, separate_streams=False):
+    """Use one ASGI scope per exchange and optionally a fresh bidi stream per WT record."""
     if (
         carrier not in CARRIERS
-        or count < 1
+        or count < 0
+        or (separate_streams and carrier != "wt_persistent")
         or (count != 1 and not carrier.endswith("_persistent"))
     ):
         raise ValueError("Only persistent carriers accept multiple calls")
@@ -106,10 +107,10 @@ async def exchange(app, carrier, *, count=1):
                 dict(
                     type="webtransport.stream.receive",
                     session_id="s",
-                    stream_id="4",
+                    stream_id=str(4 * i) if separate_streams else "4",
                     stream_direction="bidi",
                     data=encode_jsonrpc_record(dict(rpc, id=i)),
-                    more=i < count,
+                    more=not separate_streams and i < count,
                 )
                 for i in range(1, count + 1)
             ),
@@ -154,13 +155,18 @@ async def exchange(app, carrier, *, count=1):
 
     await app(scope, receive, send)
     if carrier in ("wt", "wt_persistent"):
+        if not count:
+            assert [e["type"] for e in sent] == ["webtransport.close"], sent
+            return
         assert len(sent) == count + 2
         assert sent[0]["type"] == "webtransport.accept"
         assert sent[-1]["type"] == "webtransport.close"
         for i, event in enumerate(sent[1:-1], 1):
             assert event["type"] == "webtransport.stream.send"
-            assert event["session_id"] == "s" and event["stream_id"] == "4"
-            if i < count:
+            assert event["session_id"] == "s" and event["stream_id"] == (
+                str(4 * i) if separate_streams else "4"
+            )
+            if not separate_streams and i < count:
                 assert event["more"] is True
             frame = event["data"]
             assert int.from_bytes(frame[:4], "big") == len(frame) - 4

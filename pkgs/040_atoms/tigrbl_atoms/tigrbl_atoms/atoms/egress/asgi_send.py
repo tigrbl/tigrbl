@@ -295,11 +295,7 @@ async def _send_transport_response(env: Any, ctx: Any) -> None:
     elif body_obj is None:
         body = b""
     else:
-        body = json.dumps(
-            body_obj,
-            separators=(",", ":"),
-            default=_json_default,
-        ).encode("utf-8")
+        body = _encode_http(body_obj).encode("utf-8")
         if not any(k.lower() == b"content-type" for k, _ in headers):
             headers.append((b"content-type", b"application/json; charset=utf-8"))
 
@@ -321,13 +317,16 @@ def _headers_to_asgi(headers: Mapping[str, Any]) -> list[tuple[bytes, bytes]]:
     return out
 
 
+# JSONEncoder creates per-call markers. Bind the fixed options once and
+# retain the two existing escaping policies.
+_encode_http = json.JSONEncoder(separators=(",", ":"), default=_json_default).encode
+_encode_utf8 = json.JSONEncoder(
+    separators=(",", ":"), ensure_ascii=False, default=_json_default
+).encode
+
+
 def _json_bytes(obj: Any) -> bytes:
-    return json.dumps(
-        obj,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        default=_json_default,
-    ).encode("utf-8")
+    return _encode_utf8(obj).encode("utf-8")
 
 
 def _find_http_stream_binding(ctx: Any) -> Any | None:
@@ -418,7 +417,9 @@ async def _send_http_stream_response(
     stream = HttpBodyStream(env.send)
     index = 0
     async for item in iter_items(_stream_chunk_source(body_obj)):
-        await stream.send(_frame_stream_chunk(item, framing=framing, index=index, ctx=ctx))
+        await stream.send(
+            _frame_stream_chunk(item, framing=framing, index=index, ctx=ctx)
+        )
         index += 1
     await stream.finish()
 
@@ -471,12 +472,71 @@ def _to_headers_mapping(headers: Any) -> dict[str, Any]:
         return {}
 
 
+def bind_unary_sender(model, alias):
+    """Specialize only known unary operations with an ordinary JSON-RPC reply."""
+    ops = getattr(getattr(model, "ops", None), "all", None)
+    if not isinstance(ops, tuple) or any(
+        getattr(spec, "alias", None) == alias
+        and any(
+            getattr(binding, "proto", "") in ("http.stream", "https.stream")
+            for binding in getattr(spec, "bindings", ()) or ()
+        )
+        for spec in ops
+    ):
+        return None
+
+    async def emit(ctx):
+        raw = getattr(ctx, "raw", None)
+        scope = getattr(raw, "scope", None)
+        if not isinstance(scope, dict) or projected_scope_type(scope) != "http":
+            return
+        send = getattr(raw, "send", None)
+        egress = ctx.temp.get("egress")
+        tr = egress.get("transport_response") if isinstance(egress, dict) else None
+        payload = tr.get("body") if type(tr) is dict else None
+        candidate = getattr(getattr(ctx, "response", None), "result", None)
+        if (
+            type(payload) is not dict
+            or payload.get("jsonrpc") != "2.0"
+            or type(tr.get("headers")) is not dict
+            or (tr["headers"] and tr["headers"] != {"content-type": "application/json"})
+            or tr.get("status_code") != 200
+            or not callable(send)
+            or (candidate is not None and type(candidate) is not dict)
+            or ctx.model is not model
+            or ctx.op != alias
+            or getattr(getattr(model, "ops", None), "all", None) is not ops
+            or egress.get("response_sent")
+            or egress.get("suppress_asgi_send")
+        ):
+            return await _run(None, ctx)
+        body = _json_bytes(payload)
+        media = tr["headers"].get("content-type", "application/json; charset=utf-8")
+        egress["transport_response"] = {
+            "status_code": 200,
+            "headers": {"content-type": media},
+            "body": body,
+        }
+        headers, body = finalize_transport_response(
+            scope, 200, [(b"content-type", media.encode("latin-1"))], body
+        )
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+        await send({"type": "http.response.body", "body": body, "more_body": False})
+        egress["response_sent"] = True
+
+    return emit
+
+
 async def _run(obj: object | None, ctx: Any) -> None:
     del obj
     raw = getattr(ctx, "raw", None)
     send = getattr(raw, "send", None) if raw is not None else None
     scope = getattr(raw, "scope", None) if raw is not None else None
-    if not callable(send) or not isinstance(scope, dict) or projected_scope_type(scope) != "http":
+    if (
+        not callable(send)
+        or not isinstance(scope, dict)
+        or projected_scope_type(scope) != "http"
+    ):
         return
 
     temp = getattr(ctx, "temp", None)
@@ -490,7 +550,11 @@ async def _run(obj: object | None, ctx: Any) -> None:
     resp_ns = getattr(ctx, "response", None)
     if resp_ns is not None:
         candidate = getattr(resp_ns, "result", None)
-        if isinstance(candidate, ResponseLike) and is_response_like(candidate):
+        if (
+            type(candidate) is not dict
+            and isinstance(candidate, ResponseLike)
+            and is_response_like(candidate)
+        ):
             resp = candidate
 
     temp = getattr(ctx, "temp", None)

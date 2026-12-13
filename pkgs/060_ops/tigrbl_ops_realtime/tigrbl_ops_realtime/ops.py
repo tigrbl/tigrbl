@@ -56,6 +56,8 @@ def _identity(ctx: Any) -> Mapping[str, Any]:
 def _broker(ctx: Any) -> InMemoryRealtimeBroker:
     state = _state(ctx)
     broker = state.get("broker") if isinstance(state, Mapping) else None
+    if broker is None and callable(factory := state.get("broker_factory")):
+        broker = factory()
     return broker if isinstance(broker, InMemoryRealtimeBroker) else DEFAULT_BROKER
 
 

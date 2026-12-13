@@ -33,6 +33,9 @@ async def dispatch_streams(env, routes, receive, execute):
     closing = False
     inbox = StreamInbox(rows[0]["factory"].max_concurrent)
     owner = rows[0]["lifetime"] == "session"
+    exclusive = rows[0].get("exclusive", False)
+    disconnected = None
+    pulling = False
 
     async def invoke(ctx, event, **values):
         ctx.update(values)
@@ -100,7 +103,10 @@ async def dispatch_streams(env, routes, receive, execute):
         stream = streams.get(sid)
         if stream is not None and stream.closed:
             raise ValueError("reused stream ID")
-        if stream is None:
+        opening = stream is None
+        if opening:
+            if exclusive and streams:
+                raise ValueError("concurrent stream on exclusive binding")
             ctx = await receive(event)
             factory = row["factory"]
             role = factory.stream.name
@@ -110,10 +116,12 @@ async def dispatch_streams(env, routes, receive, execute):
             stream = streams[sid] = RecordStream(
                 env, ctx, event, factories, row["capacity"]
             )
+            if exclusive:
+                stream.pull = pull
             if owner:
                 stream.on_close = streams.pop
                 inbox.offer(stream)
-            else:
+            elif not exclusive:
                 start(sid, run_stream(stream, row, ctx, event))
         elif stream.ended or stream.bidi != (lane == "bidi_stream"):
             raise ValueError("invalid stream continuation")
@@ -122,33 +130,58 @@ async def dispatch_streams(env, routes, receive, execute):
         else:
             await stream.observe(event)
         final = event.get("more") is False
-        values = factories.feed(sid, data, final=final)
+        values = stream.feed(data, final=final)
         for value in values:
             if row["lifetime"] == "record":
                 item = (value, event, ctx if len(values) == 1 else record_context(ctx))
             else:
                 item = value
-            if stream.full():
+            if not exclusive and stream.full():
                 await asyncio.sleep(0)
-            if stream.full():
-                raise BufferError("stream receive queue exhausted")
             stream.offer(item)
         if final:
-            factories.states[sid].receive_finished = True
+            stream.flow.receive_finished = True
             stream.end()
-            # Let a completed stream return its factory slot before the next open.
-            await asyncio.sleep(0)
+            if not exclusive and (
+                owner or len(factories.active) >= row["factory"].max_concurrent
+            ):
+                # Yield only under pressure. The reader yields at disconnect too.
+                await asyncio.sleep(0)
+        if opening and exclusive and not owner:
+            try:
+                await run_stream(stream, row, ctx, event)
+            finally:
+                streams.pop(sid, None)
+
+    async def pull():
+        nonlocal disconnected, pulling
+        if exclusive:
+            if pulling:
+                raise RuntimeError("concurrent exclusive reads")
+            pulling = True
+            try:
+                event = await env.receive()
+            finally:
+                pulling = False
+        else:
+            event = await env.receive()
+        if event.get("session_id", session_id) != session_id:
+            raise ValueError("foreign WebTransport session")
+        if event["type"] == "webtransport.disconnect":
+            disconnected = event
+            if exclusive:
+                inbox.end(discard=True)
+                for stream in tuple(streams.values()):
+                    stream.abort()
+            return
+        await pump(
+            event if "session_id" in event else dict(event, session_id=session_id)
+        )
 
     async def read_events():
-        while True:
-            event = await env.receive()
-            if event.get("session_id", session_id) != session_id:
-                raise ValueError("foreign WebTransport session")
-            if event["type"] == "webtransport.disconnect":
-                return event
-            await pump(
-                event if "session_id" in event else dict(event, session_id=session_id)
-            )
+        while disconnected is None:
+            await pull()
+        return disconnected
 
     try:
         connect = await env.receive()
@@ -159,19 +192,27 @@ async def dispatch_streams(env, routes, receive, execute):
         if session_id is None:
             raise ValueError("missing WebTransport session identity")
         await _send_webtransport_payload(env, initial, None)
-        if owner:
-            start(None, invoke(initial, connect, session=inbox))
-        reader = asyncio.create_task(read_events())
-        outcome = (await asyncio.gather(reader, return_exceptions=True))[0]
-        if isinstance(outcome, BaseException) and not isinstance(
-            outcome, asyncio.CancelledError
-        ):
-            raise outcome
-        inbox.end()
-        await asyncio.sleep(0)
-        for task in tuple(tasks.values()):
-            if task.done():
-                await task
+        if exclusive:
+            if owner:
+                inbox.pull = pull
+                await invoke(initial, connect, session=inbox)
+                outcome = disconnected
+            else:
+                outcome = await read_events()
+        else:
+            if owner:
+                start(None, invoke(initial, connect, session=inbox))
+            reader = asyncio.create_task(read_events())
+            outcome = (await asyncio.gather(reader, return_exceptions=True))[0]
+            if isinstance(outcome, BaseException) and not isinstance(
+                outcome, asyncio.CancelledError
+            ):
+                raise outcome
+            inbox.end()
+            await asyncio.sleep(0)
+            for task in tuple(tasks.values()):
+                if task.done():
+                    await task
         disconnect = (
             outcome
             if isinstance(outcome, dict)
@@ -182,6 +223,7 @@ async def dispatch_streams(env, routes, receive, execute):
         await asgi.complete_channel(env, end)
     finally:
         closing = True
+        inbox.end(discard=True)
         pending = [task for task in (*tasks.values(), reader) if task is not None]
         for task in pending:
             task.cancel()

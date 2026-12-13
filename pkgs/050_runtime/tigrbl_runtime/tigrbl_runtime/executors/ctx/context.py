@@ -30,6 +30,7 @@ from .hot import (
 
 AsyncSession = Session = Any  # type: ignore[assignment]
 
+
 @runtime_checkable
 class Request(Protocol):
     state: Any
@@ -115,6 +116,8 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     # promote, so ordinary slot and method access needs no interception.
     __getattribute__ = object.__getattribute__
 
+    _plain_result_type = AttrDict
+    _db_in_bag = True
     _FIELD_NAMES = {
         "env",
         "bag",
@@ -201,20 +204,22 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     def __getattr__(self, name: str) -> Any:
         bag = object.__getattribute__(self, "bag")
         value = bag.get(name, _LAZY_MISSING)
-        if value is _LAZY_MISSING:
+        if value is _LAZY_MISSING and name in {"payload", "path_params"}:
             value = self._lazy_bag_value(name, cache=True)
         return None if value is _LAZY_MISSING else value
 
     def __contains__(self, key: str) -> bool:
         if key in self._FIELD_NAMES:
             return True
-        bag = object.__getattribute__(self, "bag")
-        return key in bag or self._lazy_bag_value(key, cache=False) is not _LAZY_MISSING
+        return (
+            key in self.bag
+            or self._lazy_bag_value(key, cache=False) is not _LAZY_MISSING
+        )
 
     def __getitem__(self, key: str) -> Any:
         if key in self._FIELD_NAMES:
             return self._get_field_value(key)
-        bag = object.__getattribute__(self, "bag")
+        bag = self.bag
         if key == "response" and key not in bag:
             bag[key] = _ResponseState(self)
         if key in bag:
@@ -228,11 +233,11 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         if key in self._FIELD_NAMES:
             value = self._get_field_value(key)
             return default if value is None else value
-        bag = object.__getattribute__(self, "bag")
+        bag = self.bag
         if key == "response" and key not in bag:
             bag[key] = _ResponseState(self)
         value = bag.get(key, _LAZY_MISSING)
-        if value is _LAZY_MISSING:
+        if value is _LAZY_MISSING and key in {"payload", "path_params"}:
             value = self._lazy_bag_value(key, cache=True)
         return default if value is _LAZY_MISSING else value
 
@@ -270,7 +275,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             self._set_field_value(key, value)
             return
 
-        bag = object.__getattribute__(self, "bag")
+        bag = self.bag
         if (
             key == "response"
             and value is not None
@@ -341,36 +346,24 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             ctx = cls()
         elif isinstance(seed, _Ctx):
             ctx = seed
-        elif isinstance(seed, BaseCtx):
-            seed_values = {f.name: getattr(seed, f.name) for f in fields(type(seed))}
-            bag = dict(seed_values.pop("bag", {}) or {})
-            for key, value in seed_values.items():
-                if key in cls._FIELD_NAMES:
-                    continue
-                bag[key] = value
-            ctx = cls(
-                env=seed_values.get("env"),
-                bag=bag,
-                temp=_HotTemp.from_mapping(seed_values.get("temp") or {}),
-                error=seed_values.get("error"),
-                current_phase=seed_values.get("current_phase"),
-                error_phase=seed_values.get("error_phase"),
-            )
         else:
-            seed_values = dict(seed)
-            seed_fields = {
-                name: seed_values.pop(name)
-                for name in cls._FIELD_NAMES
-                if name in seed_values
-            }
+            if isinstance(seed, BaseCtx):
+                values = {f.name: getattr(seed, f.name) for f in fields(type(seed))}
+                bag = dict(values.pop("bag", {}) or {})
+                bag.update((k, v) for k, v in values.items() if k not in cls._FIELD_NAMES)
+            else:
+                values = bag = seed.copy() if type(seed) is dict else dict(seed)
             ctx = cls(
-                env=seed_fields.get("env"),
-                bag=seed_values,
-                temp=_HotTemp.from_mapping(seed_fields.get("temp") or {}),
-                error=seed_fields.get("error"),
-                current_phase=seed_fields.get("current_phase"),
-                error_phase=seed_fields.get("error_phase"),
+                env=values.pop("env", None),
+                bag=bag,
+                temp=_HotTemp.from_mapping(values.pop("temp", None) or {}),
+                error=values.pop("error", None),
+                current_phase=values.pop("current_phase", None),
+                error_phase=values.pop("error_phase", None),
             )
+            if bag is values:
+                for name in cls._FIELD_NAMES.intersection(bag):
+                    del bag[name]
 
         if request is not None:
             ctx.request = request

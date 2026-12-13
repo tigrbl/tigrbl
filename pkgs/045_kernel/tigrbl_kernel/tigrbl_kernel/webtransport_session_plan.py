@@ -28,6 +28,29 @@ class WebTransportSessionPlan(WebTransportReader):
     linked: bool = False
     termination: SessionTermination = field(default_factory=SessionTermination)
 
+    def bind_receive(self, env, receive_unit):
+        """Classify a framed event before allocating an operation channel."""
+        from tigrbl_atoms.atoms.transport.asgi._asgi_send import (
+            close_unobserved_session,
+        )
+
+        state = webtransport_scope_state(env.scope)
+        if state.get("eager_drain") or state.get("_observe_events"):
+            return receive_unit
+
+        async def receive():
+            event = await self._read(env.receive)
+            kind = event.get("type")
+            if kind == "webtransport.disconnect" and state.get("session") is not None:
+                await close_unobserved_session(env, state, event)
+                return None
+            if kind in STREAM_TERMINATION_EVENTS or kind == "webtransport.connect":
+                self.pending.appendleft(event)
+                return await receive_unit()
+            return await receive_unit(event)
+
+        return receive
+
     async def run(
         self,
         scope: dict[str, Any],
@@ -39,7 +62,13 @@ class WebTransportSessionPlan(WebTransportReader):
         app = scope["app"]
 
         def close_lanes() -> None:
-            for key in ("_bound_hooks", "_hook_routes", "_trace_events"):
+            for key in (
+                "_bound_hooks",
+                "_hook_routes",
+                "_trace_events",
+                "_observe_events",
+                "_rpc_writer",
+            ):
                 state.pop(key, None)
             self.close()
             session = state.get("session")
@@ -58,16 +87,20 @@ class WebTransportSessionPlan(WebTransportReader):
                 if isinstance(session, WebTransportSessionState)
                 else webtransport_scope_session_id(scope)
             )
-            await self.termination.run(
-                close_lanes,
-                lambda: disconnect_realtime_broker(
-                    getattr(app, "__realtime_broker__", None), session_id
-                ),
-                lambda: disconnect_presentation_hub(
-                    getattr(app, "__presentation_hub__", None), session_id
-                ),
-            )
-            snapshot(state)
+            effects = [close_lanes]
+            broker = getattr(app, "__realtime_broker__", None)
+            hub = getattr(app, "__presentation_hub__", None)
+            if broker is not None:
+                effects.append(lambda: disconnect_realtime_broker(broker, session_id))
+            if hub is not None:
+                effects.append(lambda: disconnect_presentation_hub(hub, session_id))
+            if len(effects) == 1:
+                # Purely local cleanup has no suspension or cancellation point.
+                close_lanes()
+            else:
+                await self.termination.run(*effects)
+            if "trace" in state:
+                snapshot(state)
 
     async def terminate_stream(self, scope: dict[str, Any], stream_id: str) -> None:
         if stream_id in self.closed_streams:

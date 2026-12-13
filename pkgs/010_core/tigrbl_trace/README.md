@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-trace/"><img alt="pypi: tigrbl-trace unpublished" src="https://img.shields.io/static/v1?label=pypi&amp;message=tigrbl-trace%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_trace/pyproject.toml"><img alt="Source version: 0.1.0" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.1.0&amp;labelColor=1E293B&amp;color=4338CA"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_trace/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_trace/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_trace/pyproject.toml"><img alt="Layer: 010_core" src="https://img.shields.io/static/v1?label=Layer&amp;message=010_core&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_trace/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_trace/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/static/v1?label=License&amp;message=Apache-2.0&amp;labelColor=1E293B&amp;color=86198F"></a>
@@ -57,7 +57,7 @@ The collector application owns persistence, query routes, and visualization.
 
 ### Prerequisites
 
-Use Python 3.10 through 3.14 and a Tigrbl source checkout that includes the shared trace field definitions.
+Use Python 3.11 through 3.15 and a Tigrbl source checkout that includes the shared trace field definitions.
 
 ### Installation
 

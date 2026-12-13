@@ -27,3 +27,10 @@ def _reset_state():
     _reset_tigrbl_state()
     yield
     _reset_tigrbl_state()
+
+
+@pytest.fixture
+def live_server():
+    from tigrbl_examples._support import serve_tigrcorn
+
+    return serve_tigrcorn

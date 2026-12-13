@@ -17,7 +17,7 @@ class _PackedInputCompileMixin:
         compiled_steps: list[tuple[str, int, Any, Any, bool]],
         validation_index: int | None,
         trace_atoms: bool,
-    ) -> None:
+    ) -> Any:
         prepare_input = self._prepare_compiled_input
         validate_input = self._compiled_validate_and_assemble
         if trace_atoms:
@@ -38,7 +38,7 @@ class _PackedInputCompileMixin:
         def validate_and_publish(ctx: _Ctx) -> None:
             hot = ctx.temp["hot_ctx"]
             if hot.compiled_input_ready:
-                plan = self._resolve_compiled_param_plan(
+                plan = hot.input_plan or self._resolve_compiled_param_plan(
                     ctx,
                     packed,
                     program_id,
@@ -68,6 +68,8 @@ class _PackedInputCompileMixin:
             phase_entry("INGRESS_PARSE"),
             ("INGRESS_PARSE", shared._DIRECT_INVOKE_STEP, parse_input, None, True),
         )
+
+        return parse_input
 
     @staticmethod
     def _compiled_schema_in(

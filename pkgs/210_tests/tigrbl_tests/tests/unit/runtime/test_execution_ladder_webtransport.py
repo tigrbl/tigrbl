@@ -86,6 +86,7 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
     import tigrbl_execution_ladder as ladder
 
     app = ladder.build_app()
+    app.trace_transport_events = True
     await ladder.exchange(app, "wt")
     previous = app._webtransport_trace_latest
     rows = Mock(wraps=webtransport_selection._webtransport_route_rows)
@@ -104,7 +105,9 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
 
     with patch.object(PackedPlanExecutor, "invoke", observe):
         await ladder.exchange(app, "wt_persistent", count=8)
-    assert rows.call_count == project.call_count == 1
+    # The warm plan reuses exact route metadata across isolated sessions.
+    assert rows.call_count == 0
+    assert project.call_count == 1
     assert len(channels) == len({id(channel) for channel in channels}) == 8
     assert len(app._webtransport_trace_snapshots) == 2
     assert app._webtransport_trace_snapshots[0] is previous
@@ -145,3 +148,47 @@ async def test_decoded_stream_entry_keeps_request_and_validated_input(monkeypatc
     await ladder.exchange(app, "wt_persistent", count=3)
     assert seen == [1, 2, 3]
     assert decoded == [True] * 3
+
+
+@pytest.mark.asyncio
+async def test_persistent_rpc_binds_writer_and_operation_once(monkeypatch):
+    from unittest.mock import Mock, patch
+    from tigrbl_atoms.atoms.framing import jsonrpc_records as framing
+    from tigrbl_kernel.packed_access import BoundOperation
+    from tigrbl_atoms.runtime_channel import WebTransportSessionState
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    import tigrbl_execution_ladder as ladder
+
+    writer = Mock(wraps=framing.bind_jsonrpc_writer)
+    resolve = Mock(wraps=BoundOperation.resolve)
+    monkeypatch.setattr(BoundOperation, "resolve", resolve)
+    monkeypatch.setattr(framing, "bind_jsonrpc_writer", writer)
+    app = ladder.build_app()
+    with patch.object(
+        WebTransportSessionState,
+        "snapshot",
+        side_effect=AssertionError("unused snapshot"),
+    ):
+        await ladder.exchange(app, "wt_persistent", count=8)
+    # The benchmark constructs eight client requests via the standalone helper.
+    assert writer.call_count == 9
+    assert resolve.call_count == 1
+    await ladder.exchange(app, "ws_persistent", count=8)
+    assert resolve.call_count == 2
+
+
+def test_rpc_frame_composition():
+    from tigrbl_core._spec.framing import (
+        JsonRpcFramingSpec,
+        LengthPrefixedFramingSpec,
+        WholeMessageFramingSpec,
+    )
+    from tigrbl_atoms.atoms.framing.records import RecordPlan
+    from tigrbl_atoms.atoms.framing import encode_jsonrpc_record
+
+    payload = {"jsonrpc": "2.0", "method": "echo", "id": 2}
+    spec = JsonRpcFramingSpec()
+    assert isinstance(spec.record().framing, WholeMessageFramingSpec)
+    plan = RecordPlan.link(spec.record(LengthPrefixedFramingSpec()))
+    assert plan.encode(payload) == encode_jsonrpc_record(payload)

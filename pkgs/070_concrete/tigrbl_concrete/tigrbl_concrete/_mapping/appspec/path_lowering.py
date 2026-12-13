@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any
 
 from tigrbl_core._spec.docs_spec import DocsPayloadSpec, DocsUixSpec
-from tigrbl_core._spec import HttpRestBindingSpec, JsonRpcFramingSpec, WebhookSpec
+from tigrbl_core._spec import HttpRestBindingSpec, WebhookSpec
 from tigrbl_concrete._concrete._route import upsert_route_opspec
 from tigrbl_core._spec.path_spec import PathSpec
 from tigrbl_core._spec.well_known_spec import well_known_path
@@ -55,7 +55,11 @@ def lower_appspec_routers(app: Any, spec: Any) -> None:
         install_scope_engine_names(router=router)
         for webhook in router_spec.webhooks:
             mount_webhook(router, webhook)
-        _lower_router_paths(router, router_spec)
+        for key, handler in _lower_router_paths(router, router_spec).items():
+            entries = app.__dict__.setdefault("_tigrbl_session_entries", {})
+            if key in entries:
+                raise ValueError(f"duplicate session binding {key}")
+            entries[key] = handler
         app.include_router(router, prefix=getattr(router_spec, "prefix", None))
 
 
@@ -88,7 +92,27 @@ def mount_webhook(owner: Any, webhook: Any) -> None:
     )
 
 
-def _lower_router_paths(router: Any, router_spec: Any) -> None:
+def _bind_default_broker(router):
+    """All RPC mounts on a router share the first realtime operation's broker."""
+    from threading import Lock
+
+    lock = Lock()
+
+    def resolve():
+        with lock:
+            broker = getattr(router, "__realtime_broker__", None)
+            if broker is None:
+                from tigrbl_ops_realtime import InMemoryRealtimeBroker
+
+                broker = InMemoryRealtimeBroker(trace_sink=getattr(router, "trace_sink", None))
+                router.__realtime_broker__ = broker
+            return broker
+
+    return resolve
+
+
+def _lower_router_paths(router: Any, router_spec: Any) -> dict:
+    entries = {}
     resource_mounts: OrderedDict[str, tuple[Any, Any, str]] = OrderedDict()
     rpc_tables: OrderedDict[tuple[str, str], tuple[Any, Any]] = OrderedDict()
     websocket_jsonrpc_tables: OrderedDict[
@@ -214,13 +238,9 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                 _resolver.register_router_engine_name(materialized_router, engine_name)
 
     if websocket_jsonrpc_tables:
-        from tigrbl_concrete._mapping.websocket import (
-            register_runtime_websocket_route,
-        )
         from tigrbl_concrete._runtime_services import bind_session_handler
         from tigrbl_concrete._mapping.invoke import invoke_op
 
-        mounted_dispatchers: set[str] = set()
         for (dispatcher_path, _), payload in websocket_jsonrpc_tables.items():
             model, table_spec, protocol = payload
             _, materialized_router = router.include_table(model, mount_router=False)
@@ -235,32 +255,20 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
             )
             if materialized_router is not None and engine_name is not None:
                 _resolver.register_router_engine_name(materialized_router, engine_name)
-            if dispatcher_path not in mounted_dispatchers:
-                route_alias = (
-                    f"ws_jsonrpc:{str(dispatcher_path).strip('/') or 'root'}"
-                )
+            prefix = router._tigrbl_route_prefix
+            mounted_path = (prefix + dispatcher_path).rstrip("/") or "/"
+            key = (protocol, mounted_path)
+            if key not in entries:
                 broker = getattr(router, "__realtime_broker__", None)
-                if broker is None:
-                    from tigrbl_ops_realtime import InMemoryRealtimeBroker
-
-                    broker = InMemoryRealtimeBroker(trace_sink=getattr(router, "trace_sink", None))
-                    setattr(router, "__realtime_broker__", broker)
+                if broker is None and not hasattr(router, "__realtime_broker_factory__"):
+                    router.__realtime_broker_factory__ = _bind_default_broker(router)
                 handler_step = bind_session_handler(
                     protocol, "jsonrpc", router, invoke=invoke_op, acquire=_resolver.acquire,
                     path=dispatcher_path,
                     realtime_broker=broker,
                 )
-                register_runtime_websocket_route(
-                    router,
-                    path=dispatcher_path,
-                    alias=route_alias,
-                    endpoint=handler_step,
-                    handler_step=handler_step,
-                    protocol=protocol,
-                    framing=JsonRpcFramingSpec(),
-                    subprotocols=("jsonrpc",),
-                )
-                mounted_dispatchers.add(dispatcher_path)
+                entries[key] = handler_step
+    return entries
 
 
 def _mount_docs_payload(router: Any, path_spec: PathSpec) -> None:

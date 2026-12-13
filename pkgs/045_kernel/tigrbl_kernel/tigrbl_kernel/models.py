@@ -83,6 +83,8 @@ class OpMeta:
     alias: str
     target: str
     security: OperationSecurity | None = None
+    tx_scope: str = "inherit"
+    requires_db: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +150,8 @@ class HotOpPlan:
     websocket_direct_endpoint: Any = None
     direct_session_runner: Any = None
     direct_operation: Any = None
+    tx_scope: str = "inherit"
+    requires_db: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,7 +223,9 @@ class PackedHotSection:
                 f"unsupported packed hot section width/sign: {self.width_bits}/{self.signed}"
             )
         return int(
-            struct.unpack_from(fmt, self.buffer, self.offset + (index * self.item_size))[0]
+            struct.unpack_from(
+                fmt, self.buffer, self.offset + (index * self.item_size)
+            )[0]
         )
 
     def find_bytes(self, marker: bytes, *, start_byte: int = 0) -> int:
@@ -405,6 +411,15 @@ class KernelPlan:
             key = (id(meta.model), meta.alias)
             # An alias alone cannot choose between multiple bound operations.
             self._operation_ids[key] = None if key in self._operation_ids else index
+
+    session_entries: dict = field(default_factory=dict, repr=False, compare=False)
+    _session_bindings: dict = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    def binding_index(self, protocol, selector):
+        """Resolve compiled keys without scanning the app's operations."""
+        return self.opkey_to_meta.get(OpKey(protocol, selector))
 
     def operation_id(self, model: Any, alias: str) -> int | None:
         return self._operation_ids.get((id(model), alias))

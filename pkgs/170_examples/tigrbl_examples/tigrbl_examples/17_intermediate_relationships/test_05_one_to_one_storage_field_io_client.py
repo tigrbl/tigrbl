@@ -3,19 +3,16 @@
 This example intentionally shows the full flow:
 - relationship modeling with ``relationship``.
 - column declarations with ``S`` (storage), ``F`` (field), and ``IO``.
-- uvicorn-hosted app startup.
+- tigrcorn-hosted app startup.
 - both REST and JSON-RPC client calls against the same running server.
 """
 
 from __future__ import annotations
 
-import asyncio
 import inspect
-import socket
 
 import httpx
 import pytest
-import uvicorn
 from tigrbl_client import TigrblClient
 
 from tigrbl import TableBase, TigrblApp, TigrblRouter
@@ -24,12 +21,11 @@ from tigrbl.orm.mixins import GUIDPk
 from tigrbl._spec import F, IO, S
 from tigrbl.factories import acol
 from tigrbl._spec import ForeignKeySpec
-from tigrbl.system import stop_uvicorn_server
 from tigrbl.types import Mapped, PgUUID, String, UUID, relationship
 
 
 @pytest.mark.asyncio
-async def test_one_to_one_relationship_storage_field_io_client_experience() -> None:
+async def test_one_to_one_relationship_storage_field_io_client_experience(live_server) -> None:
     """Demonstrate a one-to-one model with REST + JSON-RPC client interactions."""
 
     class Account(TableBase, GUIDPk):
@@ -92,30 +88,8 @@ async def test_one_to_one_relationship_storage_field_io_client_experience() -> N
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    # Start a real uvicorn server so the example mirrors production usage.
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = int(sock.getsockname()[1])
-    base_url = f"http://127.0.0.1:{port}"
-    server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
-    )
-    task = asyncio.create_task(server.serve(), name=f"uvicorn-{port}")
-
-    try:
-        # Wait until diagnostics endpoint reports healthy.
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            deadline = asyncio.get_event_loop().time() + 5.0
-            while True:
-                try:
-                    response = await client.get(f"{base_url}/healthz")
-                    if response.status_code < 500:
-                        break
-                except httpx.HTTPError:
-                    pass
-                if asyncio.get_event_loop().time() > deadline:
-                    raise RuntimeError("Server did not become healthy in time.")
-                await asyncio.sleep(0.1)
+    # Start a real tigrcorn server so the example mirrors production usage.
+    async with live_server(app) as base_url:
 
         # REST call: create the account.
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
@@ -141,7 +115,4 @@ async def test_one_to_one_relationship_storage_field_io_client_experience() -> N
             assert profiles.status_code == 200
 
         await rpc.aclose()
-    finally:
-        # Always stop the server task so no background process leaks.
-        await stop_uvicorn_server(server, task)
 

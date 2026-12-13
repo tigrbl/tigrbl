@@ -3,15 +3,12 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from pathlib import Path
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[5]
 PACKAGE_GLOBS = ("pkgs/*/*",)
-PYTHON_BADGE_LABEL = "3.10 | 3.11 | 3.12 | 3.13 | 3.14"
+PYTHON_BADGE_LABEL = "3.11 | 3.12 | 3.13 | 3.14 | 3.15"
 REQUIRED_SECTIONS = (
     "## Certification Status",
     "## Install",
@@ -133,3 +130,15 @@ def test_root_readme_and_facade_package_readme_are_distinct() -> None:
     assert "pkgs/080_facade/tigrbl/README.md" in root_readme
     assert "<h1>Tigrbl Workspace</h1>" not in facade_readme
     assert "This root README is the repository and workspace entry point" in root_readme
+
+def test_workspace_python_support_window():
+    expected = {f"Programming Language :: Python :: 3.{minor}" for minor in range(11, 16)}
+    for root in _package_roots():
+        project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        assert project["requires-python"] == ">=3.11,<3.16", root
+        versions = {
+            item for item in project.get("classifiers", ())
+            if item.startswith("Programming Language :: Python :: 3.")
+        }
+        if versions:
+            assert versions == expected, root
