@@ -52,6 +52,7 @@ async def start_uvicorn(
     """Start uvicorn in-process (async task) and return (base_url, server, task)."""
     cfg = uvicorn.Config(
         app,
+        ws="websockets-sansio",
         host="127.0.0.1",
         port=port,
         log_level="warning",

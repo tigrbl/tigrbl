@@ -200,6 +200,31 @@ def event_loop():
 
 
 @pytest.fixture(autouse=True)
+def _dispose_test_sqlite_engines(monkeypatch, request):
+    """Release synchronous SQLite pools created during each test, including on failure."""
+    if request.node.get_closest_marker("perf"):
+        yield
+        return
+
+    from sqlalchemy.dialects.sqlite.pysqlite import SQLiteDialect_pysqlite
+
+    engines = []
+    original = SQLiteDialect_pysqlite.engine_created
+
+    def track(engine):
+        original(engine)
+        if not engine.dialect.is_async:
+            engines.append(engine)
+
+    monkeypatch.setattr(SQLiteDialect_pysqlite, "engine_created", staticmethod(track))
+    try:
+        yield
+    finally:
+        for engine in reversed(engines):
+            engine.dispose()
+
+
+@pytest.fixture(autouse=True)
 def _reset_state(request):
     """Ensure clean metadata and caches around each test.
 

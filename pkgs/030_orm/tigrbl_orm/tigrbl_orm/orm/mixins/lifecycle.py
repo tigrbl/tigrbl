@@ -9,14 +9,12 @@ from tigrbl.types import (
     Integer,
     PgUUID,
     UUID,
-    declarative_mixin,
     Mapped,
 )
 
 from .utils import tzutcnow, CRUD_IO, RO_IO
 
 
-@declarative_mixin
 class Created:
     created_at: Mapped[dt.datetime] = acol(
         spec=ColumnSpec(
@@ -27,7 +25,6 @@ class Created:
     )
 
 
-@declarative_mixin
 class LastUsed:
     last_used_at: Mapped[dt.datetime | None] = acol(
         spec=ColumnSpec(
@@ -42,7 +39,6 @@ class LastUsed:
         self.last_used_at = tzutcnow()
 
 
-@declarative_mixin
 class Timestamped:
     created_at: Mapped[dt.datetime] = acol(
         spec=ColumnSpec(
@@ -65,7 +61,6 @@ class Timestamped:
     )
 
 
-@declarative_mixin
 class ActiveToggle:
     is_active: Mapped[bool] = acol(
         spec=ColumnSpec(
@@ -76,7 +71,6 @@ class ActiveToggle:
     )
 
 
-@declarative_mixin
 class SoftDelete:
     deleted_at: Mapped[dt.datetime | None] = acol(
         spec=ColumnSpec(
@@ -87,7 +81,6 @@ class SoftDelete:
     )
 
 
-@declarative_mixin
 class Versioned:
     revision: Mapped[int] = acol(
         spec=ColumnSpec(

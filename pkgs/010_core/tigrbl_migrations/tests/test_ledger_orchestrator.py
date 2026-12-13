@@ -66,8 +66,16 @@ def orchestrator(
     )
 
 
-def test_fresh_apply_records_head_and_ownership() -> None:
-    connection = sqlite3.connect(":memory:")
+@pytest.fixture
+def connection():
+    db = sqlite3.connect(":memory:")
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def test_fresh_apply_records_head_and_ownership(connection) -> None:
     runner = orchestrator(connection)
     plan = runner.apply()
     assert [item.revision for item in plan.ordered] == ["alpha-1"]
@@ -81,9 +89,8 @@ def test_fresh_apply_records_head_and_ownership() -> None:
 
 
 def test_failed_apply_preserves_original_error_without_releasing_lock(
-    monkeypatch,
+    monkeypatch, connection,
 ) -> None:
-    connection = sqlite3.connect(":memory:")
 
     def failed_upgrade(_connection) -> None:
         raise RuntimeError("original migration failure")
@@ -101,8 +108,7 @@ def test_failed_apply_preserves_original_error_without_releasing_lock(
         runner.apply()
 
 
-def test_forward_only_requires_acknowledgement() -> None:
-    connection = sqlite3.connect(":memory:")
+def test_forward_only_requires_acknowledgement(connection) -> None:
     runner = orchestrator(connection, reversible=False)
     with pytest.raises(MigrationError, match="acknowledgement"):
         runner.apply()
@@ -124,8 +130,7 @@ def test_deployment_lock_is_deterministic() -> None:
     parsed.verify(composition, artifact_versions={manifest.component_id: "1.0.0"})
 
 
-def test_transfer_prevalidation_prevents_partial_ownership_change() -> None:
-    connection = sqlite3.connect(":memory:")
+def test_transfer_prevalidation_prevents_partial_ownership_change(connection) -> None:
     ledger = MigrationLedger(connection)
     ledger.bootstrap()
     ledger.claim_objects(storage(), revision="alpha-1")

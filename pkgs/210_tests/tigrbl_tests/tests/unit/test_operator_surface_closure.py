@@ -13,7 +13,7 @@ from tigrbl_concrete._concrete._response import Response
 from tigrbl_concrete._concrete._streaming_response import StreamingResponse
 from tigrbl_concrete._concrete._app import App as TigrblApp
 from tigrbl_concrete._concrete._router import Router as TigrblRouter
-from tigrbl_concrete.system import mount_json_schema, mount_lens, mount_openapi, mount_openrpc, mount_static, mount_swagger
+from tigrbl_concrete.system import mount_json_schema, mount_zdoc, mount_openapi, mount_openrpc, mount_static, mount_swagger
 from tigrbl_core._spec.binding_spec import JsonRpcFramingSpec
 
 
@@ -61,7 +61,7 @@ async def test_docs_surfaces_include_json_schema_specs_and_static_mount(tmp_path
     mount_openapi(app)
     mount_swagger(app)
     mount_openrpc(app)
-    mount_lens(app)
+    mount_zdoc(app, path="/lens")
     mount_json_schema(app)
 
     app.include_router(router)

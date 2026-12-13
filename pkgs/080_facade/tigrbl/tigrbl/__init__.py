@@ -51,6 +51,9 @@ def _install_alias(alias: str, target: str) -> None:
     from pkgutil import walk_packages
 
     for info in walk_packages(module_path, target_prefix):
+        # Only explicit imports of the legacy framing shim should warn.
+        if info.name == "tigrbl_core._spec.framing.compatibility":
+            continue
         submodule = _optional_import(info.name)
         if submodule is None:
             continue

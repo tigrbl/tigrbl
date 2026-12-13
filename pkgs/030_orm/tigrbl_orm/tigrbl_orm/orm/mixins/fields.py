@@ -14,7 +14,6 @@ from tigrbl.types import (
     TSVECTOR,
     UUID,
     Index,
-    declarative_mixin,
     declared_attr,
     Mapped,
 )
@@ -22,7 +21,6 @@ from tigrbl.types import (
 from .utils import tzutcnow, tzutcnow_plus_day, CRUD_IO
 
 
-@declarative_mixin
 class Slugged:
     slug: Mapped[str] = acol(
         spec=ColumnSpec(
@@ -33,7 +31,6 @@ class Slugged:
     )
 
 
-@declarative_mixin
 class StatusColumn:
     status: Mapped[str] = acol(
         spec=ColumnSpec(
@@ -62,7 +59,6 @@ class StatusColumn:
     )
 
 
-@declarative_mixin
 class ValidityWindow:
     valid_from: Mapped[dt.datetime] = acol(
         spec=ColumnSpec(
@@ -80,7 +76,6 @@ class ValidityWindow:
     )
 
 
-@declarative_mixin
 class Monetary:
     amount: Mapped[Decimal] = acol(
         spec=ColumnSpec(
@@ -98,7 +93,6 @@ class Monetary:
     )
 
 
-@declarative_mixin
 class ExtRef:
     external_id: Mapped[str] = acol(
         spec=ColumnSpec(
@@ -116,7 +110,6 @@ class ExtRef:
     )
 
 
-@declarative_mixin
 class MetaJSON:
     meta: Mapped[dict] = acol(
         spec=ColumnSpec(
@@ -127,7 +120,6 @@ class MetaJSON:
     )
 
 
-@declarative_mixin
 class BlobRef:
     blob_id: Mapped[UUID | None] = acol(
         spec=ColumnSpec(
@@ -138,7 +130,6 @@ class BlobRef:
     )
 
 
-@declarative_mixin
 class SearchVector:
     tsv: Mapped[str] = acol(
         spec=ColumnSpec(

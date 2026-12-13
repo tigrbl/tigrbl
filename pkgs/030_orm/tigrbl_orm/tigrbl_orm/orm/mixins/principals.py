@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from tigrbl.specs import ColumnSpec, F, S, acol
 from tigrbl._spec.storage_spec import ForeignKeySpec
-from tigrbl.types import PgUUID, UUID, declarative_mixin, declared_attr, Mapped
+from tigrbl.types import PgUUID, UUID, declared_attr, Mapped
 
 # Keep the historical import paths for the key mixins.
 from .primary_keys import GUIDPk, UUID7Pk, ULIDPk, FingerprintPk
 from .utils import _infer_schema, uuid_example, CRUD_IO
 
 
-@declarative_mixin
 class TenantColumn:
     """Adds ``tenant_id`` with a schema-qualified FK to ``<schema>.tenants.id``."""
 
@@ -31,7 +30,6 @@ class TenantColumn:
         return acol(spec=spec)
 
 
-@declarative_mixin
 class UserColumn:
     """Adds ``user_id`` with a schema-qualified FK to ``<schema>.users.id``."""
 
@@ -51,7 +49,6 @@ class UserColumn:
         return acol(spec=spec)
 
 
-@declarative_mixin
 class OrgColumn:
     """Adds ``org_id`` with a schema-qualified FK to ``<schema>.orgs.id``."""
 
@@ -71,7 +68,6 @@ class OrgColumn:
         return acol(spec=spec)
 
 
-@declarative_mixin
 class Principal:
     __abstract__ = True
 

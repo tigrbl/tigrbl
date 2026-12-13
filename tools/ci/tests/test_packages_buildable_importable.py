@@ -7,6 +7,8 @@ import sys
 from dataclasses import dataclass
 from typing import Iterable
 
+import pytest
+
 
 try:
     import tomllib
@@ -104,7 +106,13 @@ def test_all_packages_buildable_and_importable(monkeypatch) -> None:
             continue
 
         try:
-            importlib.import_module(record.module_name)
+            if record.module_name in {
+                "tigrbl_codec_jsonrpc", "tigrbl_protocol_jsonrpc", "tigrbl_canon"
+            } and record.module_name not in sys.modules:
+                with pytest.deprecated_call(match=record.module_name):
+                    importlib.import_module(record.module_name)
+            else:
+                importlib.import_module(record.module_name)
         except Exception as exc:
             failures.append((record.name, f"import failure: {exc}"))
 

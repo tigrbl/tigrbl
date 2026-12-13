@@ -2,12 +2,11 @@ from __future__ import annotations
 
 from tigrbl.specs import ColumnSpec, F, S, acol
 from tigrbl._spec.storage_spec import ForeignKeySpec
-from tigrbl.types import PgUUID, UUID, String, declarative_mixin, declared_attr, Mapped
+from tigrbl.types import PgUUID, UUID, String, declared_attr, Mapped
 
 from .utils import CRUD_IO
 
 
-@declarative_mixin
 class Contained:
     @declared_attr
     def parent_id(cls) -> Mapped[UUID]:
@@ -25,7 +24,6 @@ class Contained:
         return acol(spec=spec)
 
 
-@declarative_mixin
 class TreeNode:
     """Self-nesting hierarchy."""
 

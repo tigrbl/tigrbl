@@ -11,7 +11,7 @@ from tigrbl.factories.engine import mem
 from tigrbl.system import (
     build_openapi,
     build_openrpc_spec,
-    mount_lens,
+    mount_zdoc,
     mount_openapi,
     mount_openrpc,
     mount_swagger,
@@ -33,7 +33,7 @@ def _build_docs_app() -> TigrblApp:
     mount_openapi(app, path="/custom/openapi.json", name="contract_openapi")
     mount_openrpc(app, path="/custom/openrpc.json", name="contract_openrpc")
     mount_swagger(app, path="/custom/docs", name="contract_swagger")
-    mount_lens(
+    mount_zdoc(
         app,
         path="/custom/lens",
         name="contract_lens",

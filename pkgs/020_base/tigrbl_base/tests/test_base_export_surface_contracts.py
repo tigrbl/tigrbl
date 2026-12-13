@@ -68,4 +68,8 @@ def test_base_exports_mapping_targets_existing_symbols() -> None:
 
     for symbol, relative_module in base._EXPORTS.items():
         module = import_module(f"tigrbl_base._base.{relative_module}")
-        assert getattr(module, symbol) is getattr(base, symbol)
+        if symbol == "TigrblSessionBase":
+            with pytest.deprecated_call(match="TigrblSessionBase is deprecated"):
+                assert getattr(module, symbol) is getattr(base, symbol)
+        else:
+            assert getattr(module, symbol) is getattr(base, symbol)

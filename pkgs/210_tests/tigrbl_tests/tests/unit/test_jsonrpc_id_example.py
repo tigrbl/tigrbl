@@ -1,4 +1,4 @@
-from tigrbl.transport.jsonrpc.models import RPCRequest
+from tigrbl.schema.jsonrpc import RPCRequest
 
 
 def test_rpc_request_id_example_changes():

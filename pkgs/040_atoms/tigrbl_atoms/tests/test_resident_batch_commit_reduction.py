@@ -153,8 +153,9 @@ async def test_resident_scheduler_reduces_250_admissions_to_10_commits() -> None
 
 
 @pytest.mark.asyncio
-async def test_resident_create_group_uses_insert_executemany_not_bulk_create() -> None:
+async def test_resident_create_group_uses_insert_executemany_not_bulk_create(request) -> None:
     provider = SqlAlchemyProvider()
+    request.addfinalizer(provider.engine.dispose)
     scheduler = ResidentBatchScheduler()
     contexts = [_create_ctx(provider, item_id) for item_id in range(50)]
 

@@ -10,7 +10,7 @@ from sqlalchemy import String, TypeDecorator
 from sqlalchemy.orm import validates
 
 from tigrbl.specs import ColumnSpec, F, IO, S, acol
-from tigrbl.types import PgUUID, UUID, declarative_mixin, uuid4, Mapped
+from tigrbl.types import PgUUID, UUID, uuid4, Mapped
 from tigrbl_core._spec.datatypes import DataTypeSpec
 from tigrbl_core.schema.materialize import validated_type
 
@@ -104,7 +104,6 @@ class _FingerprintString(TypeDecorator[str]):
         return None if value is None else _normalize_fingerprint(value)
 
 
-@declarative_mixin
 class GUIDPk:
     """Universal surrogate primary key."""
 
@@ -121,7 +120,6 @@ class GUIDPk:
     )
 
 
-@declarative_mixin
 class UUID7Pk:
     """Add a UUIDv7 primary key generated on insert."""
 
@@ -145,7 +143,6 @@ class UUID7Pk:
     )
 
 
-@declarative_mixin
 class ULIDPk:
     """Add a canonical ULID string primary key, generated on insert."""
 
@@ -171,7 +168,6 @@ class ULIDPk:
     )
 
 
-@declarative_mixin
 class FingerprintPk:
     """Add a caller-supplied, lowercase six-byte fingerprint primary key."""
 

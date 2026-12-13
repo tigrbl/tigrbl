@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import tigrbl_canon.mapping as mapping
+with pytest.deprecated_call(match="tigrbl_canon is deprecated"):
+    import tigrbl_canon.mapping as mapping
 
 
 @pytest.mark.parametrize(

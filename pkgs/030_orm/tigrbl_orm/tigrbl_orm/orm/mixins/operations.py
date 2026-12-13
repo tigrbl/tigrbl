@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from tigrbl.config.constants import BULK_VERBS
-from tigrbl.types import declarative_mixin
 
 
-@declarative_mixin
 class BulkCapable:
     __tigrbl_defaults_mode__: str = "all"
     __tigrbl_defaults_include__: set[str] = {
@@ -23,7 +21,6 @@ class BulkCapable:
         cls.__tigrbl_defaults_exclude__ = exc
 
 
-@declarative_mixin
 class Replaceable:
     __tigrbl_defaults_mode__: str = "all"
     __tigrbl_defaults_include__: set[str] = {"replace", "bulk_replace"}
@@ -36,7 +33,6 @@ class Replaceable:
         cls.__tigrbl_defaults_include__ = inc
 
 
-@declarative_mixin
 class Mergeable:
     __tigrbl_defaults_mode__: str = "all"
     __tigrbl_defaults_include__: set[str] = {"merge", "bulk_merge"}
@@ -49,7 +45,6 @@ class Mergeable:
         cls.__tigrbl_defaults_include__ = inc
 
 
-@declarative_mixin
 class Streamable:
     pass
 

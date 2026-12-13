@@ -34,7 +34,7 @@ def _cfg(**overrides):
         docs_path="/api-docs",
         openapi_path="/schema.json",
         openrpc_path="/rpc.json",
-        lens_path="/rpc-ui",
+        zdoc_path="/rpc-ui",
         statsd_addr="127.0.0.1:8125",
         dogstatsd_tags=("env:test", "service:tigrbl"),
         otel_endpoint="http://127.0.0.1:4318",
@@ -100,7 +100,7 @@ def test_run_command_dispatches_to_each_supported_server(
             "/schema.json",
             "--openrpc-path",
             "/rpc.json",
-            "--lens-path",
+            "--zdoc-path",
             "/rpc-ui",
         ]
     )
