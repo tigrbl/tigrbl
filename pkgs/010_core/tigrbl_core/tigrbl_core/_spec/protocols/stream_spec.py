@@ -22,5 +22,5 @@ class ProtocolStreamSpec(SerdeMixin):
             raise ValueError("invalid role identification")
         if self.identification == "first_bidi" and self.direction != "bidirectional":
             raise ValueError("expected bidi stream")
-        if isinstance(self.record.framing, DatagramFramingSpec):
+        if isinstance(self.record.record_framing, DatagramFramingSpec):
             raise ValueError("datagram on stream")

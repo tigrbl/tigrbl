@@ -13,5 +13,5 @@ class ProtocolDatagramSpec(SerdeMixin):
     discriminator: bytes = b""
 
     def __post_init__(self):
-        if not self.name or not isinstance(self.record.framing, DatagramFramingSpec):
+        if not self.name or not isinstance(self.record.record_framing, DatagramFramingSpec):
             raise ValueError("expected named datagram record")

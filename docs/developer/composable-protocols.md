@@ -16,15 +16,36 @@ The runtime forwards ASGI inputs and executes the selected chain. The kernel sel
 4. A transaction-free handler can supply the operation result directly. Transactional create operations still run persistence. The operation shapes and masks its output. The protocol preserves staged operation errors and builds a reply when required, then record atoms serialize and frame it. POST_RESPONSE runs after finalization and before sending. A notification produces no reply.
 5. The kernel continues receiving or terminates the session. Session cleanup and stream factory ownership live in tigrbl_kernel.session_lifecycle and tigrbl_kernel.stream_factory. WebTransport buffering lives in tigrbl_atoms.atoms.transport.webtransport_reader, with continuation in tigrbl_kernel.webtransport_session_plan.
 
+### Framing layers and migration
+
+| Layer | Responsibility | Public entry point |
+|---|---|---|
+| 010 core | Declarations and capabilities | `tigrbl_core._spec.framing.record` and `tigrbl_core._spec.framing.application` |
+| 011 codecs | Serialization | `tigrbl_codecs.link_codec` |
+| 012 record framing | Byte boundaries, buffering and byte limits | `link_record_framing` |
+| 013 application framing | JSON-RPC values, binary application frames, multipart containers and SSE events | `link_application_framing` |
+| 014 framing | Composition, registration, discovery, presets and legacy adapters | `tigrbl_framing.link_record` |
+| 015 protocols | Application behavior and response semantics | `tigrbl_protocols` |
+
+Existing distribution names are unchanged. Import `RecordPlan` and `RecordReader` from `tigrbl_framing`. The old atoms module re-exports those types. Pass `record_framing=` to `RecordSpec`. The old `framing=` argument and old saved declarations still load with a deprecation warning. Positional declarations retain their original order.
+
+Use `link_record(ndjson_record())` for incremental newline-delimited JSON. The existing NDJSON batch adapter retains its empty-line and CRLF behavior. Use `link_application_framing` directly for multipart, SSE and binary application frames. These providers manage their own wire representation. Only a bidirectional value envelope can wrap the serialization step of a composed record.
+
+Use a `FramingRegistry()` for compiler-local providers. Call `register_record_framing(spec_type, provider)` or `register_application_framing(spec_type, provider)` on that registry, then pass `registry=` to `link_record` or the kernel's `link_session`. Module-level registration affects subsequent default links. Existing bound functions retain their original providers.
+
+Discovery is opt-in. Call `registry.discover()` to load installed entry points from `tigrbl.framing.record` and `tigrbl.framing.application`. Each entry point loads a zero-argument factory that returns a spec class and a provider. Each provider declares `CAPABILITIES` and implements `link`. Duplicate registrations fail before discovery publishes any changes. Only discover packages you trust.
+
+### JSON-RPC records
+
 Use `tigrbl_codec_json` to serialize JSON and `tigrbl_framing_jsonrpc` to prepare and validate JSON-RPC envelopes. Replace `JsonRpcCodecSpec()` and `tigrbl_codec_jsonrpc` with the composed record below. The deprecated codec continues to read and write existing wire data.
 
 ```python
 from tigrbl_core._spec import JsonRpcFramingSpec, LengthPrefixedFramingSpec
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import link_record
 
 envelope = JsonRpcFramingSpec()
-message = RecordPlan.link(envelope.record())
-control = RecordPlan.link(envelope.record(LengthPrefixedFramingSpec()))
+message = link_record(envelope.record())
+control = link_record(envelope.record(LengthPrefixedFramingSpec()))
 request = {"method": "ping", "id": 1}
 assert message.encode(request) == control.encode(request)[4:]
 ```
@@ -164,10 +185,10 @@ Default limits apply to encoding and decoding. The root counts as depth one. Nes
 
 ```python
 from tigrbl_core._spec import JsonCodecSpec, LengthPrefixedFramingSpec, RecordSpec
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import link_record
 
 spec = RecordSpec(JsonCodecSpec(), LengthPrefixedFramingSpec(width=4))
-plan = RecordPlan.link(spec)
+plan = link_record(spec)
 wire = plan.encode({"id": 1})
 reader = plan.reader()
 assert reader.feed(wire[:3]) == []

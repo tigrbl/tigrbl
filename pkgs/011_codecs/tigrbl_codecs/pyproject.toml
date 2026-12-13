@@ -9,10 +9,9 @@ version = "0.4.0.dev1"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license = "Apache-2.0"
-dependencies = ["tigrbl-codec-jsonrpc>=0.4.0.dev1", "tigrbl-codec-text>=0.4.0.dev1", "tigrbl-codec-bytes>=0.4.0.dev1", "tigrbl-codec-json>=0.4.0.dev1", "tigrbl-core>=0.4.7"]
+dependencies = ["tigrbl-codec-text>=0.4.0.dev1", "tigrbl-codec-bytes>=0.4.0.dev1", "tigrbl-codec-json>=0.4.0.dev1", "tigrbl-core>=0.4.7"]
 
 [tool.uv.sources]
-tigrbl-codec-jsonrpc = { workspace = true }
 tigrbl-codec-text = { workspace = true }
 tigrbl-codec-bytes = { workspace = true }
 tigrbl-codec-json = { workspace = true }

@@ -43,6 +43,7 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 dependencies = [
     "tigrbl-typing",
     "tigrbl-atoms>=0.4.7",
+    "tigrbl-framing>=0.4.0.dev1",
     "tigrbl-core>=0.4.7",
 ]
 license-files = ["LICENSE", "NOTICE"]
@@ -56,6 +57,7 @@ Repository = "https://github.com/tigrbl/tigrbl/tree/master/pkgs/045_kernel/tigrb
 Issues = "https://github.com/tigrbl/tigrbl/issues"
 
 [tool.uv.sources]
+"tigrbl-framing" = { workspace = true }
 "tigrbl-typing" = { workspace = true }
 "tigrbl-atoms" = { workspace = true }
 "tigrbl-core" = { workspace = true }

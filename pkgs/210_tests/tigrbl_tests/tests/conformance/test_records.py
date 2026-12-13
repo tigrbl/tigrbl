@@ -5,7 +5,7 @@ import os
 import struct
 
 import pytest
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import RecordPlan
 from tigrbl_core import _spec as spec
 
 

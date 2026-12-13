@@ -57,8 +57,10 @@ Out of scope are FlatBuffers, wholesale replacement of the transport servers, ch
 | 000–002 | Existing shared types, spec and model infrastructure | Preserve existing direction |
 | 010_core | All built-in declarations, composition rules, normalized metadata and stable identifiers | Importable without optional codecs, ASGI server, database or extensions |
 | 011_codecs | Pure value serializers and provider descriptors | Core and optional serialization libraries only |
-| 012_framing | Pure incremental byte framing and limits | No application dispatch or socket state |
-| 013_protocols | Built-in envelope validation, correlation rules and protocol state transitions | Lower tiers only |
+| 012_record_framing | Incremental byte framing and limits | No application dispatch or socket state |
+| 013_application_framing | Envelopes and containers | No carrier I/O |
+| 014_framing | Registry, linking, presets and compatibility | No operation dispatch |
+| 015_protocols | Correlation rules and protocol state transitions | Lower tiers only |
 | 020–030 | Existing base classes and ORM | No serialization vendor coupling |
 | 040_atoms | Executable transformations and transport effects | Resolve implementations through compiled references |
 | 045_kernel | Compile and link paths, offers, protocol state machines, streams and operation dispatch | No imports of specific 091 packages |
@@ -79,11 +81,17 @@ pkgs/
     tigrbl_codec_cbor/
     tigrbl_codec_protobuf/
     tigrbl_codec_fixed/
-  012_framing/
-    tigrbl_framing/           # registry, linking and compatibility imports
-    tigrbl_framing_base/      # contracts, limits and common buffering
-    tigrbl_framing_*/         # independent byte and structured providers
-  013_protocols/
+  012_record_framing/
+    tigrbl_framing_base/
+    tigrbl_framing_length_prefixed/
+  013_application_framing/
+    tigrbl_framing_jsonrpc/
+    tigrbl_framing_multipart/
+  014_framing/
+    tigrbl_framing/
+    tigrbl_framing_ndjson/
+    tigrbl_codec_jsonrpc/     # deprecated compatibility distribution
+  015_protocols/
     tigrbl_protocols/         # REST conventions, JSON-RPC, SSE
   040_atoms/tigrbl_atoms/
   091_subprotocols/           # see section 13

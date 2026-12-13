@@ -23,7 +23,7 @@ def owns_socket_records(binding, handler):
 
 
 def link_socket_records(binding):
-    from ..framing.records import RecordPlan
+    from tigrbl_framing import RecordPlan
 
     default = binding.record or binding.native_record()
     plans = {None: RecordPlan.link(default)}
@@ -109,7 +109,7 @@ class SocketRecords(BoundStream):
         self.writer = plan.new_framer()
         self.encode = plan.encode_body
         self.decode = plan.decode_body
-        self.native = isinstance(plan.spec.framing, WholeMessageFramingSpec)
+        self.native = isinstance(plan.spec.record_framing, WholeMessageFramingSpec)
         self.text = (
             self.native
             and isinstance(plan.spec.codec, TextCodecSpec)

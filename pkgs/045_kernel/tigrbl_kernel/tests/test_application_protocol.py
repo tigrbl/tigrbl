@@ -1,7 +1,7 @@
 """Composition and provider contracts. Optional wheels qualify when installed."""
 
 import pytest
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import RecordPlan
 from tigrbl_codecs import link_codec
 from tigrbl_core._spec import (
     ApplicationProtocolSpec,

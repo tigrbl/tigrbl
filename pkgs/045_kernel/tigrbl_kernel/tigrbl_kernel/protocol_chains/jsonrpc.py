@@ -7,7 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 from tigrbl_atoms.atoms.framing.codec import decode_frame
-from tigrbl_atoms.atoms.framing.records import RecordPlan
+from tigrbl_framing import RecordPlan
 from tigrbl_atoms.atoms.ingress.identity import invocation_identity
 from tigrbl_atoms.atoms.session.binding_lookup import (
     _binding_path,

@@ -455,6 +455,8 @@ _PROTOCOL_SPECS = (
     "ProtocolSessionSpec",
     "ProtocolStreamSpec",
     "RecordFramingSpec",
+    "RecordFramingCapabilities",
+    "ApplicationFrameCapabilities",
     "RecordSpec",
     "RestProtocolSpec",
     "SseProtocolSpec",

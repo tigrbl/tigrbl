@@ -229,7 +229,7 @@ The [example tests](./docs/readme/test_examples.py) check source syntax. Integra
 
 ### Related Packages
 
-`tigrbl_codec_jsonrpc`, `tigrbl_codec_text`, `tigrbl_codec_bytes`, `tigrbl_codec_json`, `tigrbl_core`
+`tigrbl_codec_text`, `tigrbl_codec_bytes`, `tigrbl_codec_json`, `tigrbl_core`
 
 ### Project Links
 

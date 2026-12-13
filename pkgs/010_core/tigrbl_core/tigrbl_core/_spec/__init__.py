@@ -220,6 +220,8 @@ _EXPORTS.update({
     "ProtocolSessionSpec": "protocols",
     "ProtocolStreamSpec": "protocols",
     "RecordFramingSpec": "framing",
+    "RecordFramingCapabilities": "framing",
+    "ApplicationFrameCapabilities": "framing",
     "RecordSpec": "framing",
     "RestProtocolSpec": "protocols",
     "SseProtocolSpec": "protocols",

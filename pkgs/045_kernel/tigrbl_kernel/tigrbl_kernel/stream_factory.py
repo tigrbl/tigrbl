@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from tigrbl_atoms.atoms.framing.records import RecordReader
+from tigrbl_framing import RecordReader
 
 from typing import Any
 

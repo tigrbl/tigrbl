@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tigrbl_core._spec.framing import JsonRpcFramingSpec, LengthPrefixedFramingSpec
-from .records import RecordPlan, RecordReader
+from tigrbl_framing import RecordPlan, RecordReader
 
 DEFAULT_MAX_RECORD_BYTES = 3 * 1024 * 1024
 

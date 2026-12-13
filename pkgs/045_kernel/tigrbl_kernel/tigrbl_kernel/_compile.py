@@ -446,7 +446,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                     if binding.proto == "webtransport" and getattr(
                         binding, "stream_factory", None
                     ):
-                        from tigrbl_atoms.atoms.framing.records import RecordPlan
+                        from tigrbl_framing import RecordPlan
 
                         if binding.lifetime != "record" and sp.persist != "skip":
                             raise ValueError(
