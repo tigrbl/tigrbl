@@ -111,6 +111,10 @@ The example demonstrates the documented `tigrbl-examples` source boundary or wor
 
 ## Usage
 
+The live examples use Tigrcorn on Python 3.11 through 3.15. Each example starts an
+embedded server on an OS-assigned loopback port and closes it on exit. The
+workspace also runs Uvicorn interoperability tests.
+
 ### Common Workflows
 
 <!-- readme-standards:begin example.usage -->
@@ -409,9 +413,3 @@ Licensed under the Apache License, Version 2.0. See `LICENSE`, `NOTICE`, and the
 <!-- readme-standards:begin notices -->
 See [NOTICE](https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/tigrbl_examples/NOTICE) for attribution.
 <!-- readme-standards:end notices -->
-
-## Live HTTP lessons
-
-The live examples use Tigrcorn on Python 3.11 and newer. Each example starts an
-embedded server on an OS-assigned loopback port and closes it on exit. The
-workspace also runs Uvicorn interoperability tests.
