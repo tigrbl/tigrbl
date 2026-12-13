@@ -106,11 +106,12 @@ jobs:
       COVERAGE_FAIL_UNDER: ${{ inputs.fail_under || '0' }}
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-bookworm
         env:
           POSTGRES_USER: tigrbl
           POSTGRES_PASSWORD: test-only
           POSTGRES_DB: tigrbl
+          POSTGRES_INITDB_ARGS: --auth=scram-sha-256
         ports:
           - "127.0.0.1::5432"
         options: >-
@@ -121,6 +122,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultBranch
+          GIT_CONFIG_VALUE_0: master
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
@@ -182,6 +187,10 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: init.defaultBranch
+          GIT_CONFIG_VALUE_0: master
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
