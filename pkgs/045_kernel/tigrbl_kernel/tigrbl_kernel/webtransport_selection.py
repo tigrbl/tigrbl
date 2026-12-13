@@ -80,6 +80,25 @@ def resolve_webtransport_program(
 class WebTransportBindings:
     """Index only the compiled rows matching this session's path."""
 
+    @classmethod
+    def for_path(cls, plan, path):
+        """Share route metadata only for declared exact paths, never captured parameters."""
+        cache = getattr(plan, "_session_bindings", None)
+        if cache is None:
+            return cls(plan, path)
+        key = ("webtransport", path)
+        if key in cache:
+            return cache[key]
+        bindings = cls(plan, path)
+        bucket = plan.proto_indices.get("webtransport")
+        if (
+            isinstance(bucket, Mapping)
+            and not bucket.get("templated")
+            and path in (bucket.get("routes") or {})
+        ):
+            cache[key] = bindings
+        return bindings
+
     def __init__(self, plan, path):
         rows = _webtransport_route_rows(plan, path)
         self.lane_defaults = _lane_defaults(rows)
@@ -110,7 +129,11 @@ class WebTransportBindings:
                 row, params = matches[0]
                 index = row.get("meta_index")
                 if isinstance(index, int):
-                    self.rpc_targets[method] = (index, params, row.get("subscription_ack_version", 1))
+                    self.rpc_targets[method] = (
+                        index,
+                        params,
+                        row.get("subscription_ack_version", 1),
+                    )
         bidi = self.by_lane.get("bidi_stream")
         self.rpc = (
             bool(self.methods)

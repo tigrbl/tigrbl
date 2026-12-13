@@ -448,3 +448,196 @@ def test_exact_route_miss_does_not_survive_recompile(monkeypatch):
     assert selectors.exact_route(first, "POST", "/rpc") == -1
     assert selectors.exact_route(SimpleNamespace(index=2), "POST", "/rpc") == 2
     assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_standard_rpc_emits_without_stream_discovery(ladder, monkeypatch):
+    from tigrbl_atoms.atoms.egress import asgi_send
+
+    def unexpected(ctx):
+        pytest.fail("standard JSON headers should use the bound unary sender")
+
+    monkeypatch.setattr(asgi_send, "_find_http_stream_binding", unexpected)
+    app = ladder.build_app()
+    headers = []
+
+    async def observe(scope, receive, send):
+        async def capture(event):
+            if event["type"] == "http.response.start":
+                headers.append(dict(event["headers"]))
+            await send(event)
+
+        await app(scope, receive, capture)
+
+    await ladder.exchange(observe, "rpc")
+    assert len(headers) == 1
+    assert headers[0][b"content-type"] == b"application/json"
+
+
+@pytest.mark.asyncio
+async def test_socket_carrier_and_plain_result_are_actually_used(ladder, monkeypatch):
+    from tigrbl_kernel import protocol_chains
+    from tigrbl_atoms.atoms.wire import plain_output
+    from tigrbl_framing import RecordPlan
+    from unittest.mock import Mock
+
+    entered = []
+    published = []
+    link = protocol_chains.link_carrier
+
+    def observe(chains):
+        run = link(chains)
+        if run is None:
+            return None
+        assert link(dict(chains, PRE_HANDLER=(lambda ctx: None,))) is None
+
+        async def execute(ctx):
+            entered.append(ctx)
+            await run(ctx)
+
+        execute.__tigrbl_carrier__ = True
+        return execute
+
+    refresh = plain_output.demand.bind_empty_refresh
+
+    def bind():
+        run = refresh()
+
+        def capture(ctx, temp):
+            published.append(ctx)
+            return run(ctx, temp)
+
+        return capture
+
+    monkeypatch.setattr(protocol_chains, "link_carrier", observe)
+    monkeypatch.setattr(plain_output.demand, "bind_empty_refresh", bind)
+    app = ladder.build_app()
+    with monkeypatch.context() as m:
+        for name in ("bind_message_reader", "bind_writer"):
+            m.setattr(RecordPlan, name, Mock(side_effect=AssertionError(name)))
+        await ladder.exchange(app, "ws_persistent", count=0)
+    await ladder.exchange(app, "ws_persistent", count=3)
+    assert len(entered) == 2
+    assert len(published) == 3
+    assert len({id(ctx) for ctx in published}) == 3
+
+
+def test_webtransport_path_cache_is_bounded_and_plan_local():
+    from tigrbl_kernel.webtransport_selection import WebTransportBindings
+
+    def plan():
+        return SimpleNamespace(
+            _session_bindings={},
+            proto_indices={"webtransport": {"routes": {"/wt": []}}},
+        )
+
+    first = plan()
+    bind = WebTransportBindings.for_path
+    cached = bind(first, "/wt")
+    assert cached is bind(first, "/wt")
+    assert cached is not bind(plan(), "/wt")
+    for i in range(20):
+        bind(first, f"/missing/{i}")
+    assert len(first._session_bindings) == 1
+
+
+def test_compiled_phase_observes_late_db_and_removal():
+    from tigrbl_runtime.executors.ctx.context import _Ctx
+    from tigrbl_atoms.atoms.sys.phase_db import (
+        enter_compiled_phase,
+        DbCapabilities,
+        PhaseDb,
+    )
+
+    ctx = _Ctx()
+    caps = DbCapabilities(False, False, True)
+    enter_compiled_phase(ctx, "PRE_HANDLER", caps)
+    assert ctx.get("db") is None
+    ctx._raw_db = object()
+    enter_compiled_phase(ctx, "HANDLER", caps)
+    assert isinstance(ctx.db, PhaseDb)
+    ctx._raw_db = None
+    enter_compiled_phase(ctx, "POST_HANDLER", caps)
+    assert ctx.db is None
+
+
+@pytest.mark.asyncio
+async def test_benchmark_stream_boundaries(ladder, monkeypatch):
+    import sys
+
+    monkeypatch.delitem(sys.modules, "tigrbl_lifecycle", raising=False)
+    monkeypatch.delitem(sys.modules, "tigrbl_owned_streams", raising=False)
+    from tigrbl_lifecycle import sample
+
+    app = ladder.build_app()
+    empty = await sample(app, "wt_persistent", 0)
+    assert set(empty) == {"scope"}
+    for separate in (True, False):
+        row = await sample(app, "wt_persistent", 3, separate)
+        assert row["accept"] <= row["first"] < row["scope"]
+        assert row["termination"] >= 0 and row["subsequent"] > 0
+
+
+@pytest.mark.asyncio
+async def test_socket_default_broker_is_lazy_shared_and_cleaned(ladder, monkeypatch):
+    import tigrbl_ops_realtime as realtime
+    from tigrbl_ops_realtime.ops import _broker
+    from unittest.mock import AsyncMock
+
+    created = []
+    original = realtime.InMemoryRealtimeBroker
+
+    def create(**kwargs):
+        broker = original(**kwargs)
+        broker.disconnect_session = AsyncMock(wraps=broker.disconnect_session)
+        created.append(broker)
+        return broker
+
+    monkeypatch.setattr(realtime, "InMemoryRealtimeBroker", create)
+    app = ladder.build_app()
+    requested = False
+
+    async def use(ctx):
+        if requested:
+            assert _broker(ctx) is created[0]
+
+    app.tables["Probe"].hooks.create.PRE_HANDLER = [use]
+    await ladder.exchange(app, "ws")
+    assert not created
+    requested = True
+    await ladder.exchange(app, "ws_persistent", count=2)
+    await ladder.exchange(app, "ws")
+    assert len(created) == 1
+    assert created[0].disconnect_session.await_count == 2
+    await created[0].close()
+
+
+def test_plain_output_preserves_custom_mapping_and_response_fallback(monkeypatch):
+    from tigrbl_atoms.atoms.wire import plain_output
+    from tigrbl_runtime.executors.ctx.context import _Ctx
+
+    class Custom(dict):
+        pass
+
+    view = SimpleNamespace(
+        schema_out=SimpleNamespace(fields=(), by_field={}, expose=()),
+        refresh_hints=(),
+        paired_index={},
+    )
+    seen = []
+    monkeypatch.setattr(
+        plain_output, "STEPS", (lambda _, ctx: seen.append(ctx.result),)
+    )
+    publish = plain_output.bind(view)
+    ctx = _Ctx()
+    ctx.opview = view
+    ctx.temp.update(
+        emit_aliases={"pre": [], "post": [], "read": []}, response_extras={}
+    )
+    for value in (
+        Custom(answer=1),
+        _Ctx._plain_result_type(status_code=200, body=b"data"),
+    ):
+        ctx.result = value
+        publish(ctx)
+    assert len(seen) == 2

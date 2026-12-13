@@ -88,6 +88,25 @@ def mount_webhook(owner: Any, webhook: Any) -> None:
     )
 
 
+def _bind_default_broker(router):
+    """All RPC mounts on a router share the first realtime operation's broker."""
+    from threading import Lock
+
+    lock = Lock()
+
+    def resolve():
+        with lock:
+            broker = getattr(router, "__realtime_broker__", None)
+            if broker is None:
+                from tigrbl_ops_realtime import InMemoryRealtimeBroker
+
+                broker = InMemoryRealtimeBroker(trace_sink=getattr(router, "trace_sink", None))
+                router.__realtime_broker__ = broker
+            return broker
+
+    return resolve
+
+
 def _lower_router_paths(router: Any, router_spec: Any) -> None:
     resource_mounts: OrderedDict[str, tuple[Any, Any, str]] = OrderedDict()
     rpc_tables: OrderedDict[tuple[str, str], tuple[Any, Any]] = OrderedDict()
@@ -240,11 +259,8 @@ def _lower_router_paths(router: Any, router_spec: Any) -> None:
                     f"ws_jsonrpc:{str(dispatcher_path).strip('/') or 'root'}"
                 )
                 broker = getattr(router, "__realtime_broker__", None)
-                if broker is None:
-                    from tigrbl_ops_realtime import InMemoryRealtimeBroker
-
-                    broker = InMemoryRealtimeBroker(trace_sink=getattr(router, "trace_sink", None))
-                    setattr(router, "__realtime_broker__", broker)
+                if broker is None and not hasattr(router, "__realtime_broker_factory__"):
+                    router.__realtime_broker_factory__ = _bind_default_broker(router)
                 handler_step = bind_session_handler(
                     protocol, "jsonrpc", router, invoke=invoke_op, acquire=_resolver.acquire,
                     path=dispatcher_path,

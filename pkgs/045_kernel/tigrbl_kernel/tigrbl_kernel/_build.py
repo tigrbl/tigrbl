@@ -1261,6 +1261,10 @@ def _pack_kernel_plan(
                         ]
                     )
                 )
+        if direct_operation is None and meta.security is None:
+            from .protocol_chains import link_carrier
+
+            direct_operation = link_carrier(plan.phase_chains.get(program_id, {}))
         websocket_fast_path = _websocket_adapter(direct_endpoint)
         for seg_id in (*ordered_segments, *remaining_segments):
             if segment_executor_kinds[seg_id] == LOWER_KIND_SYNC_EXTRACTABLE:

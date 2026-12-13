@@ -499,7 +499,7 @@ def bind_unary_sender(model, alias):
             type(payload) is not dict
             or payload.get("jsonrpc") != "2.0"
             or type(tr.get("headers")) is not dict
-            or tr["headers"]
+            or (tr["headers"] and tr["headers"] != {"content-type": "application/json"})
             or tr.get("status_code") != 200
             or not callable(send)
             or (candidate is not None and type(candidate) is not dict)
@@ -511,13 +511,14 @@ def bind_unary_sender(model, alias):
         ):
             return await _run(None, ctx)
         body = _json_bytes(payload)
+        media = tr["headers"].get("content-type", "application/json; charset=utf-8")
         egress["transport_response"] = {
             "status_code": 200,
-            "headers": {"content-type": "application/json; charset=utf-8"},
+            "headers": {"content-type": media},
             "body": body,
         }
         headers, body = finalize_transport_response(
-            scope, 200, [(b"content-type", b"application/json; charset=utf-8")], body
+            scope, 200, [(b"content-type", media.encode("latin-1"))], body
         )
         await send({"type": "http.response.start", "status": 200, "headers": headers})
         await send({"type": "http.response.body", "body": body, "more_body": False})

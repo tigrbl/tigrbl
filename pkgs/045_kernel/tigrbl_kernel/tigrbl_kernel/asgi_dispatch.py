@@ -272,13 +272,13 @@ class KernelAsgiApp:
         scope = env.scope
         create = bind_scope(env)
         prepare = bind_webtransport_channel(env)
-        bindings = WebTransportBindings(plan, scope["path"])
+        bindings = WebTransportBindings.for_path(plan, scope["path"])
         from tigrbl_atoms.atoms.transport.asgi._asgi_webtransport import (
             bind_webtransport_events,
         )
 
         bind_webtransport_events(env, seed, owned=bool(bindings.owned))
-        session.lane_defaults = bindings.lane_defaults
+        session.lane_defaults = dict(bindings.lane_defaults)
         session.linked = True
 
         carrier = bind_transport_identity(scope)

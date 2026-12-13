@@ -223,7 +223,9 @@ class PackedHotSection:
                 f"unsupported packed hot section width/sign: {self.width_bits}/{self.signed}"
             )
         return int(
-            struct.unpack_from(fmt, self.buffer, self.offset + (index * self.item_size))[0]
+            struct.unpack_from(
+                fmt, self.buffer, self.offset + (index * self.item_size)
+            )[0]
         )
 
     def find_bytes(self, marker: bytes, *, start_byte: int = 0) -> int:
@@ -409,6 +411,10 @@ class KernelPlan:
             key = (id(meta.model), meta.alias)
             # An alias alone cannot choose between multiple bound operations.
             self._operation_ids[key] = None if key in self._operation_ids else index
+
+    _session_bindings: dict = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
 
     def binding_index(self, protocol, selector):
         """Resolve compiled keys without scanning the app's operations."""

@@ -104,7 +104,9 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
 
     with patch.object(PackedPlanExecutor, "invoke", observe):
         await ladder.exchange(app, "wt_persistent", count=8)
-    assert rows.call_count == project.call_count == 1
+    # The warm plan reuses exact route metadata across isolated sessions.
+    assert rows.call_count == 0
+    assert project.call_count == 1
     assert len(channels) == len({id(channel) for channel in channels}) == 8
     assert len(app._webtransport_trace_snapshots) == 2
     assert app._webtransport_trace_snapshots[0] is previous

@@ -5,7 +5,6 @@ from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 import json
 from typing import Any, Mapping
 
-from tigrbl_atoms.atoms.session.channel_taxonomy import normalize_exchange
 from tigrbl_typing.channel import OpChannel
 
 from ._asgi_jsonrpc import _resolve_jsonrpc_endpoint
@@ -30,7 +29,6 @@ async def prepare_channel_context(env: Any, ctx: Any) -> OpChannel:
         or getattr(ctx, "tigrbl_exchange", None)
         or "request_response"
     )
-    exchange = normalize_exchange(exchange)
     protocol = str(route.get("protocol") or _scheme(getattr(env, "scope", {}) or {}))
     framing = route.get("framing")
     channel = build_asgi_channel(

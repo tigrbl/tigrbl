@@ -150,13 +150,15 @@ def _bound_control_event(session, shared_state, message, session_id, payload):
     return event
 
 
-async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
+async def _send_webtransport_payload(
+    env: Any, ctx: Any, payload: Any, state=None
+) -> None:
+    if state is None:
+        state = getattr(ctx.get("channel"), "state", None)
     send = getattr(env, "send", None)
     if not callable(send):
         return
     shared_state = _webtransport_scope_state(env)
-    channel = ctx.get("channel")
-    state = getattr(channel, "state", None) if channel is not None else None
     message = ctx.get("channel_message")
     if not isinstance(message, Mapping):
         message = {}
@@ -188,9 +190,10 @@ async def _send_webtransport_payload(env: Any, ctx: Any, payload: Any) -> None:
         await send(close)
         shared_state["closed"] = True
         return
-    structured_payload = isinstance(payload, Mapping) and any(
-        key in payload
-        for key in ("bidirectional_streams", "unidirectional_streams", "datagrams")
+    structured_payload = (type(payload) is dict or isinstance(payload, Mapping)) and (
+        "bidirectional_streams" in payload
+        or "unidirectional_streams" in payload
+        or "datagrams" in payload
     )
     if structured_payload:
         raw_queue = state.get("receive_queue") if isinstance(state, dict) else None
@@ -335,7 +338,7 @@ async def send_transport_via_channel(env: Any, ctx: Any) -> None:
                 if payload is not None:
                     await stream.send(payload)
             else:
-                await _send_webtransport_payload(env, ctx, payload)
+                await _send_webtransport_payload(env, ctx, payload, state)
         elif (stream := ctx.get("_record_stream")) is not None:
             if payload is not None:
                 await stream.send(payload)

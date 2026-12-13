@@ -70,6 +70,7 @@ class _PackedExecuteMixin:
         direct = (
             getattr(hot_op_plan, "direct_operation", None)
             if execution is None
+            and not getattr(getattr(self, "runtime", None), "trace_atoms", False)
             else None
         )
 

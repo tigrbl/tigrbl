@@ -110,11 +110,16 @@ def enter_compiled_phase(ctx: Any, phase: str, caps: DbCapabilities) -> None:
     """Use linked permissions with the current invocation's session and ownership."""
     ctx.phase = phase
     state = getattr(ctx, "bag", None)
-    if not isinstance(state, dict) or "_raw_db" not in state:
+    # A hook may install a session between any two linked phases.
+    if not isinstance(state, dict) or (
+        "_raw_db" not in state and not getattr(type(ctx), "_db_in_bag", False)
+    ):
         state = ctx
     raw = state.get("_raw_db")
     if raw is not None:
-        ctx.db = PhaseDb(raw, phase=phase, caps=caps, owns_tx=bool(state.get("owns_tx")))
+        ctx.db = PhaseDb(
+            raw, phase=phase, caps=caps, owns_tx=bool(state.get("owns_tx"))
+        )
     elif isinstance(state.get("db"), PhaseDb):
         ctx.db = None
 
@@ -175,6 +180,7 @@ __all__ = ["DbCapabilities", "PhaseDb", "bind_phase_db", "phase_db_capabilities"
 
 def bind_optional_transaction(step, *, begin):
     """Keep phase effects for unscoped operations with no transaction backend."""
+
     async def optional(ctx):
         db = ctx.get("db")
         raw = db.raw if type(db) is PhaseDb else db

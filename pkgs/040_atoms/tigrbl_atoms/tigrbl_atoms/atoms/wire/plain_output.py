@@ -47,7 +47,13 @@ def bind(view):
         buf = temp.get("emit_aliases")
         extras = temp.get("response_extras")
         if (
-            type(result) is not dict
+            (
+                type(result) is not dict
+                and (
+                    type(result) is not getattr(type(ctx), "_plain_result_type", None)
+                    or ("status_code" in result and "body" in result)
+                )
+            )
             or getattr(ctx, "opview", None) is not view
             or view.schema_out is not schema
             or not eligible(view)
