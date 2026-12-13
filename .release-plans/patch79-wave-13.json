@@ -1,0 +1,81 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl_engine_csv",
+    "tigrbl_engine_pgsqli_wal",
+    "tigrbl_tests"
+  ],
+  "python": [
+    {
+      "name": "tigrbl_engine_csv",
+      "version": "0.4.7",
+      "path": "pkgs/090_engines/tigrbl_engine_csv/pyproject.toml",
+      "old_version": "0.4.7"
+    },
+    {
+      "name": "tigrbl_engine_pgsqli_wal",
+      "version": "0.4.7",
+      "path": "pkgs/090_engines/tigrbl_engine_pgsqli_wal/pyproject.toml",
+      "old_version": "0.4.7"
+    },
+    {
+      "name": "tigrbl_tests",
+      "version": "0.4.7",
+      "path": "pkgs/210_tests/tigrbl_tests/pyproject.toml",
+      "old_version": "0.4.7"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl_engine_csv",
+      "version": "0.4.7",
+      "path": "pkgs/090_engines/tigrbl_engine_csv/pyproject.toml",
+      "old_version": "0.4.7"
+    },
+    {
+      "name": "tigrbl_engine_pgsqli_wal",
+      "version": "0.4.7",
+      "path": "pkgs/090_engines/tigrbl_engine_pgsqli_wal/pyproject.toml",
+      "old_version": "0.4.7"
+    },
+    {
+      "name": "tigrbl_tests",
+      "version": "0.4.7",
+      "path": "pkgs/210_tests/tigrbl_tests/pyproject.toml",
+      "old_version": "0.4.7"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_engine_csv==0.4.7",
+      "name": "tigrbl_engine_csv",
+      "version": "0.4.7",
+      "path": "pkgs/090_engines/tigrbl_engine_csv/pyproject.toml",
+      "old_version": "0.4.7"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_engine_pgsqli_wal==0.4.7",
+      "name": "tigrbl_engine_pgsqli_wal",
+      "version": "0.4.7",
+      "path": "pkgs/090_engines/tigrbl_engine_pgsqli_wal/pyproject.toml",
+      "old_version": "0.4.7"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_tests==0.4.7",
+      "name": "tigrbl_tests",
+      "version": "0.4.7",
+      "path": "pkgs/210_tests/tigrbl_tests/pyproject.toml",
+      "old_version": "0.4.7"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "ab85acf9b5f34389bdf4825aa9fd447bb4caba90",
+    "source_tree_sha256": "730d0a8d8e7cdf5d5283ae44a62aedd51e66c6ab5e5d587cb9e9867f89158186"
+  }
+}

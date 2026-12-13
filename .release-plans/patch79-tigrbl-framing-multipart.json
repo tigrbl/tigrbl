@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-framing-multipart"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-framing-multipart",
+      "version": "0.4.1",
+      "path": "pkgs/013_application_framing/tigrbl_framing_multipart/pyproject.toml",
+      "old_version": "0.4.1"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-framing-multipart",
+      "version": "0.4.1",
+      "path": "pkgs/013_application_framing/tigrbl_framing_multipart/pyproject.toml",
+      "old_version": "0.4.1"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-multipart==0.4.1",
+      "name": "tigrbl-framing-multipart",
+      "version": "0.4.1",
+      "path": "pkgs/013_application_framing/tigrbl_framing_multipart/pyproject.toml",
+      "old_version": "0.4.1"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "ab85acf9b5f34389bdf4825aa9fd447bb4caba90",
+    "source_tree_sha256": "730d0a8d8e7cdf5d5283ae44a62aedd51e66c6ab5e5d587cb9e9867f89158186"
+  }
+}
