@@ -20,12 +20,15 @@ async def start_uvicorn(
     app,
     *,
     host: str = "127.0.0.1",
-    port: int,
+    port: int = 0,
     log_level: str = "warning",
 ) -> Tuple[str, uvicorn.Server, asyncio.Task]:
     config = uvicorn.Config(app, host=host, port=port, log_level=log_level)
     server = uvicorn.Server(config)
-    task = asyncio.create_task(server.serve(), name=f"uvicorn-{host}:{port}")
+    # Keep the selected port reserved from allocation through server startup.
+    sock = config.bind_socket()
+    port = sock.getsockname()[1]
+    task = asyncio.create_task(server.serve(sockets=[sock]), name=f"uvicorn-{host}:{port}")
     base_url = f"http://{host}:{port}"
 
     async with httpx.AsyncClient(timeout=5.0) as client:

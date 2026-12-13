@@ -4,7 +4,7 @@ import httpx
 import pytest
 from tigrbl_client import TigrblClient
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
+from tigrbl_examples._support import start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -32,8 +32,7 @@ async def test_rpc_and_rest_parity_with_uvicorn():
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    base_url, server, task = await start_uvicorn(app)
     async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
         response = await client.post(
             f"/{Widget.__name__.lower()}",
