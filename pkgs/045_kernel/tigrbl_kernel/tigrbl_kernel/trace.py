@@ -16,6 +16,7 @@ from threading import Lock
 from typing import Any, Dict, Mapping, MutableMapping, Optional, Sequence, Tuple
 
 from tigrbl_atoms.types import FailedCtx
+from tigrbl_core.trace_clock import trace_clock, trace_timestamp
 from tigrbl_typing.trace import (
     AtomTiming,
     TraceSink,
@@ -109,11 +110,14 @@ def operation_trace_scope(trace: OperationTrace | None):
     if trace is None:
         yield
         return
+    atoms = trace.atoms
+    clock_token = trace_clock.set((atoms.anchor, atoms.start_ns) if atoms else None)
     token = _ACTIVE_OPERATION.set(trace)
     try:
         yield
     finally:
         _ACTIVE_OPERATION.reset(token)
+        trace_clock.reset(clock_token)
 
 
 def atom_trace_active() -> bool:
@@ -628,7 +632,7 @@ def _active(st: _TraceState) -> bool:
 
 
 def _iso_now() -> str:
-    return _dt.datetime.now(_dt.timezone.utc).isoformat()
+    return trace_timestamp()
 
 
 def _parse_label(label: str) -> Dict[str, Any]:

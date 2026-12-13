@@ -233,3 +233,32 @@ async def test_named_operation_and_hook_timings_include_failure_and_rollback(tmp
         assert failed_flush["engine_session_id"]
         assert failed_flush["invocation_id"]
         assert failed_flush["measured_duration_ms"] > 0
+
+
+def test_engine_and_operation_timestamps_share_the_atom_clock():
+    from datetime import datetime, timezone
+
+    from tigrbl_base._base._engine_session_base import EngineSessionBase
+    from tigrbl_kernel.trace import AtomTrace, OperationTrace, operation_trace_scope
+    from tigrbl_core.trace_clock import trace_clock
+
+    # An origin far from wall time makes even a single mixed-clock read visible.
+    origin = datetime(2001, 1, 1, tzinfo=timezone.utc)
+    trace = OperationTrace(atoms=AtomTrace(anchor=origin))
+    session = EngineSessionBase()
+    previous = trace_clock.get()
+    with operation_trace_scope(trace):
+        trace.start(type(session), "create")
+        session._begin_transaction_identity()
+        session._end_transaction_identity("committed")
+        trace.finish("ok")
+
+    assert trace_clock.get() == previous
+    begin, end = session.transaction_events()
+    assert trace.started_at.startswith("2001-01-01")
+    assert (
+        trace.started_at
+        <= begin["source_started_at"]
+        <= end["source_ended_at"]
+        <= trace.timing["source_ended_at"]
+    )
