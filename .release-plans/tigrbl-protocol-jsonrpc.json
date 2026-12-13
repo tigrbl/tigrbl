@@ -1,39 +1,39 @@
 {
   "semver": "declared",
-  "prerelease": true,
+  "prerelease": false,
   "package_selection": [
     "tigrbl-protocol-jsonrpc"
   ],
   "python": [
     {
       "name": "tigrbl-protocol-jsonrpc",
-      "version": "0.4.0.dev1",
-      "path": "pkgs/013_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
-      "old_version": "0.4.0.dev1"
+      "version": "0.4.0",
+      "path": "pkgs/015_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
+      "old_version": "0.4.0"
     }
   ],
   "pypi": [
     {
       "name": "tigrbl-protocol-jsonrpc",
-      "version": "0.4.0.dev1",
-      "path": "pkgs/013_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
-      "old_version": "0.4.0.dev1"
+      "version": "0.4.0",
+      "path": "pkgs/015_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
+      "old_version": "0.4.0"
     }
   ],
   "pypi_skipped": [],
   "github_releases": [
     {
       "kind": "pypi",
-      "tag": "tigrbl-protocol-jsonrpc==0.4.0.dev1",
+      "tag": "tigrbl-protocol-jsonrpc==0.4.0",
       "name": "tigrbl-protocol-jsonrpc",
-      "version": "0.4.0.dev1",
-      "path": "pkgs/013_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
-      "old_version": "0.4.0.dev1"
+      "version": "0.4.0",
+      "path": "pkgs/015_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
+      "old_version": "0.4.0"
     }
   ],
   "changed_files": [],
   "review": {
-    "prepared_commit": "d48270609eb5ed734eee40649e8347a4ad737ef1",
-    "source_tree_sha256": "7f3ca7df8eb1fc31e5b521ae1f48b21c7ca7d49a3bb4a13de183c1efba84dbb6"
+    "prepared_commit": "a1669fa2f63b978bd939e33d1fb123e86f6ac2ec",
+    "source_tree_sha256": "c59f9dec8cdcad3b25ae76ec67fddd0a62cb44e1a3d5a84113e9fa63d8f1aea7"
   }
 }

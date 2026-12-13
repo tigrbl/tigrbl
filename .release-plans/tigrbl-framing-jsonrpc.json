@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-framing-jsonrpc"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-framing-jsonrpc",
+      "version": "0.4.0",
+      "path": "pkgs/013_application_framing/tigrbl_framing_jsonrpc/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-framing-jsonrpc",
+      "version": "0.4.0",
+      "path": "pkgs/013_application_framing/tigrbl_framing_jsonrpc/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-jsonrpc==0.4.0",
+      "name": "tigrbl-framing-jsonrpc",
+      "version": "0.4.0",
+      "path": "pkgs/013_application_framing/tigrbl_framing_jsonrpc/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "a1669fa2f63b978bd939e33d1fb123e86f6ac2ec",
+    "source_tree_sha256": "c59f9dec8cdcad3b25ae76ec67fddd0a62cb44e1a3d5a84113e9fa63d8f1aea7"
+  }
+}
