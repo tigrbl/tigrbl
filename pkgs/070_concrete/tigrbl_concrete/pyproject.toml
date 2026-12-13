@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-concrete"
-version = "0.4.7"
+version = "0.4.8"
 description = "Concrete Tigrbl implementations for reusable framework behavior, sessions, routes, responses, and base abstraction adapters."
 readme = "README.md"
 license = "Apache-2.0"
@@ -44,15 +44,15 @@ dependencies = [
     "orjson",
     "pydantic>=2.0",
     "sqlalchemy",
-    "tigrbl-atoms>=0.4.5.dev5",
+    "tigrbl-atoms>=0.4.7",
     "tigrbl-base>=0.4.5.dev6",
-    "tigrbl-core>=0.4.5.dev6",
-    "tigrbl-framing",
+    "tigrbl-core>=0.4.7",
+    "tigrbl-framing>=0.4.0.dev1",
     "tigrbl-ops-olap",
-    "tigrbl-ops-oltp",
+    "tigrbl-ops-oltp>=0.4.7",
     "tigrbl-ops-realtime",
-    "tigrbl-ops-webtransport",
-    "tigrbl-runtime>=0.4.5.dev7",
+    "tigrbl-ops-webtransport>=0.4.7",
+    "tigrbl-runtime>=0.4.7",
     "tigrbl-typing",
 ]
 license-files = ["LICENSE", "NOTICE"]

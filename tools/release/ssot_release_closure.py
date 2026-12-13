@@ -6,6 +6,7 @@ import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -115,6 +116,12 @@ def build_scope(
     version = release_version(plan)
     commit_slug = slug_part(prepared_commit[:12])
     slug = f"package-release-{slug_part(version)}-{commit_slug}"
+    if plan["semver"] == "declared":
+        # Independent plans can share both a version and a source commit.
+        selection = sorted(item["name"] for item in plan["python"])
+        digest = sha256(stable_json_dumps(selection).encode()).hexdigest()[:16]
+        slug = f"{slug}-{digest}"
+        commit_slug = f"{commit_slug}.{digest}"
     evidence_path = (evidence_dir / f"{slug}-proof-chain.json").as_posix()
     return ReleaseScope(
         slug=slug,

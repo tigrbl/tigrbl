@@ -10,20 +10,20 @@ readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license = "Apache-2.0"
 dependencies = [
-    "tigrbl-core",
-    "tigrbl-framing-app-frame",
-    "tigrbl-framing-base",
-    "tigrbl-framing-datagram",
-    "tigrbl-framing-delimiter",
-    "tigrbl-framing-fixed-size",
-    "tigrbl-framing-length-prefixed",
-    "tigrbl-framing-multipart",
-    "tigrbl-framing-jsonrpc",
-    "tigrbl-framing-ndjson",
-    "tigrbl-framing-sse",
-    "tigrbl-framing-stream",
-    "tigrbl-framing-varint-length",
-    "tigrbl-framing-whole-message",
+    "tigrbl-core>=0.4.7",
+    "tigrbl-framing-app-frame>=0.4.0.dev1",
+    "tigrbl-framing-base>=0.4.0.dev1",
+    "tigrbl-framing-datagram>=0.4.0.dev1",
+    "tigrbl-framing-delimiter>=0.4.0.dev1",
+    "tigrbl-framing-fixed-size>=0.4.0.dev1",
+    "tigrbl-framing-length-prefixed>=0.4.0.dev1",
+    "tigrbl-framing-multipart>=0.4.0.dev1",
+    "tigrbl-framing-jsonrpc>=0.4.0.dev1",
+    "tigrbl-framing-ndjson>=0.4.0.dev1",
+    "tigrbl-framing-sse>=0.4.0.dev1",
+    "tigrbl-framing-stream>=0.4.0.dev1",
+    "tigrbl-framing-varint-length>=0.4.0.dev1",
+    "tigrbl-framing-whole-message>=0.4.0.dev1",
 ]
 
 [tool.uv.sources]
