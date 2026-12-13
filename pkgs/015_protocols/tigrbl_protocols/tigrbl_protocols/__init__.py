@@ -1,4 +1,11 @@
-"""Carrier-independent protocol helpers."""
-from tigrbl_protocol_jsonrpc import error_response, result_response, prepare_jsonrpc, validate_jsonrpc
+"""Public protocol facade. JSON-RPC envelopes are owned by application framing."""
 
-__all__ = ["prepare_jsonrpc", "validate_jsonrpc", "error_response", "result_response"]
+from tigrbl_framing_jsonrpc import (
+    error_envelope,
+    error_response,
+    prepare_jsonrpc,
+    result_response,
+    validate_jsonrpc,
+)
+
+__all__ = ["error_envelope", "prepare_jsonrpc", "validate_jsonrpc", "error_response", "result_response"]

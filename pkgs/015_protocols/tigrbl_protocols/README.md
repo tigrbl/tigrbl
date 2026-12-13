@@ -229,7 +229,7 @@ The [example tests](./docs/readme/test_examples.py) check source syntax. Integra
 
 ### Related Packages
 
-`tigrbl_framing_jsonrpc`, `tigrbl_protocol_jsonrpc`
+`tigrbl_framing_jsonrpc`
 
 ### Project Links
 

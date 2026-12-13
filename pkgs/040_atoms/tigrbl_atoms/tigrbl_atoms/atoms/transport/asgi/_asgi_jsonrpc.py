@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tigrbl_protocols import error_envelope, error_response
+
 from typing import Any, Mapping
 
 from tigrbl_core.config.constants import __JSONRPC_DEFAULT_ENDPOINT_MAPPINGS__
@@ -45,7 +47,7 @@ def _jsonrpc_error_payload(
     code: int, message: str, request_id: Any, *, data: Any = _NO_ERROR_DATA
 ) -> dict[str, Any]:
     """Construct the existing compatibility error envelope without choosing policy."""
-    error: dict[str, Any] = {"code": code, "message": message}
-    if data is not _NO_ERROR_DATA:
-        error["data"] = data
-    return {"jsonrpc": "2.0", "error": error, "id": request_id}
+    if data is _NO_ERROR_DATA:
+        return error_response(code, message, request_id)
+    # HTTP compatibility preserves explicit null data.
+    return error_envelope({"code": code, "message": message, "data": data}, request_id)

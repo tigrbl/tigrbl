@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tigrbl_protocols import error_response, result_response
+
 from ...types import Atom, Ctx, EmittingCtx, is_response_like
 from ...stages import Encoded, Emitting
 
@@ -191,13 +193,9 @@ def _normalize_jsonrpc_transport_response(
                 data = dict(body)
         else:
             data = {"detail": body}
-        body = {
-            "jsonrpc": "2.0",
-            "error": {"code": rpc_code, "message": message, "data": data},
-            "id": request_id,
-        }
+        body = error_response(rpc_code, message, request_id, data=data)
     else:
-        body = {"jsonrpc": "2.0", "result": body, "id": request_id}
+        body = result_response(body, request_id)
 
     normalized["status_code"] = 200
     normalized["body"] = body

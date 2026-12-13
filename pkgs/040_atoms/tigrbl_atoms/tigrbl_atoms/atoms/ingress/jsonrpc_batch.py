@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tigrbl_protocols import result_response
+
 import json
 from typing import Any, Mapping
 from tigrbl_typing.status.exceptions import HTTPException
@@ -96,8 +98,20 @@ async def execute_batch(
     hot: Any,
     batch_payload: list[Any],
 ) -> list[dict[str, Any]]:
+    parent_identity = invocation_identity(ctx.temp.get("identity", {}))
+    ctx.temp["identity"] = parent_identity
+    return await execute_http_batch(ctx, hot.raw_scope, batch_payload, parent_identity)
+
+
+async def execute_http_batch(
+    ctx: Any,
+    raw_scope: Any,
+    batch_payload: list[Any],
+    parent_identity: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Dispatch each item through the HTTP operation chain and collect replies."""
     router_or_app = getattr(ctx, "router", None) or getattr(ctx, "app", None)
-    scope = dict(hot.raw_scope or {}) if isinstance(hot.raw_scope, Mapping) else {}
+    scope = dict(raw_scope) if isinstance(raw_scope, Mapping) else {}
     if scope:
         scope["method"] = "POST"
         headers = list(scope.get("headers", ()) or ())
@@ -110,8 +124,6 @@ async def execute_batch(
         scope["headers"] = headers
     responses: list[dict[str, Any]] = []
 
-    parent_identity = invocation_identity(ctx.temp.get("identity", {}))
-    ctx.temp["identity"] = parent_identity
     for item_index, item in enumerate(batch_payload):
         if not isinstance(item, Mapping):
             responses.append(_jsonrpc_error_payload(-32600, "Invalid Request", None))
@@ -202,6 +214,6 @@ async def execute_batch(
                     error["message"] = "Method not found"
             responses.append(response)
             continue
-        responses.append({"jsonrpc": "2.0", "result": decoded, "id": rpc_id})
+        responses.append(result_response(decoded, rpc_id))
 
     return responses

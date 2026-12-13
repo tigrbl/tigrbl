@@ -470,15 +470,6 @@ layer = "015_protocols"
 order = 0
 path = "pkgs/015_protocols/tigrbl_protocols"
 ecosystem = "pypi"
-dependencies = ["tigrbl_framing_jsonrpc", "tigrbl_protocol_jsonrpc"]
-
-[[packages]]
-id = "tigrbl_protocol_jsonrpc"
-name = "tigrbl-protocol-jsonrpc"
-layer = "015_protocols"
-order = 0
-path = "pkgs/015_protocols/tigrbl_protocol_jsonrpc"
-ecosystem = "pypi"
 dependencies = ["tigrbl_framing_jsonrpc"]
 
 [[packages]]
@@ -989,6 +980,15 @@ order = 0
 path = "pkgs/990_deprecated_unpublished/tigrbl_codec_jsonrpc"
 ecosystem = "pypi"
 dependencies = ["tigrbl_codec_json", "tigrbl_framing_jsonrpc"]
+
+[[packages]]
+id = "tigrbl_protocol_jsonrpc"
+name = "tigrbl-protocol-jsonrpc"
+layer = "990_deprecated_unpublished"
+order = 0
+path = "pkgs/990_deprecated_unpublished/tigrbl_protocol_jsonrpc"
+ecosystem = "pypi"
+dependencies = ["tigrbl_framing_jsonrpc"]
 
 [[packages]]
 id = "tigrbl_canon"

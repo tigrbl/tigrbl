@@ -4,6 +4,8 @@ from pathlib import Path
 import json
 import re
 
+import pytest
+
 from index_toml_contracts import load
 
 try:
@@ -168,20 +170,21 @@ def test_numba_route_dispatch_is_an_install_extra() -> None:
     )
 
 
-def test_retired_jsonrpc_codec_is_archived_and_unpublished():
+@pytest.mark.parametrize("package_id", ["tigrbl_codec_jsonrpc", "tigrbl_protocol_jsonrpc"])
+def test_retired_jsonrpc_package_is_archived_and_unpublished(package_id):
     packages = {item["id"]: item for item in load(INDEX_PATH)["packages"]}
-    codec = packages["tigrbl_codec_jsonrpc"]
-    assert codec["layer"] == "990_deprecated_unpublished"
+    retired = packages[package_id]
+    assert retired["layer"] == "990_deprecated_unpublished"
     manifest = tomllib.loads(
-        (ROOT / codec["path"] / "pyproject.toml").read_text(encoding="utf-8")
+        (ROOT / retired["path"] / "pyproject.toml").read_text(encoding="utf-8")
     )
     assert manifest["tool"]["tigrbl"]["publish"] is False
     for item in packages.values():
         if not item["layer"].startswith("9"):
-            assert codec["id"] not in item.get("dependencies", ())
+            assert retired["id"] not in item.get("dependencies", ())
     for plan in (ROOT / ".release-plans").glob("*.json"):
         targets = json.loads(plan.read_text(encoding="utf-8"))["pypi"]
-        assert all(target["name"] != codec["name"] for target in targets)
+        assert all(target["name"] != retired["name"] for target in targets)
 
 
 def test_contract_consumers_pin_published_bindings():

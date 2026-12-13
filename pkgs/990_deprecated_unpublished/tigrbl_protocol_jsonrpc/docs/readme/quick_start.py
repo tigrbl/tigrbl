@@ -1,0 +1,3 @@
+import tigrbl_framing_jsonrpc
+
+print(tigrbl_framing_jsonrpc.__name__)

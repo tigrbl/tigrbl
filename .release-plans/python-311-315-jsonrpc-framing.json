@@ -42,7 +42,6 @@
     "tigrbl-ops-stream",
     "tigrbl-ops-webtransport",
     "tigrbl-orm",
-    "tigrbl-protocol-jsonrpc",
     "tigrbl-protocols",
     "tigrbl-runtime",
     "tigrbl-subprotocol-agentbus",
@@ -244,12 +243,6 @@
       "name": "tigrbl-framing-ndjson",
       "version": "0.4.0",
       "path": "pkgs/014_framing/tigrbl_framing_ndjson/pyproject.toml",
-      "old_version": "0.4.0"
-    },
-    {
-      "name": "tigrbl-protocol-jsonrpc",
-      "version": "0.4.0",
-      "path": "pkgs/015_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
       "old_version": "0.4.0"
     },
     {
@@ -726,12 +719,6 @@
       "name": "tigrbl-framing-ndjson",
       "version": "0.4.0",
       "path": "pkgs/014_framing/tigrbl_framing_ndjson/pyproject.toml",
-      "old_version": "0.4.0"
-    },
-    {
-      "name": "tigrbl-protocol-jsonrpc",
-      "version": "0.4.0",
-      "path": "pkgs/015_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
       "old_version": "0.4.0"
     },
     {
@@ -1267,14 +1254,6 @@
     },
     {
       "kind": "pypi",
-      "tag": "tigrbl-protocol-jsonrpc==0.4.0",
-      "name": "tigrbl-protocol-jsonrpc",
-      "version": "0.4.0",
-      "path": "pkgs/015_protocols/tigrbl_protocol_jsonrpc/pyproject.toml",
-      "old_version": "0.4.0"
-    },
-    {
-      "kind": "pypi",
       "tag": "tigrbl-protocols==0.4.0",
       "name": "tigrbl-protocols",
       "version": "0.4.0",
@@ -1692,7 +1671,7 @@
   ],
   "changed_files": [],
   "review": {
-    "prepared_commit": "5a3f159b393e9bbcb0f9e7b59647ae5532ada405",
-    "source_tree_sha256": "c59f9dec8cdcad3b25ae76ec67fddd0a62cb44e1a3d5a84113e9fa63d8f1aea7"
+    "prepared_commit": "0d98b0be6c9a395d30cb213daca93b8b79f2cb94",
+    "source_tree_sha256": "63385f60c14682256b12b7cf24af8c5b3e043364a3431a25d7d11598564988b7"
   }
 }

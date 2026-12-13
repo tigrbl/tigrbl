@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tigrbl_protocols import error_response
+
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
 from ...types import Atom, Ctx, EgressedCtx
@@ -156,11 +158,7 @@ async def _send_json(
     detail = payload.get("detail") if isinstance(payload, Mapping) else None
     if detail == UNMATCHED_RUNTIME_DETAIL:
         if is_jsonrpc:
-            payload = {
-                "jsonrpc": "2.0",
-                "error": {"code": -32601, "message": "Method not found"},
-                "id": None,
-            }
+            payload = error_response(-32601, "Method not found", None)
             status = 200
         else:
             payload = {"detail": "Not Found"}
@@ -169,19 +167,12 @@ async def _send_json(
 
         rpc_code = _HTTP_TO_RPC.get(int(status), -32603)
         detail = payload.get("detail")
-        rpc_payload: dict[str, Any] = {
-            "jsonrpc": "2.0",
-            "error": {
-                "code": rpc_code,
-                "message": ERROR_MESSAGES.get(rpc_code, "Internal error"),
-            },
-            "id": None,
-        }
-        if isinstance(detail, Mapping):
-            rpc_payload["error"]["data"] = dict(detail)
-        elif detail is not None:
-            rpc_payload["error"]["data"] = {"detail": detail}
-        payload = rpc_payload
+        data = dict(detail) if isinstance(detail, Mapping) else (
+            {"detail": detail} if detail is not None else None
+        )
+        payload = error_response(
+            rpc_code, ERROR_MESSAGES.get(rpc_code, "Internal error"), None, data=data
+        )
         status = 200
 
     body = json.dumps(

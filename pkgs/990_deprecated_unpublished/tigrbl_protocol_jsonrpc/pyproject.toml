@@ -3,13 +3,16 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-description = "Build JSON-RPC result and error responses."
+description = "Retired before publication. Use tigrbl-framing-jsonrpc."
 name = "tigrbl-protocol-jsonrpc"
 version = "0.4.0"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = ["tigrbl-framing-jsonrpc>=0.4.0.dev1"]
+
+[tool.tigrbl]
+publish = false
 
 [tool.uv.sources]
 tigrbl-framing-jsonrpc = { workspace = true }
@@ -21,9 +24,9 @@ brand = "tigrbl"
 brand_catalog = "../../../tools/readme/brands.toml"
 repository = "https://github.com/tigrbl/tigrbl"
 ref = "master"
-package_path = "pkgs/015_protocols/tigrbl_protocol_jsonrpc"
-layer = "015_protocols"
-lifecycle = "active"
+package_path = "pkgs/990_deprecated_unpublished/tigrbl_protocol_jsonrpc"
+layer = "990_deprecated_unpublished"
+lifecycle = "deprecated"
 license_file = "LICENSE"
 notice_file = "NOTICE"
 
@@ -49,11 +52,11 @@ url = "https://github.com/tigrbl/tigrbl/actions/workflows/readme-standards.yml"
 
 [tool.readme_standards.statuses.tests]
 label = "example source"
-url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/015_protocols/tigrbl_protocol_jsonrpc/docs/readme/test_examples.py"
+url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/990_deprecated_unpublished/tigrbl_protocol_jsonrpc/docs/readme/test_examples.py"
 
 [tool.readme_standards.statuses.certification]
 label = "not certified"
-url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/015_protocols/tigrbl_protocol_jsonrpc/README.md#certification-status"
+url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/990_deprecated_unpublished/tigrbl_protocol_jsonrpc/README.md#certification-status"
 
 [tool.readme_standards.statuses.governance]
 label = "repository policy"

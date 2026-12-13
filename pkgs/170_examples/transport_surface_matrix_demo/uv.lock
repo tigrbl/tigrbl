@@ -1772,30 +1772,15 @@ dev = [
 ]
 
 [[package]]
-name = "tigrbl-protocol-jsonrpc"
+name = "tigrbl-protocols"
 version = "0.4.0"
-source = { editable = "../../015_protocols/tigrbl_protocol_jsonrpc" }
+source = { editable = "../../015_protocols/tigrbl_protocols" }
 dependencies = [
     { name = "tigrbl-framing-jsonrpc" },
 ]
 
 [package.metadata]
 requires-dist = [{ name = "tigrbl-framing-jsonrpc", editable = "../../013_application_framing/tigrbl_framing_jsonrpc" }]
-
-[[package]]
-name = "tigrbl-protocols"
-version = "0.4.0"
-source = { editable = "../../015_protocols/tigrbl_protocols" }
-dependencies = [
-    { name = "tigrbl-framing-jsonrpc" },
-    { name = "tigrbl-protocol-jsonrpc" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "tigrbl-framing-jsonrpc", editable = "../../013_application_framing/tigrbl_framing_jsonrpc" },
-    { name = "tigrbl-protocol-jsonrpc", editable = "../../015_protocols/tigrbl_protocol_jsonrpc" },
-]
 
 [[package]]
 name = "tigrbl-runtime"

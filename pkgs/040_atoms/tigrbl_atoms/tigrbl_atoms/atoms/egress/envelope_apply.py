@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tigrbl_protocols import error_envelope, result_response
+
 from ...types import Atom, Ctx, EncodedCtx
 from ...stages import Encoded
 
@@ -62,18 +64,11 @@ def _run(obj: object | None, ctx: Any) -> None:
             request_rpc = maybe_env
 
         rpc_id = request_rpc.get("id") if isinstance(request_rpc, dict) else None
-        if isinstance(rpc_error, dict):
-            egress["enveloped"] = {
-                "jsonrpc": "2.0",
-                "error": dict(rpc_error),
-                "id": rpc_id,
-            }
-        else:
-            egress["enveloped"] = {
-                "jsonrpc": "2.0",
-                "result": payload,
-                "id": rpc_id,
-            }
+        egress["enveloped"] = (
+            error_envelope(rpc_error, rpc_id)
+            if isinstance(rpc_error, dict)
+            else result_response(payload, rpc_id)
+        )
         return
 
     envelope = egress.get("envelope")

@@ -85,6 +85,33 @@ def _prepare_jsonrpc_payload(payload: Any) -> dict[str, Any] | list[dict[str, An
     raise ValueError("invalid jsonrpc framing payload")
 
 
+def error_envelope(error: Mapping[str, Any], request_id: Any) -> dict[str, Any]:
+    """Wrap an existing error, preserving extension fields and explicit null data."""
+    return {"jsonrpc": "2.0", "error": dict(error), "id": request_id}
+
+
+def error_response(
+    code: int,
+    message: str,
+    request_id: Any,
+    *,
+    data: Any | None = None,
+) -> dict[str, Any]:
+    error: dict[str, Any] = {"code": code, "message": message}
+    if data is not None:
+        error["data"] = data
+    return error_envelope(error, request_id)
+
+
+def result_response(
+    result: Any, request_id: Any, *, id_first: bool = False
+) -> dict[str, Any]:
+    """Preserve the id-first wire order of existing control records when requested."""
+    if id_first:
+        return {"jsonrpc": "2.0", "id": request_id, "result": result}
+    return {"jsonrpc": "2.0", "result": result, "id": request_id}
+
+
 def link(spec):
     """Bind object-to-envelope and envelope-to-object functions."""
     if spec.kind != "jsonrpc":
