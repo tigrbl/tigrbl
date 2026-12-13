@@ -7,33 +7,33 @@
   "python": [
     {
       "name": "tigrbl-core",
-      "version": "0.4.7",
+      "version": "0.4.8",
       "path": "pkgs/010_core/tigrbl_core/pyproject.toml",
-      "old_version": "0.4.7"
+      "old_version": "0.4.8"
     }
   ],
   "pypi": [
     {
       "name": "tigrbl-core",
-      "version": "0.4.7",
+      "version": "0.4.8",
       "path": "pkgs/010_core/tigrbl_core/pyproject.toml",
-      "old_version": "0.4.7"
+      "old_version": "0.4.8"
     }
   ],
   "pypi_skipped": [],
   "github_releases": [
     {
       "kind": "pypi",
-      "tag": "tigrbl-core==0.4.7",
+      "tag": "tigrbl-core==0.4.8",
       "name": "tigrbl-core",
-      "version": "0.4.7",
+      "version": "0.4.8",
       "path": "pkgs/010_core/tigrbl_core/pyproject.toml",
-      "old_version": "0.4.7"
+      "old_version": "0.4.8"
     }
   ],
   "changed_files": [],
   "review": {
-    "prepared_commit": "d48270609eb5ed734eee40649e8347a4ad737ef1",
-    "source_tree_sha256": "7f3ca7df8eb1fc31e5b521ae1f48b21c7ca7d49a3bb4a13de183c1efba84dbb6"
+    "prepared_commit": "50c7556385f7fe5fa4610c88878dca4313d005aa",
+    "source_tree_sha256": "63385f60c14682256b12b7cf24af8c5b3e043364a3431a25d7d11598564988b7"
   }
 }
