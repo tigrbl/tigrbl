@@ -3,13 +3,16 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-description = "Validate and serialize JSON-RPC envelopes."
+description = "Retired, unpublished JSON-RPC compatibility shim. Use tigrbl-framing-jsonrpc."
 name = "tigrbl-codec-jsonrpc"
 version = "0.4.0.dev1"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = ["tigrbl-codec-json>=0.4.0.dev1", "tigrbl-framing-jsonrpc>=0.4.0.dev1"]
+
+[tool.tigrbl]
+publish = false
 
 [tool.uv.sources]
 tigrbl-codec-json = { workspace = true }
@@ -22,9 +25,9 @@ brand = "tigrbl"
 brand_catalog = "../../../tools/readme/brands.toml"
 repository = "https://github.com/tigrbl/tigrbl"
 ref = "master"
-package_path = "pkgs/014_framing/tigrbl_codec_jsonrpc"
-layer = "014_framing"
-lifecycle = "active"
+package_path = "pkgs/990_deprecated_unpublished/tigrbl_codec_jsonrpc"
+layer = "990_deprecated_unpublished"
+lifecycle = "deprecated"
 license_file = "LICENSE"
 notice_file = "NOTICE"
 
@@ -50,11 +53,11 @@ url = "https://github.com/tigrbl/tigrbl/actions/workflows/readme-standards.yml"
 
 [tool.readme_standards.statuses.tests]
 label = "example source"
-url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/014_framing/tigrbl_codec_jsonrpc/docs/readme/test_examples.py"
+url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/990_deprecated_unpublished/tigrbl_codec_jsonrpc/docs/readme/test_examples.py"
 
 [tool.readme_standards.statuses.certification]
 label = "not certified"
-url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/014_framing/tigrbl_codec_jsonrpc/README.md#certification-status"
+url = "https://github.com/tigrbl/tigrbl/blob/master/pkgs/990_deprecated_unpublished/tigrbl_codec_jsonrpc/README.md#certification-status"
 
 [tool.readme_standards.statuses.governance]
 label = "repository policy"

@@ -16,7 +16,7 @@ def register() -> None:
     register_engine("s3", _Registration())
 
 
-__version__ = "0.4.5.dev4"
+__version__ = "0.4.6"
 __all__ = [
     "S3Engine",
     "S3Session",

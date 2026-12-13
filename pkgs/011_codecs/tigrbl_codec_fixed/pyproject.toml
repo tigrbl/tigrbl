@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 description = "Serialize fixed-layout binary records."
 name = "tigrbl-codec-fixed"
-version = "0.4.0.dev1"
+version = "0.4.0"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"

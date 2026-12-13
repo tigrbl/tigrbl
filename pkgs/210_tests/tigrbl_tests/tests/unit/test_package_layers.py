@@ -166,3 +166,32 @@ def test_numba_route_dispatch_is_an_install_extra() -> None:
         entry.startswith("tigrbl-runtime[numba]>=")
         for entry in facade["optional-dependencies"]["numba"]
     )
+
+
+def test_retired_jsonrpc_codec_is_archived_and_unpublished():
+    packages = {item["id"]: item for item in load(INDEX_PATH)["packages"]}
+    codec = packages["tigrbl_codec_jsonrpc"]
+    assert codec["layer"] == "990_deprecated_unpublished"
+    manifest = tomllib.loads(
+        (ROOT / codec["path"] / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    assert manifest["tool"]["tigrbl"]["publish"] is False
+    for item in packages.values():
+        if not item["layer"].startswith("9"):
+            assert codec["id"] not in item.get("dependencies", ())
+    for plan in (ROOT / ".release-plans").glob("*.json"):
+        targets = json.loads(plan.read_text(encoding="utf-8"))["pypi"]
+        assert all(target["name"] != codec["name"] for target in targets)
+
+
+def test_contract_consumers_pin_published_bindings():
+    for manifest in ROOT.glob("pkgs/*/*/pyproject.toml"):
+        project = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]
+        groups = [project.get("dependencies", [])]
+        groups.extend(project.get("optional-dependencies", {}).values())
+        for dependencies in groups:
+            if any(
+                re.match(r"^(?:tigrcorn|tigr-asgi-contract)\b", item)
+                for item in dependencies
+            ):
+                assert "tigr-asgi-contract==0.3.6" in dependencies, manifest

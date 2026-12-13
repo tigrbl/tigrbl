@@ -27,6 +27,11 @@ def link_codec(spec: CodecSpec, *, target: str = "python") -> Codec:
     try:
         provider = import_module("tigrbl_codec_" + spec.kind)
     except ModuleNotFoundError as exc:
+        if spec.kind == "jsonrpc":
+            raise ValueError(
+                "The JSON-RPC codec was retired before publication. "
+                "Use tigrbl_framing.link_record(JsonRpcFramingSpec().record())."
+            ) from exc
         raise ValueError(
             f"{spec.kind}: install tigrbl-codec-{spec.kind} (missing {exc.name})"
         ) from exc

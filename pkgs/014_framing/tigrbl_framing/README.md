@@ -6,7 +6,7 @@
 <p align="center">Link record framing specifications to framing providers.</p>
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-framing/"><img alt="pypi: tigrbl-framing unpublished" src="https://img.shields.io/static/v1?label=pypi&amp;message=tigrbl-framing%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/014_framing/tigrbl_framing/pyproject.toml"><img alt="Source version: 0.4.0.dev1" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.0.dev1&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/014_framing/tigrbl_framing/pyproject.toml"><img alt="Source version: 0.4.0" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.0&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/014_framing/tigrbl_framing/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/014_framing/tigrbl_framing/pyproject.toml"><img alt="Layer: 014_framing" src="https://img.shields.io/static/v1?label=Layer&amp;message=014_framing&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/014_framing/tigrbl_framing/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
@@ -229,7 +229,7 @@ The [example tests](./docs/readme/test_examples.py) check source syntax. Integra
 
 ### Related Packages
 
-`tigrbl_codecs`, `tigrbl_codec_jsonrpc`, `tigrbl_core`, `tigrbl_framing_app_frame`, `tigrbl_framing_base`, `tigrbl_framing_datagram`, `tigrbl_framing_delimiter`, `tigrbl_framing_fixed_size`, `tigrbl_framing_length_prefixed`, `tigrbl_framing_multipart`, `tigrbl_framing_jsonrpc`, `tigrbl_framing_ndjson`, `tigrbl_framing_sse`, `tigrbl_framing_stream`, `tigrbl_framing_varint_length`, `tigrbl_framing_whole_message`
+`tigrbl_codecs`, `tigrbl_core`, `tigrbl_framing_app_frame`, `tigrbl_framing_base`, `tigrbl_framing_datagram`, `tigrbl_framing_delimiter`, `tigrbl_framing_fixed_size`, `tigrbl_framing_length_prefixed`, `tigrbl_framing_multipart`, `tigrbl_framing_jsonrpc`, `tigrbl_framing_ndjson`, `tigrbl_framing_sse`, `tigrbl_framing_stream`, `tigrbl_framing_varint_length`, `tigrbl_framing_whole_message`
 
 ### Project Links
 

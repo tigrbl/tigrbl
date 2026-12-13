@@ -235,10 +235,16 @@ def test_composed_record_and_plain_json_have_distinct_semantics():
     assert plain.reader().feed(invalid) == [{"id": 1}]
 
 
-def test_deprecated_rpc_codec_still_roundtrips_with_migration_guidance():
+def test_retired_rpc_codec_guides_callers_to_roundtripping_records():
     from tigrbl_codecs import link_codec
 
     with pytest.warns(DeprecationWarning, match="JsonRpcFramingSpec"):
-        legacy = link_codec(spec.JsonRpcCodecSpec())
+        legacy = spec.JsonRpcCodecSpec()
+    with pytest.raises(ValueError, match="JsonRpcFramingSpec") as error:
+        link_codec(legacy)
+    assert "install tigrbl-codec-jsonrpc" not in str(error.value)
+    record = RecordPlan.link(spec.JsonRpcFramingSpec().record())
     value = {"method": "ping"}
-    assert legacy.decode(legacy.encode(value)) == {"jsonrpc": "2.0", **value}
+    assert record.reader().feed(record.encode(value), final=True) == [
+        {"jsonrpc": "2.0", **value}
+    ]

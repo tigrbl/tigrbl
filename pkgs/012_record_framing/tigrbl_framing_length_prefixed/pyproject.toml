@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 description = "Frame records with a length prefix."
 name = "tigrbl-framing-length-prefixed"
-version = "0.4.0.dev1"
+version = "0.4.0"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"

@@ -90,7 +90,6 @@ pkgs/
   014_framing/
     tigrbl_framing/
     tigrbl_framing_ndjson/
-    tigrbl_codec_jsonrpc/     # deprecated compatibility distribution
   015_protocols/
     tigrbl_protocols/         # REST conventions, JSON-RPC, SSE
   040_atoms/tigrbl_atoms/

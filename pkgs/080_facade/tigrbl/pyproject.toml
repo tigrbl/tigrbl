@@ -105,7 +105,8 @@ templates = [
 ]
 servers = [
     "uvicorn",
-    "tigrcorn",
+    "tigrcorn>=0.3.20",
+    "tigr-asgi-contract==0.3.6",
     "hypercorn>=0.16.0",
     "gunicorn>=21.2.0",
 ]
@@ -113,7 +114,8 @@ uvicorn = [
     "uvicorn",
 ]
 tigrcorn = [
-    "tigrcorn",
+    "tigrcorn>=0.3.20",
+    "tigr-asgi-contract==0.3.6",
 ]
 hypercorn = [
     "hypercorn>=0.16.0",

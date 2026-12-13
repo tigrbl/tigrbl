@@ -401,6 +401,7 @@ def test_standalone_release_refreshes_its_lock_and_builds_by_path(tmp_path, monk
         ["uv", "build", snowflake, "--out-dir", "dist"],
     ]
 
+
 def test_github_release_lookup_fails_closed(monkeypatch):
     def forbidden(path):
         raise urllib.error.HTTPError(path, 403, "denied", {}, None)
@@ -412,14 +413,38 @@ def test_github_release_lookup_fails_closed(monkeypatch):
 
 def test_pypi_only_skips_github(tmp_path, monkeypatch):
     plan = tmp_path / "plan.json"
-    plan.write_text(json.dumps({
-        "python": [{"name": "pkg", "version": "1.0"}],
-        "github_releases": [{"tag": "pkg==1.0"}],
-    }))
+    plan.write_text(
+        json.dumps(
+            {
+                "python": [{"name": "pkg", "version": "1.0"}],
+                "github_releases": [{"tag": "pkg==1.0"}],
+            }
+        )
+    )
     monkeypatch.setattr(release_automation, "github_release_exists", pytest.fail)
     monkeypatch.setattr(release_automation, "url_exists", lambda url: False)
     release_automation.validate_release_targets(plan, github=False, pypi=True)
 
+
 def test_declared_preserves_first_release_version():
     assert str(Version.parse("0.4.0.dev1").bump("declared")) == "0.4.0.dev1"
     assert str(Version.parse("0.4.7").bump("declared")) == "0.4.7"
+
+
+def test_retired_distributions_cannot_be_selected_for_release(tmp_path, monkeypatch):
+    monkeypatch.setattr(release_automation, "ROOT", tmp_path)
+    for layer, name in (
+        ("014_framing", "active"),
+        ("990_deprecated_unpublished", "never-published"),
+        ("999_deprecated_dead", "retired"),
+    ):
+        folder = tmp_path / "pkgs" / layer / name
+        folder.mkdir(parents=True)
+        (folder / "pyproject.toml").write_text(
+            f'[project]\nname = "{name}"\nversion = "0.4.7"\n', encoding="utf-8"
+        )
+    plan = build_plan("declared", write_changes=False)
+    assert [item["name"] for item in plan["pypi"]] == ["active"]
+    for name in ("never-published", "retired"):
+        with pytest.raises(ValueError):
+            build_plan("declared", write_changes=False, packages=name)

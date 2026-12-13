@@ -206,7 +206,7 @@ order = 990
 path = "pkgs/990_deprecated_unpublished"
 description = "Retired packages with no prior registry publication. Excluded from first publication."
 same_layer_dependencies = "allowed"
-allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "020_base", "030_orm", "040_atoms", "045_kernel", "050_runtime", "060_ops", "070_concrete", "080_facade", "090_engines", "110_backend", "130_frontend", "150_client"]
+allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "011_codecs", "013_application_framing", "020_base", "030_orm", "040_atoms", "045_kernel", "050_runtime", "060_ops", "070_concrete", "080_facade", "090_engines", "110_backend", "130_frontend", "150_client"]
 
 [[layers]]
 id = "997_deprecated_pending_migration"
@@ -311,15 +311,6 @@ ecosystem = "pypi"
 dependencies = ["tigrbl_codec_text"]
 
 [[packages]]
-id = "tigrbl_codec_jsonrpc"
-name = "tigrbl-codec-jsonrpc"
-layer = "014_framing"
-order = 0
-path = "pkgs/014_framing/tigrbl_codec_jsonrpc"
-ecosystem = "pypi"
-dependencies = ["tigrbl_codec_json", "tigrbl_framing_jsonrpc"]
-
-[[packages]]
 id = "tigrbl_codec_msgpack"
 name = "tigrbl-codec-msgpack"
 layer = "011_codecs"
@@ -353,7 +344,7 @@ layer = "014_framing"
 order = 0
 path = "pkgs/014_framing/tigrbl_framing"
 ecosystem = "pypi"
-dependencies = ["tigrbl_codecs", "tigrbl_codec_jsonrpc", "tigrbl_core", "tigrbl_framing_app_frame", "tigrbl_framing_base", "tigrbl_framing_datagram", "tigrbl_framing_delimiter", "tigrbl_framing_fixed_size", "tigrbl_framing_length_prefixed", "tigrbl_framing_multipart", "tigrbl_framing_jsonrpc", "tigrbl_framing_ndjson", "tigrbl_framing_sse", "tigrbl_framing_stream", "tigrbl_framing_varint_length", "tigrbl_framing_whole_message"]
+dependencies = ["tigrbl_codecs", "tigrbl_core", "tigrbl_framing_app_frame", "tigrbl_framing_base", "tigrbl_framing_datagram", "tigrbl_framing_delimiter", "tigrbl_framing_fixed_size", "tigrbl_framing_length_prefixed", "tigrbl_framing_multipart", "tigrbl_framing_jsonrpc", "tigrbl_framing_ndjson", "tigrbl_framing_sse", "tigrbl_framing_stream", "tigrbl_framing_varint_length", "tigrbl_framing_whole_message"]
 
 [[packages]]
 id = "tigrbl_framing_app_frame"
@@ -989,6 +980,15 @@ order = 0
 path = "pkgs/800_experimental/tigrbl_mcp"
 ecosystem = "pypi"
 dependencies = ["tigrbl", "tigrbl_core"]
+
+[[packages]]
+id = "tigrbl_codec_jsonrpc"
+name = "tigrbl-codec-jsonrpc"
+layer = "990_deprecated_unpublished"
+order = 0
+path = "pkgs/990_deprecated_unpublished/tigrbl_codec_jsonrpc"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_json", "tigrbl_framing_jsonrpc"]
 
 [[packages]]
 id = "tigrbl_canon"
