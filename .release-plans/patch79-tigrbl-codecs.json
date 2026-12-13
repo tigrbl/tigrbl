@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-codecs"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-codecs",
+      "version": "0.4.1",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.1"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-codecs",
+      "version": "0.4.1",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.1"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-codecs==0.4.1",
+      "name": "tigrbl-codecs",
+      "version": "0.4.1",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.1"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "cfa60ad3e8b36944d4cbfd281e98e2857099e63f",
+    "source_tree_sha256": "e6752deebca194f05391921e9e0bc9b656329e0160b44a8df790675c6d8b73c2"
+  }
+}
