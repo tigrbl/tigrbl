@@ -9,7 +9,6 @@ import httpx
 import pytest
 from tigrbl_client import TigrblClient
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter, hook_ctx
 from tigrbl import resolver
 from tigrbl.factories.engine import mem
@@ -29,7 +28,7 @@ from tigrbl.types import (
 
 
 @pytest.mark.asyncio
-async def test_document_versions_many_to_many_links() -> None:
+async def test_document_versions_many_to_many_links(live_server) -> None:
     """Use an association model to link documents to version rows."""
 
     class Document(TableBase, GUIDPk):
@@ -187,9 +186,7 @@ async def test_document_versions_many_to_many_links() -> None:
     app.include_router(router)
     app.attach_diagnostics(prefix="", app=app)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    async with live_server(app) as base_url:
         # REST create: only call the Document endpoint.
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             create = await client.post(
@@ -218,6 +215,4 @@ async def test_document_versions_many_to_many_links() -> None:
         finally:
             release()
         assert len(links) == 2
-    finally:
-        await stop_uvicorn(server, task)
 

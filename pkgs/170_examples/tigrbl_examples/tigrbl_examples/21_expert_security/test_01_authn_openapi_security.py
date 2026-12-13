@@ -17,12 +17,11 @@ from tigrbl import HTTPBearer
 from tigrbl._concrete._security.http_bearer import HTTPAuthorizationCredentials
 from tigrbl.security import Security
 from tigrbl.types import Column, String
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 
 
 @pytest.mark.asyncio
 @pytest.mark.timeout(5)
-async def test_openapi_security_from_app_authn_dependency() -> None:
+async def test_openapi_security_from_app_authn_dependency(live_server) -> None:
     """Show app-level authn dependencies mark secured routes in OpenAPI.
 
     This test configures a bearer-token authn dependency on ``TigrblApp``,
@@ -51,31 +50,27 @@ async def test_openapi_security_from_app_authn_dependency() -> None:
     app.set_auth(authn=authn_dependency)
     app.include_table(SecureWidget)
 
-    # Deployment: initialize storage and run the app with Uvicorn.
+    # Deployment: initialize storage and run the app with Tigrcorn.
     init_result = app.initialize()
     if inspect.isawaitable(init_result):
         await init_result
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Usage: request the OpenAPI schema from the running app.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
+            schema = response.json()
+            resource_path = f"/{SecureWidget.__name__.lower()}"
 
-    # Usage: request the OpenAPI schema from the running app.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-        schema = response.json()
-        resource_path = f"/{SecureWidget.__name__.lower()}"
-
-        # Assertion: secured routes include security metadata; anon routes do not.
-        assert response.status_code == 200
-        assert "security" in schema["paths"][resource_path]["post"]
-        assert "security" not in schema["paths"][resource_path]["get"]
-        assert schema["components"]["securitySchemes"]
-
-    await stop_uvicorn(server, task)
+            # Assertion: secured routes include security metadata; anon routes do not.
+            assert response.status_code == 200
+            assert "security" in schema["paths"][resource_path]["post"]
+            assert "security" not in schema["paths"][resource_path]["get"]
+            assert schema["components"]["securitySchemes"]
 
 
 @pytest.mark.asyncio
-async def test_openapi_security_from_router_authn_dependency() -> None:
+async def test_openapi_security_from_router_authn_dependency(live_server) -> None:
     """Show API-level authn dependencies mark secured routes in OpenAPI.
 
     This test configures a bearer-token authn dependency on ``TigrblRouter``,
@@ -104,7 +99,7 @@ async def test_openapi_security_from_router_authn_dependency() -> None:
     router.set_auth(authn=authn_dependency)
     router.include_table(SecureApiWidget)
 
-    # Deployment: initialize storage, attach OpenAPI, mount router, and run with Uvicorn.
+    # Deployment: initialize storage, attach OpenAPI, mount router, and run with Tigrcorn.
     init_result = router.initialize()
     if inspect.isawaitable(init_result):
         await init_result
@@ -120,22 +115,18 @@ async def test_openapi_security_from_router_authn_dependency() -> None:
     openapi_router.add_route("/openapi.json", openapi_endpoint, methods=["GET"])
     app.include_router(openapi_router)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Usage: request the OpenAPI schema from the running API.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
+            schema = response.json()
+            resource_path = f"/{SecureApiWidget.__name__.lower()}"
 
-    # Usage: request the OpenAPI schema from the running API.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-        schema = response.json()
-        resource_path = f"/{SecureApiWidget.__name__.lower()}"
-
-        # Assertion: secured routes include security metadata; anon routes do not.
-        assert response.status_code == 200
-        assert "security" in schema["paths"][resource_path]["post"]
-        assert "security" not in schema["paths"][resource_path]["get"]
-        assert schema["components"]["securitySchemes"]
-
-    await stop_uvicorn(server, task)
+            # Assertion: secured routes include security metadata; anon routes do not.
+            assert response.status_code == 200
+            assert "security" in schema["paths"][resource_path]["post"]
+            assert "security" not in schema["paths"][resource_path]["get"]
+            assert schema["components"]["securitySchemes"]
 
 
 def test_app_set_auth_updates_auth_configuration() -> None:

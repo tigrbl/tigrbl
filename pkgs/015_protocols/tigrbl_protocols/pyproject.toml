@@ -7,7 +7,7 @@ description = "Expose application protocol helpers for Tigrbl."
 name = "tigrbl-protocols"
 version = "0.4.0.dev1"
 readme = "README.md"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = ["tigrbl-framing-jsonrpc>=0.4.0.dev1", "tigrbl-protocol-jsonrpc>=0.4.0.dev1"]
 

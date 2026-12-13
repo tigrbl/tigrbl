@@ -3,7 +3,6 @@ import inspect
 import httpx
 import pytest
 
-from tigrbl_examples._support import start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -11,8 +10,8 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_uvicorn_kernelz_endpoint():
-    """Test uvicorn kernelz endpoint."""
+async def test_kernelz_endpoint(live_server):
+    """Test kernelz endpoint."""
 
     class Widget(TableBase, GUIDPk):
         __tablename__ = "lesson_kernel"
@@ -31,9 +30,8 @@ async def test_uvicorn_kernelz_endpoint():
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    base_url, server, task = await start_uvicorn(app)
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/kernelz")
-        assert response.status_code == 200
-    await stop_uvicorn(server, task)
+    async with live_server(app) as base_url:
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/kernelz")
+            assert response.status_code == 200
 

@@ -13,7 +13,6 @@ import httpx
 import pytest
 from tigrbl import HTTPBearer
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -21,7 +20,7 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_openapi_security_from_app_constructor_deps() -> None:
+async def test_openapi_security_from_app_constructor_deps(live_server) -> None:
     """Show app-level constructor deps become OpenAPI security metadata.
 
     This test passes security deps into ``TigrblApp`` at construction time and
@@ -43,25 +42,21 @@ async def test_openapi_security_from_app_constructor_deps() -> None:
     app = TigrblApp(engine=mem(async_=False), dependencies=[app_security_dep])
     app.include_table(AppSecdepsWidget)
 
-    # Deployment: initialize storage and run the app with Uvicorn.
+    # Deployment: initialize storage and run the app with Tigrcorn.
     init_result = app.initialize()
     if inspect.isawaitable(init_result):
         await init_result
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Usage: request the OpenAPI schema from the running app.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
+            schema = response.json()
+            resource_path = f"/{AppSecdepsWidget.__name__.lower()}"
 
-    # Usage: request the OpenAPI schema from the running app.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-        schema = response.json()
-        resource_path = f"/{AppSecdepsWidget.__name__.lower()}"
-
-        # Assertion: both list and create routes are secured at the app level.
-        assert response.status_code == 200
-        assert "security" in schema["paths"][resource_path]["get"]
-        assert "security" in schema["paths"][resource_path]["post"]
-        assert "AppToken" in schema["components"]["securitySchemes"]
-
-    await stop_uvicorn(server, task)
+            # Assertion: both list and create routes are secured at the app level.
+            assert response.status_code == 200
+            assert "security" in schema["paths"][resource_path]["get"]
+            assert "security" in schema["paths"][resource_path]["post"]
+            assert "AppToken" in schema["components"]["securitySchemes"]
 

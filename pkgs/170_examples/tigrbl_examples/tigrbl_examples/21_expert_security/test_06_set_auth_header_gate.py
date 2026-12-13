@@ -21,7 +21,6 @@ import pytest
 from tigrbl import HTTPBearer
 from tigrbl._concrete._security.http_bearer import HTTPAuthorizationCredentials
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -33,7 +32,7 @@ PUBLIC_SESSION_TOKEN = "public-session-token"
 
 
 @pytest.mark.asyncio
-async def test_set_auth_header_gate_for_rest_paths() -> None:
+async def test_set_auth_header_gate_for_rest_paths(live_server) -> None:
     """Show REST access control with admin/public headers plus anon paths."""
 
     class HeaderGateRestWidget(TableBase, GUIDPk):
@@ -95,44 +94,40 @@ async def test_set_auth_header_gate_for_rest_paths() -> None:
     if inspect.isawaitable(init_result):
         await init_result
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            list_path = f"/{HeaderGateRestWidget.__name__.lower()}"
 
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        list_path = f"/{HeaderGateRestWidget.__name__.lower()}"
+            anon_list = await client.get(list_path)
+            assert anon_list.status_code == 200
 
-        anon_list = await client.get(list_path)
-        assert anon_list.status_code == 200
+            anon_create = await client.post(list_path, json={"name": "anon-create"})
+            assert anon_create.status_code == 401
 
-        anon_create = await client.post(list_path, json={"name": "anon-create"})
-        assert anon_create.status_code == 401
+            public_list = await client.get(
+                list_path,
+                headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
+            )
+            assert public_list.status_code == 200
 
-        public_list = await client.get(
-            list_path,
-            headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
-        )
-        assert public_list.status_code == 200
+            public_create = await client.post(
+                list_path,
+                json={"name": "public-create"},
+                headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
+            )
+            assert public_create.status_code == 403
 
-        public_create = await client.post(
-            list_path,
-            json={"name": "public-create"},
-            headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
-        )
-        assert public_create.status_code == 403
-
-        admin_create = await client.post(
-            list_path,
-            json={"name": "admin-create"},
-            headers={"X-Admin-Key": ADMIN_KEY},
-        )
-        assert admin_create.status_code in {200, 201}
-        assert admin_create.json()["name"] == "admin-create"
-
-    await stop_uvicorn(server, task)
+            admin_create = await client.post(
+                list_path,
+                json={"name": "admin-create"},
+                headers={"X-Admin-Key": ADMIN_KEY},
+            )
+            assert admin_create.status_code in {200, 201}
+            assert admin_create.json()["name"] == "admin-create"
 
 
 @pytest.mark.asyncio
-async def test_set_auth_header_gate_for_rpc_methods() -> None:
+async def test_set_auth_header_gate_for_rpc_methods(live_server) -> None:
     """Show JSON-RPC access control with admin/public headers plus anon methods."""
 
     class HeaderGateRpcWidget(TableBase, GUIDPk):
@@ -188,73 +183,69 @@ async def test_set_auth_header_gate_for_rpc_methods() -> None:
 
     app.mount_jsonrpc(prefix="/rpc")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            anon_list = await client.post(
+                "/rpc",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": f"{HeaderGateRpcWidget.__name__}.list",
+                    "params": {},
+                },
+            )
+            assert anon_list.status_code == 200
+            assert "result" in anon_list.json()
 
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        anon_list = await client.post(
-            "/rpc",
-            json={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": f"{HeaderGateRpcWidget.__name__}.list",
-                "params": {},
-            },
-        )
-        assert anon_list.status_code == 200
-        assert "result" in anon_list.json()
+            anon_create = await client.post(
+                "/rpc",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": f"{HeaderGateRpcWidget.__name__}.create",
+                    "params": {"name": "anon-rpc-create"},
+                },
+            )
+            assert anon_create.status_code == 200
+            assert anon_create.json()["error"]["code"] == -32001
 
-        anon_create = await client.post(
-            "/rpc",
-            json={
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": f"{HeaderGateRpcWidget.__name__}.create",
-                "params": {"name": "anon-rpc-create"},
-            },
-        )
-        assert anon_create.status_code == 200
-        assert anon_create.json()["error"]["code"] == -32001
+            public_list = await client.post(
+                "/rpc",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": f"{HeaderGateRpcWidget.__name__}.list",
+                    "params": {},
+                },
+                headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
+            )
+            assert public_list.status_code == 200
+            assert "result" in public_list.json()
 
-        public_list = await client.post(
-            "/rpc",
-            json={
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": f"{HeaderGateRpcWidget.__name__}.list",
-                "params": {},
-            },
-            headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
-        )
-        assert public_list.status_code == 200
-        assert "result" in public_list.json()
+            public_create = await client.post(
+                "/rpc",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": f"{HeaderGateRpcWidget.__name__}.create",
+                    "params": {"name": "public-rpc-create"},
+                },
+                headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
+            )
+            assert public_create.status_code == 200
+            assert public_create.json()["error"]["code"] == -32002
 
-        public_create = await client.post(
-            "/rpc",
-            json={
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": f"{HeaderGateRpcWidget.__name__}.create",
-                "params": {"name": "public-rpc-create"},
-            },
-            headers={"Authorization": f"Bearer {PUBLIC_SESSION_TOKEN}"},
-        )
-        assert public_create.status_code == 200
-        assert public_create.json()["error"]["code"] == -32002
-
-        admin_create = await client.post(
-            "/rpc",
-            json={
-                "jsonrpc": "2.0",
-                "id": 5,
-                "method": f"{HeaderGateRpcWidget.__name__}.create",
-                "params": {"name": "admin-rpc-create"},
-            },
-            headers={"X-Admin-Key": ADMIN_KEY},
-        )
-        assert admin_create.status_code == 200
-        assert "result" in admin_create.json()
-        assert admin_create.json()["result"]["name"] == "admin-rpc-create"
-
-    await stop_uvicorn(server, task)
+            admin_create = await client.post(
+                "/rpc",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 5,
+                    "method": f"{HeaderGateRpcWidget.__name__}.create",
+                    "params": {"name": "admin-rpc-create"},
+                },
+                headers={"X-Admin-Key": ADMIN_KEY},
+            )
+            assert admin_create.status_code == 200
+            assert "result" in admin_create.json()
+            assert admin_create.json()["result"]["name"] == "admin-rpc-create"
 

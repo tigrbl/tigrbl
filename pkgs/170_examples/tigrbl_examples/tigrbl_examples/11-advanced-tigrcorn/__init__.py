@@ -3,9 +3,10 @@
 import httpx
 import inspect
 import pytest
+
+from tigrbl_examples._support import serve_tigrcorn
 from tigrbl_client import TigrblClient
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -38,17 +39,14 @@ async def test_rpc_call_works_over_jsonrpc():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with serve_tigrcorn(app) as base_url:
+        # Test: invoke the list method over JSON-RPC.
+        client = TigrblClient(base_url + "/rpc")
+        result = await client.acall(f"{LessonRPCClient.__name__}.list", params={})
 
-    # Test: invoke the list method over JSON-RPC.
-    client = TigrblClient(base_url + "/rpc")
-    result = await client.acall(f"{LessonRPCClient.__name__}.list", params={})
-
-    # Assertion: the call returns a list payload.
-    assert isinstance(result, list)
-    await client.aclose()
-    await stop_uvicorn(server, task)
+        # Assertion: the call returns a list payload.
+        assert isinstance(result, list)
+        await client.aclose()
 
 
 @pytest.mark.asyncio
@@ -77,25 +75,22 @@ async def test_rpc_list_reflects_rest_creates():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with serve_tigrcorn(app) as base_url:
+        # Test: create a record via REST so RPC can read it back.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.post(
+                f"/{LessonRPCClientList.__name__.lower()}",
+                json={"name": "delta"},
+            )
 
-    # Test: create a record via REST so RPC can read it back.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.post(
-            f"/{LessonRPCClientList.__name__.lower()}",
-            json={"name": "delta"},
-        )
+            # Assertion: REST create succeeds.
+            assert response.status_code in {200, 201}
 
-        # Assertion: REST create succeeds.
-        assert response.status_code in {200, 201}
+        # Test: list via JSON-RPC.
+        client = TigrblClient(base_url + "/rpc")
+        result = await client.acall(f"{LessonRPCClientList.__name__}.list", params={})
 
-    # Test: list via JSON-RPC.
-    client = TigrblClient(base_url + "/rpc")
-    result = await client.acall(f"{LessonRPCClientList.__name__}.list", params={})
-
-    # Assertion: the RPC list contains the REST-created record.
-    assert any(item["name"] == "delta" for item in result)
-    await client.aclose()
-    await stop_uvicorn(server, task)
+        # Assertion: the RPC list contains the REST-created record.
+        assert any(item["name"] == "delta" for item in result)
+        await client.aclose()
 

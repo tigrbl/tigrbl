@@ -4,7 +4,6 @@ import httpx
 import inspect
 import pytest
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -12,7 +11,7 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_openapi_schema_contains_widget_paths():
+async def test_openapi_schema_contains_widget_paths(live_server):
     """Confirm generated OpenAPI includes model-specific paths.
 
     Purpose: show that API documentation reflects registered models.
@@ -37,22 +36,18 @@ async def test_openapi_schema_contains_widget_paths():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Test: fetch the OpenAPI schema via httpx.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
 
-    # Test: fetch the OpenAPI schema via httpx.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-
-        # Assertion: OpenAPI returns successfully and includes model paths.
-        assert response.status_code == 200
-        assert f"/{LessonOpenAPI.__name__.lower()}" in response.json()["paths"]
-
-    await stop_uvicorn(server, task)
+            # Assertion: OpenAPI returns successfully and includes model paths.
+            assert response.status_code == 200
+            assert f"/{LessonOpenAPI.__name__.lower()}" in response.json()["paths"]
 
 
 @pytest.mark.asyncio
-async def test_openapi_schema_includes_get_and_post():
+async def test_openapi_schema_includes_get_and_post(live_server):
     """Show that OpenAPI documents REST verbs for the model path.
 
     Purpose: ensure both list and create operations appear for the resource.
@@ -77,18 +72,14 @@ async def test_openapi_schema_includes_get_and_post():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Test: inspect the OpenAPI paths for the model.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/openapi.json")
+            paths = response.json()["paths"]
+            methods = paths[f"/{LessonOpenAPIPaths.__name__.lower()}"].keys()
 
-    # Test: inspect the OpenAPI paths for the model.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/openapi.json")
-        paths = response.json()["paths"]
-        methods = paths[f"/{LessonOpenAPIPaths.__name__.lower()}"].keys()
-
-        # Assertion: both list (get) and create (post) are documented.
-        assert "get" in methods
-        assert "post" in methods
-
-    await stop_uvicorn(server, task)
+            # Assertion: both list (get) and create (post) are documented.
+            assert "get" in methods
+            assert "post" in methods
 

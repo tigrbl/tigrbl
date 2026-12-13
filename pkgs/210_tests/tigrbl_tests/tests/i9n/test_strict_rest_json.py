@@ -9,7 +9,7 @@ from tigrbl.orm.mixins import BulkCapable, GUIDPk
 from tigrbl.orm.tables import TableBase
 from tigrbl.types import Column, String
 from tigrbl_core._spec.binding_spec import TextFramingSpec
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
+from tigrbl_tests.tests.i9n.uvicorn_utils import run_uvicorn_in_task, stop_uvicorn_server
 
 
 def test_strict_rest_binding_policy_round_trip():
@@ -192,7 +192,7 @@ async def test_strict_rest_chunked_http_recovery(path):
             yield piece
 
     app.initialize()
-    base_url, server, task = await start_uvicorn(app, port=pick_unique_port())
+    base_url, server, task = await run_uvicorn_in_task(app)
     try:
         async with AsyncClient(base_url=base_url, timeout=5) as client:
             url = path.replace("{mailbox}", "inbox") + "?fallback=true"
@@ -217,4 +217,4 @@ async def test_strict_rest_chunked_http_recovery(path):
             assert response.json() == {"name": "café"}
             assert calls == [{"name": "café"}]
     finally:
-        await stop_uvicorn(server, task)
+        await stop_uvicorn_server(server, task)

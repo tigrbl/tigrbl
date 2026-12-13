@@ -9,12 +9,11 @@ from tigrbl._spec import F, IO, S
 from tigrbl.factories import acol
 from tigrbl.types import Integer, Mapped, String
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 
 
 @pytest.mark.asyncio
 @pytest.mark.timeout(5)
-async def test_hook_modifies_response() -> None:
+async def test_hook_modifies_response(live_server) -> None:
     class Item(TableBase):
         __tablename__ = "hook_items"
         __resource__ = "item"
@@ -40,13 +39,9 @@ async def test_hook_modifies_response() -> None:
     await app.initialize()
     app.include_router(router)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    async with live_server(app) as base_url:
         async with httpx.AsyncClient() as client:
             response = await client.post(f"{base_url}/item", json={"name": "Hook"})
         assert response.status_code == 201
         assert response.json()["hooked"] is True
-    finally:
-        await stop_uvicorn(server, task)
 

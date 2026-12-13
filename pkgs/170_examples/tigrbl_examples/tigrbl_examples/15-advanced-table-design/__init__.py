@@ -2,9 +2,10 @@ import inspect
 
 import httpx
 import pytest
+
+from tigrbl_examples._support import serve_tigrcorn
 from tigrbl_client import TigrblClient
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -12,8 +13,8 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_rpc_and_rest_parity_with_uvicorn():
-    """Test rpc and rest parity with uvicorn."""
+async def test_rpc_and_rest_parity_with_tigrcorn():
+    """Test rpc and rest parity with tigrcorn."""
 
     class Widget(TableBase, GUIDPk):
         __tablename__ = "lesson_parity"
@@ -32,22 +33,20 @@ async def test_rpc_and_rest_parity_with_uvicorn():
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.post(
-            f"/{Widget.__name__.lower()}",
-            json={"name": "gamma"},
-        )
-        assert response.status_code in {200, 201}
+    async with serve_tigrcorn(app) as base_url:
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.post(
+                f"/{Widget.__name__.lower()}",
+                json={"name": "gamma"},
+            )
+            assert response.status_code in {200, 201}
 
-    rpc_client = TigrblClient(base_url + "/rpc")
-    rpc_response = await rpc_client.acall(f"{Widget.__name__}.list", params={})
-    items = (
-        rpc_response.get("items") if isinstance(rpc_response, dict) else rpc_response
-    )
-    assert items
-    assert items[0]["name"] == "gamma"
-    await rpc_client.aclose()
-    await stop_uvicorn(server, task)
+        rpc_client = TigrblClient(base_url + "/rpc")
+        rpc_response = await rpc_client.acall(f"{Widget.__name__}.list", params={})
+        items = (
+            rpc_response.get("items") if isinstance(rpc_response, dict) else rpc_response
+        )
+        assert items
+        assert items[0]["name"] == "gamma"
+        await rpc_client.aclose()
 

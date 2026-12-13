@@ -4,14 +4,13 @@ import pytest
 from tigrbl import TableBase, TigrblApp, op_ctx, TigrblRouter
 from tigrbl_client import TigrblClient
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
 from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_custom_op_via_rpc():
+async def test_custom_op_via_rpc(live_server):
     """Test custom op via rpc."""
 
     class Widget(TableBase, GUIDPk):
@@ -35,12 +34,9 @@ async def test_custom_op_via_rpc():
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-
-    client = TigrblClient(base_url + "/rpc")
-    result = await client.acall(f"{Widget.__name__}.ping", params={})
-    assert result[0]["ok"] is True
-    await client.aclose()
-    await stop_uvicorn(server, task)
+    async with live_server(app) as base_url:
+        client = TigrblClient(base_url + "/rpc")
+        result = await client.acall(f"{Widget.__name__}.ping", params={})
+        assert result[0]["ok"] is True
+        await client.aclose()
 

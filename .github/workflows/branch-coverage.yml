@@ -98,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTEST_FILTER: ${{ inputs.pytest_filter || 'not perf' }}
@@ -203,11 +203,7 @@ jobs:
             echo "No package-local tests found at $tests"
             exit 0
           fi
-          versions=(3.10 3.11 3.12 3.13 3.14)
-          # Snowflake uses a standalone lock and requires Python 3.11 or newer.
-          if [[ "$PACKAGE" == tigrbl_engine_snowflake || "$PACKAGE" == tigrbl-engine-snowflake ]]; then
-            versions=(3.11 3.12 3.13 3.14)
-          fi
+          versions=(3.11 3.12 3.13 3.14 3.15)
           for version in "${versions[@]}"; do
             uv run --locked --isolated --project "$project" --group dev --python "$version" python -m pytest "$tests"
           done

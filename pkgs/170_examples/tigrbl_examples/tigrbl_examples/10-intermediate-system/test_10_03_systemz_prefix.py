@@ -5,7 +5,6 @@ import inspect
 import httpx
 import pytest
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -14,7 +13,7 @@ from tigrbl.types import Column, String
 
 @pytest.mark.asyncio
 @pytest.mark.timeout(5)
-async def test_systemz_prefix_routes() -> None:
+async def test_systemz_prefix_routes(live_server) -> None:
     class Widget(TableBase, GUIDPk):
         __tablename__ = "lesson_systemz_widget"
         __allow_unmapped__ = True
@@ -31,13 +30,9 @@ async def test_systemz_prefix_routes() -> None:
     app.include_router(router)
     app.attach_diagnostics()
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    async with live_server(app) as base_url:
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             response = await client.get("/systemz/healthz")
         assert response.status_code == 200
         assert response.json()["ok"] is True
-    finally:
-        await stop_uvicorn(server, task)
 

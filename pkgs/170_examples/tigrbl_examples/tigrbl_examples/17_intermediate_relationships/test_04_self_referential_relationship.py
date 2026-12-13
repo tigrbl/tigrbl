@@ -7,14 +7,13 @@ import inspect
 import httpx
 import pytest
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.types import Column, ForeignKey, Integer, String, relationship
 
 
 @pytest.mark.asyncio
-async def test_self_referential_relationship_via_rest() -> None:
+async def test_self_referential_relationship_via_rest(live_server) -> None:
     """Show a self-referential relationship for hierarchical data."""
 
     # Step 1: Define a hierarchical model that references itself.
@@ -43,10 +42,8 @@ async def test_self_referential_relationship_via_rest() -> None:
     app.include_router(router)
     app.attach_diagnostics(prefix="")
 
-    # Step 4: Start uvicorn and exercise the endpoints.
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    # Step 4: Start tigrcorn and exercise the endpoints.
+    async with live_server(app) as base_url:
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             # Create the root category first.
             create_root = await client.post("/category", json={"name": "Root"})
@@ -65,7 +62,4 @@ async def test_self_referential_relationship_via_rest() -> None:
             read_child = await client.get(f"/category/{child_id}")
             assert read_child.status_code == 200
             assert read_child.json()["parent_id"] == root_id
-    finally:
-        # Ensure the server is stopped even if assertions fail.
-        await stop_uvicorn(server, task)
 

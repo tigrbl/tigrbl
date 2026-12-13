@@ -2,6 +2,7 @@ import pytest
 
 from tigrbl.engine.builders import async_sqlite_engine
 from sqlalchemy import text
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import Session as SyncSession
 
 
@@ -23,7 +24,7 @@ async def test_hybrid_session_run_sync_provides_session():
 async def test_async_sqlite_engine_defaults_to_memory_url():
     eng, Session = async_sqlite_engine()
     try:
-        assert str(eng.url) == "sqlite+aiosqlite:///:memory:"
+        assert eng.url == URL.create("sqlite+aiosqlite", database=":memory:")
 
         async with Session() as db:
 

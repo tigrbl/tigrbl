@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 import socket
 from typing import Tuple
 
@@ -48,3 +49,13 @@ async def run_uvicorn_in_task(
 async def stop_uvicorn_server(server: uvicorn.Server, task: asyncio.Task) -> None:
     """Stop a uvicorn server started with run_uvicorn_in_task."""
     await stop_uvicorn_server_impl(server, task)
+
+
+@asynccontextmanager
+async def serve_uvicorn(app):
+    """Run the same HTTP scenario against Uvicorn for ASGI interoperability."""
+    url, server, task = await run_uvicorn_in_task(app)
+    try:
+        yield url
+    finally:
+        await stop_uvicorn_server(server, task)

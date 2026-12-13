@@ -9,7 +9,7 @@ from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
 from tigrbl.types import Column, String
 from tigrbl_client import TigrblClient
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
+from tigrbl_tests.tests.i9n.uvicorn_utils import run_uvicorn_in_task, stop_uvicorn_server
 
 
 @pytest.mark.acceptance
@@ -32,15 +32,14 @@ async def test_imperative_to_uvicorn_to_rest_client_e2e() -> None:
 
     app.attach_diagnostics(prefix="", app=app)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    base_url, server, task = await run_uvicorn_in_task(app)
     try:
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             r = await client.post(f"/{Widget.__name__.lower()}", json={"name": "alpha"})
             assert r.status_code in {200, 201}
             assert r.json()["name"] == "alpha"
     finally:
-        await stop_uvicorn(server, task)
+        await stop_uvicorn_server(server, task)
 
 
 @pytest.mark.acceptance
@@ -64,8 +63,7 @@ async def test_imperative_to_uvicorn_to_rpc_client_e2e() -> None:
     app.mount_jsonrpc(prefix="/rpcx")
     app.attach_diagnostics(prefix="", app=app)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    base_url, server, task = await run_uvicorn_in_task(app)
     try:
         client = TigrblClient(f"{base_url}/rpcx")
         try:
@@ -74,7 +72,7 @@ async def test_imperative_to_uvicorn_to_rpc_client_e2e() -> None:
         finally:
             await client.aclose()
     finally:
-        await stop_uvicorn(server, task)
+        await stop_uvicorn_server(server, task)
 
 
 @pytest.mark.acceptance
@@ -98,8 +96,7 @@ async def test_imperative_to_uvicorn_rest_and_rpc_parity_e2e() -> None:
     app.mount_jsonrpc(prefix="/rpcx")
     app.attach_diagnostics(prefix="", app=app)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    base_url, server, task = await run_uvicorn_in_task(app)
     try:
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as http:
             r = await http.post(f"/{Widget.__name__.lower()}", json={"name": "gamma"})
@@ -122,5 +119,5 @@ async def test_imperative_to_uvicorn_rest_and_rpc_parity_e2e() -> None:
         finally:
             await rpc.aclose()
     finally:
-        await stop_uvicorn(server, task)
+        await stop_uvicorn_server(server, task)
 

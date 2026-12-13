@@ -24,11 +24,10 @@ from tigrbl.types import (
     relationship,
 )
 from tigrbl_client import TigrblClient
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 
 
 @pytest.mark.asyncio
-async def test_document_versions_one_to_many() -> None:
+async def test_document_versions_one_to_many(live_server) -> None:
     """Create and update a document while auto-creating version history."""
 
     class Document(TableBase, GUIDPk):
@@ -160,9 +159,7 @@ async def test_document_versions_one_to_many() -> None:
     app.include_router(router)
     app.attach_diagnostics(prefix="", app=app)
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
-    try:
+    async with live_server(app) as base_url:
         # REST create: only call the Document endpoint.
         async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
             create = await client.post(
@@ -192,7 +189,4 @@ async def test_document_versions_one_to_many() -> None:
         finally:
             release()
         assert [row.version for row in versions] == [1, 2]
-    finally:
-        # Always stop uvicorn to avoid leaking tasks.
-        await stop_uvicorn(server, task)
 

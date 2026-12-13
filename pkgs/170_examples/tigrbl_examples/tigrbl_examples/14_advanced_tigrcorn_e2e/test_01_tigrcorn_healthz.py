@@ -2,8 +2,6 @@ import inspect
 
 import httpx
 import pytest
-
-from tigrbl_examples._support import start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -11,11 +9,11 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_uvicorn_systemz_route():
-    """Test uvicorn diagnostics health route."""
+async def test_healthz_endpoint(live_server):
+    """Test healthz endpoint."""
 
     class Widget(TableBase, GUIDPk):
-        __tablename__ = "lesson_system"
+        __tablename__ = "lesson_health"
         __allow_unmapped__ = True
 
         name = Column(String, nullable=False)
@@ -25,12 +23,14 @@ async def test_uvicorn_systemz_route():
     init_result = app.initialize()
     if inspect.isawaitable(init_result):
         await init_result
+    app.mount_jsonrpc(prefix="/rpc")
+
     router = TigrblRouter()
     app.include_router(router)
     app.attach_diagnostics(prefix="")
-    base_url, server, task = await start_uvicorn(app)
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.get("/healthz")
-        assert response.status_code == 200
-    await stop_uvicorn(server, task)
+
+    async with live_server(app) as base_url:
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.get("/healthz")
+            assert response.status_code == 200
 

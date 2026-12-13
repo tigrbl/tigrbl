@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-core/"><img alt="pypi: tigrbl-core" src="https://img.shields.io/pypi/v/tigrbl-core?labelColor=1E293B&amp;color=1D4ED8"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml"><img alt="Source version: 0.4.7" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.7&amp;labelColor=1E293B&amp;color=4338CA"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml"><img alt="Layer: 010_core" src="https://img.shields.io/static/v1?label=Layer&amp;message=010_core&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/static/v1?label=License&amp;message=Apache-2.0&amp;labelColor=1E293B&amp;color=86198F"></a>
@@ -59,7 +59,7 @@ Choose `tigrbl-core` when the quick-answer table matches your use case. Choose [
 
 ### Prerequisites
 
-Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml) declares runtime dependencies including `tigrbl-spec`, `tigrbl-typing`, `pydantic`, `pyyaml`, `tomli-w`, `tomli`. Use the source-checkout workflow for this workspace or test harness.
+Python `>=3.11,<3.16` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml) declares runtime dependencies including `tigrbl-spec`, `tigrbl-typing`, `pydantic`, `pyyaml`, `tomli-w`. Use the source-checkout workflow for this workspace or test harness.
 
 ### Installation
 
@@ -194,7 +194,7 @@ This file is a package-local distribution entry point. This README is the packag
 - Import roots: `tigrbl_core`.
 - Public symbols: public surface is module-oriented; import the package boundary and inspect submodules as needed.
 - Workspace dependencies: [`tigrbl-typing`](https://pypi.org/project/tigrbl-typing/).
-- External runtime dependencies: `pydantic>=2.10,<3`, `pyyaml`, `tomli-w`, `tomli>=2.0.1; python_version < '3.11'`.
+- External runtime dependencies: `pydantic>=2.10,<3`, `pyyaml`, `tomli-w`.
 
 ### Entry Points
 
@@ -204,7 +204,7 @@ This package declares no command-line, GUI, or plugin entry points in its manife
 
 ### Injected Dependencies
 
-The direct installation dependencies of `tigrbl-core` are `tigrbl-spec`, `tigrbl-typing`, `pydantic`, `pyyaml`, `tomli-w`, `tomli`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml).
+The direct installation dependencies of `tigrbl-core` are `tigrbl-spec`, `tigrbl-typing`, `pydantic`, `pyyaml`, `tomli-w`. These declarations do not imply automatic provider selection. Pass collaborators through the explicit constructors or call signatures in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_core/pyproject.toml).
 
 ### Protocol Consumers
 
@@ -232,7 +232,7 @@ Apply the input, credential, and resource constraints implemented in [package so
 
 ### Compatibility
 
-This source version of `tigrbl-core` declares Python `>=3.10,<3.15`. Consult its dependency constraints before upgrading. Source-version and registry-version badges have separate meanings; this migration makes no additional platform or interoperability certification claim.
+This source version of `tigrbl-core` declares Python `>=3.11,<3.16`. Consult its dependency constraints before upgrading. Source-version and registry-version badges have separate meanings; this migration makes no additional platform or interoperability certification claim.
 
 ---
 
@@ -371,7 +371,7 @@ pip install tigrbl-core
 | Entry points | none declared |
 | Optional extras | none declared |
 | Legal files | `LICENSE`, `NOTICE` |
-| Supported Python | `3.10, 3.11, 3.12, 3.13, 3.14` |
+| Supported Python | `3.11, 3.12, 3.13, 3.14, 3.15` |
 
 **Specification Model**
 

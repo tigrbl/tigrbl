@@ -5,7 +5,6 @@ import inspect
 import pytest
 from tigrbl_client import TigrblClient
 
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
@@ -13,7 +12,7 @@ from tigrbl.types import Column, String
 
 
 @pytest.mark.asyncio
-async def test_tigrbl_client_matches_httpx_response():
+async def test_tigrbl_client_matches_httpx_response(live_server):
     """Compare a low-level httpx call with the high-level Tigrbl client.
 
     Purpose: show that TigrblClient returns the same payload shape as a direct
@@ -39,34 +38,31 @@ async def test_tigrbl_client_matches_httpx_response():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Test: create a resource using raw httpx.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.post(
+                f"/{LessonClient.__name__.lower()}",
+                json={"name": "beta"},
+            )
 
-    # Test: create a resource using raw httpx.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.post(
+            # Assertion: raw REST call succeeds.
+            assert response.status_code in {200, 201}
+
+        # Test: create a resource using the higher-level TigrblClient.
+        client = TigrblClient(base_url)
+        rest_response = await client.apost(
             f"/{LessonClient.__name__.lower()}",
-            json={"name": "beta"},
+            data={"name": "beta"},
         )
 
-        # Assertion: raw REST call succeeds.
-        assert response.status_code in {200, 201}
-
-    # Test: create a resource using the higher-level TigrblClient.
-    client = TigrblClient(base_url)
-    rest_response = await client.apost(
-        f"/{LessonClient.__name__.lower()}",
-        data={"name": "beta"},
-    )
-
-    # Assertion: TigrblClient returns the expected payload shape.
-    assert rest_response["name"] == "beta"
-    await client.aclose()
-    await stop_uvicorn(server, task)
+        # Assertion: TigrblClient returns the expected payload shape.
+        assert rest_response["name"] == "beta"
+        await client.aclose()
 
 
 @pytest.mark.asyncio
-async def test_tigrbl_client_list_returns_created_items():
+async def test_tigrbl_client_list_returns_created_items(live_server):
     """Demonstrate list parity using TigrblClient.
 
     Purpose: ensure client helpers return list payloads matching REST expectations.
@@ -91,25 +87,22 @@ async def test_tigrbl_client_list_returns_created_items():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Test: create a record with httpx so list has data.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as httpx_client:
+            response = await httpx_client.post(
+                f"/{LessonClientList.__name__.lower()}",
+                json={"name": "gamma"},
+            )
 
-    # Test: create a record with httpx so list has data.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as httpx_client:
-        response = await httpx_client.post(
-            f"/{LessonClientList.__name__.lower()}",
-            json={"name": "gamma"},
-        )
+            # Assertion: create succeeded.
+            assert response.status_code in {200, 201}
 
-        # Assertion: create succeeded.
-        assert response.status_code in {200, 201}
+        # Test: list via TigrblClient for parity with REST.
+        client = TigrblClient(base_url)
+        items = await client.aget(f"/{LessonClientList.__name__.lower()}")
 
-    # Test: list via TigrblClient for parity with REST.
-    client = TigrblClient(base_url)
-    items = await client.aget(f"/{LessonClientList.__name__.lower()}")
-
-    # Assertion: the created item appears in the list.
-    assert any(item["name"] == "gamma" for item in items)
-    await client.aclose()
-    await stop_uvicorn(server, task)
+        # Assertion: the created item appears in the list.
+        assert any(item["name"] == "gamma" for item in items)
+        await client.aclose()
 

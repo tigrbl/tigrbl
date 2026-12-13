@@ -8,7 +8,7 @@ version = "0.4.6.dev2"
 description = "S3FS-backed object storage engine plugin for Tigrbl with optional content-addressed storage."
 readme = "README.md"
 license = "Apache-2.0"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.16"
 dependencies = [
     "s3fs>=2024.6.0",
     "tigrbl>=0.3.0.dev4",
@@ -19,11 +19,11 @@ classifiers = [
     "Framework :: AsyncIO",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

@@ -3,11 +3,10 @@ name = "tigrbl-migrations"
 version = "0.4.6.dev2"
 description = "Component manifests, migration DAGs, schema ownership, ledgers, and deployment locks for Tigrbl."
 readme = "README.md"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = [
     "packaging>=24",
-    "tomli>=2.0; python_version < '3.11'",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

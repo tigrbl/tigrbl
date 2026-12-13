@@ -9,7 +9,7 @@
 <a href="https://hits.sh/github.com/tigrbl/tigrbl.svg"><img src="https://hits.sh/github.com/tigrbl/tigrbl.svg" alt="Repository hits for tigrbl"/></a>
 <a href="https://github.com/Tigrbl/tigrbl/blob/master/.ssot/registry.json"><img src="https://img.shields.io/badge/SSOT-governed-2f6f4e.svg" alt="SSOT governed workspace"/></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-525252" alt="Apache 2.0 license"/></a>
-<a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776ab" alt="Python versions 3.10 | 3.11 | 3.12 | 3.13 | 3.14 for Tigrbl workspace"/></a>
+<a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-3776ab" alt="Python versions 3.11 | 3.12 | 3.13 | 3.14 | 3.15 for Tigrbl workspace"/></a>
 <a href="https://discord.gg/K4YTAPapjR"><img src="https://img.shields.io/badge/Discord-Join%20chat-5865F2?logo=discord&logoColor=white" alt="Discord community for tigrbl"/></a>
 </div>
 
@@ -104,7 +104,7 @@ The root `pyproject.toml` is a uv workspace manifest and is not itself a publish
 | Python import roots | `tigrbl`, `tigrbl_core`, `tigrbl_base`, `tigrbl_concrete`, `tigrbl_runtime`, `tigrbl_atoms`, `tigrbl_kernel`, `tigrbl_orm`, operation packs, engine packages, and support packages |
 | Console scripts | `tigrbl` from the facade package |
 | Current package line | [Package metadata](pkgs/080_facade/tigrbl/pyproject.toml) |
-| Supported Python | `3.10, 3.11, 3.12, 3.13, 3.14` |
+| Supported Python | `3.11, 3.12, 3.13, 3.14, 3.15` |
 | Legal files | `LICENSE`, `NOTICE`, package-local legal files |
 | Governance docs | `docs/README.md`, `docs/governance/DOC_POINTERS.md`, `.ssot/registry.json` |
 | Release evidence | `docs/conformance/releases/`, `docs/conformance/dev/`, `.github/workflows/publish.yml` |

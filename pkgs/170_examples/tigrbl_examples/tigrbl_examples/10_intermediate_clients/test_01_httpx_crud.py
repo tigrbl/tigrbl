@@ -8,11 +8,10 @@ from tigrbl import TableBase, TigrblApp, TigrblRouter
 from tigrbl.factories.engine import mem
 from tigrbl.orm.mixins import GUIDPk
 from tigrbl.types import Column, String
-from tigrbl_examples._support import pick_unique_port, start_uvicorn, stop_uvicorn
 
 
 @pytest.mark.asyncio
-async def test_httpx_crud_roundtrip():
+async def test_httpx_crud_roundtrip(live_server):
     """Walk through a minimal REST create call with httpx.
 
     Purpose: demonstrate a direct HTTP client workflow for creating resources.
@@ -37,24 +36,20 @@ async def test_httpx_crud_roundtrip():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Test: perform a REST create with httpx against the running server.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            response = await client.post(
+                f"/{LessonHttpx.__name__.lower()}",
+                json={"name": "alpha"},
+            )
 
-    # Test: perform a REST create with httpx against the running server.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        response = await client.post(
-            f"/{LessonHttpx.__name__.lower()}",
-            json={"name": "alpha"},
-        )
-
-        # Assertion: the create endpoint accepts the payload.
-        assert response.status_code in {200, 201}
-
-    await stop_uvicorn(server, task)
+            # Assertion: the create endpoint accepts the payload.
+            assert response.status_code in {200, 201}
 
 
 @pytest.mark.asyncio
-async def test_httpx_list_returns_collection():
+async def test_httpx_list_returns_collection(live_server):
     """Demonstrate listing resources after a create.
 
     Purpose: show the list endpoint returns a collection response.
@@ -79,24 +74,20 @@ async def test_httpx_list_returns_collection():
     app.mount_jsonrpc(prefix="/rpc")
     app.attach_diagnostics(prefix="")
 
-    port = pick_unique_port()
-    base_url, server, task = await start_uvicorn(app, port=port)
+    async with live_server(app) as base_url:
+        # Test: create then list the collection via httpx.
+        async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
+            create_response = await client.post(
+                f"/{LessonHttpxList.__name__.lower()}",
+                json={"name": "alpha"},
+            )
 
-    # Test: create then list the collection via httpx.
-    async with httpx.AsyncClient(base_url=base_url, timeout=10.0) as client:
-        create_response = await client.post(
-            f"/{LessonHttpxList.__name__.lower()}",
-            json={"name": "alpha"},
-        )
+            # Assertion: the create request succeeds.
+            assert create_response.status_code in {200, 201}
 
-        # Assertion: the create request succeeds.
-        assert create_response.status_code in {200, 201}
+            list_response = await client.get(f"/{LessonHttpxList.__name__.lower()}")
 
-        list_response = await client.get(f"/{LessonHttpxList.__name__.lower()}")
-
-        # Assertion: the list request returns a collection.
-        assert list_response.status_code == 200
-        assert isinstance(list_response.json(), list)
-
-    await stop_uvicorn(server, task)
+            # Assertion: the list request returns a collection.
+            assert list_response.status_code == 200
+            assert isinstance(list_response.json(), list)
 

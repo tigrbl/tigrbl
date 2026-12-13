@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-equivalence-contracts/"><img alt="pypi: tigrbl-equivalence-contracts unpublished" src="https://img.shields.io/static/v1?label=pypi&amp;message=tigrbl-equivalence-contracts%20unpublished&amp;labelColor=1E293B&amp;color=92400E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/pyproject.toml"><img alt="Source version: 0.0.0+local" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.0.0%2Blocal&amp;labelColor=1E293B&amp;color=4338CA"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/pyproject.toml"><img alt="Python: &gt;=3.10,&lt;3.15" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.10%2C%3C3.15&amp;labelColor=1E293B&amp;color=0F766E"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/pyproject.toml"><img alt="Layer: 170_examples" src="https://img.shields.io/static/v1?label=Layer&amp;message=170_examples&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/static/v1?label=License&amp;message=Apache-2.0&amp;labelColor=1E293B&amp;color=86198F"></a>
@@ -84,7 +84,7 @@ experimental integrations do not imply production support for every transport.
 
 ### Prerequisites
 
-Python `>=3.10,<3.15` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/pyproject.toml) declares runtime dependencies including `flask`, `flask-sock`, `fastapi`, `tigrbl-core`, `tigrbl`. Read the example’s inputs and service requirements before execution.
+Python `>=3.11,<3.16` is required. The [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/170_examples/equivalence_contracts/pyproject.toml) declares runtime dependencies including `flask`, `flask-sock`, `fastapi`, `tigrbl-core`, `tigrbl`. Read the example’s inputs and service requirements before execution.
 
 ### Installation
 
@@ -210,7 +210,7 @@ Apply the input, credential, and resource constraints implemented in [package so
 
 ### Compatibility
 
-This source version of `tigrbl-equivalence-contracts` declares Python `>=3.10,<3.15`. Consult its dependency constraints before upgrading. Source-version and registry-version badges have separate meanings; this migration makes no additional platform or interoperability certification claim.
+This source version of `tigrbl-equivalence-contracts` declares Python `>=3.11,<3.16`. Consult its dependency constraints before upgrading. Source-version and registry-version badges have separate meanings; this migration makes no additional platform or interoperability certification claim.
 
 ---
 
@@ -320,11 +320,11 @@ uv sync --project pkgs/170_examples/equivalence_contracts
 | Surface | Value |
 | --- | --- |
 | Project | `tigrbl-equivalence-contracts` |
-| Python requirement | `>=3.10,<3.15` |
-| Python range | 3.10 \| 3.11 \| 3.12 \| 3.13 \| 3.14 |
+| Python requirement | `>=3.11,<3.16` |
+| Python range | 3.11 \| 3.12 \| 3.13 \| 3.14 \| 3.15 |
 | Source/import surface | `tigrbl_equivalence_contracts` |
 
-Supported Python versions: 3.10 | 3.11 | 3.12 | 3.13 | 3.14.
+Supported Python versions: 3.11 | 3.12 | 3.13 | 3.14 | 3.15.
 
 **Workspace documentation**
 
