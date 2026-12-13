@@ -54,6 +54,7 @@ from tigrcorn_contract import (  # noqa: E402
 
 def _scope(path: str) -> dict[str, Any]:
     return {
+        "state": {"tigrbl_webtransport": {"trace_events": True}},
         "type": "webtransport",
         "scheme": "webtransport",
         "path": path,
@@ -878,6 +879,7 @@ async def test_live_tigrcorn_webtransport_identity_drillback(tmp_path) -> None:
         ),
         tigrbl_exchange="bidirectional_stream",
     )
+    app.trace_transport_events = True
     completed = asyncio.Event()
     scopes = {}
 

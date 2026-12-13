@@ -8,7 +8,6 @@ from ._shared import (
     Any,
     PackedKernel,
     _Ctx,
-    HotCtx,
     _DIRECT_INVOKE_RUN,
     _DIRECT_INVOKE_RUN_WITH_DEP,
     _DIRECT_INVOKE_RUN_WITH_NONE,
@@ -201,7 +200,7 @@ class _PackedRunnerResolveMixin:
                 context_index=0,
                 fixed_phase="INGRESS_BEGIN",
             )
-        self._schedule_compiled_input(
+        parse_input = self._schedule_compiled_input(
             packed,
             program_id,
             hot_op_plan,
@@ -219,27 +218,23 @@ class _PackedRunnerResolveMixin:
 
         phase_entries, operation, transient = index_operation_phases(phases)
 
-        async def prepare_decoded(ctx):
-            if "hot_ctx" not in ctx.temp:
-                hot = HotCtx(
-                    route_payload=ctx.get("payload"), path_params=ctx.get("path_params")
-                )
-                ctx.temp["hot_ctx"] = hot
-                prepare_context(ctx, packed, program_id, hot_op_plan)
-                await self._prepare_compiled_input(
-                    ctx, hot, packed, program_id, hot_op_plan, decoded=True
-                )
-                self._publish_route_payload(ctx, hot)
+        prepare_decoded, decoded_entries = self._link_decoded_input(
+            phases, parse_input, prepare_context, packed, program_id, hot_op_plan
+        )
 
         async def _runner(ctx: _Ctx, *, phase=None) -> None:
             if phase is None:
                 ctx.phase = "INGRESS_BEGIN"
-                if prepare_context(ctx, packed, program_id, hot_op_plan) is None:
+                hot = prepare_context(ctx, packed, program_id, hot_op_plan)
+                if hot is None:
                     return
+                if not trace_atoms and hot.route_rpc_envelope is not None and hot.body_bytes is not None:
+                    return await _runner.run_decoded(ctx, None, None)
                 selected = phases
             else:
                 selected = phase_entries.get(phase, ())
-                await prepare_decoded(ctx)
+                if "hot_ctx" not in ctx.temp:
+                    await prepare_decoded(ctx)
             await execute_entries(ctx, selected)
 
         async def execute_entries(ctx, selected, invocation=None, chains=None):
@@ -273,6 +268,8 @@ class _PackedRunnerResolveMixin:
                         )
 
         async def run_decoded(ctx, chains, invocation):
+            if invocation is None:
+                return await execute_entries(ctx, decoded_entries)
             # Keep each phase's permissions and rollback boundary, including
             # when a hook changes ctx.phase or the database handle.
             selected = transient if invocation.skip_persist else operation

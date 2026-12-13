@@ -428,9 +428,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             ),
                             "tx_scope": getattr(sp, "tx_scope", "inherit"),
                         }
-                        # JSON-RPC method operations are dispatched inside the
-                        # framework-owned WebSocket session. Only the hidden
-                        # transport operation may own the socket path itself.
+                        # The session entry owns the path. Methods own only their RPC keys.
                         continue
                     selector = binding.path
                     route_metadata = _route_metadata_for_binding(binding)
@@ -502,7 +500,22 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                                 route_row
                             )
 
+    from .protocol_chains import link_carrier
+
+    session_entries = {}
+    for (proto, path), handler in getattr(app, "_tigrbl_session_entries", {}).items():
+        bucket = route_data.get(proto, {})
+        if path in bucket.get("exact", {}):
+            raise ValueError(f"conflicting session and operation binding {proto} {path}")
+        entry = link_carrier(handler)
+        if "{" in path and "}" in path:
+            pattern, _ = _compile_path_pattern(path)
+            session_entries.setdefault((proto, None), []).append((pattern, entry))
+        else:
+            session_entries[proto, path] = entry
+
     semantic = KernelPlan(
+        session_entries=session_entries,
         proto_indices=route_data,
         rest_exact_request_json=rest_exact_request_json,
         rest_array_programs=frozenset(rest_array_programs),

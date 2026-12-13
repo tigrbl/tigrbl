@@ -122,58 +122,27 @@ def bind_session_handler(
     )
 
 
-def link_carrier(chains):
-    """Only a managed carrier with the standard boundaries can own its outer reply."""
-    handlers = chains.get("HANDLER", ())
-    if (
-        len(handlers) != 1
-        or not getattr(handlers[0], "__tigrbl_carrier__", False)
-        or not getattr(handlers[0], "__tigrbl_session_entry__", False)
-    ):
-        return None
+class _SessionContext(dict):
+    """Session ingress atoms use both mapping and attribute access."""
+
+    __setattr__ = dict.__setitem__
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError:
+            raise AttributeError(name) from None
+
+
+def link_carrier(handler):
+    """Link only session ingress. Application operations own their phases."""
     from tigrbl_atoms.atoms.ingress import ctx_init, transport_extract, input_prepare
-    from tigrbl_atoms.atoms.dispatch import (
-        binding_match,
-        binding_parse,
-        input_normalize,
-        op_resolve,
-    )
-    from tigrbl_atoms.atoms.egress import (
-        http_finalize,
-        to_transport_response,
-        asgi_send,
-        result_normalize,
-        out_dump,
-        envelope_apply,
-        headers_apply,
-    )
     from tigrbl_atoms.atoms.transport import sink_bind
-    from tigrbl_atoms.atoms.sys import phase_db
 
-    expected = {
-        "INGRESS_BEGIN": (ctx_init,),
-        "INGRESS_PARSE": (transport_extract, sink_bind, input_prepare),
-        "INGRESS_DISPATCH": (binding_match, binding_parse, input_normalize, op_resolve),
-        "EGRESS_SHAPE": (result_normalize, out_dump, envelope_apply, headers_apply),
-        "EGRESS_FINALIZE": (http_finalize, to_transport_response, asgi_send),
-    }
-    for phase, steps in chains.items():
-        if phase == "HANDLER":
-            continue
-        runs = []
-        for step in steps:
-            run = getattr(step, "__tigrbl_direct_run", None)
-            if not getattr(step, "__tigrbl_catalog_origin__", None) or run is None:
-                return None
-            if run is not phase_db.run:
-                runs.append(run)
-        if tuple(runs) != tuple(module._run for module in expected.get(phase, ())):
-            return None
-    if not expected.keys() <= chains.keys():
-        return None
-    handler = handlers[0]
-
-    async def enter(ctx):
+    async def enter(seed):
+        ctx = _SessionContext(seed)
+        if ctx.channel.path_params:
+            ctx.temp["dispatch"]["path_params"] = dict(ctx.channel.path_params)
         # Route selection, negotiation and error routing stay in their owners.
         # Each RPC invocation runs its own schema, DB and response atoms.
         ctx.phase = "INGRESS_BEGIN"
@@ -185,5 +154,4 @@ def link_carrier(chains):
         ctx.phase = "HANDLER"
         await handler(ctx)
 
-    enter.__tigrbl_carrier__ = True
     return enter

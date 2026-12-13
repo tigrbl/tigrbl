@@ -86,6 +86,7 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
     import tigrbl_execution_ladder as ladder
 
     app = ladder.build_app()
+    app.trace_transport_events = True
     await ladder.exchange(app, "wt")
     previous = app._webtransport_trace_latest
     rows = Mock(wraps=webtransport_selection._webtransport_route_rows)

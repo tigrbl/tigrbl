@@ -43,6 +43,8 @@ async def prepare_channel_context(env: Any, ctx: Any) -> OpChannel:
 def bind_webtransport_channel(env):
     """Parse carrier metadata once. Operation hooks own their mutable views."""
     template = build_asgi_channel(env)
+    method = template.method or template.protocol.upper()
+    dispatch = dict(channel_protocol=template.protocol, channel_selector=template.selector)
 
     async def prepare(ctx):
         channel = OpChannel(
@@ -64,8 +66,13 @@ def bind_webtransport_channel(env):
         )
         ctx["scope"] = env.scope
         temp = ctx["temp"]
+        ctx["channel"] = channel
+        ctx["path"] = channel.path
+        ctx["method"] = method
         temp["route"] = {}
-        return await _attach_channel(env, ctx, temp, temp["route"], channel)
+        temp["dispatch"] = dict(dispatch, path_params=dict(channel.path_params))
+        await receive_webtransport(env, channel, ctx, temp["dispatch"], temp["route"])
+        return channel
 
     return prepare
 

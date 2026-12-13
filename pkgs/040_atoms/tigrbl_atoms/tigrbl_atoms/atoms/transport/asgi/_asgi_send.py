@@ -94,6 +94,9 @@ async def emit_stream_event(session, shared_state, ctx, send, event):
     projection = None
     if isinstance(session, WebTransportSessionState):
         projection = project_payload(session, str(event.get("type")), "send", event)
+    if not shared_state.get("_observe_events", True):
+        await send(event)
+        return
     metadata = _trace_webtransport_event(
         shared_state,
         direction="send",
@@ -148,6 +151,18 @@ def _bound_control_event(session, shared_state, message, session_id, payload):
     event = binding[1].copy()
     event["data"] = writer(payload)
     return event
+
+
+async def close_unobserved_session(env, state, event):
+    """Validate the peer and use the normal close emitter without a channel view."""
+    expected = state["session"].session_id
+    if str(event.get("session_id") or expected) != expected:
+        raise ValueError("WebTransport payload session_id does not match session")
+    state["last_event_type"] = event["type"]
+    state["disconnected"] = True
+    await _send_webtransport_payload(
+        env, {"channel_message": event}, None, {"session_id": expected}
+    )
 
 
 async def _send_webtransport_payload(

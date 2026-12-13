@@ -37,9 +37,8 @@ def test_websocket_jsonrpc_appspec_lowering_contract() -> None:
     assert getattr(router, "_jsonrpc_endpoint_mounts", {}) == {}
     from tigrbl_concrete._mapping.bound_ops import bound_operations
 
-    assert {b.path for _, b in bound_operations(app) if isinstance(b, WsBindingSpec)} == {
-        demo.WEBSOCKET_PATH
-    }
+    assert not any(isinstance(b, WsBindingSpec) for _, b in bound_operations(app))
+    assert ("ws", demo.WEBSOCKET_PATH) in app._tigrbl_session_entries
 
     for model_name, alias in (
         ("Thread", "subscribe"),

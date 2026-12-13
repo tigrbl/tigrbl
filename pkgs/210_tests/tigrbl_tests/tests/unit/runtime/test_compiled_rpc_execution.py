@@ -67,7 +67,7 @@ async def test_compiled_rpc_operation_boundaries(ladder, monkeypatch, carrier):
     await ladder.exchange(app, carrier, count=count)
     assert events == order * count
     assert len(endpoints) == int(carrier == "rpc")
-    assert len(decoded) == (count if carrier == "ws_persistent" else 0)
+    assert len(decoded) == count
     for key in ("invocation_id", "attempt_id"):
         assert len({item[key] for item in identities}) == count
         assert all(UUID(hex=item[key]).version == 4 for item in identities)
@@ -485,17 +485,13 @@ async def test_socket_carrier_and_plain_result_are_actually_used(ladder, monkeyp
     published = []
     link = protocol_chains.link_carrier
 
-    def observe(chains):
-        run = link(chains)
-        if run is None:
-            return None
-        assert link(dict(chains, PRE_HANDLER=(lambda ctx: None,))) is None
+    def observe(handler):
+        run = link(handler)
 
         async def execute(ctx):
             entered.append(ctx)
             await run(ctx)
 
-        execute.__tigrbl_carrier__ = True
         return execute
 
     refresh = plain_output.demand.bind_empty_refresh
@@ -641,3 +637,95 @@ def test_plain_output_preserves_custom_mapping_and_response_fallback(monkeypatch
         ctx.result = value
         publish(ctx)
     assert len(seen) == 2
+
+
+@pytest.mark.asyncio
+async def test_session_ingress_never_selects_a_synthetic_operation(ladder, monkeypatch):
+    from tigrbl_runtime.executors.packed.executor import PackedPlanExecutor
+
+    app = ladder.build_app()
+    plan = app.runtime.kernel.kernel_plan(app)
+    assert ("ws", "/ws") in plan.session_entries
+    assert not any(meta.alias.startswith("ws_jsonrpc:") for meta in plan.opmeta)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("empty session reached operation dispatch")
+
+    monkeypatch.setattr(PackedPlanExecutor, "_execute_selected", unexpected)
+    await ladder.exchange(app, "ws_persistent", count=0)
+
+
+@pytest.mark.asyncio
+async def test_unobserved_disconnect_skips_channel_and_trace(ladder, monkeypatch):
+    from tigrbl_atoms.atoms.transport.asgi import _asgi_context
+
+    app = ladder.build_app()
+    seen = []
+    receive = _asgi_context.receive_webtransport
+
+    async def capture(env, channel, ctx, *args):
+        await receive(env, channel, ctx, *args)
+        seen.append(ctx["channel_message"]["type"])
+
+    monkeypatch.setattr(_asgi_context, "receive_webtransport", capture)
+    await ladder.exchange(app, "wt_persistent", count=3)
+    assert seen == ["webtransport.stream.receive"] * 3
+    assert not getattr(app, "_webtransport_trace_snapshots", None)
+    app.trace_transport_events = True
+    await ladder.exchange(app, "wt")
+    assert seen[-1] == "webtransport.disconnect"
+    assert app._webtransport_trace_latest[-1]["type"] == "webtransport.close"
+
+
+@pytest.mark.asyncio
+async def test_fast_disconnect_rejects_foreign_session(ladder):
+    app = ladder.build_app()
+
+    async def observe(scope, receive, send):
+        async def change():
+            event = await receive()
+            if event["type"] == "webtransport.disconnect":
+                event["session_id"] = "foreign"
+            return event
+
+        await app(scope, change, send)
+
+    with pytest.raises(ValueError, match="session_id"):
+        await ladder.exchange(observe, "wt")
+
+
+@pytest.mark.asyncio
+async def test_secure_socket_serves_ws_rpc_without_synthetic_operation(ladder):
+    app = ladder.build_app()
+
+    async def secure(scope, receive, send):
+        await app(dict(scope, scheme="wss"), receive, send)
+
+    await ladder.exchange(secure, "ws_persistent", count=2)
+
+
+def test_secure_session_binding_precedence():
+    from tigrbl_kernel.websocket_records import session_entry
+
+    plain, secure = object(), object()
+    plan = SimpleNamespace(
+        proto_indices={}, session_entries={("ws", "/ws"): plain, ("wss", "/ws"): secure}
+    )
+    channel = SimpleNamespace(protocol="wss", path="/ws")
+    assert session_entry(plan, channel) is secure
+    del plan.session_entries["wss", "/ws"]
+    plan.proto_indices["wss"] = {"exact": {"/ws": 0}}
+    assert session_entry(plan, channel) is None
+    channel.protocol = "ws"
+    del plan.session_entries["ws", "/ws"]
+    plan.session_entries["wss", "/ws"] = secure
+    assert session_entry(plan, channel) is None
+
+
+def test_transport_trace_is_explicit_for_spec_apps(ladder):
+    from tigrbl_core._spec import AppSpec
+
+    app = ladder.TigrblApp.from_spec(
+        AppSpec(title="Traced", version="1"), trace_transport_events=True
+    )
+    assert app.trace_transport_events is True

@@ -89,31 +89,70 @@ async def run(root, hooks, items):
     if hooks:
         app.tables["Probe"].hooks.create.PRE_HANDLER = [hook]
 
+    # The client sends one request at a time on this event loop.
+    boundaries = []
+
+    async def instrument(scope, receive, send):
+        entry = perf_counter_ns()
+
+        async def emit(event):
+            if event["type"] == "http.response.body" and not event.get("more_body"):
+                boundaries.append((entry, perf_counter_ns()))
+            await send(event)
+
+        await app(scope, receive, emit)
+
     async def measure(case, post):
         before = hits
         times = []
+        spans = []
         for i in range(items + 3):
             body = json.dumps(
                 dict(jsonrpc="2.0", id=i, method=ladder.METHOD, params=ladder.DATA)
             ).encode()
+            boundaries.clear()
             start = perf_counter_ns()
             reply = await post(body)
-            elapsed = (perf_counter_ns() - start) / 1e6
+            end = perf_counter_ns()
+            ((entry, body_sent),) = boundaries
+            assert start <= entry <= body_sent <= end
+            elapsed = (end - start) / 1e6
             assert json.loads(reply) == dict(jsonrpc="2.0", id=i, result=ladder.DATA), (
                 reply
             )
             if i >= 3:
                 times.append(elapsed)
+                spans.append(
+                    (
+                        (entry - start) / 1e6,
+                        (body_sent - entry) / 1e6,
+                        (end - body_sent) / 1e6,
+                    )
+                )
         assert hits - before == (items + 3 if hooks else 0)
         print(
-            json.dumps(dict(case=case, hooks=hooks, ms=median(times), samples=times)),
+            json.dumps(
+                dict(
+                    case=case,
+                    hooks=hooks,
+                    ms=median(times),
+                    samples=times,
+                    boundaries_ms=dict(
+                        zip(
+                            ("client_to_asgi", "asgi_to_body", "body_to_client"),
+                            map(median, zip(*spans)),
+                            strict=True,
+                        )
+                    ),
+                )
+            ),
             flush=True,
         )
 
     for version in ["1.1", "2", "3"]:
         options = dict(transport="udp", protocols=["http3"]) if version == "3" else {}
         server = TigrCornServer(
-            app,
+            instrument,
             build_config(
                 host="127.0.0.1",
                 port=0,

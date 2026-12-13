@@ -61,12 +61,14 @@ class App(AppBase):
     def __init__(
         self, *, engine: EngineCfg | None = None, trace_sink: TraceSink | None = None,
         trace_atoms: bool = False,
+        trace_transport_events: bool = False,
         realtime_broker: Any = None,
         ops: Sequence[OpSpec] = (),
         **asgi_kwargs: Any,
     ) -> None:
         self.trace_sink = trace_sink
         self.trace_atoms = trace_atoms
+        self.trace_transport_events = trace_transport_events
         if realtime_broker is not None:
             self.__realtime_broker__ = realtime_broker
         subscription_policy = asgi_kwargs.pop("subscription_policy", None)

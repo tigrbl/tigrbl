@@ -186,9 +186,16 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
             if not skip_channel_prelude:
                 await asgi.prepare_channel_context(env, ctx)
                 if isinstance(scope, dict) and kind == "websocket":
-                    from .websocket_records import dispatch_socket, socket_route
+                    from .websocket_records import dispatch_socket, socket_route, session_entry
 
-                    row = socket_route(plan, ctx["channel"])
+                    channel = ctx["channel"]
+                    entry = session_entry(plan, channel)
+                    if entry is not None:
+                        try:
+                            return await entry(ctx)
+                        finally:
+                            await asgi.complete_channel(env, ctx)
+                    row = socket_route(plan, channel)
                     if row is not None:
                         bind = getattr(impl, "bind_scope", None)
                         create = (
@@ -277,7 +284,7 @@ class KernelAsgiApp:
             bind_webtransport_events,
         )
 
-        bind_webtransport_events(env, seed, owned=bool(bindings.owned))
+        bind_webtransport_events(env, seed)
         session.lane_defaults = dict(bindings.lane_defaults)
         session.linked = True
 
@@ -323,8 +330,12 @@ class KernelAsgiApp:
 
             return run_streams
 
+        receive = session.bind_receive(env, receive_unit)
+
         async def next_unit():
-            ctx = await receive_unit()
+            ctx = await receive()
+            if ctx is None:
+                return
             # Eager drain may observe disconnect alongside a final payload.
             message = ctx.get("channel_message") or {}
             if message.get("type") == "webtransport.disconnect":

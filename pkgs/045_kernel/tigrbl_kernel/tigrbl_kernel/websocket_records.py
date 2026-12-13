@@ -13,6 +13,27 @@ from tigrbl_atoms.atoms.transport.websocket_records import (
 )
 
 
+def session_entry(plan, channel):
+    """A secure connection can serve a plain WS mount unless WSS owns the route."""
+    entries = getattr(plan, "session_entries", {})
+    proto, path = channel.protocol, channel.path
+    for scheme in ("wss", "ws") if proto == "wss" else (proto,):
+        entry = entries.get((scheme, path))
+        if entry is not None:
+            return entry
+        bucket = plan.proto_indices.get(scheme, {})
+        if path in bucket.get("exact", {}):
+            return None
+        for pattern, candidate in entries.get((scheme, None), ()):
+            match = pattern.match(path)
+            if match:
+                channel.path_params.update(match.groupdict())
+                return candidate
+        if any(row["pattern"].match(path) for row in bucket.get("templated", ())):
+            return None
+    return None
+
+
 def socket_route(plan, channel):
     bucket = plan.proto_indices.get(channel.protocol, {})
     row = bucket.get("exact_metadata", {}).get(channel.path)

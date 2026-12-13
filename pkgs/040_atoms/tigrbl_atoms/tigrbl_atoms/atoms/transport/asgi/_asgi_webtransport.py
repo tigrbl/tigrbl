@@ -85,7 +85,7 @@ def _enrich_webtransport_message(
     return enriched
 
 
-def bind_webtransport_events(env, seed, *, owned):
+def bind_webtransport_events(env, seed):
     """Freeze the application/router hook set for this session only."""
     state = _webtransport_scope_state(env)
     hooks = _iter_webtransport_hooks(seed)
@@ -94,12 +94,13 @@ def bind_webtransport_events(env, seed, *, owned):
         state["_hook_routes"] = {}
     app = seed["app"]
     state["_trace_events"] = bool(
-        not owned
-        or state.get("trace_events")
+        state.get("trace_events")
+        or getattr(app, "trace_transport_events", False)
         or isinstance(state.get("trace"), list)
         or getattr(app, "trace_sink", None) is not None
         or getattr(app, "trace_atoms", False)
     )
+    state["_observe_events"] = bool(state["_trace_events"] or state["_bound_hooks"])
 
 
 def _trace_webtransport_event(
@@ -372,12 +373,16 @@ async def _receive_webtransport_session_messages(
             projection = project_payload(
                 current_session, message_type, "receive", payload
             )
-        metadata = _trace_webtransport_event(
-            shared_state,
-            direction="receive",
-            phase="ctx.channel_message",
-            message=message,
-            projection=projection,
+        metadata = (
+            _trace_webtransport_event(
+                shared_state,
+                direction="receive",
+                phase="ctx.channel_message",
+                message=message,
+                projection=projection,
+            )
+            if shared_state.get("_observe_events", True)
+            else {}
         )
         if message_type in STREAM_TERMINATION_EVENTS:
             stream_id = message.get("stream_id")

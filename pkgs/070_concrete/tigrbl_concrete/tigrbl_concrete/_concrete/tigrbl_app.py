@@ -150,6 +150,7 @@ class TigrblApp(_App):
     def from_spec(
         cls, spec: AppSpec, *, trace_sink: TraceSink | None = None, realtime_broker: Any = None,
         trace_atoms: bool = False,
+        trace_transport_events: bool = False,
     ) -> "TigrblApp":
         """Materialize an app instance from an :class:`~tigrbl.AppSpec`."""
         spec = lower_concrete_engine_inputs(spec)
@@ -160,6 +161,8 @@ class TigrblApp(_App):
             diagnostics["trace_sink"] = trace_sink
         if trace_atoms:
             diagnostics["trace_atoms"] = True
+        if trace_transport_events:
+            diagnostics["trace_transport_events"] = True
         if realtime_broker is not None:
             diagnostics["realtime_broker"] = realtime_broker
         app = cls(

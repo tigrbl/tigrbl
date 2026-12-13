@@ -50,6 +50,13 @@ class _PackedExecuteMixin:
         if program_id is None:
             return
 
+        if (
+            execution is not None
+            or not isinstance(bound, BoundOperation)
+            or bound.packed is not packed
+            or bound.index != program_id
+        ):
+            bound = None
         await self._execute_selected(
             env, ctx, plan, packed, execution, hot, program_id, bound
         )
@@ -166,20 +173,12 @@ class _PackedExecuteMixin:
                 if direct is not None:
                     ctx.phase = "HANDLER"
                     await direct(ctx)
+                elif bound is not None:
+                    await bound.runner(ctx)
                 else:
-                    if (
-                        isinstance(bound, BoundOperation)
-                        and bound.packed is packed
-                        and bound.index == program_id
-                        and execution is None
-                    ):
-                        await bound(ctx)
-                    else:
-                        await self._resolve_program_runner(
-                            packed,
-                            program_id,
-                            hot_op_plan,
-                        )(ctx)
+                    await self._resolve_program_runner(packed, program_id, hot_op_plan)(
+                        ctx
+                    )
             except StatusDetailError as exc:
                 if temp.get("session_failure") is exc:
                     raise
@@ -305,7 +304,8 @@ class _PackedExecuteMixin:
                 and temp.get("program_id") == bound.index
             ):
                 base_ctx.plan = plan
-                base_ctx.kernel_plan = plan
+                if base_ctx.bag.get("kernel_plan") is not plan:
+                    base_ctx.kernel_plan = plan
                 if hot.method and not base_ctx.get("method"):
                     base_ctx.method = hot.method
                 if hot.path and not base_ctx.get("path"):

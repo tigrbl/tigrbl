@@ -412,6 +412,7 @@ class KernelPlan:
             # An alias alone cannot choose between multiple bound operations.
             self._operation_ids[key] = None if key in self._operation_ids else index
 
+    session_entries: dict = field(default_factory=dict, repr=False, compare=False)
     _session_bindings: dict = field(
         default_factory=dict, init=False, repr=False, compare=False
     )

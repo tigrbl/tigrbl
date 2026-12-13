@@ -294,7 +294,6 @@ def build_websocket_jsonrpc_session_handler(
         elif broker_factory is not None and "broker" not in realtime_state:
             realtime_state["broker_factory"] = broker_factory
         app = ctx.get("app")
-        termination = SessionTermination()
         try:
             scope = ctx.get("scope") or getattr(channel, "scope", None)
             if (
@@ -333,7 +332,11 @@ def build_websocket_jsonrpc_session_handler(
                         hub, realtime_state["session_id"]
                     )
                 )
-            await termination.run(*effects)
+            if broker is None and hub is None and ws_state.get("disconnected"):
+                # Peer already closed. The close atom only sets terminal flags.
+                await _websocket_transport.close(ctx)
+            else:
+                await SessionTermination().run(*effects)
 
     setattr(
         _websocket_jsonrpc_session,
@@ -346,5 +349,4 @@ def build_websocket_jsonrpc_session_handler(
         "websocket.jsonrpc.session",
     )
     _websocket_jsonrpc_session.__tigrbl_carrier__ = True
-    _websocket_jsonrpc_session.__tigrbl_session_entry__ = True
     return _websocket_jsonrpc_session
