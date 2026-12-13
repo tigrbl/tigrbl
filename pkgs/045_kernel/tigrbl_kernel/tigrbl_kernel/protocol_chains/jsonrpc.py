@@ -240,7 +240,7 @@ def build_websocket_jsonrpc_session_handler(
         async with AsyncExitStack() as cleanup:
             try:
                 data = _websocket_transport.message_bytes(state["message"])
-                (decoded,) = state["_record_reader"].feed(data, final=True)
+                decoded = state["_record_reader"](data)
                 state["decoded"] = decoded
             except ValueError:
                 response = _jsonrpc_error(-32700, "Parse error", None)
@@ -270,7 +270,7 @@ def build_websocket_jsonrpc_session_handler(
         if not isinstance(temp, dict):
             temp = ctx["temp"] = {}
         ws_state = temp.setdefault("websocket", {})
-        ws_state["_record_reader"] = record.reader()
+        ws_state["_record_reader"] = record.bind_message_reader()
         ws_state["_record_writer"] = record.bind_writer()
         realtime_state = temp.setdefault("realtime", {})
         carrier = temp.get("identity", {})

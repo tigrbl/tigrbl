@@ -201,20 +201,19 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     def __getattr__(self, name: str) -> Any:
         bag = object.__getattribute__(self, "bag")
         value = bag.get(name, _LAZY_MISSING)
-        if value is _LAZY_MISSING:
+        if value is _LAZY_MISSING and name in {"payload", "path_params"}:
             value = self._lazy_bag_value(name, cache=True)
         return None if value is _LAZY_MISSING else value
 
     def __contains__(self, key: str) -> bool:
         if key in self._FIELD_NAMES:
             return True
-        bag = object.__getattribute__(self, "bag")
-        return key in bag or self._lazy_bag_value(key, cache=False) is not _LAZY_MISSING
+        return key in self.bag or self._lazy_bag_value(key, cache=False) is not _LAZY_MISSING
 
     def __getitem__(self, key: str) -> Any:
         if key in self._FIELD_NAMES:
             return self._get_field_value(key)
-        bag = object.__getattribute__(self, "bag")
+        bag = self.bag
         if key == "response" and key not in bag:
             bag[key] = _ResponseState(self)
         if key in bag:
@@ -228,11 +227,11 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         if key in self._FIELD_NAMES:
             value = self._get_field_value(key)
             return default if value is None else value
-        bag = object.__getattribute__(self, "bag")
+        bag = self.bag
         if key == "response" and key not in bag:
             bag[key] = _ResponseState(self)
         value = bag.get(key, _LAZY_MISSING)
-        if value is _LAZY_MISSING:
+        if value is _LAZY_MISSING and key in {"payload", "path_params"}:
             value = self._lazy_bag_value(key, cache=True)
         return default if value is _LAZY_MISSING else value
 
@@ -270,7 +269,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             self._set_field_value(key, value)
             return
 
-        bag = object.__getattribute__(self, "bag")
+        bag = self.bag
         if (
             key == "response"
             and value is not None

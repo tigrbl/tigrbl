@@ -254,7 +254,7 @@ class KernelAsgiApp:
         }
 
     def _bind_session(self, env, session):
-        from tigrbl_atoms.atoms.ingress.identity import prepare_transport_identity
+        from tigrbl_atoms.atoms.ingress.identity import bind_transport_identity
         from tigrbl_atoms.atoms.transport import asgi
         from tigrbl_atoms.atoms.transport.asgi._asgi_context import (
             bind_webtransport_channel,
@@ -281,8 +281,10 @@ class KernelAsgiApp:
         session.lane_defaults = bindings.lane_defaults
         session.linked = True
 
+        carrier = bind_transport_identity(scope)
+
         async def receive_unit(event=None):
-            temp = {"identity": prepare_transport_identity(scope)}
+            temp = {"identity": carrier()}
             ctx = dict(seed, temp=temp)
             if event is not None:
                 ctx["_stream_event"] = event

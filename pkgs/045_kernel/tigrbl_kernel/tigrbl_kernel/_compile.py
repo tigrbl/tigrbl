@@ -275,7 +275,10 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                 if security.action_id in actions:
                     raise ValueError(f"Duplicate operation action: {security.action_id}")
                 actions.add(security.action_id)
-            opmeta.append(OpMeta(model=model, alias=sp.alias, target=target, security=security))
+            opmeta.append(OpMeta(
+                model=model, alias=sp.alias, target=target, security=security,
+                tx_scope=str(getattr(sp, "tx_scope", None) or "inherit"),
+            ))
             try:
                 opviews.append(
                     self._compile_opview_from_specs(self.get_specs(model), sp)

@@ -1,13 +1,22 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from types import SimpleNamespace
 from typing import Any, Mapping, MutableMapping, Optional, Union
 
 from tigrbl_atoms.atoms.sys._db import _in_transaction
 from tigrbl_atoms.types import build_error_ctx, error_phase_for, select_error_edge
 from tigrbl_kernel.helpers import _g, _run_chain
+from tigrbl_kernel.packed_access import (
+    OPERATION_PHASES,
+    TRANSACTION_PHASES,
+    TRANSIENT_PHASES,
+)
 from tigrbl_typing.status import create_standardized_error
-from tigrbl_atoms.atoms.ingress.envelopes import prepare_error_builders, has_error_response
+from tigrbl_atoms.atoms.ingress.envelopes import (
+    prepare_error_builders,
+    has_error_response,
+)
 
 from ..config.constants import CTX_SKIP_PERSIST_FLAG
 from ._invoke_support import (
@@ -22,151 +31,15 @@ from ._invoke_support import (
 from .types import AsyncSession, PhaseChains, Request, Session, _Ctx
 
 
-async def _invoke(
-    *,
-    request: Optional[Request],
-    db: Union[Session, AsyncSession, None],
-    phases: Optional[PhaseChains],
-    ctx: Optional[MutableMapping[str, Any]] = None,
-    defer_response=None,
-    linked=None,
-) -> Any:
-    """Execute an operation through explicit phases with strict write policies."""
+@dataclass(slots=True)
+class DecodedInvocation:
+    owns_tx: bool
+    skip_persist: bool
+    skip_post_commit: bool
+    phase: str | None = None
 
-    _reduce_log_noise()
 
-    ctx = _Ctx.ensure(request=request, db=db, seed=ctx)
-    if getattr(ctx, "app", None) is None and getattr(ctx, "router", None) is not None:
-        ctx.app = ctx.router
-    if getattr(ctx, "op", None) is None and getattr(ctx, "method", None) is not None:
-        ctx.op = ctx.method
-    env = ctx.get("env")
-    op_name = getattr(ctx, "op", None) or getattr(ctx, "method", None)
-    if env is None:
-        ctx["env"] = SimpleNamespace(method=op_name)
-    elif getattr(env, "method", None) in (None, "", "unknown"):
-        try:
-            setattr(env, "method", op_name)
-        except Exception:
-            ctx["env"] = SimpleNamespace(method=op_name)
-    if getattr(ctx, "model", None) is None:
-        obj = getattr(ctx, "obj", None)
-        if obj is not None:
-            ctx.model = type(obj)
-    skip_persist: bool = bool(ctx.get(CTX_SKIP_PERSIST_FLAG) or ctx.get("skip_persist"))
-    skip_ingress: bool = bool(ctx.get("skip_ingress"))
-    skip_egress: bool = bool(ctx.get("skip_egress"))
-    skip_post_commit: bool = bool(ctx.get("skip_post_commit"))
-    prepare_error_builders(ctx)
-
-    existed_tx_before = _in_transaction(db) if db is not None else False
-
-    async def _run_phase(
-        name: str,
-        *,
-        allow_flush: bool,
-        allow_commit: bool,
-        in_tx: bool,
-        require_owned_for_commit: bool = True,
-        nonfatal: bool = False,
-        owns_tx_for_phase: Optional[bool] = None,
-    ) -> None:
-        chain = _g(phases, name)
-        if not chain:
-            return
-
-        owns_tx_now = bool(owns_tx_for_phase)
-        if owns_tx_for_phase is None:
-            owns_tx_now = not existed_tx_before
-
-        del allow_flush, allow_commit, require_owned_for_commit
-        ctx.phase = name
-        ctx.owns_tx = owns_tx_now
-
-        try:
-            if linked is None:
-                await _run_chain(ctx, chain, phase=name)
-            else:
-                await linked(ctx, phase=name)
-        except Exception as exc:
-            edge = select_error_edge(
-                name,
-                rollback_required=bool(in_tx and owns_tx_now),
-            )
-            build_error_ctx(
-                ctx,
-                exc,
-                failed_phase=name,
-                err_target=edge.target,
-                rollback_required=edge.target.kind == "rollback",
-            )
-            if in_tx:
-                await _rollback_if_owned(db, owns_tx_now, phases=phases, ctx=ctx)
-            err_name = error_phase_for(name)
-            try:
-                await _run_chain(
-                    ctx, _g(phases, err_name) or _g(phases, "ON_ERROR"), phase=err_name
-                )
-            except Exception:  # pragma: no cover
-                pass
-            if nonfatal:
-                logger.exception("%s failed (nonfatal): %s", name, exc)
-                return
-            raise create_standardized_error(exc)
-
-    if not skip_ingress:
-        await _run_phase(
-            "INGRESS_BEGIN", allow_flush=False, allow_commit=False, in_tx=False
-        )
-        await _run_phase(
-            "INGRESS_PARSE", allow_flush=False, allow_commit=False, in_tx=False
-        )
-        await _run_phase(
-            "INGRESS_ROUTE", allow_flush=False, allow_commit=False, in_tx=False
-        )
-    for phase in ("SECURITY", "DEPENDENCIES", "PRE_TX_BEGIN"):
-        await _run_phase(phase, allow_flush=False, allow_commit=False, in_tx=False)
-
-    if not skip_persist:
-        await _run_phase(
-            "START_TX",
-            allow_flush=False,
-            allow_commit=False,
-            in_tx=False,
-            require_owned_for_commit=False,
-        )
-
-    await _run_phase(
-        "PRE_HANDLER", allow_flush=True, allow_commit=False, in_tx=not skip_persist
-    )
-
-    await _run_phase(
-        "HANDLER", allow_flush=True, allow_commit=False, in_tx=not skip_persist
-    )
-
-    await _run_phase(
-        "POST_HANDLER", allow_flush=True, allow_commit=False, in_tx=not skip_persist
-    )
-
-    await _run_phase(
-        "PRE_COMMIT", allow_flush=False, allow_commit=False, in_tx=not skip_persist
-    )
-
-    if not skip_persist:
-        # If this invocation started outside a transaction, the runtime owns the
-        # commit decision even when the backend uses implicit/autobegin semantics.
-        owns_tx_for_commit = not existed_tx_before
-        await _run_phase(
-            "TX_COMMIT",
-            allow_flush=True,
-            allow_commit=True,
-            in_tx=True,
-            require_owned_for_commit=False,
-            owns_tx_for_phase=owns_tx_for_commit,
-        )
-
-    from types import SimpleNamespace as _NS
-
+def _normalize_response(ctx):
     if ctx.get("result") is None:
         fallback = (
             ctx.get("obj")
@@ -208,33 +81,129 @@ async def _invoke(
 
     response_obj = getattr(ctx, "response", None)
     if response_obj is None:
-        ctx.response = _NS(result=ctx.get("result"))
+        ctx.response = SimpleNamespace(result=ctx.get("result"))
     else:
         setattr(response_obj, "result", ctx.get("result"))
 
-    if not skip_post_commit:
-        await _run_phase(
-            "POST_COMMIT", allow_flush=True, allow_commit=False, in_tx=False
+    return temp
+
+
+async def _invoke(
+    *,
+    request: Optional[Request],
+    db: Union[Session, AsyncSession, None],
+    phases: Optional[PhaseChains],
+    ctx: Optional[MutableMapping[str, Any]] = None,
+    defer_response=None,
+    linked=None,
+) -> Any:
+    """Execute an operation through explicit phases with strict write policies."""
+
+    _reduce_log_noise()
+
+    ctx = _Ctx.ensure(request=request, db=db, seed=ctx)
+    if getattr(ctx, "app", None) is None and getattr(ctx, "router", None) is not None:
+        ctx.app = ctx.router
+    if getattr(ctx, "op", None) is None and getattr(ctx, "method", None) is not None:
+        ctx.op = ctx.method
+    env = ctx.get("env")
+    op_name = getattr(ctx, "op", None) or getattr(ctx, "method", None)
+    if env is None:
+        ctx["env"] = SimpleNamespace(method=op_name)
+    elif getattr(env, "method", None) in (None, "", "unknown"):
+        try:
+            setattr(env, "method", op_name)
+        except Exception:
+            ctx["env"] = SimpleNamespace(method=op_name)
+    if getattr(ctx, "model", None) is None:
+        obj = getattr(ctx, "obj", None)
+        if obj is not None:
+            ctx.model = type(obj)
+    skip_persist: bool = bool(ctx.get(CTX_SKIP_PERSIST_FLAG) or ctx.get("skip_persist"))
+    skip_ingress: bool = bool(ctx.get("skip_ingress"))
+    skip_egress: bool = bool(ctx.get("skip_egress"))
+    skip_post_commit: bool = bool(ctx.get("skip_post_commit"))
+    prepare_error_builders(ctx)
+
+    existed_tx_before = _in_transaction(db) if db is not None else False
+
+    async def _run_phase(name: str, *, nonfatal: bool = False) -> None:
+        chain = _g(phases, name)
+        if not chain:
+            return
+
+        owns_tx_now = not existed_tx_before
+        in_tx = not skip_persist and name in TRANSACTION_PHASES
+        ctx.phase = name
+        ctx.owns_tx = owns_tx_now
+
+        try:
+            if linked is None:
+                await _run_chain(ctx, chain, phase=name)
+            else:
+                await linked(ctx, phase=name)
+        except Exception as exc:
+            await _fail(name, exc, in_tx, owns_tx_now, nonfatal)
+
+    async def _fail(name, exc, in_tx, owns_tx_now, nonfatal):
+        edge = select_error_edge(
+            name,
+            rollback_required=bool(in_tx and owns_tx_now),
         )
+        build_error_ctx(
+            ctx,
+            exc,
+            failed_phase=name,
+            err_target=edge.target,
+            rollback_required=edge.target.kind == "rollback",
+        )
+        if in_tx:
+            await _rollback_if_owned(db, owns_tx_now, phases=phases, ctx=ctx)
+        err_name = error_phase_for(name)
+        try:
+            await _run_chain(
+                ctx, _g(phases, err_name) or _g(phases, "ON_ERROR"), phase=err_name
+            )
+        except Exception:  # pragma: no cover
+            pass
+        if nonfatal:
+            logger.exception("%s failed (nonfatal): %s", name, exc)
+            return
+        raise create_standardized_error(exc)
+
+    if not skip_ingress:
+        for phase in ("INGRESS_BEGIN", "INGRESS_PARSE", "INGRESS_ROUTE"):
+            await _run_phase(phase)
+    decoded = None
+    if linked is not None and skip_ingress and skip_egress:
+        decoded = getattr(getattr(linked, "runner", linked), "run_decoded", None)
+    if decoded is not None:
+        invocation = DecodedInvocation(
+            not existed_tx_before, skip_persist, skip_post_commit
+        )
+        try:
+            temp = await decoded(ctx, phases, invocation)
+        except Exception as exc:
+            name = invocation.phase
+            if name is None:  # normalization is outside the phase error boundary
+                raise
+            in_tx = not skip_persist and name in TRANSACTION_PHASES
+            await _fail(name, exc, in_tx, invocation.owns_tx, False)
+    else:
+        for phase in TRANSIENT_PHASES if skip_persist else OPERATION_PHASES:
+            await _run_phase(phase)
+        temp = _normalize_response(ctx)
+        if not skip_post_commit:
+            await _run_phase("POST_COMMIT")
 
     async def complete_response():
-        await _run_phase(
-            "POST_RESPONSE",
-            allow_flush=False,
-            allow_commit=False,
-            in_tx=False,
-            nonfatal=True,
-        )
+        await _run_phase("POST_RESPONSE", nonfatal=True)
 
     if skip_egress and defer_response is not None:
         defer_response(complete_response, ctx)
     if not skip_egress:
-        await _run_phase(
-            "EGRESS_SHAPE", allow_flush=False, allow_commit=False, in_tx=False
-        )
-        await _run_phase(
-            "EGRESS_FINALIZE", allow_flush=False, allow_commit=False, in_tx=False
-        )
+        await _run_phase("EGRESS_SHAPE")
+        await _run_phase("EGRESS_FINALIZE")
         await complete_response()
     if ctx.get("result") is not None and getattr(ctx, "response", None) is not None:
         setattr(ctx.response, "result", ctx.get("result"))
@@ -291,5 +260,6 @@ async def _invoke(
     if result is not None:
         ctx["result"] = result
     return result
+
 
 __all__ = ["_invoke"]

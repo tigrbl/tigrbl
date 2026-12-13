@@ -13,6 +13,12 @@ from tigrbl_atoms.transport_kinds import (
 )
 from .models import PackedHotSection, PackedHotSectionDirectory, PackedKernel
 
+TRANSACTION_PHASES = ("PRE_HANDLER", "HANDLER", "POST_HANDLER", "PRE_COMMIT", "TX_COMMIT")
+OPERATION_PHASES = ("SECURITY", "DEPENDENCIES", "PRE_TX_BEGIN", "START_TX", *TRANSACTION_PHASES)
+
+
+TRANSIENT_PHASES = tuple(name for name in OPERATION_PHASES if name not in {"START_TX", "TX_COMMIT"})
+
 HOT_RUNNER_GENERIC = 0
 HOT_RUNNER_LINEAR_DIRECT = 1
 HOT_RUNNER_COMPILED_PARAM = 2
@@ -62,7 +68,37 @@ def link_direct_operation(owner, model, alias):
     return None
 
 
-def link_phase_steps(steps):
+def _specialize_steps(steps, op):
+    """Only substitute exact builtins. User steps and tracing keep their order."""
+    from tigrbl_atoms.atoms.emit import paired_pre
+    from tigrbl_atoms.atoms.resolve import paired_gen
+    from tigrbl_atoms.atoms.storage import to_stored
+    from tigrbl_atoms.atoms.sys import start_tx, commit_tx
+    from tigrbl_atoms.atoms.sys.phase_db import bind_optional_transaction
+
+    view = getattr(op, "opview", None)
+    plain = (view is not None and not getattr(view, "paired_index", True)
+             and not getattr(view, "to_stored_transforms", True))
+    unscoped = getattr(op, "tx_scope", None) == "none"
+    storage = (paired_gen._run, to_stored._run, paired_pre._run)
+    i = 0
+    while i < len(steps):
+        phase, kind, call, dep, is_async = steps[i]
+        if kind == DIRECT_INVOKE_RUN_WITH_NONE:
+            if plain and phase == "PRE_HANDLER" and call is storage[0] and i+3 <= len(steps):
+                if all(p == phase and k == kind and c is expected and not asynchronous
+                       for (p, k, c, _, asynchronous), expected in zip(steps[i:i+3], storage)):
+                    yield phase, DIRECT_INVOKE_RUN, to_stored.bind_plain_storage(view), None, False
+                    i += 3
+                    continue
+            if unscoped and is_async and (call is start_tx._run or call is commit_tx._run):
+                call = bind_optional_transaction(call, begin=call is start_tx._run)
+                kind = DIRECT_INVOKE_RUN
+        yield phase, kind, call, dep, is_async
+        i += 1
+
+
+def link_phase_steps(steps, op=None):
     """Link consecutive atom runs after the compiler inserts input validation."""
     from functools import partial
     from itertools import groupby
@@ -70,6 +106,8 @@ def link_phase_steps(steps):
 
     from tigrbl_atoms.atoms.sys.phase_db import phase_db_capabilities
 
+    if op is not None:
+        steps = _specialize_steps(steps, op)
     for phase, entries in groupby(steps, key=itemgetter(0)):
         caps = phase_db_capabilities(phase)
         calls = []

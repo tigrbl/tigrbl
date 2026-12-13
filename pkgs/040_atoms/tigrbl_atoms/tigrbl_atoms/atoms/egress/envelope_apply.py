@@ -27,14 +27,6 @@ def _is_jsonrpc(ctx: Any, egress: MutableMapping[str, Any]) -> bool:
     if explicit == "jsonrpc":
         return True
 
-    route_temp = getattr(ctx, "temp", None)
-    route_ns = route_temp.get("route") if isinstance(route_temp, dict) else None
-    rpc_env = route_ns.get("rpc_envelope") if isinstance(route_ns, dict) else None
-    if isinstance(rpc_env, dict) and rpc_env.get("jsonrpc") == "2.0":
-        return True
-
-    app = getattr(ctx, "app", None)
-    prefix = getattr(app, "jsonrpc_prefix", None)
     raw = getattr(ctx, "raw", None)
     scope = getattr(raw, "scope", None)
     path = scope.get("path") if isinstance(scope, dict) else None
@@ -62,13 +54,12 @@ def _run(obj: object | None, ctx: Any) -> None:
     if payload is None and not isinstance(rpc_error, dict):
         return
 
-    if _is_jsonrpc(ctx, egress):
+    route = temp.get("route") if isinstance(temp, dict) else None
+    maybe_env = route.get("rpc_envelope") if isinstance(route, dict) else None
+    if (isinstance(maybe_env, dict) and maybe_env.get("jsonrpc") == "2.0") or _is_jsonrpc(ctx, egress):
         request_rpc = getattr(getattr(ctx, "gw_raw", None), "rpc", None)
-        if not isinstance(request_rpc, dict) and isinstance(temp, dict):
-            route = temp.get("route")
-            maybe_env = route.get("rpc_envelope") if isinstance(route, dict) else None
-            if isinstance(maybe_env, dict):
-                request_rpc = maybe_env
+        if not isinstance(request_rpc, dict):
+            request_rpc = maybe_env
 
         rpc_id = request_rpc.get("id") if isinstance(request_rpc, dict) else None
         if isinstance(rpc_error, dict):

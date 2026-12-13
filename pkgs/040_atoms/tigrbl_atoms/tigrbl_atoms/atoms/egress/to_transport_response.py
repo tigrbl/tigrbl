@@ -119,14 +119,14 @@ def _is_jsonrpc_notification(ctx: Any) -> bool:
 
 
 def _is_jsonrpc_request(ctx: Any) -> bool:
-    raw = getattr(ctx, "gw_raw", None) or getattr(ctx, "raw", None)
-    if getattr(raw, "kind", None) == "jsonrpc":
-        return True
-
     temp = getattr(ctx, "temp", None)
     route = temp.get("route", {}) if isinstance(temp, dict) else {}
     rpc_env = route.get("rpc_envelope") if isinstance(route, dict) else None
     if isinstance(rpc_env, Mapping) and rpc_env.get("jsonrpc") == "2.0":
+        return True
+
+    raw = getattr(ctx, "gw_raw", None) or getattr(ctx, "raw", None)
+    if getattr(raw, "kind", None) == "jsonrpc":
         return True
 
     path = getattr(raw, "path", None)
@@ -139,9 +139,9 @@ def _is_jsonrpc_request(ctx: Any) -> bool:
 
 
 def _normalize_jsonrpc_transport_response(
-    ctx: Any, response: dict[str, Any]
+    ctx: Any, response: dict[str, Any], *, fresh=False
 ) -> dict[str, Any]:
-    normalized = dict(response)
+    normalized = response if fresh else dict(response)
     body = normalized.get("body")
     status_code = int(normalized.get("status_code", 200) or 200)
     if status_code == 204 and body in (None, b"", ""):
@@ -173,32 +173,31 @@ def _normalize_jsonrpc_transport_response(
         normalized["body"] = body
         return normalized
 
-    if not (isinstance(body, Mapping) and body.get("jsonrpc") == "2.0"):
-        if status_code >= 400:
-            from tigrbl_typing.status.mappings import ERROR_MESSAGES, _HTTP_TO_RPC
+    if status_code >= 400:
+        from tigrbl_typing.status.mappings import ERROR_MESSAGES, _HTTP_TO_RPC
 
-            rpc_code = _HTTP_TO_RPC.get(status_code, -32603)
-            message = ERROR_MESSAGES.get(rpc_code, "Internal error")
-            if isinstance(body, Mapping):
-                detail = body.get("detail")
-                if detail == UNMATCHED_RUNTIME_DETAIL:
-                    rpc_code = -32601
-                    message = "Method not found"
-                    data = {"detail": "Method not found"}
-                elif isinstance(detail, str) and detail:
-                    message = detail
-                    data = dict(body)
-                else:
-                    data = dict(body)
+        rpc_code = _HTTP_TO_RPC.get(status_code, -32603)
+        message = ERROR_MESSAGES.get(rpc_code, "Internal error")
+        if isinstance(body, Mapping):
+            detail = body.get("detail")
+            if detail == UNMATCHED_RUNTIME_DETAIL:
+                rpc_code = -32601
+                message = "Method not found"
+                data = {"detail": "Method not found"}
+            elif isinstance(detail, str) and detail:
+                message = detail
+                data = dict(body)
             else:
-                data = {"detail": body}
-            body = {
-                "jsonrpc": "2.0",
-                "error": {"code": rpc_code, "message": message, "data": data},
-                "id": request_id,
-            }
+                data = dict(body)
         else:
-            body = {"jsonrpc": "2.0", "result": body, "id": request_id}
+            data = {"detail": body}
+        body = {
+            "jsonrpc": "2.0",
+            "error": {"code": rpc_code, "message": message, "data": data},
+            "id": request_id,
+        }
+    else:
+        body = {"jsonrpc": "2.0", "result": body, "id": request_id}
 
     normalized["status_code"] = 200
     normalized["body"] = body
@@ -250,7 +249,7 @@ def _run(obj: object | None, ctx: Any) -> None:
         "body": body,
     }
     if _is_jsonrpc_request(ctx):
-        response = _normalize_jsonrpc_transport_response(ctx, response)
+        response = _normalize_jsonrpc_transport_response(ctx, response, fresh=True)
 
     egress["transport_response"] = response
     setattr(ctx, "transport_response", response)

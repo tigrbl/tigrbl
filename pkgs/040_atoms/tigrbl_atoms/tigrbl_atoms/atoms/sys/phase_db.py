@@ -109,10 +109,13 @@ class PhaseDb:
 def enter_compiled_phase(ctx: Any, phase: str, caps: DbCapabilities) -> None:
     """Use linked permissions with the current invocation's session and ownership."""
     ctx.phase = phase
-    raw = ctx.get("_raw_db")
+    state = getattr(ctx, "bag", None)
+    if not isinstance(state, dict) or "_raw_db" not in state:
+        state = ctx
+    raw = state.get("_raw_db")
     if raw is not None:
-        ctx.db = PhaseDb(raw, phase=phase, caps=caps, owns_tx=bool(ctx.get("owns_tx")))
-    elif isinstance(ctx.get("db"), PhaseDb):
+        ctx.db = PhaseDb(raw, phase=phase, caps=caps, owns_tx=bool(state.get("owns_tx")))
+    elif isinstance(state.get("db"), PhaseDb):
         ctx.db = None
 
 
@@ -168,3 +171,23 @@ def run(ctx: Any) -> Any:
 
 
 __all__ = ["DbCapabilities", "PhaseDb", "bind_phase_db", "phase_db_capabilities", "run"]
+
+
+def bind_optional_transaction(step, *, begin):
+    """Keep phase effects for unscoped operations with no transaction backend."""
+    async def optional(ctx):
+        db = ctx.get("db")
+        raw = db.raw if type(db) is PhaseDb else db
+        temp = ctx.temp
+        if ((db is None and ctx.get("session") is None) or type(raw) is dict) and (
+            not temp.get("batch_resident_admitted")
+            and not temp.get("batch_resident_handled")
+            and "__sys_db_release__" not in temp
+        ):
+            temp["__sys_tx_open__"] = False
+            if begin and db is not None:
+                temp["__sys_tx_joined__"] = False
+            return
+        await step(None, ctx)
+
+    return optional

@@ -35,6 +35,8 @@ class _HotNamespaceDict(dict[str, Any]):
                 _sync_hot_namespace_value(kind, hot, key, value)
 
     def _lazy_value(self, key: str) -> Any:
+        if self._kind == "egress" and key not in {"transport_response", "sent"}:
+            return _LAZY_MISSING
         hot = self._temp._hot_ctx()
         if hot is None:
             return _LAZY_MISSING
@@ -42,12 +44,16 @@ class _HotNamespaceDict(dict[str, Any]):
 
     def __setitem__(self, key: str, value: Any) -> None:
         dict.__setitem__(self, key, value)
+        if self._kind == "egress" and key not in {"transport_response", "sent"}:
+            return
         hot = self._temp._hot_ctx()
         if hot is not None:
             _sync_hot_namespace_value(self._kind, hot, key, value)
 
     def __delitem__(self, key: str) -> None:
         dict.__delitem__(self, key)
+        if self._kind == "egress" and key not in {"transport_response", "sent"}:
+            return
         hot = self._temp._hot_ctx()
         if hot is not None:
             _clear_hot_namespace_value(self._kind, hot, key)
@@ -108,6 +114,13 @@ class _HotNamespaceDict(dict[str, Any]):
         return self._lazy_value(key) is not _LAZY_MISSING
 
 
+_LAZY_TEMP_KEYS = frozenset(TEMP_ENVELOPE_KEYS).union({
+    "route", "dispatch", "egress", "compiled_in_values_ready", "in_values",
+    "in_present", "assembled_values", "virtual_in", "absent_fields",
+    "used_default_factory", "in_invalid", "in_errors", "in_coerced",
+})
+
+
 class _HotTemp(dict[str, Any]):
     __slots__ = ()
 
@@ -134,6 +147,8 @@ class _HotTemp(dict[str, Any]):
         return value
 
     def _lazy_value(self, key: str) -> Any:
+        if key not in _LAZY_TEMP_KEYS:
+            return _LAZY_MISSING
         hot = self._hot_ctx()
         if hot is None:
             return _LAZY_MISSING

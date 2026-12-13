@@ -98,8 +98,12 @@ class _PackedExecuteMixin:
                 acquire_db = self._resolve_db_acquire(plan, program_id, hot_op_plan)
                 ctx.temp["batch_db_acquire"] = acquire_db
                 ctx.batch_db_acquire = acquire_db
+                acquired = None
                 if not batch_enabled:
-                    db, release_db = acquire_db(ctx)
+                    optional = getattr(acquire_db, "_optional_acquire", acquire_db)
+                    acquired = optional(ctx)
+                if acquired is not None:
+                    db, release_db = acquired
                     ctx._raw_db = db
                     if getattr(ctx, "db", None) is None:
                         ctx.db = db

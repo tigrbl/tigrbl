@@ -68,6 +68,28 @@ class RecordPlan:
     def new_framer(self):
         return self.framing.new_framer()
 
+    def bind_message_reader(self):
+        """Decode exactly one complete carrier message with provider limits."""
+        reader = self.reader()
+        read = getattr(reader.framer, "read_message", None)
+        if read is None:
+
+            def unpack(data):
+                (value,) = reader.feed(data, final=True)
+                return value
+
+            return unpack
+        decode = self.decode_body
+
+        def receive(data):
+            try:
+                return decode(read(data))
+            except Exception:
+                reader.framer.abort()
+                raise
+
+        return receive
+
     def bind_writer(self):
         write = self.new_framer().frame
         encode = self.encode_body

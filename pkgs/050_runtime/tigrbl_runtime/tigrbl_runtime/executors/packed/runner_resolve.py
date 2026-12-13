@@ -192,11 +192,28 @@ class _PackedRunnerResolveMixin:
             packed, program_id, hot_op_plan, compiled_steps, validation_index, trace_atoms
         )
 
-        phases = tuple(link_phase_steps(compiled_steps))
+        phases = tuple(link_phase_steps(compiled_steps, None if trace_atoms else hot_op_plan))
 
         phase_entries = {}
         for entry in phases:
             phase_entries.setdefault(entry[0], []).append(entry)
+
+        from ..phase_runner import _normalize_response
+        from tigrbl_kernel.packed_access import OPERATION_PHASES, TRANSIENT_PHASES
+        from tigrbl_kernel.helpers import _g
+
+        operation = tuple((name, phase_entries[name]) for name in OPERATION_PHASES if name in phase_entries)
+        transient = tuple(pair for pair in operation if pair[0] in TRANSIENT_PHASES)
+
+        async def prepare_decoded(ctx):
+            if "hot_ctx" not in ctx.temp:
+                hot = HotCtx(route_payload=ctx.get("payload"), path_params=ctx.get("path_params"))
+                ctx.temp["hot_ctx"] = hot
+                prepare_context(ctx, packed, program_id, hot_op_plan)
+                await self._prepare_compiled_input(
+                    ctx, hot, packed, program_id, hot_op_plan, decoded=True
+                )
+                self._publish_route_payload(ctx, hot)
 
         async def _runner(ctx: _Ctx, *, phase=None) -> None:
             if phase is None:
@@ -206,14 +223,10 @@ class _PackedRunnerResolveMixin:
                 selected = phases
             else:
                 selected = phase_entries.get(phase, ())
-                if "hot_ctx" not in ctx.temp:
-                    hot = HotCtx(route_payload=ctx.get("payload"), path_params=ctx.get("path_params"))
-                    ctx.temp["hot_ctx"] = hot
-                    prepare_context(ctx, packed, program_id, hot_op_plan)
-                    await self._prepare_compiled_input(
-                        ctx, hot, packed, program_id, hot_op_plan, decoded=True
-                    )
-                    self._publish_route_payload(ctx, hot)
+                await prepare_decoded(ctx)
+            await execute_entries(ctx, selected)
+
+        async def execute_entries(ctx, selected):
             for phase_name, caps, calls in selected:
                 enter_compiled_phase(ctx, phase_name, caps)
                 for call, is_async in calls:
@@ -228,6 +241,32 @@ class _PackedRunnerResolveMixin:
                             f"sync compiled step returned awaitable in phase {phase_name!r}"
                         )
 
+        async def run_decoded(ctx, chains, invocation):
+            # Keep each phase's permissions and rollback boundary, including
+            # when a hook changes ctx.phase or the database handle.
+            pending = "hot_ctx" not in ctx.temp
+            for name, entries in transient if invocation.skip_persist else operation:
+                if not (chains and chains.get(name)) and not _g(chains, name):
+                    continue
+                invocation.phase = name
+                ctx.owns_tx = invocation.owns_tx
+                if pending:
+                    ctx.phase = name
+                    await prepare_decoded(ctx)
+                    pending = False
+                await execute_entries(ctx, entries)
+            invocation.phase = None
+            temp = _normalize_response(ctx)
+            if not invocation.skip_post_commit and _g(chains, "POST_COMMIT"):
+                invocation.phase = "POST_COMMIT"
+                ctx.owns_tx = invocation.owns_tx
+                if pending:
+                    ctx.phase = "POST_COMMIT"
+                    await prepare_decoded(ctx)
+                await execute_entries(ctx, phase_entries.get("POST_COMMIT", ()))
+            return temp
+
+        _runner.run_decoded = run_decoded
         self._program_runner_cache[cache_key] = _runner
         return _runner
 

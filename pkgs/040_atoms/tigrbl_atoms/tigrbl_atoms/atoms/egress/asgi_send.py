@@ -295,11 +295,7 @@ async def _send_transport_response(env: Any, ctx: Any) -> None:
     elif body_obj is None:
         body = b""
     else:
-        body = json.dumps(
-            body_obj,
-            separators=(",", ":"),
-            default=_json_default,
-        ).encode("utf-8")
+        body = _encode_http(body_obj).encode("utf-8")
         if not any(k.lower() == b"content-type" for k, _ in headers):
             headers.append((b"content-type", b"application/json; charset=utf-8"))
 
@@ -321,13 +317,16 @@ def _headers_to_asgi(headers: Mapping[str, Any]) -> list[tuple[bytes, bytes]]:
     return out
 
 
+# JSONEncoder creates per-call markers. Bind the fixed options once and
+# retain the two existing escaping policies.
+_encode_http = json.JSONEncoder(separators=(",", ":"), default=_json_default).encode
+_encode_utf8 = json.JSONEncoder(
+    separators=(",", ":"), ensure_ascii=False, default=_json_default
+).encode
+
+
 def _json_bytes(obj: Any) -> bytes:
-    return json.dumps(
-        obj,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        default=_json_default,
-    ).encode("utf-8")
+    return _encode_utf8(obj).encode("utf-8")
 
 
 def _find_http_stream_binding(ctx: Any) -> Any | None:

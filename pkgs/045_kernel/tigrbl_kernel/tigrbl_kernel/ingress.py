@@ -1,6 +1,5 @@
 """Ingress continuations select a program or finish a protocol response."""
 
-import json
 from collections.abc import Mapping
 
 from tigrbl_atoms.atoms.ingress import jsonrpc_batch, route
@@ -11,7 +10,10 @@ from tigrbl_atoms.atoms.transport.asgi._asgi_jsonrpc import _jsonrpc_error_paylo
 from .asgi_dispatch import select_asgi_operation_miss
 
 
-async def select_program(services, ctx, env, plan, packed, hot):
+_UNRESOLVED = object()
+
+
+async def select_program(services, ctx, env, plan, packed, hot, *, endpoint=_UNRESOLVED):
     if hot.scope_type == "webtransport":
         selection = ctx.temp.get("webtransport_selection")
         if selection is not None:
@@ -21,7 +23,11 @@ async def select_program(services, ctx, env, plan, packed, hot):
     if program_id >= 0:
         return program_id
     if hot.scope_type == "http":
-        program_id = route.prime_exact_route_program(services, ctx, env, packed)
+        program_id = route.prime_exact_route_program(services, ctx, env, packed, hot)
+        if program_id < 0 and endpoint is not _UNRESOLVED:
+            if not endpoint:
+                return -1
+            return route.select_jsonrpc_method(services, ctx, plan, hot, endpoint)
         if program_id < 0:
             program_id = await route.prime_exact_jsonrpc_program(
                 services, ctx, env, plan, packed
@@ -33,25 +39,11 @@ async def select_program(services, ctx, env, plan, packed, hot):
 
 async def resolve_ingress(services, ctx, env, plan, packed, hot):
     temp = ctx.temp
-    if (
-        hot.scope_type == "http"
-        and str(hot.method or "").upper() == "POST"
-        and route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
-    ):
-        _send_json, _send_transport_response = asgi.channel_senders()
-        request = services._ensure_hot_request(ctx, hot)
-        body_bytes = await services._ensure_body_bytes(ctx, hot)
-        if request is not None and body_bytes is not None and hasattr(request, "body"):
-            request.body = body_bytes
-        if not hot.parsed_json_loaded:
-            parsed = None
-            if body_bytes:
-                try:
-                    parsed = json.loads(body_bytes)
-                except Exception:
-                    parsed = None
-            hot.parsed_json = parsed
-            hot.parsed_json_loaded = True
+    endpoint = None
+    if hot.scope_type == "http" and str(hot.method or "").upper() == "POST":
+        endpoint = route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
+    if endpoint:
+        await route.prepare_jsonrpc_request(services, ctx, hot)
         if (
             isinstance(hot.parsed_json, Mapping)
             and hot.parsed_json.get("jsonrpc") == "2.0"
@@ -63,7 +55,7 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
                     rpc_envelope=hot.parsed_json,
                 )
             params = hot.parsed_json.get("params", {})
-            if isinstance(params, Mapping) and set(params) == {"params"}:
+            if isinstance(params, Mapping) and len(params) == 1 and "params" in params:
                 egress = temp.setdefault("egress", {})
                 if isinstance(egress, dict):
                     egress["transport_response"] = {
@@ -73,9 +65,11 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
                 hot.route_short_circuit = True
                 hot.route_rpc_envelope = dict(hot.parsed_json)
                 hot.dispatch_rpc_envelope = dict(hot.parsed_json)
+                _, _send_transport_response = asgi.channel_senders()
                 await _send_transport_response(env, ctx)
                 return
         if isinstance(hot.parsed_json, list):
+            _send_json, _ = asgi.channel_senders()
             await _send_json(
                 env,
                 200,
@@ -83,7 +77,7 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             )
             return
 
-    program_id = await select_program(services, ctx, env, plan, packed, hot)
+    program_id = await select_program(services, ctx, env, plan, packed, hot, endpoint=endpoint)
     if program_id >= 0 and hot.scope_type in {"websocket", "webtransport"}:
         temp["program_id"] = program_id
         return program_id

@@ -15,7 +15,11 @@ def test_dependency_invoke_is_runtime_event_anchor():
     assert "DEP_EXTRA" in system
     assert '"SECURITY"' in system
     assert '"DEPENDENCIES"' in system
-    assert '"PRE_TX_BEGIN"' in phase_runner
+    from tigrbl_kernel.packed_access import OPERATION_PHASES, TRANSIENT_PHASES
+
+    for phases in (OPERATION_PHASES, TRANSIENT_PHASES):
+        assert phases[:3] == ("SECURITY", "DEPENDENCIES", "PRE_TX_BEGIN")
+    assert "OPERATION_PHASES" in phase_runner and "TRANSIENT_PHASES" in phase_runner
     assert "invoke_op" not in executors_init
     assert "tigrbl_ops_oltp" not in phase_runner
 

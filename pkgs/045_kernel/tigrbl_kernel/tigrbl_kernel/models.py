@@ -83,6 +83,7 @@ class OpMeta:
     alias: str
     target: str
     security: OperationSecurity | None = None
+    tx_scope: str = "inherit"
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +149,7 @@ class HotOpPlan:
     websocket_direct_endpoint: Any = None
     direct_session_runner: Any = None
     direct_operation: Any = None
+    tx_scope: str = "inherit"
 
 
 @dataclass(frozen=True, slots=True)

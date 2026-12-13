@@ -14,9 +14,12 @@ class WholeMessageFramer(ByteFramer):
         self._check(len(body))
         return body
 
-    def feed(self, chunk):
+    def read_message(self, chunk):
         self._check(len(chunk))
-        return [bytes(chunk)]
+        return bytes(chunk)
+
+    def feed(self, chunk):
+        return [self.read_message(chunk)]
 
 
 link = WholeMessageFramer.link

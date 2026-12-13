@@ -102,6 +102,15 @@ class WebTransportBindings:
             self.by_lane.setdefault(lane, []).append(entry)
             if lane == "bidi_stream" and row.get("rpc_method"):
                 self.methods.setdefault(row["rpc_method"], []).append(entry)
+        # Only link unambiguous methods. The envelope and route parameters
+        # belong to the invocation, including on a reused control stream.
+        self.rpc_targets = {}
+        for method, matches in self.methods.items():
+            if len(matches) == 1:
+                row, params = matches[0]
+                index = row.get("meta_index")
+                if isinstance(index, int):
+                    self.rpc_targets[method] = (index, params, row.get("subscription_ack_version", 1))
         bidi = self.by_lane.get("bidi_stream")
         self.rpc = (
             bool(self.methods)
@@ -154,6 +163,12 @@ class WebTransportBindings:
                     lane=lane,
                     rpc_envelope=rpc_envelope,
                     disposition="invalid_jsonrpc",
+                )
+            target = self.rpc_targets.get(rpc_method)
+            if target is not None:
+                index, params, version = target
+                return WebTransportProgramSelection(
+                    index, dict(params), lane, rpc_envelope, "dispatch", version
                 )
             candidates = self.methods.get(rpc_method, ())
             if not candidates:
