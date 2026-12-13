@@ -3,14 +3,11 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import pytest
-
 PACKAGE_IMPORT = "tigrbl_kernel"
 PACKAGE_DIR = Path(__file__).resolve().parents[1] / "tigrbl_canon"
 PYPROJECT_PATH = Path(__file__).resolve().parents[1] / "pyproject.toml"
 
 
-@pytest.mark.order(1)
 def test_01_tigrbl_canon_does_not_import_tigrbl_kernel() -> None:
     imported_modules: set[str] = set()
 
@@ -29,7 +26,6 @@ def test_01_tigrbl_canon_does_not_import_tigrbl_kernel() -> None:
     assert PACKAGE_IMPORT not in imported_modules
 
 
-@pytest.mark.order(1)
 def test_01_tigrbl_canon_does_not_depend_on_tigrbl_kernel() -> None:
     declared_dependencies: list[str] = []
     in_dependencies = False

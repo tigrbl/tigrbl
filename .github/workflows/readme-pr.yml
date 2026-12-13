@@ -20,7 +20,7 @@ jobs:
       operator: ${{ steps.compare.outputs.operator-surface }}
       reproducibility: ${{ steps.compare.outputs.gate-d-reproducibility }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 2
           sparse-checkout: .github/workflows
