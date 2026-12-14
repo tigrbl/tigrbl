@@ -42,6 +42,23 @@ class DecodedInvocation:
     phase: str | None = None
 
 
+def _final_result(value):
+    """Return an independent wire value after POST_COMMIT can mutate the result."""
+    if type(value) is _Ctx._plain_result_type:
+        if "status_code" in value and "body" in value:
+            return value
+        # The bound response already normalized plain fields. Recheck live
+        # keys and values because hooks may have changed them in place.
+        for key, item in value.items():
+            if type(key) is not str or (
+                item is not None and type(item) not in (str, int, float, bool, bytes, bytearray)
+            ):
+                break
+        else:
+            return value.copy()
+    return _normalize_result_payload(_unwrap_ctx_result(value))
+
+
 def _normalize_response(ctx):
     bag = ctx.bag
     current_result = bag.get("result")
@@ -220,7 +237,12 @@ async def _invoke(
     result = ctx.get("result")
     if result is not None:
         response = ctx.response
-        if response is not None:
+        if response is not None and not (
+            type(response) is _ResponseState
+            and response._ctx is ctx
+            and type(result) is _Ctx._plain_result_type
+            and response._data.get("result") is result
+        ):
             response.result = result
 
     release = None
@@ -239,13 +261,15 @@ async def _invoke(
         result_source = ctx.get("result")
         if result_source is None:
             result_source = getattr(ctx.response, "result", None)
-        result = _unwrap_ctx_result(result_source)
-        result = _normalize_result_payload(result)
+        result = _final_result(result_source)
         if result is not None:
-            ctx["result"] = result
             response = ctx.response
-            if response is not None:
+            if type(response) is _ResponseState and response._ctx is ctx:
                 response.result = result
+            else:
+                ctx["result"] = result
+                if response is not None:
+                    response.result = result
         return result
 
     if getattr(ctx, "response", None) is not None:

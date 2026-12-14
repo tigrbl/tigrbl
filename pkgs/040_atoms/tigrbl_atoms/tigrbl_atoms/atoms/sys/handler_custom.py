@@ -60,16 +60,20 @@ class AtomImpl(Atom[Resolved, Operated, Exception]):
     anchor = ANCHOR
 
     async def __call__(self, obj: object | None, ctx: Ctx[Resolved]) -> Ctx[Operated]:
+        await self.__tigrbl_hot_run__(obj, ctx)
+        return ctx.promote(OperatedCtx)
+
+    async def __tigrbl_hot_run__(self, obj: object | None, ctx: Ctx[Resolved]) -> None:
+        # Compiled steps share the live context and discard stage snapshots.
         if getattr(ctx, "result", None) is not None:
-            return ctx.promote(OperatedCtx)
+            return
         fn = _resolve_handler(obj, ctx)
         if fn is None:
-            return ctx.promote(OperatedCtx)
+            return
         result = fn(obj, ctx)
         if inspect.isawaitable(result):
             result = await result
         setattr(ctx, "result", result)
-        return ctx.promote(OperatedCtx)
 
 
 INSTANCE = AtomImpl()

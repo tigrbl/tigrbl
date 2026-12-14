@@ -231,3 +231,98 @@ def test_single_mount_links_operation_without_http_parameter_shape(mounted, inde
     hot = plan.packed.hot_op_plans[program]
     assert hot.program_hot_runner_id == HOT_RUNNER_COMPILED_PARAM
     assert hot.decoded_invocation
+
+
+@pytest.mark.asyncio
+async def test_http_mount_precedes_legacy_scope_probe(mounted, monkeypatch):
+    from tigrbl_kernel import packed_dispatch
+
+    bench, op, _, seen = mounted
+    app = TigrblApp(ops=(op,))
+    plan = RecordPlan.link(op.bindings[0].record)
+    wire = plan.encode(dict(action="echo", input={"n": 3}, tag=1))
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("a matched invocation should not probe the legacy endpoint")
+
+    monkeypatch.setattr(packed_dispatch, "prepare_exact_scope", unexpected)
+    sent = await bench.exchange(app, "http", [wire[:1], wire[1:]])
+    assert sent[0]["status"] == 200
+    assert bench.bodies(sent) == [plan.encode(dict(answer={"n": 3}, tag=1))]
+    assert len(seen) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["http", "ws", "wt"])
+async def test_completed_handler_avoids_stage_snapshot(mounted, monkeypatch, carrier):
+    from tigrbl_runtime.executors.ctx.context import _Ctx
+    from tigrbl_atoms.types import OperatedCtx
+
+    bench, op, _, seen = mounted
+    original = _Ctx.promote
+
+    def promote(self, cls, **updates):
+        assert cls is not OperatedCtx
+        return original(self, cls, **updates)
+
+    monkeypatch.setattr(_Ctx, "promote", promote)
+    plan = RecordPlan.link(op.bindings[2 if carrier == "wt" else 0].record)
+    wire = plan.encode(dict(action="echo", input={}, tag=0))
+    sent = await bench.exchange(
+        TigrblApp(ops=(op,)), carrier, [wire], gate_replies=False
+    )
+    assert bench.bodies(sent) == [plan.encode(dict(answer={}, tag=0))]
+    assert len(seen) == 1
+
+
+@pytest.mark.asyncio
+async def test_handler_stage_contract_and_compiled_fallback():
+    from types import SimpleNamespace
+    from tigrbl_atoms.atoms.sys.handler_custom import INSTANCE
+    from tigrbl_atoms.types import OperatedCtx
+
+    calls = []
+
+    async def handler(obj, ctx):
+        calls.append(obj)
+        return 0
+
+    ctx = SimpleNamespace(handler=handler, promote=lambda cls: cls)
+    await INSTANCE.__tigrbl_hot_run__(None, ctx)
+    assert ctx.result == 0
+    await INSTANCE.__tigrbl_hot_run__(None, ctx)
+    assert await INSTANCE(None, ctx) is OperatedCtx
+    assert calls == [None]
+
+
+def test_output_atoms_honor_schema_replacement():
+    from types import SimpleNamespace
+    from tigrbl_atoms.atoms.schema import collect_out
+    from tigrbl_atoms.atoms.emit import readtime_alias
+    from tigrbl_atoms.atoms.out import masking
+
+    ctx = SimpleNamespace(
+        temp={}, schema_out={"by_field": {}}, response_payload={"secret": "abcdefgh"}
+    )
+    collect_out._run(None, ctx)
+    assert ctx.temp["schema_out"] is not ctx.schema_out
+    readtime_alias._run(None, ctx)
+    ctx.temp["schema_out"] = {"by_field": {"secret": {"sensitive": True}}}
+    masking._run(None, ctx)
+    assert ctx.response_payload["secret"] != "abcdefgh"
+    assert ctx.response_payload["secret"].endswith("efgh")
+
+
+def test_final_result_preserves_hook_changes_and_response_identity():
+    from tigrbl_runtime.executors.phase_runner import _final_result
+    from tigrbl_runtime.executors.ctx.context import _Ctx
+
+    mapping = _Ctx._plain_result_type
+    value = mapping(x=False, y=None, z=b"bytes")
+    result = _final_result(value)
+    assert type(result) is dict and result == value
+    value[1] = (mapping({2: "late"}),)
+    assert 1 not in result
+    assert _final_result(value)["1"] == [{"2": "late"}]
+    response = mapping(status_code=204, body=b"")
+    assert _final_result(response) is response

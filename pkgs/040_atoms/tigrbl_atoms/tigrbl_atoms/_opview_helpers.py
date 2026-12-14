@@ -323,9 +323,13 @@ def _ensure_schema_in(ctx: Any, *, snapshot: bool = False) -> Mapping[str, Any]:
 
 
 def _ensure_schema_out(ctx: Any) -> Mapping[str, Any]:
-    temp = _ensure_temp(ctx)
+    return _schema_out_from_temp(ctx, _ensure_temp(ctx))
+
+
+def _schema_out_from_temp(ctx: Any, temp: dict[str, Any]) -> Mapping[str, Any]:
+    """Reuse the caller's current temp, including hook replacements."""
     cached = temp.get("schema_out")
-    if isinstance(cached, Mapping):
+    if type(cached) is dict or isinstance(cached, Mapping):
         return cached
 
     schema_out = getattr(ctx, "schema_out", None)

@@ -83,13 +83,40 @@ def operation(handler, whole, stream, name="echo"):
 
 async def exchange(app, carrier, wires, *, gate_replies=True):
     sent = []
+    if carrier == "http":
+        # A request body reader need not resume after the final chunk.
+        # An async generator here would schedule a finalizer per request.
+        chunks = iter(enumerate(wires))
+
+        async def receive():
+            index, body = next(chunks)
+            return dict(
+                type="http.request", body=body, more_body=index + 1 < len(wires)
+            )
+
+        async def send_http(message):
+            sent.append(message)
+
+        await app(
+            dict(
+                type="http",
+                scheme="http",
+                method="POST",
+                path="/cmd",
+                headers=[],
+                query_string=b"",
+                http_version="1.1",
+                state={},
+            ),
+            receive,
+            send_http,
+        )
+        return sent
+
     gate = asyncio.Event()
 
     async def incoming():
-        if carrier == "http":
-            for i, data in enumerate(wires):
-                yield dict(type="http.request", body=data, more_body=i < len(wires) - 1)
-        elif carrier == "ws":
+        if carrier == "ws":
             yield dict(type="websocket.connect")
             for data in wires:
                 yield dict(type="websocket.receive", bytes=data)
@@ -113,10 +140,10 @@ async def exchange(app, carrier, wires, *, gate_replies=True):
         sc = scope()
     else:
         sc = dict(
-            type="http" if carrier == "http" else "websocket",
+            type="websocket",
             scheme=carrier,
-            method="POST" if carrier == "http" else "GET",
-            path="/cmd" if carrier == "http" else "/ws",
+            method="GET",
+            path="/ws",
             headers=[],
             query_string=b"",
             http_version="1.1",

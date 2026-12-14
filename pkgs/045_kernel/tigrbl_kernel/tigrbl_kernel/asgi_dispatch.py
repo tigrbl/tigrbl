@@ -196,15 +196,6 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
         temp = ctx.get("temp")
         if isinstance(temp, dict) and identity:
             temp["identity"] = identity
-    skip_channel_prelude = bool(
-        impl.should_skip_channel_prelude(
-            runtime=services,
-            env=env,
-            ctx=ctx,
-            plan=plan,
-            packed_plan=packed_plan,
-        )
-    )
     with observe_http_completion(env, kind=kind) as http_completion:
         try:
             if kind == "http" and getattr(plan, "has_http_invocations", False):
@@ -213,6 +204,15 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
                 mount = http_mount(plan, scope)
                 if mount is not None:
                     return await http_record(env, ctx, mount, impl)
+            skip_channel_prelude = bool(
+                impl.should_skip_channel_prelude(
+                    runtime=services,
+                    env=env,
+                    ctx=ctx,
+                    plan=plan,
+                    packed_plan=packed_plan,
+                )
+            )
             if not skip_channel_prelude:
                 await asgi.prepare_channel_context(env, ctx, scope_type=kind or None)
                 if isinstance(scope, dict) and kind == "websocket":

@@ -7,7 +7,7 @@ from typing import Any, Dict, Mapping, MutableMapping, Optional
 import logging
 
 from ... import events as _ev
-from ..._opview_helpers import _ensure_schema_out, _ensure_temp
+from ..._opview_helpers import _schema_out_from_temp, _ensure_temp
 
 # Runs near the end of the lifecycle, before wire:dump/out:masking.
 ANCHOR = _ev.EMIT_ALIASES_READ  # "emit:aliases:readtime"
@@ -22,7 +22,7 @@ def _run(obj: Optional[object], ctx: Any) -> None:
     emit_buf = _ensure_emit_buf(temp)
     extras = _ensure_response_extras(temp)
 
-    schema_out = _ensure_schema_out(ctx)
+    schema_out = _schema_out_from_temp(ctx, temp)
     for field, desc in schema_out["by_field"].items():
         out_alias = desc.get("alias_out")
         if not out_alias:
