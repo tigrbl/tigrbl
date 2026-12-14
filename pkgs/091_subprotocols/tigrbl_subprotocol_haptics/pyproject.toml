@@ -5,11 +5,11 @@ build-backend = "hatchling.build"
 [project]
 description = "Declare haptics subprotocol settings."
 name = "tigrbl-subprotocol-haptics"
-version = "0.4.1"
+version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
-dependencies = ["tigrbl-ops-stream>=0.4.1", "tigrbl-ops-control>=0.4.1", "tigrbl-core>=0.4.9","tigrbl-codec-fixed>=0.4.1"]
+dependencies = ["tigrbl-ops-stream>=0.4.2", "tigrbl-ops-control>=0.4.2", "tigrbl-core>=0.4.10","tigrbl-codec-fixed>=0.4.2"]
 
 [tool.uv.sources]
 tigrbl-core = { workspace = true }

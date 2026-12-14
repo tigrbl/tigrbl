@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 description = "Preserve raw bytes across record boundaries."
 name = "tigrbl-codec-bytes"
-version = "0.4.1"
+version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"

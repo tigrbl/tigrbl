@@ -5,14 +5,14 @@ build-backend = "hatchling.build"
 [project]
 description = "Process nested multipart records with per-part codecs."
 name = "tigrbl-framing-multipart"
-version = "0.4.1"
+version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = [
-    "tigrbl-codec-bytes>=0.4.1",
-    "tigrbl-codecs>=0.4.1",
-    "tigrbl-core>=0.4.9",
+    "tigrbl-codec-bytes>=0.4.2",
+    "tigrbl-codecs>=0.4.2",
+    "tigrbl-core>=0.4.10",
 ]
 
 [tool.uv.sources]
