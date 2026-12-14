@@ -330,11 +330,12 @@ async def send_transport_via_channel(env: Any, ctx: Any) -> None:
         transport = (
             egress.get("transport_response") if isinstance(egress, dict) else None
         )
-        payload = None
-        if isinstance(transport, Mapping):
-            payload = transport.get("body")
-        if payload is None:
-            payload = getattr(ctx, "result", None)
+        if isinstance(egress, dict) and "channel_payload" in egress:
+            payload = egress["channel_payload"]
+        else:
+            payload = transport.get("body") if isinstance(transport, Mapping) else None
+            if payload is None:
+                payload = getattr(ctx, "result", None)
         if scope_type == "webtransport":
             if _is_receive_only_webtransport_stream(ctx):
                 _validate_receive_only_webtransport_output(payload)

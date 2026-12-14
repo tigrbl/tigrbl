@@ -20,6 +20,10 @@ def _run(obj: object | None, ctx: Any) -> None:
     if headers_obj is None:
         headers_obj = egress.get("headers")
 
+    if headers_obj is None and type(egress.get("enveloped")) is dict:
+        egress["headers"] = ctx.response_headers = {"content-type": "application/json"}
+        return
+
     headers: dict[str, str] = {}
 
     def _to_mapping(obj: Any) -> dict[str, Any]:

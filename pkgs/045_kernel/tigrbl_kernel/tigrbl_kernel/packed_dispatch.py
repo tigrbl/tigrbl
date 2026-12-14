@@ -84,7 +84,16 @@ async def execute_packed(
         ctx.method = hot.method
     if hot.path and getattr(ctx, "path", None) in (None, ""):
         ctx.path = hot.path
-    program_id = await resolve_ingress(services, ctx, env, plan, packed, hot)
+    if execution is not None and execution.atoms is not None:
+        label = (
+            "dispatch.selected"
+            if hot.scope_type == "webtransport"
+            else "transport.receive_decode_bind"
+        )
+        with execution.atoms.measure(label, "INGRESS_PARSE"):
+            program_id = await resolve_ingress(services, ctx, env, plan, packed, hot)
+    else:
+        program_id = await resolve_ingress(services, ctx, env, plan, packed, hot)
     if program_id is None:
         return
     bound = temp.get("_bound_operation")
@@ -99,6 +108,13 @@ async def execute_packed(
     await services._execute_selected(
         env, ctx, plan, packed, execution, hot, program_id, bound
     )
+
+
+async def _send_failure(execution, *args, **kwargs):
+    if execution is None or execution.atoms is None:
+        return await responses.failure(*args, **kwargs)
+    with execution.atoms.measure("transport.error_send", "EGRESS_FINALIZE"):
+        return await responses.failure(*args, **kwargs)
 
 
 async def execute_selected(
@@ -243,8 +259,13 @@ async def execute_selected(
             if execution is not None:
                 execution.finish("failed")
             status_code = int(getattr(exc, "status_code", 500) or 500)
-            await responses.failure(
-                env, ctx, status_code, detail, headers=getattr(exc, "headers", None)
+            await _send_failure(
+                execution,
+                env,
+                ctx,
+                status_code,
+                detail,
+                headers=getattr(exc, "headers", None),
             )
             return
         except Exception as exc:
@@ -284,7 +305,8 @@ async def execute_selected(
                         if status_code == 409
                         else "Persistence constraint failed"
                     )
-            await responses.failure(
+            await _send_failure(
+                execution,
                 env,
                 ctx,
                 status_code,
@@ -298,7 +320,15 @@ async def execute_selected(
             execution.finish("ok")
         if direct_session:
             return
-        await responses.success(env, ctx, services._serialize_model_row)
+        if (
+            execution is not None
+            and execution.atoms is not None
+            and hot.scope_type == "webtransport"
+        ):
+            with execution.atoms.measure("transport.encode_send", "EGRESS_FINALIZE"):
+                await responses.success(env, ctx, services._serialize_model_row)
+        else:
+            await responses.success(env, ctx, services._serialize_model_row)
     finally:
         if callable(release_db):
             try:
@@ -342,7 +372,7 @@ async def dispatch(services, runtime, env, base_ctx, plan, packed_plan):
         OperationTrace() if sink is not None and isinstance(scope, Mapping) else None
     )
     if execution is not None and getattr(runtime, "trace_atoms", False):
-        execution.atoms = AtomTrace()
+        execution.atoms = base_ctx.temp.pop("_record_atoms", None) or AtomTrace()
     try:
         with operation_trace_scope(execution):
             await services._execute_packed(env, base_ctx, plan, packed_plan, execution)

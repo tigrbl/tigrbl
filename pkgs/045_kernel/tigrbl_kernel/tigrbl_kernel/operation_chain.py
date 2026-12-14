@@ -39,6 +39,7 @@ def bind_operation_chain(
     *,
     trace_atoms,
     compile_runs,
+    boundary_steps=(),
 ):
     """Bind once per program. Never capture a request, session or invocation."""
     by_phase, operation, transient = index_operation_phases(phases)
@@ -84,6 +85,34 @@ def bind_operation_chain(
         decoded = ordinary if trace_atoms else link(decoded_entries[:start])
         egress = link(phases[end:])
 
+    from .rpc_boundaries import bind_rpc
+
+    rpc = None
+    if (
+        boundaries is not None
+        and boundary_steps
+        and tuple(row[0] for row in phases[:start])
+        == ("INGRESS_BEGIN", "INGRESS_PARSE", "INGRESS_DISPATCH")
+        and tuple(row[0] for row in phases[end:])
+        in (
+            ("EGRESS_SHAPE", "EGRESS_FINALIZE"),
+            ("POST_RESPONSE", "EGRESS_SHAPE", "EGRESS_FINALIZE"),
+            ("EGRESS_SHAPE", "EGRESS_FINALIZE", "POST_RESPONSE"),
+        )
+    ):
+        offset = end + int(phases[end][0] == "POST_RESPONSE")
+        rpc = bind_rpc(
+            boundary_steps,
+            program_id,
+            hot_op_plan,
+            prepare_decoded,
+            run_operation,
+            link(phases[end:offset]),
+            link(phases[offset + 2 :]),
+            trace_atoms,
+            link,
+        )
+
     async def run_decoded(ctx, chains, invocation):
         if invocation is not None:
             return await run_operation(ctx, chains, invocation)
@@ -91,6 +120,19 @@ def bind_operation_chain(
         hot = prepare_context(ctx, packed, program_id, hot_op_plan)
         if hot is None:
             return
+        if (
+            rpc is not None
+            and hot.dispatch_binding_protocol
+            in ("http.jsonrpc", "https.jsonrpc", "webtransport.jsonrpc")
+            and hot.scope_type in ("http", "webtransport")
+            and hot.program_id == program_id
+            and type(hot.route_rpc_envelope) is dict
+            and hot.route_rpc_envelope.get("jsonrpc") == "2.0"
+            and hot.route_rpc_envelope.get("method")
+            and type(hot.route_rpc_envelope.get("params")) is dict
+            and hot.body_bytes is not None
+        ):
+            return await rpc(ctx, hot)
         ingress = (
             decoded
             if hot.route_rpc_envelope is not None and hot.body_bytes is not None

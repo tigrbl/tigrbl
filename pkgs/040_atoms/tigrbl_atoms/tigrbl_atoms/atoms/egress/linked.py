@@ -55,6 +55,8 @@ def shape(ctx):
 
 def finalize(ctx):
     temp = ctx.temp
+    if getattr(temp.get("hot_ctx"), "scope_type", None) == "webtransport":
+        return to_transport_response._run(None,ctx)
     route = temp.get("route")
     rpc = route.get("rpc_envelope") if isinstance(route, dict) else None
     egress = temp.setdefault("egress", {})
@@ -110,6 +112,7 @@ out = temp.get('egress')
 if (typ(rpc) is mapping and rpc.get('jsonrpc') == '2.0' and 'id' in rpc
         and is_map(out, mapping) and typ(out.get('headers')) is mapping
         and typ(out.get('enveloped')) is mapping and out['enveloped'].get('jsonrpc') == '2.0'
+        and attr(temp.get('hot_ctx'), 'scope_type', None) != 'webtransport'
         and out.get('transport_response') is None
         and typ(out.get('status_code', attr(ctx, 'status_code', None))) is integer):
     out['status_code'] = ctx.status_code = 200

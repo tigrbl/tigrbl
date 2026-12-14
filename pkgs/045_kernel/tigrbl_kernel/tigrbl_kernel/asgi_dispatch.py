@@ -338,7 +338,12 @@ class KernelAsgiApp:
 
         async def execute(ctx, message):
             temp = ctx["temp"]
-            selection = select_message(message)
+            atoms = temp.get("_record_atoms")
+            if atoms is None:
+                selection = select_message(message)
+            else:
+                with atoms.measure("dispatch.resolve", "INGRESS_DISPATCH"):
+                    selection = select_message(message)
             hot = projected(temp) if selection.program_id >= 0 else create(temp)
             project_webtransport_program(ctx, env, temp, hot, message, selection)
             if selection.rpc_envelope is not None and selection.program_id >= 0:
@@ -369,8 +374,22 @@ class KernelAsgiApp:
 
         receive = session.bind_receive(env, receive_unit)
 
+        from .trace import AtomTrace
+
+        tracing = (
+            getattr(services, "trace_atoms", False)
+            and getattr(services, "trace_sink", None) is not None
+        )
+
         async def next_unit():
-            ctx = await receive()
+            if tracing:
+                atoms = AtomTrace()
+                with atoms.measure("transport.receive_decode", "INGRESS_BEGIN"):
+                    ctx = await receive()
+                if ctx is not None:
+                    ctx["temp"]["_record_atoms"] = atoms
+            else:
+                ctx = await receive()
             if ctx is None:
                 return
             # Eager drain may observe disconnect alongside a final payload.

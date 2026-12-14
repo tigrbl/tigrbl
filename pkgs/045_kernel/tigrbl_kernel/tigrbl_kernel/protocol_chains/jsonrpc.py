@@ -75,7 +75,13 @@ async def _dispatch_jsonrpc_payload(
     method = payload.get("method")
     if not isinstance(method, str) or not method:
         return _jsonrpc_error(-32601, "Method not found", request_id)
-    target = resolve(session_ctx, method)
+    state = (_ctx_get(session_ctx, "temp") or {}).get("websocket", {})
+    atoms = state.get("_record_atoms") if item_index is None else None
+    if atoms is None:
+        target = resolve(session_ctx, method)
+    else:
+        with atoms.measure("dispatch.resolve", "INGRESS_DISPATCH"):
+            target = resolve(session_ctx, method)
     if target is None:
         return (
             _jsonrpc_error(-32601, "Method not found", request_id)
@@ -103,7 +109,7 @@ async def _dispatch_jsonrpc_payload(
     execution = trace.OperationTrace() if sink is not None else None
     if execution is not None:
         if getattr(router, "trace_atoms", False) or getattr(app, "trace_atoms", False):
-            execution.atoms = trace.AtomTrace()
+            execution.atoms = atoms or trace.AtomTrace()
         execution.start(model, alias)
     outcome = "failed"
     try:
@@ -134,7 +140,11 @@ async def _dispatch_jsonrpc_payload(
                 data=error.get("data"),
             )
         else:
-            reply = _jsonrpc_result(result, request_id)
+            if atoms is None:
+                reply = _jsonrpc_result(result, request_id)
+            else:
+                with atoms.measure("rpc.frame", "EGRESS_SHAPE"):
+                    reply = _jsonrpc_result(result, request_id)
             outcome = "ok"
     except HTTPException as exc:
         code, message, data = http_exc_to_rpc(exc)
@@ -150,7 +160,10 @@ async def _dispatch_jsonrpc_payload(
         identity = kwargs["ctx"].get("identity")
         if execution is not None and identity:
             execution.finish(outcome)
-            trace.emit_operation_trace(sink, "WebSocket", identity, execution)
+            if atoms is None:
+                trace.emit_operation_trace(sink, "WebSocket", identity, execution)
+            else:
+                state["_pending_trace"] = (sink, identity, execution)
     if "id" not in payload:
         return None
     return reply
@@ -232,13 +245,33 @@ def build_websocket_jsonrpc_session_handler(
             return (*target, partial(adapter, *target), policy)
 
     async def receive_record(ctx):
-        await _websocket_transport.receive(ctx)
+        if ctx["temp"]["websocket"].get("_trace_records"):
+            atoms = trace.AtomTrace()
+            with atoms.measure("transport.receive", "INGRESS_BEGIN"):
+                await _websocket_transport.receive(ctx)
+            if not ctx["temp"]["websocket"].get("disconnected"):
+                ctx["temp"]["websocket"]["_record_atoms"] = atoms
+        else:
+            await _websocket_transport.receive(ctx)
         if ctx["temp"]["websocket"].get("disconnected"):
             return None
         return decode_record
 
     async def decode_record(ctx):
         state = ctx["temp"]["websocket"]
+        atoms = state.get("_record_atoms")
+        if atoms is None:
+            return await process(ctx, state, None)
+        try:
+            return await process(ctx, state, atoms)
+        finally:
+            state.pop("_record_atoms", None)
+            pending = state.pop("_pending_trace", None)
+            if pending is not None:
+                sink, identity, execution = pending
+                trace.emit_operation_trace(sink, "WebSocket", identity, execution)
+
+    async def process(ctx, state, atoms):
         completed = []
         async with AsyncExitStack() as cleanup:
             try:
@@ -246,7 +279,11 @@ def build_websocket_jsonrpc_session_handler(
                 reader = state.get("_record_reader")
                 if reader is None:
                     reader = state["_record_reader"] = record.bind_message_reader()
-                decoded = reader(data)
+                if atoms is None:
+                    decoded = reader(data)
+                else:
+                    with atoms.measure("rpc.decode", "INGRESS_PARSE"):
+                        decoded = reader(data)
                 state["decoded"] = decoded
             except ValueError:
                 response = _jsonrpc_error(-32700, "Parse error", None)
@@ -265,13 +302,21 @@ def build_websocket_jsonrpc_session_handler(
                 writer = state.get("_record_writer")
                 if writer is None:
                     writer = state["_record_writer"] = record.bind_writer()
-                data = writer(response)
+                if atoms is None:
+                    data = writer(response)
+                else:
+                    with atoms.measure("rpc.encode", "EGRESS_SHAPE"):
+                        data = writer(response)
                 state["outbound"] = _websocket_transport.text_message(data)
             # Match packed execution: finalize the response, run hooks, then send.
             for complete in completed:
                 await complete()
             if response is not None:
-                await _websocket_transport.emit(ctx)
+                if atoms is None:
+                    await _websocket_transport.emit(ctx)
+                else:
+                    with atoms.measure("transport.send", "EGRESS_FINALIZE"):
+                        await _websocket_transport.emit(ctx)
         return receive_record
 
     async def _websocket_jsonrpc_session(ctx: Any) -> None:
@@ -296,6 +341,15 @@ def build_websocket_jsonrpc_session_handler(
         elif broker_factory is not None and "broker" not in realtime_state:
             realtime_state["broker_factory"] = broker_factory
         app = ctx.get("app")
+        ws_state["_trace_records"] = bool(
+            (
+                getattr(router, "trace_atoms", False)
+                or getattr(app, "trace_atoms", False)
+            )
+            and (
+                getattr(router, "trace_sink", None) or getattr(app, "trace_sink", None)
+            )
+        )
         try:
             scope = ctx.get("scope") or getattr(channel, "scope", None)
             if (

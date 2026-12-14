@@ -8,6 +8,9 @@ from tigrbl_atoms.atoms.ingress.binding_inputs import (
     prepare_decoded_request,
     prepare_request,
 )
+from tigrbl_atoms.atoms.response import linked as response
+from tigrbl_atoms.atoms.sys import start_tx, commit_tx
+from tigrbl_atoms.atoms.sys.phase_db import bind_optional_transaction
 from tigrbl_typing.phases import canonicalize_phase_input as normalize_phase
 
 from .atom_runs import schedule_input
@@ -168,6 +171,8 @@ def link_program(
             validation_index = len(compiled_steps)
         return atom_name in skip_names
 
+    boundary_steps = []
+
     def _append_compiled_step(
         phase_name: str,
         step: Any,
@@ -177,6 +182,17 @@ def link_program(
         if bool(getattr(step, "__tigrbl_skip_in_compiled_param", False)):
             return
         direct_run = getattr(step, "__tigrbl_direct_run", None)
+        if phase_name.startswith(("INGRESS_", "EGRESS_")):
+            boundary_steps.append(
+                (
+                    phase_name,
+                    direct_run
+                    if callable(direct_run)
+                    and getattr(step, "__tigrbl_use_two_args", False)
+                    and not getattr(step, "__tigrbl_has_direct_dep", False)
+                    else step,
+                )
+            )
         if callable(direct_run):
             direct_dep = getattr(step, "__tigrbl_direct_dep", None)
             has_direct_dep = bool(getattr(step, "__tigrbl_has_direct_dep", False))
@@ -189,16 +205,26 @@ def link_program(
                     _DIRECT_INVOKE_RUN_WITH_NONE if use_two_args else _DIRECT_INVOKE_RUN
                 )
             )
-            compiled_steps.append(
-                (
-                    phase_name,
-                    invoke_kind,
-                    instrument_atom(step, direct_run, strict_sync=not direct_is_async)
-                    if trace_atoms
-                    else direct_run,
-                    direct_dep,
-                    direct_is_async,
+            call = direct_run
+            if trace_atoms:
+                call = instrument_atom(
+                    step, direct_run, strict_sync=not direct_is_async
                 )
+                if invoke_kind == _DIRECT_INVOKE_RUN_WITH_NONE:
+                    call = response.bind_guard(direct_run, call)
+                    if (
+                        getattr(hot_op_plan, "tx_scope", None) == "none"
+                        and direct_is_async
+                        and (
+                            direct_run is start_tx._run or direct_run is commit_tx._run
+                        )
+                    ):
+                        call = bind_optional_transaction(
+                            call, begin=direct_run is start_tx._run
+                        )
+                        invoke_kind = _DIRECT_INVOKE_RUN
+            compiled_steps.append(
+                (phase_name, invoke_kind, call, direct_dep, direct_is_async)
             )
             return
         compiled_steps.append(
@@ -295,6 +321,7 @@ def link_program(
         normalize_response,
         trace_atoms=trace_atoms,
         compile_runs=getattr(services.runtime, "compile_atom_runs", True),
+        boundary_steps=boundary_steps,
     )
 
 

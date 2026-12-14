@@ -207,6 +207,16 @@ def _run(obj: object | None, ctx: Any) -> None:
     temp = _ensure_temp(ctx)
     egress = temp.setdefault("egress", {})
 
+    hot = temp.get("hot_ctx")
+    if (
+        getattr(hot, "scope_type", None) == "webtransport"
+        and isinstance(getattr(hot, "route_rpc_envelope", None), dict)
+        and "enveloped" in egress
+    ):
+        from .rpc import channel
+
+        return channel(ctx)
+
     existing = egress.get("transport_response")
     if isinstance(existing, dict):
         if _is_jsonrpc_request(ctx):
