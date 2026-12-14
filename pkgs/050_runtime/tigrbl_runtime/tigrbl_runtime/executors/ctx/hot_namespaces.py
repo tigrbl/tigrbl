@@ -17,6 +17,7 @@ from .hot_namespace_values import (
     _coerce_optional_dict,
     _namespace_lazy_value,
     _NAMESPACE_READERS,
+    _LAZY_TEMP_KEYS,
     _sync_hot_namespace_value,
 )
 
@@ -129,25 +130,6 @@ class _HotNamespaceDict(dict[str, Any]):
         if not isinstance(key, str) or key not in self._readers:
             return False
         return self._lazy_value(key) is not _LAZY_MISSING
-
-
-_LAZY_TEMP_KEYS = frozenset(TEMP_ENVELOPE_KEYS).union(
-    {
-        "route",
-        "dispatch",
-        "egress",
-        "compiled_in_values_ready",
-        "in_values",
-        "in_present",
-        "assembled_values",
-        "virtual_in",
-        "absent_fields",
-        "used_default_factory",
-        "in_invalid",
-        "in_errors",
-        "in_coerced",
-    }
-)
 
 
 class _HotTemp(dict[str, Any]):

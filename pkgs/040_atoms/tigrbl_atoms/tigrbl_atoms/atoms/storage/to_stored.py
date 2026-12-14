@@ -27,7 +27,7 @@ def _run(obj: Optional[object], ctx: Any) -> None:
       and assign it to BOTH ctx.temp["assembled_values"][field] AND the ORM object.
       Also handles a fallback when 'persist_from_paired' wasn't queued but a paired raw
       exists (planner tolerance).
-    - Otherwise, apply an optional per-column inboundâ†’stored transform and mirror the
+    - Otherwise, apply an optional per-column inbound→stored transform and mirror the
       transformed value onto the ORM instance.
 
     On failure to derive for paired, raise ValueError (mapped by higher layers) to
@@ -122,9 +122,9 @@ def _run(obj: Optional[object], ctx: Any) -> None:
                 raise
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ──────────────────────────────────────────────────────────────────────────────
 # Internals (tolerant to spec shapes)
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# ──────────────────────────────────────────────────────────────────────────────
 
 
 def _empty_aliases():

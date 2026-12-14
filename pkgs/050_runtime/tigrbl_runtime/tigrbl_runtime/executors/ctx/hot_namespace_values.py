@@ -3,12 +3,31 @@ from __future__ import annotations
 from collections.abc import Mapping as ABCMapping
 from typing import Any
 
-from tigrbl_atoms.atoms.ingress.envelopes import ENVELOPE_KEYS
+from tigrbl_atoms.atoms.ingress.envelopes import ENVELOPE_KEYS, TEMP_ENVELOPE_KEYS
 
 from .hot_state import (
     HotCtx,
     _ensure_hot_in_values_view,
     _LAZY_MISSING,
+)
+
+
+_LAZY_TEMP_KEYS = frozenset(TEMP_ENVELOPE_KEYS).union(
+    {
+        "route",
+        "dispatch",
+        "egress",
+        "compiled_in_values_ready",
+        "in_values",
+        "in_present",
+        "assembled_values",
+        "virtual_in",
+        "absent_fields",
+        "used_default_factory",
+        "in_invalid",
+        "in_errors",
+        "in_coerced",
+    }
 )
 
 
