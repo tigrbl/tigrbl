@@ -152,6 +152,9 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
         kind = protocol_scope.scope_type(scope)
         if kind == "websocket":
             ctx["link_operation"] = getattr(impl, "link_operation", None)
+            ctx["bind_operation"] = getattr(
+                getattr(impl, "selectors", None), "rpc_operation", None
+            )
         if kind == "webtransport":
             from tigrbl_atoms.atoms.transport.asgi_channel import (
                 webtransport_scope_state,
@@ -282,6 +285,7 @@ class KernelAsgiApp:
         seed = self._context_seed(env, plan)
         scope = env.scope
         create = bind_scope(env)
+        projected = getattr(create, "projected", create)
         prepare = bind_webtransport_channel(env)
         bindings = WebTransportBindings.for_path(plan, scope["path"])
         from tigrbl_atoms.atoms.transport.asgi._asgi_webtransport import (
@@ -312,8 +316,8 @@ class KernelAsgiApp:
 
         async def execute(ctx, message):
             temp = ctx["temp"]
-            hot = create(temp)
             selection = bindings.select(message)
+            hot = projected(temp) if selection.program_id >= 0 else create(temp)
             project_webtransport_program(ctx, env, temp, hot, message, selection)
             if selection.rpc_envelope is not None and selection.program_id >= 0:
                 index = selection.program_id

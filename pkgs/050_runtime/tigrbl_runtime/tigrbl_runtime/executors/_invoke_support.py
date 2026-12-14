@@ -142,3 +142,13 @@ __all__ = [
     "_unwrap_ctx_result",
     "logger",
 ]
+
+
+def _check_sync_result(rv, phase_name):
+    if callable(getattr(type(rv), "__await__", None)):
+        close = getattr(rv, "close", None)
+        if callable(close):
+            close()
+        raise RuntimeError(
+            f"sync compiled step returned awaitable in phase {phase_name!r}"
+        )

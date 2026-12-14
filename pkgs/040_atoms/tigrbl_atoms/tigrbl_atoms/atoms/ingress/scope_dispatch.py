@@ -102,8 +102,12 @@ def prepare_exact_scope(services, env, ctx, plan, packed, factory):
         return False
     hot = project_scope(env, factory)
     endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
-    if not endpoint or endpoint not in services.selectors.jsonrpc_routes(plan):
+    methods = (
+        services.selectors.jsonrpc_routes(plan).get(endpoint) if endpoint else None
+    )
+    if methods is None:
         return False
+    hot.ingress_methods = methods
     hot.dispatch_channel_protocol = str(scope.get("scheme") or "http").lower()
     hot.dispatch_channel_selector = hot.selector
     hot.ingress_endpoint = endpoint

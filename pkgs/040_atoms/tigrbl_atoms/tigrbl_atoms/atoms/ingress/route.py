@@ -98,8 +98,9 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
         dispatch["rpc_method"] = rpc_method
         dispatch["parsed_payload"] = hot.route_payload
         # Only named parameters are compatible with compiled mapping input.
-        if isinstance(params, dict) and isinstance(ctx.get("body"), bytes):
-            hot.body_bytes = ctx.get("body")
+        body = ctx.get("body")
+        if isinstance(params, dict) and isinstance(body, bytes):
+            hot.body_bytes = body
             hot.body_view = memoryview(hot.body_bytes)
 
     program_id = int(selection.program_id)
@@ -248,8 +249,12 @@ def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
     if not isinstance(rpc_method, str) or not rpc_method:
         return -1
 
-    select = getattr(services.selectors, "jsonrpc_method", None)
-    if callable(select):
+    methods = getattr(hot, "ingress_methods", None)
+    if methods is not None and hot.ingress_endpoint == endpoint:
+        entry = methods.get(rpc_method)
+        if entry is None:
+            return -1
+    elif callable(select := getattr(services.selectors, "jsonrpc_method", None)):
         entry = select(plan, endpoint, rpc_method)
         if entry is None:
             return -1

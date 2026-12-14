@@ -37,8 +37,9 @@ def shape(ctx):
     ):
         payload = _response_payload(ctx)
         egress["result"] = result
-        egress["wire_payload"] = result if payload is None else payload
-        envelope_apply._run(None, ctx)
+        wire = result if payload is None else payload
+        egress["wire_payload"] = wire
+        envelope_apply.publish_rpc(ctx, egress, rpc, wire)
         headers = {"content-type": "application/json"}
         egress["headers"] = headers
         ctx.response_headers = headers

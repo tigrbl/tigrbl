@@ -39,10 +39,7 @@ class _PackedInputCompileMixin:
             hot = ctx.temp["hot_ctx"]
             if hot.compiled_input_ready:
                 plan = hot.input_plan or self._resolve_compiled_param_plan(
-                    ctx,
-                    packed,
-                    program_id,
-                    hot.param_shape_id,
+                    ctx, packed, program_id, hot.param_shape_id
                 )
                 validate_input(ctx, hot, plan)
                 self._publish_compiled_payload(ctx, hot)
@@ -247,6 +244,7 @@ class _PackedInputCompileMixin:
             needs_query=needs_query,
             needs_header=needs_header,
             needs_path=needs_path,
+            direct_assembly=all(f.in_enabled and not f.is_virtual and f.default_factory is None for f in field_plans),
         )
         self._compiled_param_plan_cache[cache_key] = plan
         return plan
@@ -341,15 +339,17 @@ class _PackedInputCompileMixin:
             tuple(dict(error) for error in errors) if errors else None
         )
         hot.compiled_in_coerced = tuple(coerced)
-        hot.in_present_names = tuple(
-            field_names[idx]
-            for idx in range(min(len(field_names), len(slot_present)))
-            if slot_present[idx]
+        complete = len(slot_present) == len(field_names) == len(slot_values) and all(slot_present)
+        hot.in_present_names = field_names if complete else tuple(
+            name for name, present in zip(field_names, slot_present) if present
         )
 
         if errors:
             raise invalid_input(errors)
 
+        if getattr(plan, "direct_assembly", False) and len(slot_present) == len(field_names) == len(slot_values):
+            self._assemble_present_slots(hot, slot_values, slot_present, plan)
+            return
         assembled_values = list(slot_values)
         assembled_present = bytearray(len(field_names))
         virtual_values = list(slot_values)

@@ -51,6 +51,43 @@ def _lookup_op_index(plan: object, protocol: str, selector: str) -> int | None:
     return None
 
 
+def bind():
+    """One successful selection for this compiled step. Hooks may reroute."""
+    last = None
+
+    def resolve(ctx):
+        nonlocal last
+        temp = ctx.temp
+        dispatch = temp.get("dispatch")
+        route = temp.get("route")
+        plan = getattr(ctx, "kernel_plan", None) or getattr(ctx, "plan", None)
+        if (
+            not isinstance(dispatch, dict)
+            or not isinstance(route, dict)
+            or plan is None
+        ):
+            return _run(None, ctx)
+        protocol = dispatch.get("binding_protocol")
+        selector = dispatch.get("binding_selector")
+        if type(protocol) is not str or type(selector) is not str:
+            return _run(None, ctx)
+        if (
+            last is not None
+            and last[0] is plan
+            and last[1] == protocol
+            and last[2] == selector
+        ):
+            index = last[3]
+        else:
+            index = _lookup_op_index(plan, protocol, selector)
+            if index is None:
+                return
+            last = plan, protocol, selector, index
+        _publish(ctx, plan, dispatch, route, index)
+
+    return resolve
+
+
 def _run(obj: object | None, ctx: Any) -> None:
     del obj
     dispatch = _dispatch_dict(ctx)
@@ -69,6 +106,10 @@ def _run(obj: object | None, ctx: Any) -> None:
     if op_index is None:
         return
 
+    _publish(ctx, plan, dispatch, route, op_index)
+
+
+def _publish(ctx, plan, dispatch, route, op_index):
     opmeta = getattr(plan, "opmeta", ())
     if not isinstance(opmeta, (list, tuple)) or op_index >= len(opmeta):
         return

@@ -126,28 +126,26 @@ def _bound_control_event(session, shared_state, message, session_id, payload):
     lane = session.streams.get(str(stream_id))
     if lane is None or lane.rpc_projection is None:
         return None
+    binding = lane.rpc_reply
     writer = shared_state.get("_rpc_writer")
+    if binding is not None and binding[0] is writer:
+        template = binding[1]
+        if template["session_id"] == session_id and template["stream_id"] == stream_id:
+            return dict(template, data=writer(payload))
     if writer is None:
         from ...framing.jsonrpc_records import bind_jsonrpc_writer
 
         writer = shared_state["_rpc_writer"] = bind_jsonrpc_writer()
-    binding = lane.rpc_reply
-    if (
-        binding is None
-        or binding[0] is not writer
-        or binding[1]["session_id"] != session_id
-        or binding[1]["stream_id"] != stream_id
-    ):
-        template = {
-            "type": "webtransport.stream.send",
-            "session_id": session_id,
-            "stream_id": stream_id,
-            "stream_direction": "bidi",
-            "stream_initiator": "client",
-            "framing": "jsonrpc",
-            "more": True,
-        }
-        binding = lane.rpc_reply = (writer, template)
+    template = {
+        "type": "webtransport.stream.send",
+        "session_id": session_id,
+        "stream_id": stream_id,
+        "stream_direction": "bidi",
+        "stream_initiator": "client",
+        "framing": "jsonrpc",
+        "more": True,
+    }
+    binding = lane.rpc_reply = (writer, template)
     return dict(binding[1], data=writer(payload))
 
 

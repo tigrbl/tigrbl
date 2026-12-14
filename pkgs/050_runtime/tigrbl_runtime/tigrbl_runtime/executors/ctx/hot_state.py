@@ -72,6 +72,7 @@ class HotCtx(EnvelopeState):
     query: dict[str, Any] | None = None
     flags: dict[str, Any] = field(default_factory=dict)
     ingress_endpoint: str | None = None
+    ingress_methods: Mapping[str, tuple[int, str, str]] | None = None
     channel_factory: Any = None
 
 

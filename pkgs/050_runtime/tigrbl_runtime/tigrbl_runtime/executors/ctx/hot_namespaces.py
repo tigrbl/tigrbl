@@ -24,13 +24,20 @@ class _HotNamespaceDict(dict[str, Any]):
     __slots__ = ("_kind", "_temp")
 
     def __init__(
-        self, kind: str, temp: "_HotTemp", initial: Mapping[str, Any] | None = None
+        self,
+        kind: str,
+        temp: "_HotTemp",
+        initial: Mapping[str, Any] | None = None,
+        *,
+        projected=False,
     ) -> None:
         super().__init__(initial or {})
         self._kind = kind
         self._temp = temp
+        if projected or not initial:
+            return
         hot = temp._hot_ctx()
-        if hot is not None and initial:
+        if hot is not None:
             for key, value in initial.items():
                 _sync_hot_namespace_value(kind, hot, key, value)
 
@@ -220,12 +227,16 @@ class _HotTemp(dict[str, Any]):
             # A trailing hot context was projected by ingress already. Preserve
             # insertion order so wrapping earlier namespace keys cannot replay it.
             dict.update(temp, value)
-            hot = dict.pop(temp, "hot_ctx", _LAZY_MISSING)
             for key in ("route", "dispatch", "egress"):
-                if key in value:
-                    dict.__setitem__(temp, key, temp._wrap_namespace(key, value[key]))
-            if hot is not _LAZY_MISSING:
-                dict.__setitem__(temp, "hot_ctx", hot)
+                namespace = value.get(key)
+                if isinstance(namespace, dict) and not isinstance(
+                    namespace, _HotNamespaceDict
+                ):
+                    dict.__setitem__(
+                        temp,
+                        key,
+                        _HotNamespaceDict(key, temp, namespace, projected=True),
+                    )
         elif value:
             temp.update(value)
         return temp
@@ -295,7 +306,8 @@ class _HotTemp(dict[str, Any]):
         return hot.envelope_value("temp", key, _LAZY_MISSING)
 
     def __setitem__(self, key: str, value: Any) -> None:
-        value = self._wrap_namespace(key, value)
+        if key in {"route", "dispatch", "egress"}:
+            value = self._wrap_namespace(key, value)
         dict.__setitem__(self, key, value)
         if key not in TEMP_ENVELOPE_KEYS:
             return
@@ -339,6 +351,8 @@ class _HotTemp(dict[str, Any]):
         value = dict.get(self, key, _LAZY_MISSING)
         if value is not _LAZY_MISSING:
             return value
+        if key not in _LAZY_TEMP_KEYS and self._deferred is None:
+            return default
         value = self._lazy_value(key)
         if value is _LAZY_MISSING:
             return default

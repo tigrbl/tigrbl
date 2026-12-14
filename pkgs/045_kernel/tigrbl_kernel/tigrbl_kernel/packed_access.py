@@ -95,6 +95,7 @@ def link_direct_operation(owner, model, alias):
 
 def _specialize_steps(steps, op):
     """Only substitute exact builtins. User steps and tracing keep their order."""
+    from tigrbl_atoms.atoms.dispatch import op_resolve
     from tigrbl_atoms.atoms.emit import paired_pre
     from tigrbl_atoms.atoms.resolve import paired_gen
     from tigrbl_atoms.atoms.storage import to_stored
@@ -128,6 +129,10 @@ def _specialize_steps(steps, op):
     while i < len(steps):
         phase, kind, call, dep, is_async = steps[i]
         if kind == DIRECT_INVOKE_RUN_WITH_NONE:
+            if call is op_resolve._run and not is_async:
+                yield phase, DIRECT_INVOKE_RUN, op_resolve.bind(), None, False
+                i += 1
+                continue
             if (
                 plain
                 and phase == "PRE_HANDLER"

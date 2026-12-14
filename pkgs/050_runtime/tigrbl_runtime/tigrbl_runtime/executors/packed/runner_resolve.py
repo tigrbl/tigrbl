@@ -4,6 +4,7 @@ from tigrbl_atoms.atoms.sys.phase_db import enter_compiled_phase
 from tigrbl_kernel.packed_access import link_phase_steps, index_operation_phases
 from tigrbl_kernel.trace import instrument_atom
 
+from .._invoke_support import _check_sync_result
 from ._shared import (
     Any,
     PackedKernel,
@@ -231,6 +232,7 @@ class _PackedRunnerResolveMixin:
 
         async def execute_entries(ctx, selected, invocation=None, chains=None):
             pending = invocation is not None and "hot_ctx" not in ctx.temp
+            native = type(ctx) is _Ctx and not trace_atoms
             for phase_name, caps, calls in selected:
                 if invocation is not None:
                     if not (chains and chains.get(phase_name)) and not _g(
@@ -244,20 +246,17 @@ class _PackedRunnerResolveMixin:
                         ctx.phase = phase_name
                         await prepare_decoded(ctx)
                         pending = False
-                enter_compiled_phase(ctx, phase_name, caps)
+                state = ctx.bag if native else None
+                if state is not None and state.get("_raw_db") is state.get("db") is None:
+                    object.__setattr__(ctx, "phase", phase_name)
+                else:
+                    enter_compiled_phase(ctx, phase_name, caps)
                 for call, is_async in calls:
                     rv = call(ctx)
                     if is_async:
                         await rv
-                    elif rv is not None and callable(
-                        getattr(type(rv), "__await__", None)
-                    ):
-                        close = getattr(rv, "close", None)
-                        if callable(close):
-                            close()
-                        raise RuntimeError(
-                            f"sync compiled step returned awaitable in phase {phase_name!r}"
-                        )
+                    elif rv is not None:
+                        _check_sync_result(rv, phase_name)
 
         async def run_decoded(ctx, chains, invocation):
             if invocation is None:

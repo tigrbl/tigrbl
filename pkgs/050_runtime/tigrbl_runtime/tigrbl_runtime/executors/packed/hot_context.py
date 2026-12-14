@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from tigrbl_atoms.atoms.ingress.scope_dispatch import project_scope
+from tigrbl_atoms.atoms.ingress.envelopes import TEMP_ENVELOPE_KEYS
 
 from ._shared import (
     Any,
@@ -14,6 +15,18 @@ from ._shared import (
 
 
 class _PackedHotContextMixin:
+    @staticmethod
+    def _assemble_present_slots(hot, values, present, plan):
+        # Validation completed before this copy. Public slot views stay independent.
+        hot.assembled_slot_values = list(values)
+        hot.assembled_slot_present = bytearray(present)
+        hot.virtual_slot_values = list(values)
+        hot.virtual_slot_present = bytearray(len(values))
+        hot.assembled_values_view = hot.virtual_in_view = None
+        hot.used_default_factory = ()
+        hot.absent_fields = (() if len(hot.in_present_names) == len(plan.field_names) else
+            tuple(plan.field_names[i] for i in plan.assemble_order if not present[i]))
+
     @staticmethod
     def _publish_compiled_payload(ctx: _Ctx, hot: HotCtx) -> None:
         field_names = tuple(getattr(hot, "slot_field_names", ()) or ())
@@ -33,14 +46,14 @@ class _PackedHotContextMixin:
 
     @staticmethod
     def _publish_route_payload(ctx: _Ctx, hot: HotCtx) -> None:
-        payload = getattr(hot, "route_payload", None)
-        if not isinstance(payload, Mapping):
-            return
+        payload = hot.route_payload
         if type(ctx) is _Ctx and type(payload) is dict:
             bag = ctx.bag
             bag["payload"] = payload.copy()
             bag["in_data"] = payload.copy()
             bag["data"] = payload.copy()
+            return
+        if not isinstance(payload, Mapping):
             return
         ctx["payload"] = dict(payload)
         ctx["in_data"] = dict(payload)
@@ -223,6 +236,31 @@ class _PackedHotContextMixin:
             cls._sync_hot_from_temp(temp, hot)
             return hot
 
+        def projected(temp):
+            # The caller will assign binding and channel selectors. Replay
+            # custom projections, including those supplied by ingress hooks.
+            route = temp.get("route")
+            dispatch = temp.get("dispatch")
+            if (
+                type(route) is dict
+                and type(dispatch) is dict
+                and route.keys() <= {"protocol", "selector", "path_params", "endpoint"}
+                and dispatch.keys()
+                <= {"channel_protocol", "channel_selector", "path_params"}
+                and "egress" not in temp
+                and TEMP_ENVELOPE_KEYS.isdisjoint(temp)
+            ):
+                hot = HotCtx(**fields)
+                if "path_params" in route:
+                    hot.route_path_params = hot.path_params = cls._coerce_dict(
+                        route["path_params"]
+                    )
+                elif params is not None:
+                    hot.route_path_params = hot.path_params = dict(params)
+                return hot
+            return create(temp)
+
+        create.projected = projected
         return create
 
     @classmethod

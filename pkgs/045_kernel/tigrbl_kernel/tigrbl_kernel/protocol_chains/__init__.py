@@ -10,6 +10,10 @@ __all__ = [
 ]
 
 
+# Omission asks the adapter to acquire a session. Explicit None is DB-free.
+_ACQUIRE = object()
+
+
 async def _invoke_selected(
     invoke,
     acquire,
@@ -23,14 +27,14 @@ async def _invoke_selected(
     ctx,
     defer_response,
     cleanup,
-    db=None,
+    db=_ACQUIRE,
 ):
     """Execute the selected chain and keep its DB alive through completion."""
     import inspect
     from collections.abc import Mapping
 
     meta = plan.opmeta[index]
-    if db is None:
+    if db is _ACQUIRE:
         db, release = acquire(router=router, model=meta.model, op_alias=meta.alias)
         if release is not None:
 
@@ -91,7 +95,12 @@ def bind_session_handler(
             link = ctx.get("link_operation")
             from ..packed_access import BoundOperation
 
-            linked = BoundOperation.resolve(plan, index, link)
+            bind = ctx.get("bind_operation")
+            linked = (
+                bind(plan, index, link)
+                if bind and link
+                else BoundOperation.resolve(plan, index, link)
+            )
             cache = getattr(plan, "_session_bindings", {})
             target = (transport, path, method)
             if target not in cache:

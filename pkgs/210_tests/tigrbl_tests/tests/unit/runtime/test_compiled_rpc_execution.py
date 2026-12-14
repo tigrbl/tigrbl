@@ -835,3 +835,69 @@ async def test_http_lazy_views_respect_replacement_and_deletion(ladder, monkeypa
     monkeypatch.setattr(app.tables["Probe"].hooks.create, "PRE_HANDLER", [capture])
     await ladder.exchange(app, "rpc")
     assert len(seen) == 1 and seen[0]
+
+
+def test_compiled_resolution_follows_hook_reroute_and_new_plan():
+    from tigrbl_atoms.atoms.dispatch.op_resolve import bind
+
+    resolve = bind()
+    dispatch = {"binding_protocol": "rpc", "binding_selector": "a"}
+    ctx = SimpleNamespace(temp={"dispatch": dispatch, "route": {}})
+    rows = [SimpleNamespace(alias=alias) for alias in ("one", "two")]
+    ctx.kernel_plan = SimpleNamespace(
+        opkey_to_meta={("rpc", "a"): 0, ("rpc", "b"): 1}, opmeta=rows
+    )
+    resolve(ctx)
+    assert ctx.op == "one"
+    dispatch["binding_selector"] = "b"
+    resolve(ctx)
+    assert ctx.op == "two"
+    ctx.kernel_plan = SimpleNamespace(opkey_to_meta={("rpc", "b"): 0}, opmeta=rows)
+    resolve(ctx)
+    assert ctx.op == "one"
+
+
+def test_projected_slots_do_not_share_mutable_containers():
+    from tigrbl_runtime.executors.packed.hot_context import _PackedHotContextMixin
+
+    hot = SimpleNamespace()
+    values = ["a", 3]
+    present = bytearray([1, 1])
+    plan = SimpleNamespace(field_names=("a", "b"), assemble_order=(0, 1))
+    hot.in_present_names = plan.field_names
+    _PackedHotContextMixin._assemble_present_slots(hot, values, present, plan)
+    hot.assembled_slot_values[0] = "changed"
+    hot.assembled_slot_present[0] = 0
+    assert values == hot.virtual_slot_values == ["a", 3]
+    assert present == bytearray([1, 1])
+    assert not any(hot.virtual_slot_present)
+    hot.in_present_names = ("b",)
+    _PackedHotContextMixin._assemble_present_slots(hot, values, bytearray([0, 1]), plan)
+    assert hot.absent_fields == ("a",)
+    assert hot.assembled_slot_present == bytearray([0, 1])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["rpc", "ws_persistent", "wt_persistent"])
+async def test_hook_installed_session_is_seen_by_next_phase(
+    ladder, monkeypatch, carrier
+):
+    from tigrbl_atoms.atoms.sys.phase_db import PhaseDb
+
+    hooks = (app := ladder.build_app()).tables["Probe"].hooks.create
+    raw = object()
+    seen = []
+
+    async def install(ctx):
+        assert ctx.get("_raw_db") is None and ctx.get("db") is None
+        ctx._raw_db = raw
+
+    async def check(ctx):
+        seen.append(isinstance(ctx.db, PhaseDb) and ctx.db._db is raw)
+        ctx._raw_db = None
+        ctx.db = None
+
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [install])
+    monkeypatch.setattr(hooks, "POST_HANDLER", [check])
+    await ladder.exchange(app, carrier, count=1)
+    assert seen == [True]
