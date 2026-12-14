@@ -296,6 +296,47 @@ async def _run_webtransport_hooks(
         )
 
 
+def _session_for(shared_state, session_id):
+    session = shared_state.get("session")
+    if isinstance(session, WebTransportSessionState):
+        if session.session_id != str(session_id):
+            raise ValueError("WebTransport payload session_id does not match session")
+    else:
+        session = shared_state["session"] = WebTransportSessionState(
+            session_id=str(session_id)
+        )
+    return session
+
+
+def _connect_identity(env, message, identity):
+    scope = env.scope
+    if (
+        message.get("session_id") is not None
+        and _webtransport_scope_session_id(env) is None
+        and "tigr.transport_identity" not in (scope.get("extensions") or {})
+    ):
+        scope["session_id"] = message["session_id"]
+        identity = dict(identity, transport_session_id=str(message["session_id"]))
+        scope["state"]["_tigrbl_transport_identity"] = identity.copy()
+    return identity
+
+
+def register_connect(env, shared_state, event):
+    """Initialize an unobserved session before allocating any operation state."""
+    message = _enrich_webtransport_message(env, event)
+    scope = env.scope
+    state = scope["state"]
+    identity = _connect_identity(env, message, state["_tigrbl_transport_identity"])
+    shared_state["identity"] = webtransport_lane_identity(scope, message, identity)
+    shared_state["stream_correlations"] = state.setdefault(
+        "_tigrbl_stream_correlations", {}
+    )
+    if message.get("session_id") is not None:
+        _session_for(shared_state, message["session_id"])
+    shared_state["last_event_type"] = "webtransport.connect"
+    shared_state["connected"] = True
+
+
 async def _receive_webtransport_session_messages(
     env: Any,
     channel: OpChannel,
@@ -322,16 +363,9 @@ async def _receive_webtransport_session_messages(
         if session_id is None:
             return session
         state.setdefault("session_id", session_id)
-        existing_session = shared_state.get("session")
-        if isinstance(existing_session, WebTransportSessionState):
-            if existing_session.session_id != str(session_id):
-                raise ValueError(
-                    "WebTransport payload session_id does not match session"
-                )
-            session = existing_session
-        elif session is None:
-            session = WebTransportSessionState(session_id=str(session_id))
-            shared_state["session"] = session
+        session = _session_for(shared_state, session_id)
+        if shared_state.get("connected"):
+            state["connected"] = True
         state["webtransport_session"] = session
         return session
 
@@ -343,17 +377,8 @@ async def _receive_webtransport_session_messages(
         identity = ctx.get("temp", {}).get("identity")
         if identity:
             scope = getattr(env, "scope", {})
-            if (
-                message_type == "webtransport.connect"
-                and message.get("session_id") is not None
-                and _webtransport_scope_session_id(env) is None
-                and "tigr.transport_identity" not in (scope.get("extensions") or {})
-            ):
-                scope["session_id"] = message["session_id"]
-                identity = dict(
-                    identity, transport_session_id=str(message["session_id"])
-                )
-                scope["state"]["_tigrbl_transport_identity"] = identity.copy()
+            if message_type == "webtransport.connect":
+                identity = _connect_identity(env, message, identity)
             projected_identity = webtransport_lane_identity(scope, message, identity)
             shared_state["stream_correlations"] = scope["state"].setdefault(
                 "_tigrbl_stream_correlations", {}
@@ -455,6 +480,7 @@ async def _receive_webtransport_session_messages(
             receive,
             _record_payload_message,
             eager_drain=shared_state.get("eager_drain") is True,
+            initial_event=ctx.pop("_initial_event", None),
         )
 
     state["receive_queue"] = queue

@@ -311,6 +311,15 @@ ecosystem = "pypi"
 dependencies = ["tigrbl_codec_text"]
 
 [[packages]]
+id = "tigrbl_codec_orjson"
+name = "tigrbl-codec-orjson"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_orjson"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
 id = "tigrbl_codec_msgpack"
 name = "tigrbl-codec-msgpack"
 layer = "011_codecs"

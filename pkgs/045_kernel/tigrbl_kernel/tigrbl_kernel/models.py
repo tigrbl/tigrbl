@@ -405,7 +405,14 @@ class KernelPlan:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    _binding_ids: dict[tuple[str, str], int] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
     def __post_init__(self) -> None:
+        for binding, index in self.opkey_to_meta.items():
+            if isinstance(binding, OpKey):
+                self._binding_ids[binding.proto, binding.selector] = index
         for index, meta in enumerate(self.opmeta):
             # opmeta retains the exact model (including unhashable TableSpec values).
             key = (id(meta.model), meta.alias)
@@ -419,7 +426,7 @@ class KernelPlan:
 
     def binding_index(self, protocol, selector):
         """Resolve compiled keys without scanning the app's operations."""
-        return self.opkey_to_meta.get(OpKey(protocol, selector))
+        return self._binding_ids.get((protocol, selector))
 
     def operation_id(self, model: Any, alias: str) -> int | None:
         return self._operation_ids.get((id(model), alias))

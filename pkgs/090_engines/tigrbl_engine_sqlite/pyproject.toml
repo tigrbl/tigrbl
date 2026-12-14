@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_sqlite"
-version = "0.4.7"
+version = "0.4.8"
 description = "SQLite engine plugin for SQLAlchemy sessions, local transactional storage, and Tigrbl application persistence."
 readme = "README.md"
 license = "Apache-2.0"
@@ -50,7 +50,7 @@ dependencies = [
     "tigrbl-concrete>=0.4.9",
     "tigrbl-migrations>=0.4.8",
     "SQLAlchemy>=2.0,<3.0",
-    "tigrbl>=0.4.8",
+    "tigrbl>=0.4.9",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

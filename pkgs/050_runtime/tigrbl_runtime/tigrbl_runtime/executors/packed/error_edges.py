@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import FunctionType
+
 from ._shared import (
     Any,
     KernelPlan,
@@ -70,6 +72,11 @@ class _PackedErrorEdgesMixin:
             owner = ctx.get("router") or ctx.get("app")
             acquire = getattr(owner, "_tigrbl_runtime_acquire_db", None)
             if callable(acquire):
+                optional = getattr(acquire, "_optional_acquire", None)
+                if isinstance(optional, FunctionType) and getattr(
+                    optional, "_required_acquire", None
+                ) is acquire:
+                    return optional(router=owner, model=model, op_alias=op_alias)
                 session = acquire(router=owner, model=model, op_alias=op_alias)
                 if session is not None:
                     return session

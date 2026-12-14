@@ -97,11 +97,13 @@ async def _dispatch_jsonrpc_payload(
     realtime["subscription_ack_version"] = policy["ack_version"]
     kwargs["ctx"]["realtime"] = realtime
     if policy["tx_scope"] == "none" and policy.get("requires_db") is not True:
-        kwargs["db"] = {}
+        kwargs["db"] = {} if policy.get("standalone") else None
     app = _ctx_get(session_ctx, "app")
     sink = getattr(router, "trace_sink", None) or getattr(app, "trace_sink", None)
     execution = trace.OperationTrace() if sink is not None else None
     if execution is not None:
+        if getattr(router, "trace_atoms", False) or getattr(app, "trace_atoms", False):
+            execution.atoms = trace.AtomTrace()
         execution.start(model, alias)
     outcome = "failed"
     try:

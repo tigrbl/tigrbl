@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_inmemory"
-version = "0.4.7"
+version = "0.4.8"
 description = "In-memory database engine plugin for process-local transactional storage, copy-on-write snapshots, and Tigrbl testing."
 readme = "README.md"
 license = "Apache-2.0"
@@ -48,7 +48,7 @@ classifiers = [
 ]
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 requires-python = ">=3.11,<3.16"
-dependencies = ["tigrbl>=0.4.8"]
+dependencies = ["tigrbl>=0.4.9"]
 license-files = ["LICENSE", "NOTICE"]
 
 

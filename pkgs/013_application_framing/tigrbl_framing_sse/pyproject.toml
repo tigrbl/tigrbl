@@ -5,12 +5,12 @@ build-backend = "hatchling.build"
 [project]
 description = "Frame server-sent events for streaming responses."
 name = "tigrbl-framing-sse"
-version = "0.4.1"
+version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = [
-    "tigrbl-core>=0.4.9",
+    "tigrbl-core>=0.4.10",
 ]
 
 [tool.uv.sources]

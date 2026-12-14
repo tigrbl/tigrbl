@@ -15,11 +15,12 @@ ANCHOR = _ev.BATCH_TRANSPORT_SINK_BIND
 
 def _run(obj: object | None, ctx: Any) -> None:
     del obj
-    transport = _ensure_temp(ctx).setdefault("transport", {})
+    temp = _ensure_temp(ctx)
+    transport = temp.setdefault("transport", {})
     transport["sink"] = getattr(ctx, "transport_sink", None)
     transport["sink_index"] = getattr(ctx, "transport_sink_index", 0)
     transport["sink_family"] = getattr(ctx, "transport_sink_family", None)
-    identity = _ensure_temp(ctx).get("identity") or {}
+    identity = temp.get("identity") or {}
     transport["identity"] = dict(identity)
     transport["correlation_id"] = identity.get("correlation_id") or getattr(ctx, "correlation_id", None)
 
@@ -41,7 +42,7 @@ def _run(obj: object | None, ctx: Any) -> None:
             extension = extensions.get(scope_type)
             if isinstance(extension, dict):
                 session_id = extension.get("session_id")
-    realtime = _ensure_temp(ctx).setdefault("realtime", {})
+    realtime = temp.setdefault("realtime", {})
     realtime["sink"] = send
     realtime["transport"] = scope_type
     session_id = identity.get("transport_session_id") or session_id

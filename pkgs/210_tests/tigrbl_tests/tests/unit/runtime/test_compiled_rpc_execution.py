@@ -729,3 +729,175 @@ def test_transport_trace_is_explicit_for_spec_apps(ladder):
         AppSpec(title="Traced", version="1"), trace_transport_events=True
     )
     assert app.trace_transport_events is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["rpc", "ws_persistent", "wt_persistent"])
+async def test_hook_views_are_stable_and_invocation_local(ladder, monkeypatch, carrier):
+    app = ladder.build_app()
+    views = []
+
+    async def capture(ctx):
+        assert "request" in ctx and "channel" in ctx
+        assert ctx.request is ctx["request"] is ctx.get("request")
+        assert ctx.channel is ctx["channel"] is ctx.get("channel")
+        assert ctx.request is not None and ctx.channel is not None
+        views.append((ctx.request, ctx.channel))
+
+    monkeypatch.setattr(app.tables["Probe"].hooks.create, "PRE_HANDLER", [capture])
+    count = 1 if carrier == "rpc" else 3
+    for _ in range(2):
+        await ladder.exchange(app, carrier, count=count)
+    assert len(views) == count * 2
+    assert views[0][0] is not views[count][0]
+    assert views[0][1] is not views[count][1]
+
+
+def test_link_lifetime_is_bounded_by_plan():
+    from tigrbl_kernel.packed_selectors import PackedSelectors
+
+    selectors = PackedSelectors()
+    calls = []
+
+    def link(packed, index):
+        calls.append((packed, index))
+        return object()
+
+    a, b = (SimpleNamespace(packed=object()) for _ in range(2))
+    first = selectors.rpc_operation(a, 0, link)
+    assert first is selectors.rpc_operation(a, 0, link)
+    assert first is not selectors.rpc_operation(b, 0, link)
+    assert calls == [(a.packed, 0), (b.packed, 0)]
+
+
+@pytest.mark.asyncio
+async def test_classified_connect_precedes_pending_data_without_requeue():
+    from tigrbl_atoms.atoms.transport.webtransport_reader import WebTransportReader
+
+    reader = WebTransportReader()
+    connect = {"type": "webtransport.connect"}
+    data = {"type": "webtransport.stream.receive", "stream_id": 4}
+    reader.pending.append(data)
+    seen = []
+
+    async def receive():
+        pytest.fail("unexpected second receive")
+
+    async def record(event):
+        seen.append(event)
+
+    await reader.receive_unit(receive, record, eager_drain=False, initial_event=connect)
+    assert seen == [connect, data]
+    assert not reader.pending
+
+
+def test_bound_result_is_published_once():
+    from tigrbl_runtime.executors.ctx.response_state import _ResponseState
+    from tigrbl_runtime.executors.phase_runner import _normalize_response
+
+    class Bag(dict):
+        writes = 0
+
+        def __setitem__(self, key, value):
+            if key == "result":
+                self.writes += 1
+            super().__setitem__(key, value)
+
+    ctx = Bag(result={"key": "value"}, status_code=200)
+    ctx.bag = ctx
+    ctx.temp = {}
+    ctx["response"] = _ResponseState(ctx)
+    _normalize_response(ctx)
+    assert ctx.writes == 1
+    assert ctx["response"].result is ctx["result"]
+    assert ctx["result"].key == "value"
+
+
+@pytest.mark.asyncio
+async def test_http_lazy_views_respect_replacement_and_deletion(ladder, monkeypatch):
+    app = ladder.build_app()
+    seen = []
+
+    async def capture(ctx):
+        assert "channel" in ctx and "request" in ctx
+        assert "channel" not in ctx.bag
+        assert "request" not in ctx.bag
+        marker = object()
+        ctx.channel = marker
+        assert ctx.pop("channel") is marker
+        assert "channel" not in ctx
+        assert ctx.get("channel") is None
+        request = ctx.setdefault("request", marker)
+        assert request is not marker
+        assert request is dict(ctx.items())["request"]
+        seen.append(request.body)
+
+    monkeypatch.setattr(app.tables["Probe"].hooks.create, "PRE_HANDLER", [capture])
+    await ladder.exchange(app, "rpc")
+    assert len(seen) == 1 and seen[0]
+
+
+def test_compiled_resolution_follows_hook_reroute_and_new_plan():
+    from tigrbl_atoms.atoms.dispatch.op_resolve import bind
+
+    resolve = bind()
+    dispatch = {"binding_protocol": "rpc", "binding_selector": "a"}
+    ctx = SimpleNamespace(temp={"dispatch": dispatch, "route": {}})
+    rows = [SimpleNamespace(alias=alias) for alias in ("one", "two")]
+    ctx.kernel_plan = SimpleNamespace(
+        opkey_to_meta={("rpc", "a"): 0, ("rpc", "b"): 1}, opmeta=rows
+    )
+    resolve(ctx)
+    assert ctx.op == "one"
+    dispatch["binding_selector"] = "b"
+    resolve(ctx)
+    assert ctx.op == "two"
+    ctx.kernel_plan = SimpleNamespace(opkey_to_meta={("rpc", "b"): 0}, opmeta=rows)
+    resolve(ctx)
+    assert ctx.op == "one"
+
+
+def test_projected_slots_do_not_share_mutable_containers():
+    from tigrbl_runtime.executors.packed.hot_context import _PackedHotContextMixin
+
+    hot = SimpleNamespace()
+    values = ["a", 3]
+    present = bytearray([1, 1])
+    plan = SimpleNamespace(field_names=("a", "b"), assemble_order=(0, 1))
+    hot.in_present_names = plan.field_names
+    _PackedHotContextMixin._assemble_present_slots(hot, values, present, plan)
+    hot.assembled_slot_values[0] = "changed"
+    hot.assembled_slot_present[0] = 0
+    assert values == hot.virtual_slot_values == ["a", 3]
+    assert present == bytearray([1, 1])
+    assert not any(hot.virtual_slot_present)
+    hot.in_present_names = ("b",)
+    _PackedHotContextMixin._assemble_present_slots(hot, values, bytearray([0, 1]), plan)
+    assert hot.absent_fields == ("a",)
+    assert hot.assembled_slot_present == bytearray([0, 1])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["rpc", "ws_persistent", "wt_persistent"])
+async def test_hook_installed_session_is_seen_by_next_phase(
+    ladder, monkeypatch, carrier
+):
+    from tigrbl_atoms.atoms.sys.phase_db import PhaseDb
+
+    hooks = (app := ladder.build_app()).tables["Probe"].hooks.create
+    raw = object()
+    seen = []
+
+    async def install(ctx):
+        assert ctx.get("_raw_db") is None and ctx.get("db") is None
+        ctx._raw_db = raw
+
+    async def check(ctx):
+        seen.append(isinstance(ctx.db, PhaseDb) and ctx.db._db is raw)
+        ctx._raw_db = None
+        ctx.db = None
+
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [install])
+    monkeypatch.setattr(hooks, "POST_HANDLER", [check])
+    await ladder.exchange(app, carrier, count=1)
+    assert seen == [True]
