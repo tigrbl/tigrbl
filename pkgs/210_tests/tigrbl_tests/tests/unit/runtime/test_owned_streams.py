@@ -539,3 +539,68 @@ async def test_exclusive_reads_inline_and_reset_releases_owner(bench):
     assert [
         c.args[0]["stream_id"] for c in sent.await_args_list if c.args[0].get("data")
     ] == [4, 8]
+
+
+@pytest.mark.asyncio
+async def test_fragment_does_not_start_record_worker_until_complete(bench, monkeypatch):
+    app, plan = bench.echo_app("record", dict(operations=0, records=0))
+    wire = plan.encode("value")
+    start = asyncio.create_task
+    workers = []
+
+    def capture(coro, **kwargs):
+        if coro.__name__ == "run_stream":
+            workers.append(coro)
+        return start(coro, **kwargs)
+
+    monkeypatch.setattr(asyncio, "create_task", capture)
+
+    async def incoming():
+        yield dict(type="webtransport.connect", session_id="s")
+        yield bench.event(wire[:1])
+        assert not workers
+        yield bench.event(wire[1:])
+        assert len(workers) == 1
+        yield bench.event(b"", more=False)
+        yield dict(type="webtransport.disconnect", session_id="s")
+
+    send = AsyncMock()
+    await app(bench.scope(), incoming().__anext__, send)
+    assert [
+        call.args[0]["data"]
+        for call in send.await_args_list
+        if call.args[0].get("data")
+    ] == [wire]
+
+
+@pytest.mark.asyncio
+async def test_bound_encoder_obeys_live_credit_and_pause(bench):
+    checked = []
+
+    async def handler(ctx):
+        stream = ctx.stream
+        await stream.receive()
+        stream.flow.credit = 1
+        stream.flow.paused = True
+        with pytest.raises(BlockingIOError):
+            await stream.send("paused")
+        stream.flow.paused = False
+        await stream.send("allowed")
+        with pytest.raises(BlockingIOError):
+            await stream.send("exhausted")
+        checked.append(stream.flow.credit)
+
+    app, plan = bench.echo_app("stream", dict(operations=0), handler=handler)
+    events = [
+        dict(type="webtransport.connect", session_id="s"),
+        bench.event(plan.encode("x"), more=False),
+        dict(type="webtransport.disconnect", session_id="s"),
+    ]
+    send = AsyncMock()
+    await app(bench.scope(), AsyncMock(side_effect=events), send)
+    assert checked == [0]
+    assert [
+        call.args[0]["data"]
+        for call in send.await_args_list
+        if call.args[0].get("data")
+    ] == [plan.encode("allowed")]

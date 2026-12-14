@@ -24,11 +24,11 @@ def channel_senders():
 
 
 async def complete_channel(
-    env: Any, ctx: Any, *, http_completion: HttpCompletion | None = None
+    env: Any, ctx: Any, *, http_completion: HttpCompletion | None = None, scope_type: str | None = None
 ) -> None:
     scope = getattr(env, "scope", {}) or {}
     channel = ctx.get("channel")
-    if projected_scope_type(scope) == "http":
+    if http_completion is not None or (scope_type or projected_scope_type(scope)) == "http":
         if http_completion is None:
             return
         await finish_http_completion(scope, ctx, http_completion)

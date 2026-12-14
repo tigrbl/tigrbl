@@ -108,9 +108,10 @@ def _trace_identity(scope):
     return {"trace_id": _uuid_hex(), "span_id": urandom(8).hex()}
 
 
-def prepare_transport_identity(scope, *, borrow=False):
+def prepare_transport_identity(scope, *, borrow=False, scope_type=None):
     """Resolve carrier metadata once, retaining WT identity across dispatches."""
-    scope_type = projected_scope_type(scope)
+    if scope_type is None:
+        scope_type = projected_scope_type(scope)
     if scope_type not in {"http", "websocket", "webtransport"}:
         return {}
     state = scope.setdefault("state", {})

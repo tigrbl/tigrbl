@@ -34,6 +34,7 @@ async def dispatch_streams(env, routes, receive, execute):
     inbox = StreamInbox(rows[0]["factory"].max_concurrent)
     owner = rows[0]["lifetime"] == "session"
     exclusive = rows[0].get("exclusive", False)
+    bind_record = getattr(receive, "bind_record", None)
     disconnected = None
     pulling = False
 
@@ -104,6 +105,7 @@ async def dispatch_streams(env, routes, receive, execute):
         if stream is not None and stream.closed:
             raise ValueError("reused stream ID")
         opening = stream is None
+        defer_context = False
         if opening:
             if exclusive and streams:
                 raise ValueError("concurrent stream on exclusive binding")
@@ -121,16 +123,33 @@ async def dispatch_streams(env, routes, receive, execute):
             if owner:
                 stream.on_close = streams.pop
                 inbox.offer(stream)
-            elif not exclusive:
+            elif not exclusive and row["lifetime"] == "stream":
                 start(sid, run_stream(stream, row, ctx, event))
+            elif bind_record and not stream.observed:
+                stream.receive_record = bind_record(stream)
         elif stream.ended or stream.bidi != (lane == "bidi_stream"):
             raise ValueError("invalid stream continuation")
         elif row["lifetime"] == "record":
-            ctx = await receive(event)
+            # Observers see every fragment before decoding. Otherwise allocate
+            # an operation context only for events that complete a record.
+            defer_context = not stream.observed and stream.bound_chunk(event)
+            if not defer_context:
+                ctx = await receive(event)
         else:
             await stream.observe(event)
         final = event.get("more") is False
         values = stream.feed(data, final=final)
+        if defer_context:
+            if values:
+                if stream.receive_record is not None:
+                    ctx = stream.receive_record(event)
+                else:
+                    ctx = await receive(event)
+            else:
+                await stream.observe(event)
+        # Don't wake a consumer just to suspend it on a partial first record.
+        if row["lifetime"] == "record" and sid not in tasks and (values or final):
+            start(sid, run_stream(stream, row, None, None))
         for value in values:
             if row["lifetime"] == "record":
                 item = (value, event, ctx if len(values) == 1 else record_context(ctx))
@@ -203,13 +222,17 @@ async def dispatch_streams(env, routes, receive, execute):
             if owner:
                 start(None, invoke(initial, connect, session=inbox))
             reader = asyncio.create_task(read_events())
-            outcome = (await asyncio.gather(reader, return_exceptions=True))[0]
-            if isinstance(outcome, BaseException) and not isinstance(
-                outcome, asyncio.CancelledError
-            ):
-                raise outcome
+            try:
+                outcome = await reader
+            except asyncio.CancelledError:
+                # A completed owner or a failed worker stops the reader. Never
+                # consume cancellation of the application task itself.
+                if asyncio.current_task().cancelling():
+                    raise
+                outcome = None
             inbox.end()
-            await asyncio.sleep(0)
+            if tasks:
+                await asyncio.sleep(0)
             for task in tuple(tasks.values()):
                 if task.done():
                     await task
@@ -224,10 +247,18 @@ async def dispatch_streams(env, routes, receive, execute):
     finally:
         closing = True
         inbox.end(discard=True)
-        pending = [task for task in (*tasks.values(), reader) if task is not None]
+        pending = []
+        for task in (*tasks.values(), reader):
+            if task is None:
+                continue
+            if not task.done():
+                pending.append(task)
+            elif not task.cancelled():
+                task.exception()
         for task in pending:
             task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
         for stream in tuple(streams.values()):
             stream.abort()
         factories.close()

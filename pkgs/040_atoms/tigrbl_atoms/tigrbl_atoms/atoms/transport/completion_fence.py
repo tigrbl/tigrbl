@@ -79,10 +79,12 @@ class HttpCompletion:
 
 
 @contextmanager
-def observe_http_completion(env: Any) -> Iterator[HttpCompletion | None]:
+def observe_http_completion(env: Any, *, kind: str | None = None) -> Iterator[HttpCompletion | None]:
     """Observe accepted ASGI sends for one HTTP invocation."""
     scope = getattr(env, "scope", None)
-    if not isinstance(scope, dict) or projected_scope_type(scope) != "http":
+    if kind is None and isinstance(scope, dict):
+        kind = projected_scope_type(scope)
+    if not isinstance(scope, dict) or kind != "http":
         yield None
         return
 

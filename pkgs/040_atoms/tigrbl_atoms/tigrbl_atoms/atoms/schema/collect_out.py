@@ -7,7 +7,7 @@ from typing import Any, Optional
 import logging
 
 from ... import events as _ev
-from ..._opview_helpers import _ensure_schema_out
+from ..._opview_helpers import _schema_out_from_temp
 
 # Runs late in POST_HANDLER, before out model build and dumping.
 ANCHOR = _ev.SCHEMA_COLLECT_OUT  # "schema:collect_out"
@@ -26,7 +26,7 @@ def _run(obj: Optional[object], ctx: Any) -> None:
     if isinstance(temp.get("schema_out"), dict):
         return
 
-    temp["schema_out"] = dict(_ensure_schema_out(ctx))
+    temp["schema_out"] = dict(_schema_out_from_temp(ctx, temp))
 
 
 class AtomImpl(Atom[Operated, Operated, Exception]):

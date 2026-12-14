@@ -13,7 +13,7 @@ from collections.abc import Mapping, MutableMapping
 from typing import Any, Dict, Optional
 
 from ... import events as _ev
-from ..._opview_helpers import _ensure_schema_out
+from ..._opview_helpers import _schema_out_from_temp
 from .._temp import _ensure_temp, _set_response_payload
 
 # Runs at the very end of model shaping; out:masking follows at the same anchor.
@@ -86,7 +86,7 @@ def _run(obj: Optional[object], ctx: Any) -> None:
         _sync_transport_response_from_ctx(ctx, temp)
         return  # nothing to dump
 
-    schema_out = _ensure_schema_out(ctx)
+    schema_out = _schema_out_from_temp(ctx, temp)
     aliases: Mapping[str, str] = (
         schema_out.get("aliases", {}) if isinstance(schema_out, Mapping) else {}
     )

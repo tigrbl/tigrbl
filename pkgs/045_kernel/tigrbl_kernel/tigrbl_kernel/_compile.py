@@ -252,6 +252,8 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
         WsBindingSpec,
     )
 
+    from .invocation_records import register
+
     route_data: dict[str, Any] = _route_payload_template()
     opmeta: list[OpMeta] = []
     opkey_to_meta: dict[OpKey, int] = {}
@@ -313,6 +315,11 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                     )
                     for method in binding.methods:
                         selector = f"{method.upper()} {binding.path}"
+                        if getattr(binding, "invocation_selector", None) is not None:
+                            register(bucket, binding, meta_index, opmeta[meta_index], selector)
+                            continue
+                        if selector in bucket.get("invocations", {}):
+                            raise ValueError(f"conflicting invocation route on {selector}")
                         opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
                             meta_index
                         )
@@ -432,6 +439,14 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         continue
                     selector = binding.path
                     route_metadata = _route_metadata_for_binding(binding)
+                    mount = None
+                    if getattr(binding, "invocation_selector", None) is not None:
+                        mount = register(bucket, binding, meta_index, opmeta[meta_index], selector)
+                        if mount is None:
+                            continue
+                        route_metadata["invocation"] = mount
+                    elif selector in bucket.get("invocations", {}):
+                        raise ValueError(f"conflicting invocation route on {selector}")
                     if (
                         isinstance(binding, WsBindingSpec)
                         and binding.lifetime is not None
@@ -441,12 +456,17 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             owns_socket_records,
                         )
 
-                        if owns_socket_records(binding, sp.handler):
+                        owns = owns_socket_records(binding, sp.handler)
+                        if mount and not owns:
+                            raise ValueError("invocation requires a record handler")
+                        if owns:
                             if binding.lifetime != "record" and sp.persist != "skip":
                                 raise ValueError(
                                     "long-lived handlers require persist='skip'"
                                 )
-                            route_metadata.update(link_socket_records(binding))
+                            route_metadata.update(link_socket_records(binding, plan=mount["plan"] if mount else None))
+                            if mount and len(route_metadata["socket_records"]) > 1:
+                                raise ValueError("conflicting invocation subprotocol records")
                     if binding.proto == "webtransport" and getattr(
                         binding, "stream_factory", None
                     ):
@@ -459,7 +479,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         route_metadata.update(
                             lifetime=binding.lifetime,
                             factory=binding.stream_factory,
-                            record_plan=RecordPlan.link(binding.record),
+                            record_plan=mount["plan"] if mount else RecordPlan.link(binding.record),
                             capacity=binding.queue_capacity,
                             exclusive=binding.exclusive_receive,
                         )

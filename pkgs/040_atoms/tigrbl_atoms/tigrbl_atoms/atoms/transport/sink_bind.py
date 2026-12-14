@@ -29,7 +29,11 @@ def _run(obj: object | None, ctx: Any) -> None:
     send = getattr(raw, "send", None) if raw is not None else None
     if not isinstance(scope, dict) or not callable(send):
         return
-    scope_type = projected_scope_type(scope)
+    hot = temp.get("hot_ctx")
+    scope_type = (
+        hot.scope_type if getattr(hot, "raw_scope", None) is scope
+        else projected_scope_type(scope)
+    )
     if scope_type not in {"websocket", "webtransport"}:
         return
     session_id = None

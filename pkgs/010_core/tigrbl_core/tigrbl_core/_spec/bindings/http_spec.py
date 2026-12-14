@@ -8,6 +8,7 @@ from ...config.constants import (
     TIGRBL_NESTED_PATHS_ATTR,
 )
 from ..framing import (
+    RecordSpec,
     FramingSpec,
     JsonFramingSpec,
     JsonRpcFramingSpec,
@@ -142,7 +143,15 @@ class HttpRestBindingSpec(SerdeMixin):
 
     request_json: RestRequestJson | dict[str, Any] | None = None
 
+    invocation_selector: str | None = field(default=None, kw_only=True)
+    record: RecordSpec | None = field(default=None, kw_only=True)
+
     def __post_init__(self) -> None:
+        if self.record is not None or self.invocation_selector is not None:
+            if not isinstance(self.record, RecordSpec) or not self.invocation_selector:
+                raise ValueError("HTTP invocation requires a record and selector")
+            if self.request_json is not None:
+                raise ValueError("record decoding conflicts with request_json")
         if self.lifetime not in (None, "request"):
             raise ValueError("HTTP REST requires request lifetime")
         validate_binding_profile_exchange(

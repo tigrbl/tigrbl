@@ -118,6 +118,8 @@ class WsBindingSpec(SerdeMixin):
     protocol: ApplicationProtocolSpec | None = field(default=None, kw_only=True)
     negotiation: NegotiationSpec | None = field(default=None, kw_only=True)
 
+    invocation_selector: str | None = field(default=None, kw_only=True)
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "path", resolve_binding_path(self.proto, self.path))
         if self.protocol is not None and not isinstance(
@@ -169,6 +171,8 @@ class WsBindingSpec(SerdeMixin):
             if self.record is not None and self.record != protocol_record:
                 raise ValueError("conflicting WebSocket record declarations")
             object.__setattr__(self, "record", protocol_record)
+        if self.invocation_selector is not None and self.record is None:
+            raise ValueError("invocation requires a record")
         if self.lifetime is None and self.record is None:
             return
         lifetime = OperationLifetime(

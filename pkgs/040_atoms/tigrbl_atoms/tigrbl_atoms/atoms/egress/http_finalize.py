@@ -14,6 +14,8 @@ ANCHOR = _ev.EGRESS_HTTP_FINALIZE
 def _run(obj: object | None, ctx: Any) -> None:
     del obj
     temp = _ensure_temp(ctx)
+    if getattr(temp.get("hot_ctx"), "scope_type", None) == "webtransport":
+        return
     egress = temp.setdefault("egress", {})
 
     status_code = egress.get("status_code", getattr(ctx, "status_code", None))

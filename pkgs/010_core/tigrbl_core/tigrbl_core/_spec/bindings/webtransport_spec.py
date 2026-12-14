@@ -156,6 +156,8 @@ class WebTransportBindingSpec(SerdeMixin):
     negotiation: NegotiationSpec | None = field(default=None, kw_only=True)
     subprotocols: tuple[SubprotocolSpec, ...] = field(default=(), kw_only=True)
 
+    invocation_selector: str | None = field(default=None, kw_only=True)
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "path", resolve_binding_path(self.proto, self.path))
         if self.protocol is not None and not isinstance(
@@ -194,6 +196,8 @@ class WebTransportBindingSpec(SerdeMixin):
             self.exclusive_receive and self.lifetime not in ("session", "stream")
         ):
             raise ValueError("exclusive receive requires a session or stream owner")
+        if self.invocation_selector is not None and self.record is None and self.stream_factory is None:
+            raise ValueError("invocation requires a record")
         legacy_boundary = (self.lifetime == "datagram" and lane == "datagram") or (
             self.lifetime == "record"
             and lane == "bidi_stream"

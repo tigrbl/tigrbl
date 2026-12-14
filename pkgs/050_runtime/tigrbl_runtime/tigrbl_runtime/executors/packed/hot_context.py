@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from tigrbl_atoms.atoms.ingress.scope_dispatch import project_scope
-from tigrbl_atoms.atoms.ingress.envelopes import TEMP_ENVELOPE_KEYS
+from tigrbl_kernel.packed_dispatch import bind_scope, ensure_hot_context
 
+from ..ctx.hot_namespaces import _HotNamespaceDict
 from ._shared import (
     Any,
     HotCtx,
@@ -12,6 +12,12 @@ from ._shared import (
     attrgetter,
     normalize_phase,
 )
+
+
+def _projection_keys(namespace, temp, unbound):
+    if unbound and type(namespace) is _HotNamespaceDict and namespace._temp is temp:
+        return namespace.keys()
+    return namespace
 
 
 class _PackedHotContextMixin:
@@ -160,18 +166,22 @@ class _PackedHotContextMixin:
 
     @classmethod
     def _sync_hot_from_temp(cls, temp: dict[str, Any], hot: HotCtx) -> None:
+        # A namespace owned by this temp cannot project any lazy fields
+        # before its first HotCtx is installed. Inspect only stored keys.
+        unbound = not isinstance(dict.get(temp, "hot_ctx"), HotCtx)
         route = dict.get(temp, "route")
         if isinstance(route, dict):
-            if "selector" in route and isinstance(route.get("selector"), str):
-                hot.route_selector = str(route.get("selector"))
-            if "protocol" in route and isinstance(route.get("protocol"), str):
-                hot.route_protocol = str(route.get("protocol"))
-            if "program_id" in route:
+            route_keys = _projection_keys(route, temp, unbound)
+            if "selector" in route_keys and isinstance(value := route.get("selector"), str):
+                hot.route_selector = str(value)
+            if "protocol" in route_keys and isinstance(value := route.get("protocol"), str):
+                hot.route_protocol = str(value)
+            if "program_id" in route_keys:
                 program_id = cls._coerce_int(route.get("program_id"))
                 if program_id is not None:
                     hot.route_program_id = program_id
                     hot.program_id = program_id
-            if "opmeta_index" in route:
+            if "opmeta_index" in route_keys:
                 opmeta_index = cls._coerce_int(route.get("opmeta_index"))
                 if opmeta_index is not None:
                     hot.route_opmeta_index = opmeta_index
@@ -179,104 +189,51 @@ class _PackedHotContextMixin:
                         hot.route_program_id = opmeta_index
                     if hot.program_id < 0:
                         hot.program_id = opmeta_index
-            if "method_not_allowed" in route:
+            if "method_not_allowed" in route_keys:
                 hot.route_method_not_allowed = bool(route.get("method_not_allowed"))
-            if "short_circuit" in route:
+            if "short_circuit" in route_keys:
                 hot.route_short_circuit = bool(route.get("short_circuit"))
-            if "payload" in route:
+            if "payload" in route_keys:
                 hot.route_payload = cls._coerce_dict(route.get("payload"))
-            if "path_params" in route:
+            if "path_params" in route_keys:
                 path_params = cls._coerce_dict(route.get("path_params"))
                 hot.route_path_params = path_params
                 hot.path_params = path_params
         dispatch = dict.get(temp, "dispatch")
         if isinstance(dispatch, dict):
-            if "binding_protocol" in dispatch and isinstance(
-                dispatch.get("binding_protocol"), str
-            ):
-                hot.dispatch_binding_protocol = str(dispatch.get("binding_protocol"))
-            if "binding_selector" in dispatch and isinstance(
-                dispatch.get("binding_selector"), str
-            ):
-                hot.dispatch_binding_selector = str(dispatch.get("binding_selector"))
-            if "channel_protocol" in dispatch and isinstance(
-                dispatch.get("channel_protocol"), str
-            ):
-                hot.dispatch_channel_protocol = str(dispatch.get("channel_protocol"))
-            if "channel_selector" in dispatch and isinstance(
-                dispatch.get("channel_selector"), str
-            ):
-                hot.dispatch_channel_selector = str(dispatch.get("channel_selector"))
-            if "normalized_input" in dispatch or "parsed_payload" in dispatch:
+            dispatch_keys = _projection_keys(dispatch, temp, unbound)
+            if "binding_protocol" in dispatch_keys and isinstance(value := dispatch.get("binding_protocol"), str):
+                hot.dispatch_binding_protocol = str(value)
+            if "binding_selector" in dispatch_keys and isinstance(value := dispatch.get("binding_selector"), str):
+                hot.dispatch_binding_selector = str(value)
+            if "channel_protocol" in dispatch_keys and isinstance(value := dispatch.get("channel_protocol"), str):
+                hot.dispatch_channel_protocol = str(value)
+            if "channel_selector" in dispatch_keys and isinstance(value := dispatch.get("channel_selector"), str):
+                hot.dispatch_channel_selector = str(value)
+            if "normalized_input" in dispatch_keys or "parsed_payload" in dispatch_keys:
                 hot.route_payload = cls._coerce_dict(
                     dispatch.get("normalized_input", dispatch.get("parsed_payload"))
                 )
 
         egress = dict.get(temp, "egress")
         if isinstance(egress, dict):
-            if "transport_response" in egress:
+            egress_keys = _projection_keys(egress, temp, unbound)
+            if "transport_response" in egress_keys:
                 hot.egress_transport_response = cls._coerce_dict(
                     egress.get("transport_response")
                 )
-            if "sent" in egress:
+            if "sent" in egress_keys:
                 hot.egress_sent = bool(egress.get("sent"))
 
         hot.project_envelopes(temp, route, dispatch)
 
     @classmethod
     def bind_scope(cls, env):
-        """Project stable scope fields once and allocate isolated invocation slots."""
-        fields = project_scope(env, dict)
-        params = fields["path_params"]
-
-        def create(temp):
-            hot = HotCtx(**fields)
-            if params is not None:
-                hot.path_params = hot.route_path_params = dict(params)
-            cls._sync_hot_from_temp(temp, hot)
-            return hot
-
-        def projected(temp):
-            # The caller will assign binding and channel selectors. Replay
-            # custom projections, including those supplied by ingress hooks.
-            route = temp.get("route")
-            dispatch = temp.get("dispatch")
-            if (
-                type(route) is dict
-                and type(dispatch) is dict
-                and route.keys() <= {"protocol", "selector", "path_params", "endpoint"}
-                and dispatch.keys()
-                <= {"channel_protocol", "channel_selector", "path_params"}
-                and "egress" not in temp
-                and TEMP_ENVELOPE_KEYS.isdisjoint(temp)
-            ):
-                hot = HotCtx(**fields)
-                if "path_params" in route:
-                    hot.route_path_params = hot.path_params = cls._coerce_dict(
-                        route["path_params"]
-                    )
-                elif params is not None:
-                    hot.route_path_params = hot.path_params = dict(params)
-                return hot
-            return create(temp)
-
-        create.projected = projected
-        return create
+        return bind_scope(cls, env, HotCtx)
 
     @classmethod
     def _ensure_hot_ctx(cls, ctx: _Ctx, env: Any) -> HotCtx:
-        temp = object.__getattribute__(ctx, "temp")
-        if not isinstance(temp, dict):
-            ctx.temp = {}
-            temp = ctx.temp
-        hot = temp.get("hot_ctx")
-        if isinstance(hot, HotCtx):
-            return hot
-
-        hot = project_scope(env, HotCtx)
-        cls._sync_hot_from_temp(temp, hot)
-        temp["hot_ctx"] = hot
-        return hot
+        return ensure_hot_context(cls, ctx, env, HotCtx)
 
     @staticmethod
     def _coerce_model_column_keys(obj: Any) -> tuple[str, ...] | None:

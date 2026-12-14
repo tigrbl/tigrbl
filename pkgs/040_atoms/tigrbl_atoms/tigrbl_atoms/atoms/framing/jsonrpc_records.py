@@ -25,16 +25,16 @@ def _plan(limit):
 def _control_plan(limit):
     if limit != DEFAULT_MAX_RECORD_BYTES:
         return _plan(limit)
-    return _default_plan()
+    return default_control_plan()
 
 
 @lru_cache(maxsize=1)
-def _default_plan():
+def default_control_plan():
     return _plan(DEFAULT_MAX_RECORD_BYTES)
 
 
 def bind_jsonrpc_writer():
-    plan = _default_plan()
+    plan = default_control_plan()
     send = plan.bind_writer()
 
     def write(payload):

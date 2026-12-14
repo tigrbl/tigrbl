@@ -7,7 +7,7 @@ from tigrbl_framing_base import ByteFramer, RecordFramingCapabilities
 class WholeMessageFramer(ByteFramer):
     spec_type = WholeMessageFramingSpec
     capabilities = RecordFramingCapabilities(
-        "whole_message", incremental=False, carrier_unit=True
+        "whole_message", incremental=False, carrier_unit=True, stateless_messages=True
     )
 
     def frame(self, body):

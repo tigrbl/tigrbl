@@ -16,12 +16,17 @@ from .hot_namespace_values import (
     _clear_hot_namespace_value,
     _coerce_optional_dict,
     _namespace_lazy_value,
+    _NAMESPACE_READERS,
+    _LAZY_TEMP_KEYS,
     _sync_hot_namespace_value,
 )
 
 
+_EMPTY_READERS = {}
+
+
 class _HotNamespaceDict(dict[str, Any]):
-    __slots__ = ("_kind", "_temp")
+    __slots__ = ("_kind", "_temp", "_readers")
 
     def __init__(
         self,
@@ -33,6 +38,7 @@ class _HotNamespaceDict(dict[str, Any]):
     ) -> None:
         super().__init__(initial or {})
         self._kind = kind
+        self._readers = _NAMESPACE_READERS.get(kind, _EMPTY_READERS)
         self._temp = temp
         if projected or not initial:
             return
@@ -42,14 +48,11 @@ class _HotNamespaceDict(dict[str, Any]):
                 _sync_hot_namespace_value(kind, hot, key, value)
 
     def _lazy_value(self, key: str) -> Any:
-        if key in {"binding", "status_code"} or (key == "opmeta_index" and self._kind == "dispatch"):
-            return _LAZY_MISSING
-        if self._kind == "egress" and key not in {"transport_response", "sent"}:
+        reader = self._readers.get(key)
+        if reader is None:
             return _LAZY_MISSING
         hot = self._temp._hot_ctx()
-        if hot is None:
-            return _LAZY_MISSING
-        return _namespace_lazy_value(self._kind, hot, key)
+        return reader(hot) if hot is not None else _LAZY_MISSING
 
     def __setitem__(self, key: str, value: Any) -> None:
         dict.__setitem__(self, key, value)
@@ -84,6 +87,8 @@ class _HotNamespaceDict(dict[str, Any]):
         value = dict.get(self, key, _LAZY_MISSING)
         if value is not _LAZY_MISSING:
             return value
+        if key not in self._readers:
+            return default
         value = self._lazy_value(key)
         if value is _LAZY_MISSING:
             return default
@@ -122,28 +127,9 @@ class _HotNamespaceDict(dict[str, Any]):
     def __contains__(self, key: object) -> bool:
         if dict.__contains__(self, key):
             return True
-        if not isinstance(key, str):
+        if not isinstance(key, str) or key not in self._readers:
             return False
         return self._lazy_value(key) is not _LAZY_MISSING
-
-
-_LAZY_TEMP_KEYS = frozenset(TEMP_ENVELOPE_KEYS).union(
-    {
-        "route",
-        "dispatch",
-        "egress",
-        "compiled_in_values_ready",
-        "in_values",
-        "in_present",
-        "assembled_values",
-        "virtual_in",
-        "absent_fields",
-        "used_default_factory",
-        "in_invalid",
-        "in_errors",
-        "in_coerced",
-    }
-)
 
 
 class _HotTemp(dict[str, Any]):
@@ -157,6 +143,14 @@ class _HotTemp(dict[str, Any]):
     def defer_defaults(self, factories):
         """Register isolated scratch defaults on a freshly validated invocation."""
         self._deferred = factories
+
+    def pending_defaults(self, factories, first, second):
+        """Both defaults are untouched, including by direct mapping writes."""
+        return (
+            self._deferred is factories
+            and not dict.__contains__(self, first)
+            and not dict.__contains__(self, second)
+        )
 
     def _materialize(self):
         factories = self._deferred
@@ -356,7 +350,7 @@ class _HotTemp(dict[str, Any]):
         value = dict.get(self, key, _LAZY_MISSING)
         if value is not _LAZY_MISSING:
             return value
-        if key not in _LAZY_TEMP_KEYS and self._deferred is None:
+        if key not in _LAZY_TEMP_KEYS and (self._deferred is None or key not in self._deferred):
             return default
         value = self._lazy_value(key)
         if value is _LAZY_MISSING:
@@ -368,6 +362,10 @@ class _HotTemp(dict[str, Any]):
         if dict.__contains__(self, key):
             return True
         if not isinstance(key, str):
+            return False
+        if self._deferred is not None and key in self._deferred:
+            return True
+        if key not in _LAZY_TEMP_KEYS:
             return False
         return self._lazy_value(key) is not _LAZY_MISSING
 

@@ -167,6 +167,7 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
     from tigrbl_atoms.atoms.transport.completion_fence import observe_http_completion
 
     scope = getattr(env, "scope", None)
+    kind = None
     if isinstance(scope, dict):
         kind = protocol_scope.scope_type(scope)
         if kind == "websocket":
@@ -186,7 +187,7 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
                 session.linked = True
         state = scope.get("state", {})
         cached = state.get("_tigrbl_transport_identity") if kind == "http" and isinstance(state, dict) else None
-        identity = cached.copy() if isinstance(cached, dict) else prepare_transport_identity(scope)
+        identity = cached.copy() if isinstance(cached, dict) else prepare_transport_identity(scope, scope_type=kind)
         batch_item = (
             state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
         )
@@ -195,19 +196,25 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
         temp = ctx.get("temp")
         if isinstance(temp, dict) and identity:
             temp["identity"] = identity
-    skip_channel_prelude = bool(
-        impl.should_skip_channel_prelude(
-            runtime=services,
-            env=env,
-            ctx=ctx,
-            plan=plan,
-            packed_plan=packed_plan,
-        )
-    )
-    with observe_http_completion(env) as http_completion:
+    with observe_http_completion(env, kind=kind) as http_completion:
         try:
+            if kind == "http" and getattr(plan, "has_http_invocations", False):
+                from .invocation_records import http_mount, http_record
+
+                mount = http_mount(plan, scope)
+                if mount is not None:
+                    return await http_record(env, ctx, mount, impl)
+            skip_channel_prelude = bool(
+                impl.should_skip_channel_prelude(
+                    runtime=services,
+                    env=env,
+                    ctx=ctx,
+                    plan=plan,
+                    packed_plan=packed_plan,
+                )
+            )
             if not skip_channel_prelude:
-                await asgi.prepare_channel_context(env, ctx)
+                await asgi.prepare_channel_context(env, ctx, scope_type=kind or None)
                 if isinstance(scope, dict) and kind == "websocket":
                     from .websocket_records import (
                         dispatch_socket,
@@ -224,6 +231,12 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
                             await asgi.complete_channel(env, ctx)
                     row = socket_route(plan, channel)
                     if row is not None:
+                        if "invocation" in row:
+                            from .invocation_records import bind_stream
+
+                            return await dispatch_socket(
+                                env, ctx, row, bind_stream(impl, row["invocation"], "WebSocket")
+                            )
                         bind = getattr(impl, "bind_scope", None)
                         create = (
                             bind(env) if bind and row["lifetime"] == "record" else None
@@ -338,7 +351,12 @@ class KernelAsgiApp:
 
         async def execute(ctx, message):
             temp = ctx["temp"]
-            selection = select_message(message)
+            atoms = temp.get("_record_atoms")
+            if atoms is None:
+                selection = select_message(message)
+            else:
+                with atoms.measure("dispatch.resolve", "INGRESS_DISPATCH"):
+                    selection = select_message(message)
             hot = projected(temp) if selection.program_id >= 0 else create(temp)
             project_webtransport_program(ctx, env, temp, hot, message, selection)
             if selection.rpc_envelope is not None and selection.program_id >= 0:
@@ -362,6 +380,16 @@ class KernelAsgiApp:
         if bindings.owned:
             from .stream_dispatch import dispatch_streams
 
+            mount = bindings.owned.get("bidi_stream", {}).get("invocation")
+            if mount is not None:
+                from .invocation_records import bind_stream
+
+                execute = bind_stream(impl, mount, "WebTransport")
+                if hasattr(prepare, "bind_record"):
+                    receive_unit.bind_record = lambda stream: prepare.bind_record(
+                        stream, seed, carrier
+                    )
+
             async def run_streams():
                 await dispatch_streams(env, bindings.owned, receive_unit, execute)
 
@@ -369,8 +397,22 @@ class KernelAsgiApp:
 
         receive = session.bind_receive(env, receive_unit)
 
+        from .trace import AtomTrace
+
+        tracing = (
+            getattr(services, "trace_atoms", False)
+            and getattr(services, "trace_sink", None) is not None
+        )
+
         async def next_unit():
-            ctx = await receive()
+            if tracing:
+                atoms = AtomTrace()
+                with atoms.measure("transport.receive_decode", "INGRESS_BEGIN"):
+                    ctx = await receive()
+                if ctx is not None:
+                    ctx["temp"]["_record_atoms"] = atoms
+            else:
+                ctx = await receive()
             if ctx is None:
                 return
             # Eager drain may observe disconnect alongside a final payload.
@@ -379,7 +421,7 @@ class KernelAsgiApp:
                 await asgi.send_transport_via_channel(env, ctx)
             else:
                 await execute(ctx, message)
-            await asgi.complete_channel(env, ctx)
+            await asgi.complete_channel(env, ctx, scope_type="webtransport")
 
         return next_unit
 

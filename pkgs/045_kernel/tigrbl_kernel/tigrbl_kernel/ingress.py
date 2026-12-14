@@ -1,11 +1,8 @@
 """Ingress continuations select a program or finish a protocol response."""
 
-from collections.abc import Mapping
-
-from tigrbl_atoms.atoms.ingress import jsonrpc_batch, route
+from tigrbl_atoms.atoms.ingress import route
 from tigrbl_atoms.atoms.ingress.identity import invocation_identity
 from tigrbl_atoms.atoms.transport import asgi
-from tigrbl_atoms.atoms.transport.asgi._asgi_jsonrpc import _jsonrpc_error_payload
 
 from .asgi_dispatch import select_asgi_operation_miss
 
@@ -14,7 +11,7 @@ _UNRESOLVED = object()
 
 
 def _bind_method(services, ctx, plan, packed, hot, endpoint):
-    index = route.select_jsonrpc_method(services, ctx, plan, hot, endpoint)
+    index = route.select_frame_operation(services, ctx, plan, hot, endpoint)
     runtime = getattr(services, "runtime", None)
     if (
         index >= 0
@@ -22,7 +19,7 @@ def _bind_method(services, ctx, plan, packed, hot, endpoint):
         and not getattr(runtime, "trace_atoms", False)
         and not getattr(runtime, "trace_sink", None)
     ):
-        bind = getattr(services.selectors, "rpc_operation", None)
+        bind = getattr(services.selectors, "bound_operation", None)
         if bind is not None:
             ctx.temp["_bound_operation"] = bind(
                 plan, index, services.link_operation
@@ -50,7 +47,7 @@ async def select_program(
                 return -1
             return _bind_method(services, ctx, plan, packed, hot, endpoint)
         if program_id < 0:
-            program_id = await route.prime_exact_jsonrpc_program(
+            program_id = await route.prime_frame_program(
                 services, ctx, env, plan, packed
             )
     elif hot.scope_type == "websocket":
@@ -71,41 +68,9 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
     if hot.scope_type == "http" and str(hot.method or "").upper() == "POST":
         endpoint = getattr(
             hot, "ingress_endpoint", None
-        ) or route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
-    if endpoint:
-        await route.prepare_jsonrpc_request(services, ctx, hot)
-        if (
-            isinstance(hot.parsed_json, Mapping)
-            and hot.parsed_json.get("jsonrpc") == "2.0"
-        ):
-            raw_identity = temp.get("identity")
-            if raw_identity:
-                temp["identity"] = invocation_identity(
-                    raw_identity,
-                    rpc_envelope=hot.parsed_json,
-                )
-            params = hot.parsed_json.get("params", {})
-            if isinstance(params, Mapping) and len(params) == 1 and "params" in params:
-                egress = temp.setdefault("egress", {})
-                if isinstance(egress, dict):
-                    egress["transport_response"] = {
-                        "status_code": 204,
-                        "body": b"",
-                    }
-                hot.route_short_circuit = True
-                hot.route_rpc_envelope = dict(hot.parsed_json)
-                hot.dispatch_rpc_envelope = dict(hot.parsed_json)
-                _, _send_transport_response = asgi.channel_senders()
-                await _send_transport_response(env, ctx)
-                return
-        if isinstance(hot.parsed_json, list):
-            _send_json, _ = asgi.channel_senders()
-            await _send_json(
-                env,
-                200,
-                await jsonrpc_batch.execute_batch(ctx, hot, hot.parsed_json),
-            )
-            return
+        ) or route.resolve_frame_endpoint(services, ctx, hot)
+    if endpoint and await route.finish_endpoint_request(services, ctx, hot, env):
+        return
 
     if (endpoint and getattr(hot, "ingress_endpoint", None) == endpoint
             and services._require_program_id_from_ctx(ctx) < 0):
@@ -133,20 +98,9 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             }
     if program_id < 0:
         _send_json, _send_transport_response = asgi.channel_senders()
-        rpc_envelope = getattr(wt_selection, "rpc_envelope", None)
-        if disposition in {"method_not_found", "invalid_jsonrpc"}:
-            ctx.result = _jsonrpc_error_payload(
-                -32601 if disposition == "method_not_found" else -32600,
-                "Method not found"
-                if disposition == "method_not_found"
-                else "Invalid Request",
-                rpc_envelope.get("id") if isinstance(rpc_envelope, Mapping) else None,
-            )
-        if disposition in {
-            "lifecycle",
-            "method_not_found",
-            "invalid_jsonrpc",
-        } or isinstance(hot.egress_transport_response, dict):
+        if route.finish_channel_selection(ctx, wt_selection) or isinstance(
+            hot.egress_transport_response, dict
+        ):
             await _send_transport_response(env, ctx)
             return
 

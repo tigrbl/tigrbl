@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from tigrbl_atoms.atoms.transport.webtransport_reader import DecodedRecordEvent
+from tigrbl_atoms.atoms.session.control_records import CONTROL_FRAME, control_envelope
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +18,8 @@ class WebTransportProgramSelection:
     disposition: str = "no_match"
     subscription_ack_version: int = 1
     selector: str | None = None
+    frame_selector: str | None = None
+    frame: Any = None
 
 
 def _webtransport_route_rows(
@@ -48,25 +49,6 @@ def _webtransport_route_rows(
             if matched is not None:
                 rows.append((row, matched.groupdict()))
     return tuple(rows)
-
-
-def _webtransport_rpc_envelope(message: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    payload = message.get("data")
-    if isinstance(message, DecodedRecordEvent) and payload is message.body:
-        return message.envelope
-    if payload is None:
-        payload = message.get("bytes")
-    if isinstance(payload, (bytes, bytearray, memoryview)):
-        try:
-            payload = json.loads(bytes(payload).decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return None
-    elif isinstance(payload, str):
-        try:
-            payload = json.loads(payload)
-        except json.JSONDecodeError:
-            return None
-    return payload if isinstance(payload, Mapping) else None
 
 
 def resolve_webtransport_program(
@@ -180,26 +162,28 @@ class WebTransportBindings:
 
         candidates = self.by_lane.get(lane, ())
         if lane == "bidi_stream" and self.rpc:
-            rpc_envelope = _webtransport_rpc_envelope(message)
-            method = rpc_envelope.get("method") if rpc_envelope is not None else None
-            rpc_method = method if isinstance(method, str) and method else None
+            rpc_envelope = control_envelope(message)
+            rpc_method = CONTROL_FRAME.selector(rpc_envelope)
             if rpc_method is None:
                 return WebTransportProgramSelection(
                     lane=lane,
                     rpc_envelope=rpc_envelope,
+                    frame=CONTROL_FRAME,
                     disposition="invalid_jsonrpc",
                 )
             target = self.rpc_targets.get(rpc_method)
             if target is not None:
                 index, params, version, selector = target
                 return WebTransportProgramSelection(
-                    index, dict(params), lane, rpc_envelope, "dispatch", version, selector
+                    index, dict(params), lane, rpc_envelope, "dispatch", version, selector,
+                    frame_selector=rpc_method, frame=CONTROL_FRAME,
                 )
             candidates = self.methods.get(rpc_method, ())
             if not candidates:
                 return WebTransportProgramSelection(
                     lane=lane,
                     rpc_envelope=rpc_envelope,
+                    frame=CONTROL_FRAME,
                     disposition="method_not_found",
                 )
 
@@ -222,6 +206,8 @@ class WebTransportBindings:
             path_params=dict(path_params),
             lane=lane,
             rpc_envelope=rpc_envelope,
+            frame_selector=rpc_method,
+            frame=CONTROL_FRAME if rpc_envelope is not None else None,
             disposition="dispatch",
             subscription_ack_version=row.get("subscription_ack_version", 1),
         )

@@ -665,9 +665,15 @@ def _program_hot_runner_id(
     compiled_param_eligible: bool,
     exact_http_like_no_input: bool,
     websocket_fast_path: bool,
+    decoded_invocation: bool = False,
 ) -> int:
     if websocket_fast_path and (ordered_segments or remaining_segments):
         return _HOT_RUNNER_WS_UNARY_TEXT
+    if (
+        decoded_invocation and compiled_param_eligible
+        and (ordered_segments or remaining_segments)
+    ):
+        return _HOT_RUNNER_COMPILED_PARAM
     if exact_http_like_no_input and (ordered_segments or remaining_segments):
         return _HOT_RUNNER_COMPILED_PARAM
     if (
@@ -994,6 +1000,15 @@ def _pack_kernel_plan(
 
     selector_names = tuple(sorted({key.selector for key in plan.opkey_to_meta.keys()}))
     proto_names = tuple(sorted(plan.proto_indices.keys()))
+    # Explicit frame mounts have already decoded the input. They need no
+    # HTTP route or parameter descriptors to enter the shared operation body.
+    invocation_programs = {
+        method["meta_index"]
+        for proto, bucket in plan.proto_indices.items()
+        if proto in {"ws", "wss", "webtransport", "http.rest", "https.rest"}
+        for mount in bucket.get("invocations", {})
+        for method in bucket["methods"][mount].values()
+    }
     op_names = tuple(
         f"{getattr(meta.model, '__name__', None) or getattr(meta.model, 'model_ref', None) or str(meta.model)}.{meta.alias}"
         for meta in plan.opmeta
@@ -1354,6 +1369,7 @@ def _pack_kernel_plan(
                 exact_http_like_no_input and program_id not in plan.rest_array_programs
             ),
             websocket_fast_path=websocket_fast_path is not None,
+            decoded_invocation=program_id in invocation_programs,
         )
         program_hot_runner_ids.append(hot_runner_id)
         direct_session_runner = None
@@ -1395,6 +1411,7 @@ def _pack_kernel_plan(
                 batch_policy_id=batch_policy_id,
                 batch=batch_plan,
                 compiled_param_phase_steps=compiled_param_phase_steps,
+                decoded_invocation=program_id in invocation_programs,
                 direct_session_runner=direct_session_runner,
                 direct_operation=direct_operation,
                 websocket_path=websocket_fast_path[0] if websocket_fast_path is not None else "",

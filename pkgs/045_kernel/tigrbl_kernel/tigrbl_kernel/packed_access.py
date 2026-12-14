@@ -64,7 +64,7 @@ class BoundOperation:
         decoded = getattr(self.runner, "run_decoded", None)
         if (
             decoded is not None
-            and hot.route_rpc_envelope is not None
+            and getattr(hot, "frame_value", None) is not None
             and hot.body_bytes is not None
         ):
             return await decoded(ctx, None, None)

@@ -139,16 +139,23 @@ class RecordStream(StreamInbox, BoundStream):
             if self.bidi
             else ("receive", "cancel")
         )
-        self._output = dict(
-            type="webtransport.stream.send",
-            stream_direction="bidi",
-            stream_initiator="client",
-            framing="bytes",
-            stream_id=self.stream_id,
-            session_id=event["session_id"],
+        self._output = self.lane.bind_output(
+            event["session_id"], self.stream_id, "bytes"
         )
+        self.encode = factories.bind_encoder(self.stream_id) if self.bidi else None
+        self.receive_record = None
         self.on_close = None
         self.closed = False
+
+    def bound_chunk(self, event):
+        """The pump already checked session, ID, ownership, bytes and more."""
+        return (
+            not self.session.closed
+            and not self.lane.receive_closed
+            and type(event.get("stream_direction")) is str
+            and event["stream_direction"] == self.lane.stream_direction
+            and _CHUNK_KEYS.issuperset(event)
+        )
 
     async def observe(self, event):
         """Reuse the bound lane without entering another operation context."""
@@ -156,9 +163,7 @@ class RecordStream(StreamInbox, BoundStream):
         # The pump checks session, stream ID, ownership, payload, and Boolean more.
         if self.lane.receive_closed:
             raise ValueError("stream receive side closed")
-        if event.get(
-            "stream_direction"
-        ) == self.lane.stream_direction and _CHUNK_KEYS.issuperset(event):
+        if self.bound_chunk(event):
             projection = self.projection
             self.session.advance_stream(self.lane, kind, "receive", event)
         else:
@@ -210,7 +215,7 @@ class RecordStream(StreamInbox, BoundStream):
             raise RuntimeError("stream closed")
         if not self.bidi:
             raise RuntimeError("stream is receive-only")
-        data = self.factories.encode(self.stream_id, value)
+        data = self.encode(value)
         await self._write(data, True)
 
     async def finish(self):
@@ -230,6 +235,7 @@ class RecordStream(StreamInbox, BoundStream):
         if self.closed:
             return
         self.closed = True
+        self.receive_record = None
         self.session.close_stream(str(self.stream_id))
         self.end(discard=True)
         if self.on_close is not None:

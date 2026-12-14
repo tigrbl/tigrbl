@@ -8,7 +8,7 @@ from typing import Any, Dict, Mapping, MutableMapping, Optional, Sequence
 import logging
 
 from ... import events as _ev
-from ..._opview_helpers import _ensure_schema_out, _ensure_temp
+from ..._opview_helpers import _schema_out_from_temp, _ensure_temp
 from .._temp import _response_payload
 
 # Runs at the very end of the lifecycle (after wire:dump).
@@ -43,9 +43,8 @@ def _run(obj: Optional[object], ctx: Any) -> None:
       emit_aliases.post/read).
     """
     logger.debug("Running out:masking")
-    schema_out = _ensure_schema_out(ctx)
-
     temp = _ensure_temp(ctx)
+    schema_out = _schema_out_from_temp(ctx, temp)
     payload = _response_payload(ctx)
     if payload is None:
         logger.debug("No response payload found; skipping masking")

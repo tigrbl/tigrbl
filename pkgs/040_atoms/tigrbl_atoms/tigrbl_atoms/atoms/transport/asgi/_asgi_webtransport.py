@@ -29,13 +29,17 @@ from tigrbl_typing.channel import OpChannel
 
 
 def project_payload(session, kind, channel, payload):
-    """Only reuse metadata for the canonical client-initiated RPC stream shape."""
+    """Reuse only validated stream metadata. Every event still advances the lane."""
+    framing = payload.get("framing")
     stable = (
         session is not None
-        and kind in ("webtransport.stream.receive", "webtransport.stream.send")
-        and payload.get("framing") == "jsonrpc"
-        and payload.get("stream_direction") == "bidi"
-        and payload.get("stream_initiator", "client") == "client"
+        and (
+            (kind == "webtransport.stream.receive" and channel == "receive")
+            or (kind == "webtransport.stream.send" and channel == "send")
+        )
+        and type(framing) is str
+        and type(payload.get("stream_direction")) is str
+        and type(payload.get("stream_initiator", "client")) is str
         and type(payload.get("stream_id")) in (str, int)
         and payload["stream_id"] != ""
         and type(payload.get("more")) is bool
@@ -45,13 +49,23 @@ def project_payload(session, kind, channel, payload):
         and "stream_id_width" not in payload
     )
     if stable:
-        lane = session.streams.get(str(payload["stream_id"]))
-        if lane is not None and lane.rpc_projection is not None:
+        stream_id = str(payload["stream_id"])
+        lane = session.streams.get(stream_id)
+        cached = lane.stream_projection if lane is not None else None
+        if (
+            cached is not None
+            and framing == cached[0]
+            and payload.get("stream_direction") == lane.stream_direction
+            and payload.get("stream_initiator", "client") == lane.stream_initiator
+            and lane.stream_direction
+            in (
+                "bidi",
+                "client_to_server" if channel == "receive" else "server_to_client",
+            )
+        ):
             session._validate_session_id(payload)
-            if lane.receive_closed if channel == "receive" else lane.send_closed:
-                raise ValueError("WebTransport stream direction closed")
             session.advance_stream(lane, kind, channel, payload)
-            return lane.rpc_projection
+            return cached[1].copy()
     projection = validate_webtransport_event_payload(
         event=kind, channel=channel, payload=payload
     )
@@ -60,7 +74,7 @@ def project_payload(session, kind, channel, payload):
             event=kind, channel=channel, payload=payload, projection=projection
         )
         if stable:
-            session.streams[str(payload["stream_id"])].rpc_projection = projection
+            session.streams[stream_id].stream_projection = (framing, projection.copy())
     return projection
 
 
@@ -394,7 +408,11 @@ async def _receive_webtransport_session_messages(
             "webtransport.stream.receive",
             "webtransport.datagram.receive",
         }:
-            payload = {**message, "session_id": state.get("session_id")}
+            payload = message
+            if not isinstance(message, dict) or message.get("session_id") != state.get(
+                "session_id"
+            ):
+                payload = {**message, "session_id": state.get("session_id")}
             projection = project_payload(
                 current_session, message_type, "receive", payload
             )
@@ -434,7 +452,7 @@ async def _receive_webtransport_session_messages(
             return
         if projection is not None:
             state["event_projection"] = dict(projection)
-            ctx["channel_event_projection"] = dict(projection)
+            ctx["channel_event_projection"] = projection
             queue.append(message)
             for key in (
                 "session_id",
@@ -448,6 +466,8 @@ async def _receive_webtransport_session_messages(
             if "body" not in ctx:
                 ctx["body"] = _message_payload(message)
             ctx["channel_message"] = message
+            if not shared_state.get("_observe_events", True):
+                return
             await _run_webtransport_hooks(
                 shared_state,
                 ctx,
@@ -462,6 +482,8 @@ async def _receive_webtransport_session_messages(
             state["disconnect_event"] = message
             if "channel_message" not in ctx:
                 ctx["channel_message"] = message
+            if not shared_state.get("_observe_events", True):
+                return
             await _run_webtransport_hooks(
                 shared_state,
                 ctx,
