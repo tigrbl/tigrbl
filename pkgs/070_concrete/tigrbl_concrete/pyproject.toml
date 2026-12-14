@@ -41,7 +41,7 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl-migrations>=0.4.8",
+    "tigrbl-migrations>=0.4.9",
     "orjson",
     "pydantic>=2.0",
     "sqlalchemy",

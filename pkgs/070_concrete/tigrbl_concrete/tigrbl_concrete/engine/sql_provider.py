@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 
+from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
 from tigrbl_migrations.errors import MigrationError
 
 from .sql_backfill import SQLBackfillStore
@@ -10,6 +11,8 @@ from .sql_ledger import SQLMigrationLedger, _execute, _rows
 
 class SQLMigrationProvider:
     """Subclasses supply engine-specific transaction and read-only inspect contexts."""
+
+    capabilities = MigrationCapabilities.atomic()
 
     def ledger(self, connection):
         return SQLMigrationLedger(connection)

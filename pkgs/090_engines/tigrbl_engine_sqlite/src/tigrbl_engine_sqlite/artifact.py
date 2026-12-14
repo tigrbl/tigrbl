@@ -6,6 +6,8 @@ from pathlib import Path
 from sqlite3 import Connection
 from typing import Any
 
+from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
+
 from ._migration_provider import SQLiteMigrationProvider
 
 
@@ -48,6 +50,8 @@ def _revisions(connection: Connection):
 
 class ArtifactMigrationProvider(SQLiteMigrationProvider):
     """Publish complete file snapshots under the SQLite migration writer lock."""
+
+    capabilities = MigrationCapabilities.atomic("versioned")
 
     def __init__(
         self, path: Path, coordinate: str, render: Callable[[Connection], bytes | None]

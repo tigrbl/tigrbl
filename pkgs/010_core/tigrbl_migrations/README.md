@@ -64,6 +64,15 @@ experimental integrations do not imply production support for every transport.
 - `LockError`: A migration execution lock cannot be acquired or released safely.
 - `MigrationLedger` defines the logical revision, ownership, execution and lock operations.
 
+Each provider declares `capabilities` matching its registration. The executor
+checks the requested direction, durable ledger and writer lock before opening
+a writer. Atomic providers also guarantee transactional DDL and rollback.
+A `forward_only` provider must explicitly disable those guarantees. Every
+upgrade in that mode requires `--acknowledge-forward-only`, even for a
+revision with a downgrade callback. A pending execution blocks new upgrades
+until an operator reconciles the actual database state with the ledger.
+The executor never infers that DDL was undone from an unchanged ledger.
+
 An engine supplies `MigrationProvider.transaction()`, `ledger(connection)` and
 `inspect_ledger()`. Read-only inspection returns no ledger for an empty store.
 The engine owns storage layout, DDL, parameter binding and transaction isolation.
@@ -376,7 +385,7 @@ Changes to `tigrbl-migrations` follow the maintainer review process of [tigrbl/t
 
 `MigrationLedger` is now a protocol. Replace direct ledger construction with
 `provider.ledger(connection)` inside a provider transaction. Custom providers
-must implement `inspect_ledger()` and `ledger(connection)` in addition to
+must declare `capabilities` and implement `inspect_ledger()` and `ledger(connection)` in addition to
 `transaction()`. Engines using the shared SQL implementation can inherit
 `tigrbl_concrete.engine.sql_provider.SQLMigrationProvider` and implement their
 native transaction and read-only inspection contexts.

@@ -47,8 +47,8 @@ classifiers = [
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 requires-python = ">=3.11,<3.16"
 dependencies = [
-    "tigrbl-concrete>=0.4.9",
-    "tigrbl-migrations>=0.4.8",
+    "tigrbl-concrete>=0.4.10",
+    "tigrbl-migrations>=0.4.9",
     "SQLAlchemy>=2.0,<3.0",
     "tigrbl>=0.4.9",
 ]

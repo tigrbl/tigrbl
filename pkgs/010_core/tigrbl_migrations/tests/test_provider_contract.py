@@ -7,8 +7,10 @@ from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
 from tigrbl_migrations import (
     Migration,
+    MigrationError,
     MigrationExecutor,
     MigrationLedger,
     StorageComposition,
@@ -28,6 +30,15 @@ def test_executor_uses_provider_ledger_and_opaque_callback_session():
     ledger.acquire_lock.side_effect = lambda execution_id: execution_id
 
     class Provider:
+        capabilities = Mock(
+            upgrade=True,
+            downgrade=True,
+            durable_ledger=True,
+            execution_lock=True,
+            transactional_ddl=True,
+            rollback_on_failure=True,
+            transaction_mode="native",
+        )
         installed = False
 
         def transaction(self):
@@ -93,3 +104,26 @@ def test_migration_modules_have_no_driver_imports_or_physical_sql():
                 assert node.module.split(".")[0] in allowed, (path, node.module)
             elif isinstance(node, ast.Constant) and isinstance(node.value, str):
                 assert not sql.match(node.value), (path, node.lineno)
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "upgrade",
+        "durable_ledger",
+        "execution_lock",
+        "transactional_ddl",
+        "rollback_on_failure",
+    ],
+)
+def test_invalid_guarantees_are_rejected_before_writer_opens(missing):
+    provider = Mock()
+    caps = provider.capabilities
+    caps.transaction_mode = "native"
+    caps.upgrade = caps.durable_ledger = caps.execution_lock = True
+    caps.rollback_on_failure = caps.transactional_ddl = True
+    setattr(caps, missing, False)
+    executor = MigrationExecutor(provider, Mock(), (), {})
+    with pytest.raises(MigrationError):
+        executor.upgrade(acknowledge_forward_only=True)
+    provider.transaction.assert_not_called()

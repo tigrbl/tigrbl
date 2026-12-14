@@ -158,6 +158,7 @@ def test_lost_commit_acknowledgement_is_reconciled(tmp_path):
     backing = SQLiteMigrationProvider(tmp_path / "schema.db")
 
     class LostAcknowledgement:
+        capabilities = backing.capabilities
         ledger = backing.ledger
 
         @contextmanager

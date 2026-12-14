@@ -7,13 +7,7 @@ from tigrbl_engine_sqlite import SQLiteMigrationProvider
 
 from .engines.postgres_wal_engine import _pg_url
 
-_NATIVE = MigrationCapabilities(
-    upgrade=True,
-    downgrade=True,
-    rollback_on_failure=True,
-    transactional_ddl=True,
-    transaction_mode="native",
-)
+_NATIVE = MigrationCapabilities.atomic("native")
 
 
 def _sqlite_database(spec):

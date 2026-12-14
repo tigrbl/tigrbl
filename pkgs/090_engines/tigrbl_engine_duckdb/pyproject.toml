@@ -48,8 +48,8 @@ classifiers = [
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 requires-python = ">=3.11,<3.16"
 dependencies = [
-  "tigrbl-concrete>=0.4.9",
-  "tigrbl-migrations>=0.4.8",
+  "tigrbl-concrete>=0.4.10",
+  "tigrbl-migrations>=0.4.9",
   "duckdb>=1.5.3",
   "duckdb-engine>=0.17.0",
   "filelock>=3.16,<4",

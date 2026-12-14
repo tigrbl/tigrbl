@@ -6,10 +6,10 @@ import argparse
 import json
 from pathlib import Path
 
-
 _REFERENCE_PROVIDERS = {
     "tigrbl_engine_csv": ("csv",),
     "tigrbl_engine_duckdb": ("duckdb",),
+    "tigrbl_engine_mariadb": ("mariadb",),
     "tigrbl_engine_pgsqli_wal": ("postgres_wal", "sqlite_wal"),
     "tigrbl_engine_postgres": ("postgres",),
     "tigrbl_engine_rom": ("rom",),
@@ -18,13 +18,12 @@ _REFERENCE_PROVIDERS = {
 }
 
 _PENDING_PROVIDER_STRATEGIES = {
-    "tigrbl_engine_bigquery": "versioned warehouse publication",
-    "tigrbl_engine_clickhouse": "versioned warehouse publication",
-    "tigrbl_engine_dataframe": "transactional catalog publication",
-    "tigrbl_engine_iceberg": "versioned snapshot catalog publication",
+    "tigrbl_engine_bigquery": "no durable migration provider",
+    "tigrbl_engine_clickhouse": "no durable migration provider",
+    "tigrbl_engine_dataframe": "no durable migration provider",
+    "tigrbl_engine_iceberg": "no durable migration provider",
     "tigrbl_engine_inmemcache": "process-local state",
     "tigrbl_engine_inmemory": "process-local state",
-    "tigrbl_engine_mariadb": "versioned schema publication",
     "tigrbl_engine_membloom": "process-local state",
     "tigrbl_engine_memdedupe": "process-local state",
     "tigrbl_engine_memkv": "process-local state",
@@ -32,14 +31,14 @@ _PENDING_PROVIDER_STRATEGIES = {
     "tigrbl_engine_mempubsub": "process-local state",
     "tigrbl_engine_memqueue": "process-local state",
     "tigrbl_engine_memrate": "process-local state",
-    "tigrbl_engine_numpy": "transactional catalog publication",
-    "tigrbl_engine_pandas": "transactional catalog publication",
-    "tigrbl_engine_pyspark": "transactional catalog publication",
-    "tigrbl_engine_redis": "atomic namespace and ledger publication",
-    "tigrbl_engine_rediscachethrough": "coordinated authoritative-store publication",
-    "tigrbl_engine_s3": "versioned object publication",
-    "tigrbl_engine_s3fs": "versioned object publication",
-    "tigrbl_engine_snowflake": "versioned warehouse publication",
+    "tigrbl_engine_numpy": "no durable migration provider",
+    "tigrbl_engine_pandas": "no durable migration provider",
+    "tigrbl_engine_pyspark": "no durable migration provider",
+    "tigrbl_engine_redis": "no durable migration provider",
+    "tigrbl_engine_rediscachethrough": "no durable migration provider",
+    "tigrbl_engine_s3": "no durable migration provider",
+    "tigrbl_engine_s3fs": "no durable migration provider",
+    "tigrbl_engine_snowflake": "no durable migration provider",
 }
 
 

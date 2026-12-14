@@ -129,13 +129,7 @@ def _path(spec) -> Path | None:
 def capabilities(*, spec):
     if _path(spec) is None:
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True,
-        downgrade=True,
-        rollback_on_failure=True,
-        transactional_ddl=True,
-        transaction_mode="native",
-    )
+    return MigrationCapabilities.atomic("native")
 
 
 def provider(*, spec):

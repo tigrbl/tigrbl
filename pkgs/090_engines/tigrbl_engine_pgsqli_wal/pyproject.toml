@@ -51,7 +51,7 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-  "tigrbl-engine-sqlite>=0.4.7",
+  "tigrbl-engine-sqlite>=0.4.8",
   "SQLAlchemy>=2.0,<3.0",
   "tigrbl-engine-postgres>=0.4.9",
   "tigrbl-migrations>=0.4.9",

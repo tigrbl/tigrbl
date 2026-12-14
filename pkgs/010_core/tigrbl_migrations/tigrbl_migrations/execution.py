@@ -1,4 +1,4 @@
-"""Shared transactional execution and reconciliation of failed executions."""
+"""Execute migrations according to the provider’s declared recovery guarantees."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from uuid import uuid4
 
 from .composition import StorageComposition
-from .errors import ExecutionError, LedgerError
+from .errors import ExecutionError, LedgerError, MigrationError
 from .ledger import MigrationLedger
 from .migration import Migration, MigrationPlan
 from .orchestrator import MigrationOrchestrator
@@ -20,6 +20,37 @@ class MigrationExecutor:
     composition: StorageComposition
     migrations: tuple[Migration, ...]
     artifact_versions: Mapping[str, str]
+
+    def _require_execution(self, direction: str) -> bool:
+        """Validate before opening a writer. Return whether DDL can commit independently."""
+        caps = getattr(self.provider, "capabilities", None)
+        for guarantee in ("durable_ledger", "execution_lock", direction):
+            if getattr(caps, guarantee, False) is not True:
+                raise MigrationError(
+                    f"migration provider does not guarantee {guarantee}"
+                )
+        mode = getattr(caps, "transaction_mode", None)
+        transactional = getattr(caps, "transactional_ddl", None)
+        rollback = getattr(caps, "rollback_on_failure", None)
+        if mode == "forward_only":
+            if (
+                direction != "upgrade"
+                or rollback is not False
+                or transactional is not False
+            ):
+                raise MigrationError(
+                    "forward-only providers cannot downgrade or roll back DDL"
+                )
+            return True
+        if (
+            mode not in ("native", "versioned")
+            or transactional is not True
+            or rollback is not True
+        ):
+            raise MigrationError(
+                "provider must declare atomic or forward-only execution"
+            )
+        return False
 
     def _runner(self, ledger: MigrationLedger) -> MigrationOrchestrator:
         return MigrationOrchestrator(
@@ -76,12 +107,22 @@ class MigrationExecutor:
         *,
         acknowledge_forward_only: bool = False,
     ) -> tuple[str, MigrationPlan]:
-        execution_id = str(uuid4())
         direction = "upgrade" if target is None else "downgrade"
+        forward_only = self._require_execution(direction)
+        if forward_only and not acknowledge_forward_only:
+            raise MigrationError(
+                "nontransactional DDL requires forward-only acknowledgement"
+            )
+        execution_id = str(uuid4())
         try:
             with self.provider.transaction() as connection:
                 ledger = self.provider.ledger(connection)
                 ledger.bootstrap()
+                if forward_only and (pending := ledger.pending_executions()):
+                    execution_id = pending[0][0]
+                    raise LedgerError(
+                        f"unresolved forward-only execution {execution_id} requires manual reconciliation"
+                    )
                 before = ledger.snapshot()
                 ledger.begin_execution(execution_id, direction, before)
             with self.provider.transaction() as connection:
@@ -103,11 +144,14 @@ class MigrationExecutor:
                     plan = runner.downgrade(target, execution_id=execution_id)
                 runner.ledger.complete_execution(execution_id, "committed")
         except Exception as error:
-            raise ExecutionError(execution_id, direction) from error
+            raise ExecutionError(
+                execution_id, direction, manual_review=forward_only
+            ) from error
         return execution_id, plan
 
     def rollback(self, execution_id: str) -> str:
         """Verify an aborted transaction or report an already committed execution."""
+        self._require_execution("rollback_on_failure")
         with self.provider.transaction() as connection:
             ledger = self.provider.ledger(connection)
             ledger.bootstrap()

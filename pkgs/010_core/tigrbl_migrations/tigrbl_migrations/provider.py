@@ -8,9 +8,31 @@ from typing import Any, Protocol
 from .ledger import MigrationLedger
 
 
+class ExecutionCapabilities(Protocol):
+    """Provider guarantees required by the executor, independent of engine packages."""
+
+    @property
+    def upgrade(self) -> bool: ...
+    @property
+    def downgrade(self) -> bool: ...
+    @property
+    def durable_ledger(self) -> bool: ...
+    @property
+    def execution_lock(self) -> bool: ...
+    @property
+    def transactional_ddl(self) -> bool: ...
+    @property
+    def rollback_on_failure(self) -> bool: ...
+    @property
+    def transaction_mode(self) -> str | None: ...
+
+
 class MigrationProvider(Protocol):
+    @property
+    def capabilities(self) -> ExecutionCapabilities: ...
+
     def transaction(self) -> AbstractContextManager[Any]:
-        """Serialize writers and commit schema, data and ledger together."""
+        """Serialize writers. Only atomic providers guarantee rollback of DDL."""
 
     def ledger(self, connection: Any) -> MigrationLedger:
         """Bind the ledger to this active transaction."""
