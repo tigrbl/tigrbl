@@ -1,7 +1,7 @@
 name: README standards
 on:
   push:
-    branches: [master, main, "release/**"]
+    branches: [master, main]
   workflow_call:
     inputs:
       use_sad_lewin:
