@@ -213,7 +213,9 @@ async def prime_exact_jsonrpc_program(
     if hot.scope_type != "http" or str(hot.method or "").upper() != "POST":
         return -1
 
-    endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
+    endpoint = getattr(hot, "ingress_endpoint", None)
+    if not endpoint or getattr(hot, "ingress_methods", None) is None:
+        endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     if not endpoint:
         return -1
 
@@ -274,9 +276,8 @@ def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
             return -1
 
     program_id, binding_protocol, binding_selector = entry
-    hot.program_id = int(program_id)
-    hot.route_program_id = int(program_id)
-    hot.route_opmeta_index = int(program_id)
+    program_id = int(program_id)
+    hot.program_id = hot.route_program_id = hot.route_opmeta_index = program_id
     hot.route_protocol = binding_protocol
     hot.route_selector = binding_selector
     hot.dispatch_binding_protocol = binding_protocol
@@ -291,13 +292,13 @@ def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
 
     temp = getattr(ctx, "temp", None)
     if isinstance(temp, dict):
-        temp["program_id"] = int(program_id)
+        temp["program_id"] = program_id
 
     ctx.method = hot.method
     ctx.path = hot.path
     ctx.selector = binding_selector
     ctx.endpoint = endpoint
-    return int(program_id)
+    return program_id
 
 
 def prime_exact_route_program(

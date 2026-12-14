@@ -311,12 +311,14 @@ class KernelAsgiApp:
         from .packed_access import BoundOperation
 
         links = {}
+        select_message = bindings.select
+        invoke = impl.invoke
         link = getattr(impl, "link_operation", None)
         bind = getattr(getattr(impl, "selectors", None), "rpc_operation", None)
 
         async def execute(ctx, message):
             temp = ctx["temp"]
-            selection = bindings.select(message)
+            selection = select_message(message)
             hot = projected(temp) if selection.program_id >= 0 else create(temp)
             project_webtransport_program(ctx, env, temp, hot, message, selection)
             if selection.rpc_envelope is not None and selection.program_id >= 0:
@@ -329,7 +331,7 @@ class KernelAsgiApp:
                     )
                 temp["_bound_operation"] = links[index]
             temp["hot_ctx"] = hot
-            await impl.invoke(
+            await invoke(
                 runtime=services,
                 env=env,
                 ctx=ctx,

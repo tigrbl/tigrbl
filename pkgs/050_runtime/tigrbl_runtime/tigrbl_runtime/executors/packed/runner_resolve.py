@@ -223,6 +223,15 @@ class _PackedRunnerResolveMixin:
             phases, parse_input, prepare_context, packed, program_id, hot_op_plan
         )
 
+        from tigrbl_kernel.atom_runs import bind_interpreter, compile_run
+
+        decoded_run = operation_run = transient_run = None
+        if not trace_atoms and getattr(self.runtime, "compile_atom_runs", True):
+            args = (enter_compiled_phase, _check_sync_result)
+            decoded_run = compile_run(decoded_entries, *args)
+            operation_run = compile_run(operation, *args, prepare_decoded, _g)
+            transient_run = compile_run(transient, *args, prepare_decoded, _g)
+
         async def _runner(ctx: _Ctx, *, phase=None) -> None:
             if phase is None:
                 return await run_decoded(ctx, None, None)
@@ -230,33 +239,9 @@ class _PackedRunnerResolveMixin:
                 await prepare_decoded(ctx)
             await execute_entries(ctx, phase_entries.get(phase, ()))
 
-        async def execute_entries(ctx, selected, invocation=None, chains=None):
-            pending = invocation is not None and "hot_ctx" not in ctx.temp
-            native = type(ctx) is _Ctx and not trace_atoms
-            for phase_name, caps, calls in selected:
-                if invocation is not None:
-                    if not (chains and chains.get(phase_name)) and not _g(
-                        chains, phase_name
-                    ):
-                        continue
-                    if invocation.phase != phase_name:
-                        invocation.phase = phase_name
-                        ctx.owns_tx = invocation.owns_tx
-                    if pending:
-                        ctx.phase = phase_name
-                        await prepare_decoded(ctx)
-                        pending = False
-                state = ctx.bag if native else None
-                if state is not None and state.get("_raw_db") is state.get("db") is None:
-                    object.__setattr__(ctx, "phase", phase_name)
-                else:
-                    enter_compiled_phase(ctx, phase_name, caps)
-                for call, is_async in calls:
-                    rv = call(ctx)
-                    if is_async:
-                        await rv
-                    elif rv is not None:
-                        _check_sync_result(rv, phase_name)
+        execute_entries = bind_interpreter(
+            _Ctx, trace_atoms, prepare_decoded, enter_compiled_phase, _check_sync_result, _g
+        )
 
         async def run_decoded(ctx, chains, invocation):
             if invocation is None:
@@ -270,11 +255,17 @@ class _PackedRunnerResolveMixin:
                     or hot.body_bytes is None
                 ):
                     return await execute_entries(ctx, phases)
+                if decoded_run is not None and type(ctx) is _Ctx:
+                    return await decoded_run(ctx)
                 return await execute_entries(ctx, decoded_entries)
             # Keep each phase's permissions and rollback boundary, including
             # when a hook changes ctx.phase or the database handle.
             selected = transient if invocation.skip_persist else operation
-            await execute_entries(ctx, selected, invocation, chains)
+            run = transient_run if invocation.skip_persist else operation_run
+            if run is not None and type(ctx) is _Ctx:
+                await run(ctx, invocation, chains)
+            else:
+                await execute_entries(ctx, selected, invocation, chains)
             invocation.phase = None
             temp = _normalize_response(ctx)
             if not invocation.skip_post_commit:
