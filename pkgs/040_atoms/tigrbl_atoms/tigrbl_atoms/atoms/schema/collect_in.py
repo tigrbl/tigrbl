@@ -18,15 +18,7 @@ logger = logging.getLogger("uvicorn")
 def _run(obj: Optional[object], ctx: Any) -> None:
     """Load precompiled inbound schema into ctx.temp."""
     del obj
-    temp = getattr(ctx, "temp", None)
-    if not isinstance(temp, dict):
-        temp = {}
-        setattr(ctx, "temp", temp)
-
-    if isinstance(temp.get("schema_in"), dict):
-        return
-
-    temp["schema_in"] = dict(_ensure_schema_in(ctx))
+    _ensure_schema_in(ctx, snapshot=True)
 
 
 class AtomImpl(Atom[Executing, Executing, Exception]):

@@ -44,7 +44,8 @@ class DecodedInvocation:
 
 def _normalize_response(ctx):
     bag = ctx.bag
-    if bag.get("result") is None:
+    current_result = bag.get("result")
+    if current_result is None:
         fallback = (
             ctx.get("obj")
             or ctx.get("objs")
@@ -56,10 +57,10 @@ def _normalize_response(ctx):
         )
         if fallback is not None:
             ctx["result"] = fallback
+        current_result = bag.get("result")
 
     temp = ctx.temp
     serializer = bag.get("response_serializer")
-    current_result = bag.get("result")
     response_state = bag.get("response")
     if current_result is None and response_state is not None:
         current_result = getattr(response_state, "result", None)
@@ -106,12 +107,13 @@ async def _invoke(
     ctx: Optional[MutableMapping[str, Any]] = None,
     defer_response=None,
     linked=None,
+    _owned_seed=False,
 ) -> Any:
     """Execute an operation through explicit phases with strict write policies."""
 
     _reduce_log_noise()
 
-    ctx = _Ctx.ensure(request=request, db=db, seed=ctx)
+    ctx = _Ctx.ensure(request=request, db=db, seed=ctx, _owned_seed=_owned_seed)
     if getattr(ctx, "app", None) is None and getattr(ctx, "router", None) is not None:
         ctx.app = ctx.router
     if getattr(ctx, "op", None) is None and getattr(ctx, "method", None) is not None:
@@ -215,8 +217,11 @@ async def _invoke(
         await _run_phase("EGRESS_SHAPE")
         await _run_phase("EGRESS_FINALIZE")
         await complete_response()
-    if ctx.get("result") is not None and getattr(ctx, "response", None) is not None:
-        setattr(ctx.response, "result", ctx.get("result"))
+    result = ctx.get("result")
+    if result is not None:
+        response = ctx.response
+        if response is not None:
+            response.result = result
 
     release = None
     if isinstance(temp, Mapping):
@@ -232,14 +237,15 @@ async def _invoke(
             if shaped is not None:
                 return shaped
         result_source = ctx.get("result")
-        if result_source is None and getattr(ctx, "response", None) is not None:
+        if result_source is None:
             result_source = getattr(ctx.response, "result", None)
         result = _unwrap_ctx_result(result_source)
         result = _normalize_result_payload(result)
         if result is not None:
             ctx["result"] = result
-            if getattr(ctx, "response", None) is not None:
-                setattr(ctx.response, "result", result)
+            response = ctx.response
+            if response is not None:
+                response.result = result
         return result
 
     if getattr(ctx, "response", None) is not None:

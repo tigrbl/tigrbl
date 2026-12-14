@@ -21,6 +21,9 @@ from .hot_namespace_values import (
 )
 
 
+_EMPTY_READERS = {}
+
+
 class _HotNamespaceDict(dict[str, Any]):
     __slots__ = ("_kind", "_temp", "_readers")
 
@@ -34,7 +37,7 @@ class _HotNamespaceDict(dict[str, Any]):
     ) -> None:
         super().__init__(initial or {})
         self._kind = kind
-        self._readers = _NAMESPACE_READERS.get(kind, {})
+        self._readers = _NAMESPACE_READERS.get(kind, _EMPTY_READERS)
         self._temp = temp
         if projected or not initial:
             return
@@ -158,6 +161,14 @@ class _HotTemp(dict[str, Any]):
     def defer_defaults(self, factories):
         """Register isolated scratch defaults on a freshly validated invocation."""
         self._deferred = factories
+
+    def pending_defaults(self, factories, first, second):
+        """Both defaults are untouched, including by direct mapping writes."""
+        return (
+            self._deferred is factories
+            and not dict.__contains__(self, first)
+            and not dict.__contains__(self, second)
+        )
 
     def _materialize(self):
         factories = self._deferred
@@ -370,7 +381,9 @@ class _HotTemp(dict[str, Any]):
             return True
         if not isinstance(key, str):
             return False
-        if key not in _LAZY_TEMP_KEYS and (self._deferred is None or key not in self._deferred):
+        if self._deferred is not None and key in self._deferred:
+            return True
+        if key not in _LAZY_TEMP_KEYS:
             return False
         return self._lazy_value(key) is not _LAZY_MISSING
 

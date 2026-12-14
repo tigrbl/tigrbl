@@ -120,6 +120,7 @@ async def invoke_op(
         db=db,
         phases=phases,
         ctx=seed_ctx,
+        _owned_seed=True,
         defer_response=defer_response,
         linked=linked,
     )

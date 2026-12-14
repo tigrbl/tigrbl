@@ -289,16 +289,20 @@ def _normalize_schema_from_specs(ctx: Any) -> None:
     )
 
 
-def _ensure_schema_in(ctx: Any) -> Mapping[str, Any]:
+def _ensure_schema_in(ctx: Any, *, snapshot: bool = False) -> Mapping[str, Any]:
     temp = _ensure_temp(ctx)
     cached = temp.get("schema_in")
     if isinstance(cached, Mapping):
+        if snapshot and not isinstance(cached, dict):
+            cached = temp["schema_in"] = dict(cached)
         return cached
 
     schema_in = getattr(ctx, "schema_in", None)
     if isinstance(schema_in, Mapping):
-        temp["schema_in"] = schema_in
-        return schema_in
+        # Externally supplied schemas need isolation. The projection built
+        # below is already owned by this invocation.
+        temp["schema_in"] = dict(schema_in) if snapshot else schema_in
+        return temp["schema_in"]
 
     try:
         ov = _ensure_ov(ctx)
@@ -313,7 +317,8 @@ def _ensure_schema_in(ctx: Any) -> Mapping[str, Any]:
         if str(exc) != "ctx_missing:opview":
             raise
         _normalize_schema_from_specs(ctx)
-        temp["schema_in"] = getattr(ctx, "schema_in")
+        schema_in = getattr(ctx, "schema_in")
+        temp["schema_in"] = dict(schema_in) if snapshot else schema_in
     return temp["schema_in"]
 
 

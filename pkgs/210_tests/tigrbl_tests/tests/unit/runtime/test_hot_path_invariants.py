@@ -172,3 +172,111 @@ def test_namespace_only_misses_skip_slot_discovery(monkeypatch):
     assert temp.get("unknown") is None
     assert "unknown" not in temp
     assert temp.get("scratch") == {}
+
+
+def _plain_invocation():
+    from tigrbl_atoms.atoms.storage.to_stored import bind_plain_storage
+    from tigrbl_atoms.atoms.wire.plain_output import bind
+
+    view = SimpleNamespace(
+        paired_index={},
+        to_stored_transforms=(),
+        schema_out=SimpleNamespace(fields=(), by_field={}, expose=()),
+        refresh_hints=(),
+    )
+    hot = HotCtx(
+        slot_field_names=("n",),
+        assembled_slot_values=[42],
+        assembled_slot_present=bytearray([1]),
+        virtual_slot_values=[None],
+        virtual_slot_present=bytearray([0]),
+    )
+    ctx = _Ctx(temp={"schema_in": {}, "hot_ctx": hot})
+    ctx.opview = view
+    ctx.model = int
+    ctx.result = {"n": 42}
+    bind_plain_storage(view)(ctx)
+    return ctx, bind(view)
+
+
+def test_plain_output_leaves_scratch_deferred_and_invocation_local():
+    first, publish = _plain_invocation()
+    second, other = _plain_invocation()
+    publish(first)
+    other(second)
+    for ctx in (first, second):
+        assert "emit_aliases" in ctx.temp
+        assert "response_extras" in ctx.temp
+        assert not dict.__contains__(ctx.temp, "emit_aliases")
+        assert not dict.__contains__(ctx.temp, "response_extras")
+        assert ctx.temp["hot_ctx"].assembled_values_view is None
+    first.temp["emit_aliases"]["pre"].append("first")
+    first.temp["response_extras"]["key"] = True
+    assert second.temp.get("emit_aliases") == {"pre": [], "post": [], "read": []}
+    assert second.temp["response_extras"] == {}
+    assert first.temp["assembled_values"] == {"n": 42}
+
+
+@pytest.mark.parametrize("key,value", [
+    ("response_extras", {"custom": True}),
+    ("emit_aliases", {"pre": ["custom"], "post": [], "read": []}),
+])
+def test_plain_output_observes_hook_writes_to_pending_defaults(monkeypatch, key, value):
+    from tigrbl_atoms.atoms.wire import plain_output
+
+    ctx, publish = _plain_invocation()
+    observed = []
+    monkeypatch.setattr(plain_output, "STEPS", (lambda _, c: observed.append(c.temp[key]),))
+    ctx.temp[key] = value
+    publish(ctx)
+    assert observed == [value]
+    assert observed[0] is value
+
+
+def test_schema_snapshot_preserves_caller_isolation_and_cached_mapping():
+    from types import MappingProxyType
+    from tigrbl_atoms.atoms.schema.collect_in import _run
+
+    original = {"fields": ("n",)}
+    ctx = _Ctx()
+    ctx.schema_in = original
+    _run(None, ctx)
+    snapshot = ctx.temp["schema_in"]
+    assert snapshot == original and snapshot is not original
+    snapshot["extra"] = 1
+    _run(None, ctx)
+    assert ctx.temp["schema_in"] is snapshot
+    assert "extra" not in original
+    ctx.temp["schema_in"] = MappingProxyType(original)
+    _run(None, ctx)
+    assert type(ctx.temp["schema_in"]) is dict
+
+
+def test_context_only_consumes_an_explicitly_owned_seed():
+    seed = {"temp": {"custom": 1}, "env": object(), "value": 42}
+    ctx = _Ctx.ensure(request=None, db=None, seed=seed)
+    assert ctx.bag is not seed
+    assert ctx.env is seed["env"]
+    assert ctx.temp is not seed["temp"]
+    owned = seed.copy()
+    ctx = _Ctx.ensure(request=None, db=None, seed=owned, _owned_seed=True)
+    assert ctx.bag is owned
+    assert owned == {"value": 42}
+    assert ctx.temp["custom"] == 1
+
+
+def test_projection_replays_an_existing_lazy_namespace():
+    from tigrbl_runtime.executors.packed.hot_context import _PackedHotContextMixin
+
+    temp = _HotTemp.from_mapping({"hot_ctx": HotCtx(route_selector="from-hook")})
+    route = temp["route"]
+    assert not dict.__contains__(route, "selector")
+    fresh = HotCtx()
+    _PackedHotContextMixin._sync_hot_from_temp(temp, fresh)
+    assert fresh.route_selector == "from-hook"
+
+
+def test_uninitialized_context_has_no_extension_fields():
+    ctx = _Ctx.__new__(_Ctx)
+    assert not hasattr(ctx, "bag")
+    assert not hasattr(ctx, "custom")

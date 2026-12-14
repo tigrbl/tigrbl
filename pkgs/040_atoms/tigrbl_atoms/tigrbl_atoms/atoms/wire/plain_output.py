@@ -33,6 +33,8 @@ def eligible(view):
 
 
 def bind(view):
+    from ..storage.to_stored import PLAIN_DEFAULTS
+
     refresh = demand.bind_empty_refresh()
     schema = view.schema_out
     projection = {
@@ -49,8 +51,13 @@ def bind(view):
         result = (
             fields.get("result") if fields is not None else getattr(ctx, "result", None)
         )
-        buf = temp.get("emit_aliases")
-        extras = temp.get("response_extras")
+        untouched = getattr(temp, "pending_defaults", None)
+        pending = callable(untouched) and untouched(
+            PLAIN_DEFAULTS, "emit_aliases", "response_extras"
+        )
+        if not pending:
+            buf = temp.get("emit_aliases")
+            extras = temp.get("response_extras")
         if (
             (
                 type(result) is not dict
@@ -69,11 +76,13 @@ def bind(view):
                 else getattr(ctx, "schema_out", None)
             )
             is not None
-            or type(buf) is not dict
-            or buf.get("pre")
-            or not ("pre" in buf and "post" in buf and "read" in buf)
-            or type(extras) is not dict
-            or extras
+            or (not pending and (
+                type(buf) is not dict
+                or buf.get("pre")
+                or not ("pre" in buf and "post" in buf and "read" in buf)
+                or type(extras) is not dict
+                or extras
+            ))
         ):
             for step in STEPS:
                 step(None, ctx)

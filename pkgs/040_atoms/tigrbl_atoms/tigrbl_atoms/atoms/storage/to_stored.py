@@ -5,6 +5,7 @@ from ...types import Atom, Ctx, ResolvedCtx
 from ...stages import Resolved
 
 import logging
+from types import MappingProxyType
 from typing import Any, Dict, Mapping, MutableMapping, Optional
 
 from ... import events as _ev
@@ -26,7 +27,7 @@ def _run(obj: Optional[object], ctx: Any) -> None:
       and assign it to BOTH ctx.temp["assembled_values"][field] AND the ORM object.
       Also handles a fallback when 'persist_from_paired' wasn't queued but a paired raw
       exists (planner tolerance).
-    - Otherwise, apply an optional per-column inbound→stored transform and mirror the
+    - Otherwise, apply an optional per-column inboundâ†’stored transform and mirror the
       transformed value onto the ORM instance.
 
     On failure to derive for paired, raise ValueError (mapped by higher layers) to
@@ -121,9 +122,29 @@ def _run(obj: Optional[object], ctx: Any) -> None:
                 raise
 
 
-# ──────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 # Internals (tolerant to spec shapes)
-# ──────────────────────────────────────────────────────────────────────────────
+# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+
+def _empty_aliases():
+    return {"pre": [], "post": [], "read": []}
+
+
+# Share factories, never their mutable products. Plain output can skip both
+# buffers while these exact defaults are pending and no hook has written them.
+PLAIN_DEFAULTS = MappingProxyType(
+    {
+        "response_extras": dict,
+        "emit_aliases": _empty_aliases,
+        "paired_values": dict,
+        "persist_from_paired": dict,
+        "assembled_values": dict,
+        "virtual_in": dict,
+        "storage_log": list,
+        "storage_errors": list,
+    }
+)
 
 
 def bind_plain_storage(view):
@@ -131,19 +152,7 @@ def bind_plain_storage(view):
     from ..emit import paired_pre
     from ..resolve import paired_gen
 
-    from types import MappingProxyType
-
-    defaults = MappingProxyType(
-        {
-            "paired_values": dict,
-            "persist_from_paired": dict,
-            "assembled_values": dict,
-            "virtual_in": dict,
-            "storage_log": list,
-            "storage_errors": list,
-        }
-    )
-    scratch = frozenset((*defaults, "response_extras", "emit_aliases"))
+    scratch = frozenset(PLAIN_DEFAULTS)
 
     def prepare(ctx):
         if getattr(ctx, "persist", True) is False:
@@ -168,14 +177,7 @@ def bind_plain_storage(view):
             and isinstance(temp.get("schema_in"), dict)
             and scratch.isdisjoint(temp)
         ):
-            dict.update(
-                temp,
-                {
-                    "response_extras": {},
-                    "emit_aliases": {"pre": [], "post": [], "read": []},
-                },
-            )
-            temp.defer_defaults(defaults)
+            temp.defer_defaults(PLAIN_DEFAULTS)
             return
         _ensure_dict(temp, "assembled_values")
         _ensure_dict(temp, "virtual_in")
