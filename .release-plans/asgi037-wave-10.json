@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-runtime"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-runtime",
+      "version": "0.4.9",
+      "path": "pkgs/050_runtime/tigrbl_runtime/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-runtime",
+      "version": "0.4.9",
+      "path": "pkgs/050_runtime/tigrbl_runtime/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-runtime==0.4.9",
+      "name": "tigrbl-runtime",
+      "version": "0.4.9",
+      "path": "pkgs/050_runtime/tigrbl_runtime/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "53259e60fa7e9832a4a33dacb03aa0fcf753edc6",
+    "source_tree_sha256": "6f2ed79dd4dbd6fbf16b8f0d74c879b0e91a8eb6818c91ed9551c0dd73fcc564"
+  }
+}

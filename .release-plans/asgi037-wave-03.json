@@ -1,0 +1,81 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-codec-text",
+    "tigrbl-core",
+    "tigrbl-ops-realtime"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-core",
+      "version": "0.4.10",
+      "path": "pkgs/010_core/tigrbl_core/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-codec-text",
+      "version": "0.4.2",
+      "path": "pkgs/011_codecs/tigrbl_codec_text/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-ops-realtime",
+      "version": "0.4.9",
+      "path": "pkgs/060_ops/tigrbl_ops_realtime/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-core",
+      "version": "0.4.10",
+      "path": "pkgs/010_core/tigrbl_core/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-codec-text",
+      "version": "0.4.2",
+      "path": "pkgs/011_codecs/tigrbl_codec_text/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-ops-realtime",
+      "version": "0.4.9",
+      "path": "pkgs/060_ops/tigrbl_ops_realtime/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-core==0.4.10",
+      "name": "tigrbl-core",
+      "version": "0.4.10",
+      "path": "pkgs/010_core/tigrbl_core/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-codec-text==0.4.2",
+      "name": "tigrbl-codec-text",
+      "version": "0.4.2",
+      "path": "pkgs/011_codecs/tigrbl_codec_text/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-ops-realtime==0.4.9",
+      "name": "tigrbl-ops-realtime",
+      "version": "0.4.9",
+      "path": "pkgs/060_ops/tigrbl_ops_realtime/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "53259e60fa7e9832a4a33dacb03aa0fcf753edc6",
+    "source_tree_sha256": "6f2ed79dd4dbd6fbf16b8f0d74c879b0e91a8eb6818c91ed9551c0dd73fcc564"
+  }
+}
