@@ -197,4 +197,4 @@ def test_contract_consumers_pin_published_bindings():
                 re.match(r"^(?:tigrcorn|tigr-asgi-contract)\b", item)
                 for item in dependencies
             ):
-                assert "tigr-asgi-contract==0.3.6" in dependencies, manifest
+                assert "tigr-asgi-contract==0.3.7" in dependencies, manifest

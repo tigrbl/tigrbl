@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_pyspark"
-version = "0.4.7"
+version = "0.4.8"
 description = "PySpark engine plugin for distributed DataFrame integration, analytics workloads, and Tigrbl data workflows."
 readme = "README.md"
 license = "Apache-2.0"
@@ -50,7 +50,7 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 requires-python = ">=3.11,<3.16"
 dependencies = [
   "pyspark>=3.4",
-  "tigrbl>=0.4.8",
+  "tigrbl>=0.4.9",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

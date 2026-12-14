@@ -5,26 +5,26 @@ build-backend = "hatchling.build"
 [project]
 description = "Link record framing specifications to framing providers."
 name = "tigrbl-framing"
-version = "0.4.1"
+version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = [
-    "tigrbl-codecs>=0.4.1",
-    "tigrbl-core>=0.4.9",
-    "tigrbl-framing-app-frame>=0.4.1",
-    "tigrbl-framing-base>=0.4.1",
-    "tigrbl-framing-datagram>=0.4.1",
-    "tigrbl-framing-delimiter>=0.4.1",
-    "tigrbl-framing-fixed-size>=0.4.1",
-    "tigrbl-framing-length-prefixed>=0.4.1",
-    "tigrbl-framing-multipart>=0.4.1",
-    "tigrbl-framing-jsonrpc>=0.4.1",
-    "tigrbl-framing-ndjson>=0.4.1",
-    "tigrbl-framing-sse>=0.4.1",
-    "tigrbl-framing-stream>=0.4.1",
-    "tigrbl-framing-varint-length>=0.4.1",
-    "tigrbl-framing-whole-message>=0.4.1",
+    "tigrbl-codecs>=0.4.2",
+    "tigrbl-core>=0.4.10",
+    "tigrbl-framing-app-frame>=0.4.2",
+    "tigrbl-framing-base>=0.4.2",
+    "tigrbl-framing-datagram>=0.4.2",
+    "tigrbl-framing-delimiter>=0.4.2",
+    "tigrbl-framing-fixed-size>=0.4.2",
+    "tigrbl-framing-length-prefixed>=0.4.2",
+    "tigrbl-framing-multipart>=0.4.2",
+    "tigrbl-framing-jsonrpc>=0.4.2",
+    "tigrbl-framing-ndjson>=0.4.2",
+    "tigrbl-framing-sse>=0.4.2",
+    "tigrbl-framing-stream>=0.4.2",
+    "tigrbl-framing-varint-length>=0.4.2",
+    "tigrbl-framing-whole-message>=0.4.2",
 ]
 
 [tool.uv.sources]

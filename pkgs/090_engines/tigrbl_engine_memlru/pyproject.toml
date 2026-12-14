@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_memlru"
-version = "0.4.7"
+version = "0.4.8"
 description = "In-memory LRU engine plugin for least-recently-used cache behavior and process-local Tigrbl data workflows."
 readme = "README.md"
 license = "Apache-2.0"
@@ -47,7 +47,7 @@ classifiers = [
     "Topic :: Database",
 ]
 requires-python = ">=3.11,<3.16"
-dependencies = ["tigrbl>=0.4.8"]
+dependencies = ["tigrbl>=0.4.9"]
 license-files = ["LICENSE", "NOTICE"]
 
 

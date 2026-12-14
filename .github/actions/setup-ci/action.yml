@@ -13,14 +13,20 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: astral-sh/setup-uv@v7
+    # System Python on the trusted Ubuntu runners can lack ensurepip.
+    - uses: actions/setup-python@v6
+      id: python
       with:
         python-version: ${{ inputs.python-version }}
+    - uses: astral-sh/setup-uv@v7
+      with:
         enable-cache: true
         cache-dependency-glob: uv.lock
         cache-suffix: ci-${{ inputs.python-version }}
     - shell: bash
-      run: uv sync --all-groups --no-install-workspace --frozen
+      env:
+        CI_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: uv sync --python "$CI_PYTHON" --all-groups --no-install-workspace --frozen
     - if: inputs.typing == 'true'
       shell: bash
       run: uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing

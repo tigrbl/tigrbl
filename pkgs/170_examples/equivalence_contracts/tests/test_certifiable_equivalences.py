@@ -1,6 +1,14 @@
 from __future__ import annotations
 
-from tigrbl_equivalence_contracts import CERTIFIABLE_EQUIVALENCES, certify_all, equivalence_by_id, matrix_rows
+import pytest
+
+from tigrbl_equivalence_contracts import (
+    CERTIFIABLE_EQUIVALENCES,
+    CertificationResult,
+    certify_all,
+    equivalence_by_id,
+    matrix_rows,
+)
 from tigrbl_equivalence_contracts.equivalences.json_rpc_bulk_crud_table.runtime import (
     EXPECTED_JSONRPC_BULK_EVIDENCE,
 )
@@ -24,14 +32,24 @@ from tigrbl_equivalence_contracts.equivalences.rest_table.runtime import EXPECTE
 TABLE_CLASS_IDS = tuple(row["id"] for row in matrix_rows() if row["category"] == "table-class")
 
 
-def test_every_declared_equivalence_certifies() -> None:
+@pytest.fixture(scope="module")
+def certifications() -> dict[str, CertificationResult]:
+    """Run each real server exchange once for the matrix and protocol assertions."""
     results = certify_all()
+    assert len(results) == len(CERTIFIABLE_EQUIVALENCES)
+    return {result.equivalence_id: result for result in results}
+
+
+def test_every_declared_equivalence_certifies(certifications: dict[str, CertificationResult]) -> None:
+    results = certifications.values()
     assert len(results) == len(CERTIFIABLE_EQUIVALENCES)
     assert all(result.certified for result in results)
     assert {result.equivalence_id for result in results} == {case.id for case in CERTIFIABLE_EQUIVALENCES}
 
 
 def test_matrix_tracks_every_runtime_equivalence() -> None:
+    for case in CERTIFIABLE_EQUIVALENCES:
+        assert equivalence_by_id(case.id) == case
     rows = matrix_rows()
     assert {row["id"] for row in rows} == {case.id for case in CERTIFIABLE_EQUIVALENCES}
     assert all(row["tigrbl"] for row in rows)
@@ -40,8 +58,10 @@ def test_matrix_tracks_every_runtime_equivalence() -> None:
     assert all(row["test"].endswith("test_certifiable_equivalences.py") for row in rows)
 
 
-def test_rest_table_equivalence_has_tigrbl_fastapi_flask_widget_crud_code() -> None:
-    result = equivalence_by_id("table-class.rest-table").certify()
+def test_rest_table_equivalence_has_tigrbl_fastapi_flask_widget_crud_code(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.rest-table"]
     assert result.status == "analogous"
     assert result.evidence["observed"]["tigrbl"] == EXPECTED_WIDGET_CRUD_EVIDENCE
     assert set(result.evidence["observed"]) == {"tigrbl", "fastapi", "flask"}
@@ -52,8 +72,10 @@ def test_rest_table_equivalence_has_tigrbl_fastapi_flask_widget_crud_code() -> N
     }
 
 
-def test_json_rpc_table_equivalence_uses_http_jsonrpc_envelopes() -> None:
-    result = equivalence_by_id("table-class.json-rpc-table").certify()
+def test_json_rpc_table_equivalence_uses_http_jsonrpc_envelopes(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.json-rpc-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -69,8 +91,10 @@ def test_json_rpc_table_equivalence_uses_http_jsonrpc_envelopes() -> None:
         ]
 
 
-def test_rest_json_rpc_table_equivalence_uses_rest_routes_and_jsonrpc_envelopes() -> None:
-    result = equivalence_by_id("table-class.rest-json-rpc-table").certify()
+def test_rest_json_rpc_table_equivalence_uses_rest_routes_and_jsonrpc_envelopes(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.rest-json-rpc-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -79,8 +103,10 @@ def test_rest_json_rpc_table_equivalence_uses_rest_routes_and_jsonrpc_envelopes(
         assert observed["jsonrpc"][0]["envelope"]["jsonrpc"] == "2.0"
 
 
-def test_json_rpc_bulk_crud_table_equivalence_uses_bulk_jsonrpc_envelopes() -> None:
-    result = equivalence_by_id("table-class.json-rpc-bulk-crud-table").certify()
+def test_json_rpc_bulk_crud_table_equivalence_uses_bulk_jsonrpc_envelopes(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.json-rpc-bulk-crud-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -95,8 +121,10 @@ def test_json_rpc_bulk_crud_table_equivalence_uses_bulk_jsonrpc_envelopes() -> N
         }
 
 
-def test_json_rpc_oltp_table_equivalence_uses_oltp_jsonrpc_envelopes() -> None:
-    result = equivalence_by_id("table-class.json-rpc-oltp-table").certify()
+def test_json_rpc_oltp_table_equivalence_uses_oltp_jsonrpc_envelopes(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.json-rpc-oltp-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -105,8 +133,10 @@ def test_json_rpc_oltp_table_equivalence_uses_oltp_jsonrpc_envelopes() -> None:
         assert observed[2]["envelope"]["result"] == {"exists": True}
 
 
-def test_rest_json_rpc_oltp_table_equivalence_uses_rest_and_oltp_jsonrpc() -> None:
-    result = equivalence_by_id("table-class.rest-json-rpc-oltp-table").certify()
+def test_rest_json_rpc_oltp_table_equivalence_uses_rest_and_oltp_jsonrpc(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.rest-json-rpc-oltp-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -115,8 +145,10 @@ def test_rest_json_rpc_oltp_table_equivalence_uses_rest_and_oltp_jsonrpc() -> No
         assert observed["jsonrpc"][1]["envelope"]["result"] == {"count": 1}
 
 
-def test_json_rpc_olap_table_equivalence_uses_read_only_olap_jsonrpc_envelopes() -> None:
-    result = equivalence_by_id("table-class.json-rpc-olap-table").certify()
+def test_json_rpc_olap_table_equivalence_uses_read_only_olap_jsonrpc_envelopes(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.json-rpc-olap-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -129,8 +161,10 @@ def test_json_rpc_olap_table_equivalence_uses_read_only_olap_jsonrpc_envelopes()
         }
 
 
-def test_rest_json_rpc_olap_table_equivalence_uses_rest_and_olap_jsonrpc() -> None:
-    result = equivalence_by_id("table-class.rest-json-rpc-olap-table").certify()
+def test_rest_json_rpc_olap_table_equivalence_uses_rest_and_olap_jsonrpc(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.rest-json-rpc-olap-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -143,8 +177,10 @@ def test_rest_json_rpc_olap_table_equivalence_uses_rest_and_olap_jsonrpc() -> No
         }
 
 
-def test_websocket_table_equivalence_uses_real_websocket_exchange() -> None:
-    result = equivalence_by_id("table-class.web-socket-table").certify()
+def test_websocket_table_equivalence_uses_real_websocket_exchange(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.web-socket-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -158,8 +194,10 @@ def test_websocket_table_equivalence_uses_real_websocket_exchange() -> None:
         )
 
 
-def test_websocket_jsonrpc_table_equivalence_uses_jsonrpc_subprotocol() -> None:
-    result = equivalence_by_id("table-class.web-socket-json-rpc-table").certify()
+def test_websocket_jsonrpc_table_equivalence_uses_jsonrpc_subprotocol(
+    certifications: dict[str, CertificationResult],
+) -> None:
+    result = certifications["table-class.web-socket-json-rpc-table"]
 
     assert result.status == "analogous"
     for observed in result.evidence["observed"].values():
@@ -183,9 +221,11 @@ def test_matrix_tracks_one_equivalence_per_concrete_tigrbl_table_class() -> None
     assert len(set(TABLE_CLASS_IDS)) == len(TABLE_CLASS_IDS)
 
 
-def test_each_table_class_equivalence_certifies_expected_route_surface() -> None:
+def test_each_table_class_equivalence_certifies_expected_route_surface(
+    certifications: dict[str, CertificationResult],
+) -> None:
     for equivalence_id in TABLE_CLASS_IDS:
-        result = equivalence_by_id(equivalence_id).certify()
+        result = certifications[equivalence_id]
         assert result.status == "analogous"
         assert set(result.evidence["observed"]) == {"tigrbl", "fastapi", "flask"}
         assert result.evidence["observed"]["tigrbl"]

@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl_tests"
-version = "0.4.7"
+version = "0.4.8"
 description = "Reusable Tigrbl pytest fixtures, conformance assertions, integration helpers, and package test utilities."
 readme = "README.md"
 license = "Apache-2.0"
@@ -46,9 +46,9 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl>=0.4.8",
-    "tigrbl-examples>=0.4.7",
-    "tigrbl_client>=0.4.7",
+    "tigrbl>=0.4.9",
+    "tigrbl-examples>=0.4.8",
+    "tigrbl_client>=0.4.8",
     "psycopg2-binary>=2.9.9",
     "asyncpg>=0.30.0",
     "pytest>=8.0",
@@ -74,6 +74,7 @@ Repository = "https://github.com/tigrbl/tigrbl/tree/master/pkgs/210_tests/tigrbl
 Issues = "https://github.com/tigrbl/tigrbl/issues"
 
 [tool.uv.sources]
+tigrbl_codec_orjson = { workspace = true }
 tigrbl = { workspace = true }
 "tigrbl-examples" = { workspace = true }
 tigrbl_client = { workspace = true }
@@ -162,6 +163,7 @@ packages = [
 [dependency-groups]
 dev = [
     "index-toml-contracts==0.3.0",
+    "tigrbl_codec_orjson>=0.4.1",
     "tigrbl_engine_postgres",
     "tigrbl_engine_sqlite",
     "fastapi==0.136.0",
