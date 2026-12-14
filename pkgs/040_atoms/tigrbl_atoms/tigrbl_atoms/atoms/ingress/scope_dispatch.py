@@ -108,6 +108,8 @@ def prepare_exact_scope(services, env, ctx, plan, packed, factory):
     )
     if methods is None:
         return False
+    from .envelopes import JSONRPC
+    hot.endpoint_frame = JSONRPC
     hot.ingress_methods = methods
     hot.dispatch_channel_protocol = str(scope.get("scheme") or "http").lower()
     hot.dispatch_channel_selector = hot.selector

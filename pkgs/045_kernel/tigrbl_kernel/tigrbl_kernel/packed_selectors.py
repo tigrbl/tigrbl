@@ -301,7 +301,7 @@ class PackedSelectors:
             plan, packed, protocol, path, self._sessions
         )
 
-    def rpc_operation(self, plan, index, link):
+    def bound_operation(self, plan, index, link):
         """Link each selected operation once within this executor and plan."""
         from .packed_access import BoundOperation
 
@@ -309,6 +309,8 @@ class PackedSelectors:
         if index not in self._rpc_links:
             self._rpc_links[index] = BoundOperation.resolve(plan, index, link)
         return self._rpc_links[index]
+
+    rpc_operation = bound_operation
 
     def jsonrpc_method(self, plan, endpoint, method):
         """Bind one successful method, scoped to the current compiled plan."""

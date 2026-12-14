@@ -85,9 +85,9 @@ def bind_operation_chain(
         decoded = ordinary if trace_atoms else link(decoded_entries[:start])
         egress = link(phases[end:])
 
-    from .rpc_boundaries import bind_rpc
+    from .boundaries import bind_boundaries
 
-    rpc = None
+    framed = None
     if (
         boundaries is not None
         and boundary_steps
@@ -101,7 +101,7 @@ def bind_operation_chain(
         )
     ):
         offset = end + int(phases[end][0] == "POST_RESPONSE")
-        rpc = bind_rpc(
+        framed = bind_boundaries(
             boundary_steps,
             program_id,
             hot_op_plan,
@@ -121,21 +121,16 @@ def bind_operation_chain(
         if hot is None:
             return
         if (
-            rpc is not None
-            and hot.dispatch_binding_protocol
-            in ("http.jsonrpc", "https.jsonrpc", "webtransport.jsonrpc")
-            and hot.scope_type in ("http", "webtransport")
+            framed is not None
+            and getattr(hot, "application_frame", None) is not None
             and hot.program_id == program_id
-            and type(hot.route_rpc_envelope) is dict
-            and hot.route_rpc_envelope.get("jsonrpc") == "2.0"
-            and hot.route_rpc_envelope.get("method")
-            and type(hot.route_rpc_envelope.get("params")) is dict
             and hot.body_bytes is not None
         ):
-            return await rpc(ctx, hot)
+            return await framed(ctx, hot)
         ingress = (
             decoded
-            if hot.route_rpc_envelope is not None and hot.body_bytes is not None
+            if getattr(hot, "frame_value", None) is not None
+            and hot.body_bytes is not None
             else ordinary
         )
         if ingress is not None:

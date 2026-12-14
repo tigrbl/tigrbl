@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import InitVar, dataclass, field
 
 from tigrbl_codecs import Codec, link_codec
-from tigrbl_core._spec.framing import RecordSpec
+from tigrbl_core._spec.framing import RecordSpec, StructuredFraming
 from tigrbl_framing_base import ByteFramer, FramingPlan
 from .linker import link_application_framing, link_record_framing
 
@@ -17,6 +17,7 @@ class RecordPlan:
     encode_body: Callable = field(init=False, repr=False, compare=False)
     decode_body: Callable = field(init=False, repr=False, compare=False)
 
+    application: StructuredFraming | None = field(init=False, default=None, repr=False, compare=False)
     registry: InitVar[object] = None
     target: InitVar[str] = "python"
 
@@ -28,6 +29,7 @@ class RecordPlan:
             envelope = link_application_framing(
                 self.spec.application_frame, registry=registry, target=target
             )
+            object.__setattr__(self, "application", envelope)
             caps = envelope.capabilities
             if (
                 caps.representation != "value"

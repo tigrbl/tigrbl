@@ -32,7 +32,7 @@ async def prepare_binding_input(
     """Choose binding input once before the executor populates generic slots."""
     if not decoded and hot.body_bytes is not None:
         decoded = prepare_decoded_request(services, ctx, hot)
-    if not decoded or hot.route_rpc_envelope is None:
+    if not decoded or getattr(hot, "frame_value", None) is None:
         hot.transport_kind_id = services._resolve_program_transport_kind_id(
             packed, program_id, op
         )

@@ -52,10 +52,9 @@ def compile_run(entries, enter, check, prepare=None, lookup=None):
             expr = f"{key}({args})"
             if suspend:
                 lines.append(indent + "await " + expr)
-            elif spec_for(call).compilation.inlineable:
-                from tigrbl_atoms.atoms.egress.linked import lowering
-
-                body, bindings = lowering(call)
+            elif (policy := spec_for(call).compilation).inlineable and policy.lowering:
+                # Only the trusted atom catalog supplies lowering functions.
+                body, bindings = policy.lowering(call)
                 env.update(bindings)
                 lines.extend(indent + line for line in body.strip().splitlines())
             else:

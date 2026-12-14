@@ -4,7 +4,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from tigrbl_core._spec.framing import JsonRpcFramingSpec
+from tigrbl_framing import RecordPlan
 from tigrbl_typing.status import create_standardized_error, to_rpc_error_payload
+
+JSON_RECORD = RecordPlan.link(JsonRpcFramingSpec().record())
+JSONRPC = JSON_RECORD.application.invocation
 
 TEMP_ENVELOPE_KEYS = frozenset({"jsonrpc_request_id"})
 
@@ -24,6 +29,10 @@ def parsed_payload(parsed):
 
 @dataclass(slots=True, kw_only=True)
 class EnvelopeState:
+    channel_delivery: bool = False
+    endpoint_frame: Any = None
+    application_frame: Any = None
+    frame_value: Any = None
     parsed_json: Any = None
     parsed_json_loaded: bool = False
     dispatch_jsonrpc_request_id: Any = None

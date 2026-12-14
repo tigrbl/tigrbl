@@ -3,13 +3,13 @@
 from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
-import json
 from tigrbl_core.config.constants import __JSONRPC_DEFAULT_ENDPOINT_MAPPINGS__
 from ...transport_kinds import (
     TRANSPORT_KIND_CHANNEL,
     TRANSPORT_KIND_JSONRPC,
     TRANSPORT_KIND_REST,
 )
+from .envelopes import JSONRPC, JSON_RECORD
 from .identity import invocation_identity, webtransport_lane_identity
 
 
@@ -83,13 +83,20 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
     )
     selector = hot.path
     if selection.rpc_envelope is not None:
-        rpc_method = selection.rpc_envelope.get("method")
+        rpc_method = JSONRPC.selector(selection.rpc_envelope)
         selector = getattr(selection, "selector", None) or f"{hot.path}:{rpc_method}"
-        params = selection.rpc_envelope.get("params")
+        try:
+            params = (
+                JSONRPC.payload(selection.rpc_envelope)
+                if selection.rpc_envelope.get("params") is not None
+                else None
+            )
+        except ValueError:
+            params = None
         hot.parsed_json = dict(selection.rpc_envelope)
         hot.parsed_json_loaded = True
         hot.route_rpc_envelope = hot.dispatch_rpc_envelope = hot.parsed_json
-        hot.dispatch_jsonrpc_request_id = selection.rpc_envelope.get("id")
+        hot.dispatch_jsonrpc_request_id = JSONRPC.correlation(selection.rpc_envelope)
         hot.dispatch_rpc_method = rpc_method if isinstance(rpc_method, str) else None
         hot.route_payload = dict(params) if isinstance(params, Mapping) else {}
         route["rpc_envelope"] = dict(selection.rpc_envelope)
@@ -99,7 +106,10 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
         dispatch["parsed_payload"] = hot.route_payload
         # Only named parameters are compatible with compiled mapping input.
         body = ctx.get("body")
-        if isinstance(params, dict) and isinstance(body, bytes):
+        if type(params) is dict and isinstance(body, bytes) and rpc_method:
+            hot.channel_delivery = True
+            hot.application_frame = JSONRPC
+            hot.frame_value = hot.parsed_json
             hot.body_bytes = body
             hot.body_view = memoryview(hot.body_bytes)
 
@@ -183,7 +193,7 @@ def prime_exact_channel_program(
     return program_id
 
 
-def resolve_jsonrpc_endpoint_for_path(services, ctx: Any, hot: Any) -> str | None:
+def resolve_frame_endpoint(services, ctx: Any, hot: Any) -> str | None:
     path = services.selectors.normalize_jsonrpc_mount_path(hot.path)
     for owner_key in ("router", "app"):
         owner = getattr(ctx, owner_key, None)
@@ -202,7 +212,7 @@ def resolve_jsonrpc_endpoint_for_path(services, ctx: Any, hot: Any) -> str | Non
     return None
 
 
-async def prime_exact_jsonrpc_program(
+async def prime_frame_program(
     services,
     ctx: Any,
     env: Any,
@@ -220,7 +230,7 @@ async def prime_exact_jsonrpc_program(
         return -1
 
     await prepare_jsonrpc_request(services, ctx, hot)
-    return select_jsonrpc_method(services, ctx, plan, hot, endpoint)
+    return select_frame_operation(services, ctx, plan, hot, endpoint)
 
 
 async def prepare_jsonrpc_request(services, ctx, hot):
@@ -236,28 +246,28 @@ async def prepare_jsonrpc_request(services, ctx, hot):
         parsed = None
         if body_bytes:
             try:
-                parsed = json.loads(body_bytes)
+                parsed = JSON_RECORD.codec.decode(body_bytes)
             except Exception:
                 parsed = None
         hot.parsed_json = parsed
         hot.parsed_json_loaded = True
 
 
-def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
-    rpc_envelope = hot.parsed_json
-    if not isinstance(rpc_envelope, dict) or rpc_envelope.get("jsonrpc") != "2.0":
-        return -1
-    rpc_method = rpc_envelope.get("method")
-    if not isinstance(rpc_method, str) or not rpc_method:
+def select_frame_operation(services, ctx, plan, hot, endpoint):
+    """Select only within the current mount, preserving the preset's legacy views."""
+    frame = getattr(hot, "endpoint_frame", None) or JSONRPC
+    value = hot.parsed_json
+    method = frame.selector(value)
+    if method is None:
         return -1
 
     methods = getattr(hot, "ingress_methods", None)
     if methods is not None and hot.ingress_endpoint == endpoint:
-        entry = methods.get(rpc_method)
+        entry = methods.get(method)
         if entry is None:
             return -1
     elif callable(select := getattr(services.selectors, "jsonrpc_method", None)):
-        entry = select(plan, endpoint, rpc_method)
+        entry = select(plan, endpoint, method)
         if entry is None:
             return -1
     else:
@@ -265,7 +275,7 @@ def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
         endpoint_bucket = routes.get(endpoint)
         if not isinstance(endpoint_bucket, Mapping):
             return -1
-        entry = endpoint_bucket.get(rpc_method)
+        entry = endpoint_bucket.get(method)
         if not (
             isinstance(entry, tuple)
             and len(entry) == 3
@@ -282,13 +292,22 @@ def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
     hot.route_selector = binding_selector
     hot.dispatch_binding_protocol = binding_protocol
     hot.dispatch_binding_selector = binding_selector
-    hot.dispatch_jsonrpc_request_id = rpc_envelope.get("id")
-    hot.dispatch_rpc_method = rpc_method
-    hot.route_rpc_envelope = rpc_envelope
-    hot.dispatch_rpc_envelope = rpc_envelope
-    params = rpc_envelope.get("params")
+    try:
+        params = frame.payload(value)
+    except ValueError:
+        # The full input chain owns invalid-parameter responses.
+        params = None
+    if frame is JSONRPC:
+        hot.dispatch_jsonrpc_request_id = frame.correlation(value)
+        hot.dispatch_rpc_method = method
+        hot.route_rpc_envelope = hot.dispatch_rpc_envelope = value
+        hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
+        if value.get("params") is None:
+            params = None
     hot.route_payload = params if isinstance(params, dict) else None
-    hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
+    if type(params) is dict:
+        hot.application_frame = frame
+        hot.frame_value = value
 
     temp = getattr(ctx, "temp", None)
     if isinstance(temp, dict):
@@ -386,3 +405,59 @@ def _resolve_program_id_from_channel(
                         )
                     return meta_index
     return -1
+
+
+async def finish_endpoint_request(services, ctx, hot, env):
+    """Apply the HTTP preset's compatibility responses before unary dispatch."""
+    await prepare_jsonrpc_request(services, ctx, hot)
+    value = hot.parsed_json
+    frame = getattr(hot, "endpoint_frame", None) or JSONRPC
+    batch = frame.batch(value)
+    if batch is not None:
+        from ..transport import asgi
+        from .jsonrpc_batch import execute_batch
+
+        send_json, _ = asgi.channel_senders()
+        await send_json(env, 200, await execute_batch(ctx, hot, batch))
+        return True
+    if (
+        frame is not JSONRPC
+        or not isinstance(value, Mapping)
+        or value.get("jsonrpc") != "2.0"
+    ):
+        return False
+    temp = ctx.temp
+    identity = temp.get("identity")
+    if identity:
+        temp["identity"] = invocation_identity(identity, rpc_envelope=value)
+    params = value.get("params")
+    if not (isinstance(params, Mapping) and len(params) == 1 and "params" in params):
+        return False
+    egress = temp.setdefault("egress", {})
+    if isinstance(egress, dict):
+        egress["transport_response"] = {"status_code": 204, "body": b""}
+    hot.route_short_circuit = True
+    hot.route_rpc_envelope = dict(value)
+    hot.dispatch_rpc_envelope = dict(value)
+    from ..transport import asgi
+
+    _, send_response = asgi.channel_senders()
+    await send_response(env, ctx)
+    return True
+
+
+def finish_channel_selection(ctx, selection):
+    disposition = getattr(selection, "disposition", None)
+    if disposition == "lifecycle":
+        return True
+    if disposition not in ("method_not_found", "invalid_jsonrpc"):
+        return False
+    reason = "unresolved" if disposition == "method_not_found" else "invalid"
+    ctx.result = JSONRPC.failure(reason, getattr(selection, "rpc_envelope", None))
+    return True
+
+
+# Public compatibility names used by existing mount adapters.
+resolve_jsonrpc_endpoint_for_path = resolve_frame_endpoint
+prime_exact_jsonrpc_program = prime_frame_program
+select_jsonrpc_method = select_frame_operation

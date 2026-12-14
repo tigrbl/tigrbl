@@ -3,9 +3,12 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from tigrbl_core._spec.framing import InvocationFraming
 from tigrbl_core._spec.framing import ApplicationFrameCapabilities, StructuredFraming
 
-CAPABILITIES = ApplicationFrameCapabilities("jsonrpc", supports_batch=True, supported_codecs=("json",))
+CAPABILITIES = ApplicationFrameCapabilities(
+    "jsonrpc", supports_batch=True, supported_codecs=("json",)
+)
 
 
 def _valid_jsonrpc_id(value: Any) -> bool:
@@ -112,11 +115,67 @@ def result_response(
     return {"jsonrpc": "2.0", "result": result, "id": request_id}
 
 
+def selector(value):
+    if not isinstance(value, Mapping) or value.get("jsonrpc") != "2.0":
+        return None
+    method = value.get("method")
+    return method if isinstance(method, str) and method else None
+
+
+def parameters(value):
+    params = value.get("params")
+    if params is None:
+        return {}
+    if not isinstance(params, (dict, list, tuple)):
+        raise ValueError("Invalid params")
+    return params
+
+
+def expects_reply(value):
+    return "id" in value
+
+
+def correlation(value):
+    return value.get("id") if isinstance(value, Mapping) else None
+
+
+def batch(value):
+    return value if isinstance(value, list) else None
+
+
+_FAILURES = {
+    "decode": (-32700, "Parse error"),
+    "invalid": (-32600, "Invalid Request"),
+    "unresolved": (-32601, "Method not found"),
+    "parameters": (-32602, "Invalid params"),
+    "internal": (-32603, "Internal error"),
+}
+
+
+def failure(reason, value=None, *, data=None):
+    code, message = _FAILURES[reason]
+    return error_response(code, message, correlation(value), data=data)
+
+
+INVOCATION = InvocationFraming(
+    selector,
+    parameters,
+    correlation,
+    expects_reply,
+    batch,
+    result_response,
+    error_envelope,
+    failure,
+)
+
+
 def link(spec):
     """Bind object-to-envelope and envelope-to-object functions."""
     if spec.kind != "jsonrpc":
         raise ValueError("expected JSON-RPC application framing")
-    return StructuredFraming(CAPABILITIES, prepare_jsonrpc, validate_jsonrpc)
+    return StructuredFraming(
+        CAPABILITIES, prepare_jsonrpc, validate_jsonrpc, invocation=INVOCATION
+    )
 
 
 prepare_jsonrpc = _prepare_jsonrpc_payload

@@ -213,7 +213,7 @@ def _run(obj: object | None, ctx: Any) -> None:
         and isinstance(getattr(hot, "route_rpc_envelope", None), dict)
         and "enveloped" in egress
     ):
-        from .rpc import channel
+        from .application import channel
 
         return channel(ctx)
 

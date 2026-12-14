@@ -1,14 +1,15 @@
-"""Link only known RPC boundaries around the shared operation body."""
+"""Link only known decoded input and delivery boundaries around the shared operation body."""
 
 from functools import partial
 from itertools import groupby
 from inspect import iscoroutinefunction
 
 from tigrbl_atoms.atoms.dispatch import op_resolve
-from tigrbl_atoms.atoms.egress import asgi_send, headers_apply, linked, rpc
+from tigrbl_atoms.atoms.egress import asgi_send, headers_apply, linked, application
 from tigrbl_atoms.atoms.ingress import ctx_init
 from tigrbl_atoms.atoms.sys.phase_db import phase_db_capabilities
 from tigrbl_atoms.atoms.transport import sink_bind
+from tigrbl_atoms.effects import spec_for
 from tigrbl_core._spec import AtomSpec, AtomCompilationSpec
 
 from .trace import instrument_atom
@@ -25,7 +26,7 @@ _EXPECTED = (
 )
 
 
-def bind_rpc(
+def bind_boundaries(
     steps, index, op, prepare, operation, before_response, complete, tracing, link
 ):
     if len(steps) != len(_EXPECTED) or any(
@@ -49,7 +50,7 @@ def bind_rpc(
                 if not spec.compilation.bindable or not available.issuperset(
                     spec.requires
                 ):
-                    raise ValueError(f"Invalid RPC atom composition at {spec.name}")
+                    raise ValueError(f"Invalid atom composition at {spec.name}")
                 available.update(spec.provides)
                 suspend = iscoroutinefunction(fn)
                 if tracing:
@@ -72,19 +73,24 @@ def bind_rpc(
         (SINK, partial(sink_bind._run, None)),
         (PUBLISH, selected),
     )
+    # The trusted fused shape atom also supplies a lowering for untraced runs.
+    shape = (
+        ((FRAME, application.frame), (HEADERS, partial(headers_apply._run, None)))
+        if tracing
+        else ((HTTP_SHAPE, application.http_shape),)
+    )
     http = compile_boundary(
         (PUBLISH.name,),
-        (FRAME, rpc.frame),
-        (HEADERS, partial(headers_apply._run, None)),
+        *shape,
         (RESPONSE, linked.finalize),
         (SEND, sender or partial(asgi_send._run, None)),
     )
     stream = compile_boundary(
-        (PUBLISH.name,), (FRAME, rpc.frame), (CHANNEL, rpc.channel)
+        (PUBLISH.name,), (FRAME, application.frame), (CHANNEL, application.channel)
     )
 
     async def execute(ctx, hot):
-        egress = stream if hot.scope_type == "webtransport" else http
+        egress = stream if hot.channel_delivery else http
         await ingress(ctx)
         await operation(ctx, None, None)
         if before_response is not None:
@@ -110,8 +116,9 @@ INIT = _spec("ingress.ctx_init", BEGIN)
 INPUT = _spec("ingress.decoded_input", PARSE, ("decoded", INIT.name))
 SINK = _spec("transport.sink_bind", PARSE, (INPUT.name,))
 PUBLISH = _spec("dispatch.publish_selected", DISPATCH, ("selected", SINK.name))
-FRAME = _spec("rpc.frame", SHAPE, (PUBLISH.name,))
+FRAME = _spec("application.frame", SHAPE, (PUBLISH.name,))
 HEADERS = _spec("egress.headers_apply", SHAPE, (FRAME.name,))
+HTTP_SHAPE = spec_for(application.http_shape)
 RESPONSE = _spec("egress.http_response", FINALIZE, (HEADERS.name,))
 SEND = _spec("egress.asgi_send", FINALIZE, (RESPONSE.name,))
 CHANNEL = _spec("egress.channel", FINALIZE, (FRAME.name,))

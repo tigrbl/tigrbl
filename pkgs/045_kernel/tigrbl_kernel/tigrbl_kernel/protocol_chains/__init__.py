@@ -51,8 +51,14 @@ async def _invoke_selected(
         ctx["temp"] = operation_ctx.get("temp", {})
         defer_response(complete)
 
-    seed = dict(ctx, payload=payload, target=meta.target, router=router,
-                binding=index, opmeta_index=index)
+    seed = dict(
+        ctx,
+        payload=payload,
+        target=meta.target,
+        router=router,
+        binding=index,
+        opmeta_index=index,
+    )
     if key and isinstance(payload, Mapping) and key in payload:
         seed["path_params"] = {key: payload[key]}
     if not isinstance(payload, dict):
@@ -74,12 +80,31 @@ async def _invoke_selected(
 
 
 def bind_session_handler(
-    transport, protocol, router, *, path, invoke, acquire, realtime_broker=None
+    transport,
+    protocol,
+    router,
+    *,
+    path,
+    invoke,
+    acquire,
+    realtime_broker=None,
+    record=None,
+    text=True,
+    selector_index=None,
 ):
     """Link a declared carrier to the operation executor before requests arrive."""
-    if transport not in {"ws", "wss"} or protocol != "jsonrpc":
+    if transport not in {"ws", "wss"}:
         raise ValueError(f"unsupported session binding {transport}/{protocol}")
-    from .websocket import build_websocket_jsonrpc_session_handler
+    from .messages import bind_message_session
+    from .. import trace
+
+    if record is None:
+        from ..application_protocol import message_preset
+
+        record = message_preset(protocol)
+        selector_index = "rpc_methods"
+    elif selector_index is None:
+        selector_index = "methods"
     from functools import partial
 
     def resolve(ctx, method, *, defer_response, cleanup):
@@ -88,7 +113,7 @@ def bind_session_handler(
         if method not in bindings:
             plan = ctx["kernel_plan"]
             bucket = plan.proto_indices.get(transport, {})
-            row = bucket.get("rpc_methods", {}).get(path, {}).get(method)
+            row = bucket.get(selector_index, {}).get(path, {}).get(method)
             if row is None:
                 return None
             index = row["meta_index"]
@@ -103,7 +128,7 @@ def bind_session_handler(
                 else BoundOperation.resolve(plan, index, link)
             )
             cache = getattr(plan, "_session_bindings", {})
-            target = (transport, path, method)
+            target = (transport, path, selector_index, method)
             if target not in cache:
                 table = getattr(meta.model, "__table__", None)
                 columns = tuple(table.primary_key.columns) if table is not None else ()
@@ -125,8 +150,12 @@ def bind_session_handler(
             row,
         )
 
-    return build_websocket_jsonrpc_session_handler(
+    return bind_message_session(
         router,
+        record=record,
+        subprotocol=protocol,
+        text=text,
+        trace=trace,
         realtime_broker=realtime_broker,
         resolve=resolve,
     )

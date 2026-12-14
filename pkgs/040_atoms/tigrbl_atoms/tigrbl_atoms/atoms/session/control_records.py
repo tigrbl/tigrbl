@@ -6,6 +6,9 @@ from collections.abc import Mapping
 from tigrbl_protocols import result_response
 
 from ..framing import jsonrpc_records
+from ..ingress.envelopes import JSON_RECORD, JSONRPC
+
+control_selector = JSONRPC.selector
 
 
 def control_reply(base, payload, *, ctx=None, state=None, writer=None):
@@ -102,3 +105,22 @@ def project_control_record(event, stream_id, decoders, pending):
         projected["jsonrpc_complete"] = True
         projected["more"] = more is not False or index < len(records) - 1
         pending.append(projected)
+
+
+def control_envelope(message: Mapping) -> Mapping | None:
+    payload = message.get("data")
+    if isinstance(message, DecodedRecordEvent) and payload is message.body:
+        return message.envelope
+    if payload is None:
+        payload = message.get("bytes")
+    if isinstance(payload, (bytes, bytearray, memoryview)):
+        try:
+            payload = JSON_RECORD.codec.decode(bytes(payload))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+    elif isinstance(payload, str):
+        try:
+            payload = JSON_RECORD.codec.decode(payload.encode())
+        except json.JSONDecodeError:
+            return None
+    return payload if isinstance(payload, Mapping) else None

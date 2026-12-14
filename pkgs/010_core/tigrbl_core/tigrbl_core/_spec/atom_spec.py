@@ -1,6 +1,7 @@
 """Declarative catalog metadata. Unknown implementations are opaque."""
 from dataclasses import dataclass
 from enum import StrEnum
+from collections.abc import Callable
 
 from .atom_effects import AtomEffects
 
@@ -21,6 +22,7 @@ class AtomCompilationSpec:
     inlineable: bool = False
     eliminable: bool = False
     requires_materialization: bool = True
+    lowering: Callable | None = None
 
 
 @dataclass(frozen=True, slots=True)
