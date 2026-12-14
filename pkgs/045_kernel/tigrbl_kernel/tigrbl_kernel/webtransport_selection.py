@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from tigrbl_atoms.atoms.session.control_records import control_envelope, control_selector
+from tigrbl_atoms.atoms.session.control_records import CONTROL_FRAME, control_envelope
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +19,7 @@ class WebTransportProgramSelection:
     subscription_ack_version: int = 1
     selector: str | None = None
     frame_selector: str | None = None
+    frame: Any = None
 
 
 def _webtransport_route_rows(
@@ -162,11 +163,12 @@ class WebTransportBindings:
         candidates = self.by_lane.get(lane, ())
         if lane == "bidi_stream" and self.rpc:
             rpc_envelope = control_envelope(message)
-            rpc_method = control_selector(rpc_envelope)
+            rpc_method = CONTROL_FRAME.selector(rpc_envelope)
             if rpc_method is None:
                 return WebTransportProgramSelection(
                     lane=lane,
                     rpc_envelope=rpc_envelope,
+                    frame=CONTROL_FRAME,
                     disposition="invalid_jsonrpc",
                 )
             target = self.rpc_targets.get(rpc_method)
@@ -174,13 +176,14 @@ class WebTransportBindings:
                 index, params, version, selector = target
                 return WebTransportProgramSelection(
                     index, dict(params), lane, rpc_envelope, "dispatch", version, selector,
-                    frame_selector=rpc_method,
+                    frame_selector=rpc_method, frame=CONTROL_FRAME,
                 )
             candidates = self.methods.get(rpc_method, ())
             if not candidates:
                 return WebTransportProgramSelection(
                     lane=lane,
                     rpc_envelope=rpc_envelope,
+                    frame=CONTROL_FRAME,
                     disposition="method_not_found",
                 )
 
@@ -204,6 +207,7 @@ class WebTransportBindings:
             lane=lane,
             rpc_envelope=rpc_envelope,
             frame_selector=rpc_method,
+            frame=CONTROL_FRAME if rpc_envelope is not None else None,
             disposition="dispatch",
             subscription_ack_version=row.get("subscription_ack_version", 1),
         )

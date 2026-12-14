@@ -83,13 +83,14 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
     )
     selector = hot.path
     if selection.rpc_envelope is not None:
+        frame = getattr(selection, "frame", None) or JSONRPC
         rpc_method = getattr(selection, "frame_selector", None)
         if rpc_method is None:
-            rpc_method = JSONRPC.selector(selection.rpc_envelope)
+            rpc_method = frame.selector(selection.rpc_envelope)
         selector = getattr(selection, "selector", None) or f"{hot.path}:{rpc_method}"
         try:
             params = (
-                JSONRPC.payload(selection.rpc_envelope)
+                frame.payload(selection.rpc_envelope)
                 if selection.rpc_envelope.get("params") is not None
                 else None
             )
@@ -98,7 +99,7 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
         hot.parsed_json = dict(selection.rpc_envelope)
         hot.parsed_json_loaded = True
         hot.route_rpc_envelope = hot.dispatch_rpc_envelope = hot.parsed_json
-        hot.dispatch_jsonrpc_request_id = JSONRPC.correlation(selection.rpc_envelope)
+        hot.dispatch_jsonrpc_request_id = frame.correlation(selection.rpc_envelope)
         hot.dispatch_rpc_method = rpc_method if isinstance(rpc_method, str) else None
         hot.route_payload = dict(params) if isinstance(params, Mapping) else {}
         route["rpc_envelope"] = dict(selection.rpc_envelope)
@@ -110,7 +111,7 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
         body = ctx.get("body")
         if type(params) is dict and isinstance(body, bytes) and rpc_method:
             hot.channel_delivery = True
-            hot.application_frame = JSONRPC
+            hot.application_frame = frame
             hot.frame_value = hot.parsed_json
             hot.body_bytes = body
             hot.body_view = memoryview(hot.body_bytes)
@@ -455,7 +456,8 @@ def finish_channel_selection(ctx, selection):
     if disposition not in ("method_not_found", "invalid_jsonrpc"):
         return False
     reason = "unresolved" if disposition == "method_not_found" else "invalid"
-    ctx.result = JSONRPC.failure(reason, getattr(selection, "rpc_envelope", None))
+    frame = getattr(selection, "frame", None) or JSONRPC
+    ctx.result = frame.failure(reason, getattr(selection, "rpc_envelope", None))
     return True
 
 

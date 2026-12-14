@@ -67,9 +67,10 @@ async def _dispatch_item(
     session_ctx: Any = None,
     message_identity: Mapping[str, Any] | None = None,
     item_index: int | None = None,
+    carrier_name="WebSocket",
 ) -> Any:
     method = frame.selector(payload)
-    if method is None:
+    if not isinstance(method, str) or not method:
         return frame.failure("invalid", payload)
     request_id = frame.correlation(payload)
     reply_required = frame.expects_reply(payload)
@@ -84,7 +85,7 @@ async def _dispatch_item(
         return frame.failure("unresolved", payload) if reply_required else None
     try:
         params = frame.payload(payload)
-    except ValueError:
+    except (ValueError, KeyError, TypeError):
         return frame.failure("parameters", payload) if reply_required else None
     model, alias, invoke, policy = target
     kwargs: dict[str, Any] = {
@@ -93,9 +94,10 @@ async def _dispatch_item(
             reply_required=reply_required,
         )
     }
-    realtime = dict(kwargs["ctx"].get("realtime", {}))
-    realtime["subscription_ack_version"] = policy["ack_version"]
-    kwargs["ctx"]["realtime"] = realtime
+    if carrier_name != "HTTP":
+        realtime = dict(kwargs["ctx"].get("realtime", {}))
+        realtime["subscription_ack_version"] = policy["ack_version"]
+        kwargs["ctx"]["realtime"] = realtime
     if policy["tx_scope"] == "none" and policy.get("requires_db") is not True:
         kwargs["db"] = {} if policy.get("standalone") else None
     app = _ctx_get(session_ctx, "app")
@@ -127,14 +129,14 @@ async def _dispatch_item(
             outcome = "ok"
     except HTTPException as exc:
         reply = session_error(frame, exc, payload)
-    except Exception as exc:
-        reply = frame.failure("internal", payload, data={"detail": str(exc)})
+    except Exception:
+        reply = frame.failure("internal", payload)
     finally:
         identity = kwargs["ctx"].get("identity")
         if execution is not None and identity:
             execution.finish(outcome)
             if atoms is None:
-                trace.emit_operation_trace(sink, "WebSocket", identity, execution)
+                trace.emit_operation_trace(sink, carrier_name, identity, execution)
             else:
                 state["_pending_trace"] = (sink, identity, execution)
     return reply if reply_required else None
@@ -148,10 +150,14 @@ async def _dispatch_message(
     trace: Any,
     resolve: Any,
     session_ctx: Any = None,
+    carrier_name="WebSocket",
 ) -> Any:
     state = _ctx_get(session_ctx, "temp", {})
     carrier = state.get("identity", {}) if isinstance(state, Mapping) else {}
-    message_identity = invocation_identity(carrier, websocket=True)
+    message_identity = (
+        carrier if "invocation_id" in carrier and "attempt_id" in carrier
+        else invocation_identity(carrier, websocket=carrier_name == "WebSocket")
+    )
     items = frame.batch(payload)
     if items is not None:
 
@@ -165,6 +171,7 @@ async def _dispatch_message(
                 session_ctx=session_ctx,
                 message_identity=message_identity,
                 item_index=item_index,
+                carrier_name=carrier_name,
             )
 
         return await collect_replies(items, dispatch) or None
@@ -176,6 +183,7 @@ async def _dispatch_message(
         resolve=resolve,
         session_ctx=session_ctx,
         message_identity=message_identity,
+        carrier_name=carrier_name,
     )
 
 

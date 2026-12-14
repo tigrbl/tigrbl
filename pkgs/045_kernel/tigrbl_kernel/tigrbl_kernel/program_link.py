@@ -227,6 +227,18 @@ def link_program(
                 (phase_name, invoke_kind, call, direct_dep, direct_is_async)
             )
             return
+        if getattr(hot_op_plan, "decoded_invocation", False):
+            # Preserve returned values, promoted contexts and failures from
+            # user steps. Catalog atoms above already publish into the context.
+            from .helpers import _run_chain
+
+            chain = (step,)
+
+            async def user_step(ctx):
+                await _run_chain(ctx, chain, phase=phase_name)
+
+            compiled_steps.append((phase_name, _DIRECT_INVOKE_STEP, user_step, None, True))
+            return
         compiled_steps.append(
             (
                 phase_name,

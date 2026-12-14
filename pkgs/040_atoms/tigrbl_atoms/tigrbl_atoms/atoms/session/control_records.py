@@ -3,12 +3,11 @@
 import json
 from collections.abc import Mapping
 
-from tigrbl_protocols import result_response
 
 from ..framing import jsonrpc_records
-from ..ingress.envelopes import JSON_RECORD, JSONRPC
 
-control_selector = JSONRPC.selector
+CONTROL_RECORD = jsonrpc_records.default_control_plan()
+CONTROL_FRAME = CONTROL_RECORD.application.invocation
 
 
 def control_reply(base, payload, *, ctx=None, state=None, writer=None):
@@ -44,7 +43,7 @@ def encode_control_reply(payload, request_id, writer):
         isinstance(payload, Mapping) and payload.get("jsonrpc") == "2.0"
     ):
         # Keep the existing control wire order for byte-stable replies.
-        payload = result_response(payload, request_id, id_first=True)
+        payload = CONTROL_FRAME.result(payload, request_id, id_first=True)
     return writer(payload)
 
 
@@ -115,12 +114,12 @@ def control_envelope(message: Mapping) -> Mapping | None:
         payload = message.get("bytes")
     if isinstance(payload, (bytes, bytearray, memoryview)):
         try:
-            payload = JSON_RECORD.codec.decode(bytes(payload))
+            payload = CONTROL_RECORD.codec.decode(bytes(payload))
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None
     elif isinstance(payload, str):
         try:
-            payload = JSON_RECORD.codec.decode(payload.encode())
+            payload = CONTROL_RECORD.codec.decode(payload.encode())
         except json.JSONDecodeError:
             return None
     return payload if isinstance(payload, Mapping) else None

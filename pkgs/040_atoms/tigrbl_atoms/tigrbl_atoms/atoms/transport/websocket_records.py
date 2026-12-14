@@ -22,11 +22,11 @@ def owns_socket_records(binding, handler):
     )
 
 
-def link_socket_records(binding):
+def link_socket_records(binding, *, plan=None):
     from tigrbl_framing import RecordPlan
 
     default = binding.record or binding.native_record()
-    plans = {None: RecordPlan.link(default)}
+    plans = {None: plan or RecordPlan.link(default)}
     for mapping in binding.subprotocols:
         protocol = getattr(mapping, "protocol", None)
         record = getattr(protocol, "record", None)

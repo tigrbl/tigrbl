@@ -143,6 +143,7 @@ class HotOpPlan:
     batch_policy_id: int = -1
     batch: BatchOpPlan = field(default_factory=BatchOpPlan)
     compiled_param_phase_steps: tuple[tuple[str, tuple[Any, ...]], ...] = ()
+    decoded_invocation: bool = field(default=False, kw_only=True)
     websocket_path: str = ""
     websocket_protocol: str = ""
     websocket_exchange: str = ""
@@ -401,6 +402,7 @@ class KernelPlan:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    has_http_invocations: bool = field(init=False, repr=False, compare=False)
     _operation_ids: dict[tuple[int, str], int | None] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -410,6 +412,10 @@ class KernelPlan:
     )
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "has_http_invocations", any(
+            self.proto_indices.get(proto, {}).get("invocations")
+            for proto in ("http.rest", "https.rest")
+        ))
         for binding, index in self.opkey_to_meta.items():
             if isinstance(binding, OpKey):
                 self._binding_ids[binding.proto, binding.selector] = index

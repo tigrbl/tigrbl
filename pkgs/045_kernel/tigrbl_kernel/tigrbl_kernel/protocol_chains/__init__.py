@@ -105,15 +105,33 @@ def bind_session_handler(
         selector_index = "rpc_methods"
     elif selector_index is None:
         selector_index = "methods"
+    resolve = bind_resolver(transport, path, selector_index, router, invoke, acquire)
+
+    return bind_message_session(
+        router,
+        record=record,
+        subprotocol=protocol,
+        text=text,
+        trace=trace,
+        realtime_broker=realtime_broker,
+        resolve=resolve,
+    )
+
+
+def bind_resolver(transport, path, selector_index, router, invoke, acquire, *, bound_targets=None):
+    """Resolve only operations declared on the selected carrier mount."""
     from functools import partial
 
     def resolve(ctx, method, *, defer_response, cleanup):
         # A carrier owns one plan. Never cache record data or completion callbacks.
-        bindings = ctx["temp"].setdefault("bound_operations", {})
+        bindings = bound_targets
+        if bindings is None:
+            bindings = ctx["temp"].setdefault("bound_operations", {})
         if method not in bindings:
             plan = ctx["kernel_plan"]
             bucket = plan.proto_indices.get(transport, {})
-            row = bucket.get(selector_index, {}).get(path, {}).get(method)
+            methods = bucket.get(selector_index, {}).get(path, {})
+            row = methods.get(method)
             if row is None:
                 return None
             index = row["meta_index"]
@@ -150,15 +168,7 @@ def bind_session_handler(
             row,
         )
 
-    return bind_message_session(
-        router,
-        record=record,
-        subprotocol=protocol,
-        text=text,
-        trace=trace,
-        realtime_broker=realtime_broker,
-        resolve=resolve,
-    )
+    return resolve
 
 
 class _SessionContext(dict):

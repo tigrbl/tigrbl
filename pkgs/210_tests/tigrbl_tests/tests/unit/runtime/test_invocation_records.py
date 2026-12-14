@@ -1,0 +1,233 @@
+"""Public mounted operations obey the same provider on all three carriers."""
+
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from tigrbl import TigrblApp
+from tigrbl_core._spec import framing
+from tigrbl_core._spec.serialization import JsonCodecSpec
+from tigrbl_framing import RecordPlan
+
+
+@pytest.fixture
+def mounted(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
+    import invocation_frames as bench
+
+    frame = bench.command()
+    whole = framing.RecordSpec(
+        JsonCodecSpec(),
+        framing.WholeMessageFramingSpec(),
+        application_frame=frame,
+        max_record_bytes=512,
+    )
+    stream = replace(whole, record_framing=framing.LengthPrefixedFramingSpec())
+    seen = []
+
+    async def echo(ctx):
+        seen.append((ctx.frame_value, dict(ctx.identity)))
+        return ctx.payload
+
+    async def other(ctx):
+        return {"other": ctx.payload}
+
+    op = bench.operation(echo, whole, stream)
+    second = bench.operation(other, whole, stream, "other")
+    return bench, op, second, seen
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["http", "ws", "wt"])
+async def test_public_commands(mounted, carrier):
+    bench, op, second, seen = mounted
+    app = TigrblApp(ops=(op, second))
+    record = op.bindings[2 if carrier == "wt" else 0].record
+    plan = RecordPlan.link(record)
+    commands = [
+        dict(action="echo", input={"n": 1}, tag=0),
+        dict(action="echo", input={"n": 2}),
+        dict(action="other", input={"n": 3}, tag="last"),
+        dict(action="Hidden.read", tag=4),
+        dict(action="echo", tag=5),
+        dict(action=[], tag=6),
+    ]
+    wire = plan.encode({"commands": commands})
+    wires = [wire] if carrier == "ws" else [wire[:2], wire[2:]]
+    sent = await asyncio.wait_for(
+        bench.exchange(app, carrier, wires, gate_replies=False), 5
+    )
+    assert bench.bodies(sent) == [
+        plan.encode(
+            [
+                {"answer": {"n": 1}, "tag": 0},
+                {"answer": {"other": {"n": 3}}, "tag": "last"},
+                {"failed": "unresolved"},
+                {"failed": "parameters"},
+                {"failed": "invalid"},
+            ]
+        )
+    ]
+    assert [v for v, _ in seen] == commands[:2]
+    assert seen[0][1]["frame_id"] == 0
+    assert "frame_id" not in seen[1][1]
+    assert seen[0][1]["attempt_id"] != seen[1][1]["attempt_id"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["http", "ws", "wt"])
+async def test_notification(mounted, carrier):
+    bench, op, _, seen = mounted
+    plan = RecordPlan.link(op.bindings[2 if carrier == "wt" else 0].record)
+    wire = plan.encode(dict(action="echo", input={}))
+    sent = await bench.exchange(
+        TigrblApp(ops=(op,)), carrier, [wire], gate_replies=False
+    )
+    assert not bench.bodies(sent)
+    assert len(seen) == 1
+    if carrier == "http":
+        assert sent[0]["status"] == 204
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["ws", "wt"])
+async def test_persistent_invocation_identity(mounted, carrier):
+    bench, op, _, seen = mounted
+    plan = RecordPlan.link(op.bindings[2 if carrier == "wt" else 0].record)
+    wire = plan.encode(dict(action="echo", input={}, tag=0))
+    sent = await bench.exchange(
+        TigrblApp(ops=(op,)),
+        carrier,
+        [wire + wire] if carrier == "wt" else [wire, wire],
+        gate_replies=False,
+    )
+    assert bench.bodies(sent) == [plan.encode(dict(answer={}, tag=0))] * 2
+    assert len({identity["invocation_id"] for _, identity in seen}) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "wire,status", [(b"?", 400), (b"x" * 513, 413)], ids=["malformed", "oversize"]
+)
+async def test_http_rejected_record(mounted, wire, status):
+    bench, op, _, seen = mounted
+    sent = await bench.exchange(TigrblApp(ops=(op,)), "http", [wire])
+    assert sent[0]["status"] == status
+    assert not seen
+    assert bench.bodies(sent) == [b'{"failed":"decode"}']
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_reject_duplicate_selector(mounted, index):
+    _, op, second, _ = mounted
+    with pytest.raises(ValueError, match="duplicate invocation selector"):
+        app = TigrblApp(ops=(op, replace(second, bindings=(op.bindings[index],))))
+        app.runtime.kernel.kernel_plan(app)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["ws", "wt"])
+async def test_bad_body_does_not_desync_next_record(mounted, carrier):
+    bench, op, _, seen = mounted
+    plan = RecordPlan.link(op.bindings[2 if carrier == "wt" else 0].record)
+    bad = plan.new_framer().frame(b"?")
+    good = plan.encode(dict(action="echo", input={}, tag=1))
+    sent = await bench.exchange(
+        TigrblApp(ops=(op,)), carrier, [bad, good], gate_replies=False
+    )
+    assert bench.bodies(sent) == [
+        plan.encode({"failed": "decode"}),
+        plan.encode(dict(answer={}, tag=1)),
+    ]
+    assert len(seen) == 1
+
+
+@pytest.mark.asyncio
+async def test_benchmark_wire_parity(mounted):
+    bench, *_ = mounted
+    pytest.importorskip("msgpack")
+    pytest.importorskip("cbor2")
+    pytest.importorskip("tigrbl_codec_cbor")
+    pytest.importorskip("tigrbl_codec_msgpack")
+    for case in bench.cases(2):
+        await asyncio.wait_for(bench.measure(case), 5)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["http", "ws", "wt"])
+async def test_hooks_per_item(mounted, carrier):
+    from tigrbl_core._spec.hook_spec import HookSpec
+    from tigrbl_core._spec.hook_types import HookPhase
+
+    bench, op, _, seen = mounted
+    calls = []
+
+    async def before(ctx):
+        calls.append(("before", ctx.frame_value["input"]["n"]))
+
+    async def after(ctx):
+        calls.append(("after", ctx.frame_value["input"]["n"]))
+
+    op = replace(
+        op,
+        hooks=(
+            HookSpec(phase=HookPhase.PRE_HANDLER, fn=before),
+            HookSpec(phase=HookPhase.POST_HANDLER, fn=after),
+        ),
+    )
+    plan = RecordPlan.link(op.bindings[2 if carrier == "wt" else 0].record)
+    wire = plan.encode(
+        {"commands": [dict(action="echo", input={"n": i}, tag=i) for i in (1, 2)]}
+    )
+    sent = await bench.exchange(
+        TigrblApp(ops=(op,)), carrier, [wire], gate_replies=False
+    )
+    assert bench.bodies(sent) == [
+        plan.encode([dict(answer={"n": i}, tag=i) for i in (1, 2)])
+    ]
+    assert calls == [("before", 1), ("after", 1), ("before", 2), ("after", 2)]
+    assert len(seen) == 2
+
+
+@pytest.mark.asyncio
+async def test_cbor_rejected_record(mounted):
+    pytest.importorskip("cbor2")
+    pytest.importorskip("tigrbl_codec_cbor")
+    from tigrbl_core._spec.serialization import CborCodecSpec
+
+    bench, op, _, seen = mounted
+    record = replace(op.bindings[0].record, codec=CborCodecSpec())
+    op = replace(op, bindings=(replace(op.bindings[0], record=record),))
+    sent = await bench.exchange(TigrblApp(ops=(op,)), "http", [bytes([0x1A])])
+    assert sent[0]["status"] == 400
+    assert not seen
+    assert bench.bodies(sent) == [RecordPlan.link(record).encode({"failed": "decode"})]
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_invocation_needs_frame(mounted, index):
+    _, op, _, _ = mounted
+    binding = op.bindings[index]
+    record = replace(binding.record, application_frame=None)
+    changes = {"record": record}
+    if index == 2:
+        changes["stream_factory"] = None
+    with pytest.raises(ValueError, match="requires an invocation frame"):
+        app = TigrblApp(ops=(replace(op, bindings=(replace(binding, **changes),)),))
+        app.runtime.kernel.kernel_plan(app)
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_single_mount_links_operation_without_http_parameter_shape(mounted, index):
+    from tigrbl_kernel.packed_access import HOT_RUNNER_COMPILED_PARAM
+
+    _, op, _, _ = mounted
+    binding = op.bindings[index]
+    app = TigrblApp(ops=(replace(op, bindings=(binding,)),))
+    plan = app.runtime.kernel.kernel_plan(app)
+    mount = "POST /cmd" if index == 0 else binding.path
+    program = plan.proto_indices[binding.proto]["methods"][mount]["echo"]["meta_index"]
+    hot = plan.packed.hot_op_plans[program]
+    assert hot.program_hot_runner_id == HOT_RUNNER_COMPILED_PARAM
+    assert hot.decoded_invocation

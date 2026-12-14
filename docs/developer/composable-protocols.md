@@ -100,9 +100,9 @@ a transport-local `selector_index` and a `text` flag. The JSON-RPC preset
 keeps the existing `rpc_methods` index. Explicit records default to `methods`.
 The kernel looks up the selector within the mounted path, binds the operation,
 and retains ownership of database cleanup, tracing and session lifetime.
-The HTTP and WebSocket adapters collect batch replies in order. HTTP still
-dispatches a child request for each item to preserve middleware and identity.
-The WebTransport control stream keeps its length-prefixed record adapter.
+The compatibility HTTP JSON-RPC endpoint dispatches a child request for each
+batch item to preserve middleware and identity. The compatibility WebTransport
+control stream accepts length-prefixed records and legacy unframed messages.
 
 The compiler in `boundaries.py` only replaces a known sequence of built-in
 steps. Custom steps retain their declared ordering. The trusted atom catalog
@@ -110,10 +110,50 @@ supplies optional lowering functions through `AtomCompilationSpec`. Tracing
 retains separate frame and header events. Catalog labels and request values
 never supply executable compiler source.
 
-The command-frame example in `tests/unit/runtime/test_application_frames.py`
-exercises an independent selector, a batch, notifications and text and binary
-WebSocket messages. This is a low-level extension point. The existing public
-HTTP and WebTransport presets still supply the endpoint and control bindings.
+### Mounting one operation on three carriers
+
+Declare `invocation_selector` alongside a `RecordSpec` to opt into dispatch by
+application frame. For example, given a registered `command` frame whose
+selector reads `action`, these bindings expose one operation as `echo`.
+
+```python
+from tigrbl import WebTransportBindingSpec, WsBindingSpec
+from tigrbl_core._spec import HttpRestBindingSpec, framing
+from tigrbl_core._spec.serialization import JsonCodecSpec
+
+whole = framing.RecordSpec(JsonCodecSpec(), framing.WholeMessageFramingSpec(),
+                           application_frame=command)
+stream = framing.RecordSpec(JsonCodecSpec(), framing.LengthPrefixedFramingSpec(),
+                            application_frame=command)
+bindings = (
+    HttpRestBindingSpec(proto="http.rest", methods=("POST",), path="/cmd",
+                        record=whole, invocation_selector="echo"),
+    WsBindingSpec(path="/ws", record=whole, invocation_selector="echo"),
+    WebTransportBindingSpec(path="/wt", profile="bidi_stream", record=stream,
+                            invocation_selector="echo"),
+)
+```
+
+Pass `bindings` to `OpSpec`. Each exact mount has a local selector table.
+Operations sharing it must declare distinct names and the same record and
+carrier settings. A selector cannot invoke an operation from another mount.
+The record plan supplies the decoder, invocation callbacks and writer. The
+shared dispatcher runs the selected operation for each item, preserves reply
+order and omits notifications. HTTP middleware runs once per request.
+
+HTTP takes a single bounded whole message and returns `application/octet-stream`,
+204 for no reply, 400 for malformed encoding or 413 for an oversized body.
+WebSocket and bidirectional WebTransport use record lifetime. WebTransport
+accepts fragmented and coalesced records. A malformed complete body invokes
+`failure("decode")`. Invalid stream boundaries still terminate the reader.
+Omitting `invocation_selector` on a socket or stream preserves raw record
+handling. Legacy JSON-RPC bindings retain their existing wire conventions.
+
+See `pkgs/210_tests/tigrbl_tests/benchmarks/invocation_frames.py` for the
+provider registration and a runnable app. With the MessagePack and CBOR
+providers installed, run that script with `--blocks 12 --items 50` to compare
+the same echo operation over all three carriers. Timings cover in-process
+ASGI execution with pre-encoded requests. Each block checks every reply byte.
 
 Run `python pkgs/210_tests/tigrbl_tests/benchmarks/frame_composition.py`
 to measure codec and record round trips. Run `tigrbl_execution_ladder.py --hooks`

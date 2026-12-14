@@ -207,6 +207,12 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
     )
     with observe_http_completion(env, kind=kind) as http_completion:
         try:
+            if kind == "http" and getattr(plan, "has_http_invocations", False):
+                from .invocation_records import http_mount, http_record
+
+                mount = http_mount(plan, scope)
+                if mount is not None:
+                    return await http_record(env, ctx, mount, impl)
             if not skip_channel_prelude:
                 await asgi.prepare_channel_context(env, ctx, scope_type=kind or None)
                 if isinstance(scope, dict) and kind == "websocket":
@@ -225,6 +231,12 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
                             await asgi.complete_channel(env, ctx)
                     row = socket_route(plan, channel)
                     if row is not None:
+                        if "invocation" in row:
+                            from .invocation_records import bind_stream
+
+                            return await dispatch_socket(
+                                env, ctx, row, bind_stream(impl, row["invocation"], "WebSocket")
+                            )
                         bind = getattr(impl, "bind_scope", None)
                         create = (
                             bind(env) if bind and row["lifetime"] == "record" else None
@@ -367,6 +379,12 @@ class KernelAsgiApp:
 
         if bindings.owned:
             from .stream_dispatch import dispatch_streams
+
+            mount = bindings.owned.get("bidi_stream", {}).get("invocation")
+            if mount is not None:
+                from .invocation_records import bind_stream
+
+                execute = bind_stream(impl, mount, "WebTransport")
 
             async def run_streams():
                 await dispatch_streams(env, bindings.owned, receive_unit, execute)
