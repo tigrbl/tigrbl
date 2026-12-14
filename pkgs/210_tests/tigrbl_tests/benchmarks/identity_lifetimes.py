@@ -10,19 +10,22 @@ from tigrbl_execution_ladder import build_app, exchange
 
 
 class Probe:
-    def __init__(self, tracing):
-        self.hits = self.events = self.requests = 0
+    def __init__(self, tracing, *, trace_atoms=True):
+        self.hits = self.events = self.requests = self.atoms = 0
         self.app = build_app()
         if tracing:
             self.app.trace_sink = self.trace
-            self.app.trace_atoms = True
+            self.app.trace_atoms = trace_atoms
             self.app.runtime.trace_sink = self.trace
-            self.app.runtime.trace_atoms = True
+            self.app.runtime.trace_atoms = trace_atoms
         hooks = self.app.tables["Probe"].hooks.create
-        hooks.PRE_HANDLER = [*hooks.PRE_HANDLER, self.hook]
+        # The benchmark table is shared across app instances. Keep exactly one hook.
+        hooks.PRE_HANDLER = [self.hook]
 
-    def trace(self, *args, **kwargs):
+    def trace(self, kind, *args, **kwargs):
         self.events += 1
+        if kind == "Atom":
+            self.atoms += 1
 
     async def hook(self, ctx):
         self.hits += 1
@@ -39,8 +42,16 @@ class Probe:
         await self.app(scope, receive, send)
 
 
-async def measure(tracing, blocks=15, count=100):
-    probe = Probe(tracing)
+class BatchProbe(Probe):
+    """Count raw atom timings without formatting individual events."""
+
+    def capture_atoms(self, transport, identity, anchor, records, formatter):
+        self.atoms += len(records)
+
+
+async def measure(tracing, blocks=15, count=100, *, trace_atoms=True, batch=False):
+    probe = (BatchProbe if batch else Probe)(tracing, trace_atoms=trace_atoms)
+    counts = {}
     modes = {
         "fallback": "rpc",
         "supplied": "rpc",
@@ -63,7 +74,7 @@ async def measure(tracing, blocks=15, count=100):
             probe.mode = mode
             probe.connection = bound if mode == "bound" else "conn"
             carrier = modes[mode]
-            hits, events = probe.hits, probe.events
+            hits, events, atoms = probe.hits, probe.events, probe.atoms
             started = time.perf_counter_ns()
             if carrier == "rpc":
                 for _ in range(count):
@@ -73,10 +84,17 @@ async def measure(tracing, blocks=15, count=100):
             elapsed = (time.perf_counter_ns() - started) / 1000 / count
             assert probe.hits - hits == count
             assert (probe.events > events) == tracing, (mode, tracing, probe.events)
+            recorded = probe.atoms - atoms
+            if tracing and trace_atoms:
+                assert recorded >= count, (mode, tracing, recorded)
+            else:
+                assert recorded == 0
+            counts[mode] = recorded / count
             if i >= 2:
                 samples[mode].append(elapsed)
     return {
-        k: {"median_us": statistics.median(v), "blocks": v} for k, v in samples.items()
+        k: {"median_us": statistics.median(v), "blocks": v, "atoms_per_rpc": counts[k]}
+        for k, v in samples.items()
     }
 
 
@@ -130,14 +148,13 @@ def ingress(tracing, count=500, blocks=15):
 
 
 async def main():
-    print(
-        json.dumps(
-            {
-                str(flag): {"rpc": await measure(flag), "ingress": ingress(flag)}
-                for flag in (False, True)
-            }
-        )
-    )
+    results = {
+        str(flag): {"rpc": await measure(flag), "ingress": ingress(flag)}
+        for flag in (False, True)
+    }
+    results["events_only"] = {"rpc": await measure(True, trace_atoms=False)}
+    results["batched_atoms"] = {"rpc": await measure(True, batch=True)}
+    print(json.dumps(results))
 
 
 if __name__ == "__main__":

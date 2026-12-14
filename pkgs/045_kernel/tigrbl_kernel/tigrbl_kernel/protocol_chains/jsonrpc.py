@@ -102,6 +102,8 @@ async def _dispatch_jsonrpc_payload(
     sink = getattr(router, "trace_sink", None) or getattr(app, "trace_sink", None)
     execution = trace.OperationTrace() if sink is not None else None
     if execution is not None:
+        if getattr(router, "trace_atoms", False) or getattr(app, "trace_atoms", False):
+            execution.atoms = trace.AtomTrace()
         execution.start(model, alias)
     outcome = "failed"
     try:
