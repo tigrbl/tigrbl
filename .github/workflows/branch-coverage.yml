@@ -175,7 +175,8 @@ jobs:
     name: Isolated pytest (${{ matrix.package }})
     runs-on: >-
       ${{ !inputs.hosted_only && github.repository == 'tigrbl/tigrbl' &&
-        (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
+        ((github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+        needs.runner-policy.outputs.trusted == 'true') &&
         fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
