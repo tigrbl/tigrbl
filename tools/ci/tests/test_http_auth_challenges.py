@@ -76,12 +76,10 @@ def test_executor_and_sender_source_preserve_http_exception_headers() -> None:
     packed_text = (
         REPO_ROOT
         / 'pkgs'
-        / '050_runtime'
-        / 'tigrbl_runtime'
-        / 'tigrbl_runtime'
-        / 'executors'
-        / 'packed'
-        / 'execute.py'
+        / '045_kernel'
+        / 'tigrbl_kernel'
+        / 'tigrbl_kernel'
+        / 'packed_dispatch.py'
     ).read_text(encoding='utf-8')
     asgi_send_text = (
         REPO_ROOT / 'pkgs' / '040_atoms' / 'tigrbl_atoms' / 'tigrbl_atoms' / 'atoms' / 'egress' / 'asgi_send.py'

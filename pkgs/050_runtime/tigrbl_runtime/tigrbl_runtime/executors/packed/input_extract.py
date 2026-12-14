@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from tigrbl_atoms.atoms.ingress.binding_inputs import (
-    prepare_decoded_request,
-    prepare_request,
     input_payload,
     invalid_input,
 )
+from tigrbl_kernel.program_link import prepare_binding_input
 from ._shared import (
     Any,
     HotCtx,
@@ -130,50 +129,6 @@ class _PackedInputExtractMixin:
         self._param_shape_decode_strategy_cache[cache_key] = strategy
         return strategy
 
-    def _link_decoded_input(
-        self, phases, parse_input, prepare_context, packed, program_id, op
-    ):
-        """Preserve each hook boundary and replace only the compiled input reader."""
-
-        shape_id = self._resolve_program_param_shape_id(packed, program_id, op)
-
-        prepare = self._prepare_compiled_input
-        publish = self._publish_route_payload
-
-        async def prepare_decoded(ctx):
-            hot = (
-                dict.get(ctx.temp, "hot_ctx")
-                if type(ctx) is _Ctx
-                else ctx.temp.get("hot_ctx")
-            )
-            if hot is None:
-                hot = HotCtx(
-                    route_payload=ctx.get("payload"), path_params=ctx.get("path_params")
-                )
-                ctx.temp["hot_ctx"] = hot
-                prepare_context(ctx, packed, program_id, op)
-            elif not prepare_decoded_request(self, ctx, hot):
-                return await parse_input(ctx)
-            await prepare(
-                ctx, hot, packed, program_id, op, decoded=True, param_shape_id=shape_id
-            )
-            publish(ctx, hot)
-
-        entries = tuple(
-            (
-                phase,
-                caps,
-                tuple(
-                    (prepare_decoded if fn is parse_input else fn, flag)
-                    for fn, flag in calls
-                ),
-            )
-            if phase == "INGRESS_PARSE"
-            else (phase, caps, calls)
-            for phase, caps, calls in phases
-        )
-        return prepare_decoded, entries
-
     async def _prepare_compiled_input(
         self,
         ctx: _Ctx,
@@ -194,16 +149,9 @@ class _PackedInputExtractMixin:
 
         hot.param_shape_id = param_shape_id
         hot.input_plan = None
-        if not decoded and hot.body_bytes is not None:
-            decoded = prepare_decoded_request(self, ctx, hot)
-        if not decoded or hot.route_rpc_envelope is None:
-            hot.transport_kind_id = self._resolve_program_transport_kind_id(
-                packed, program_id, hot_op_plan
-            )
-            if not decoded:
-                await prepare_request(
-                    self, ctx, hot, packed, program_id, param_shape_id
-                )
+        decoded = await prepare_binding_input(
+            self, ctx, hot, packed, program_id, hot_op_plan, param_shape_id, decoded
+        )
         if param_shape_id < 0:
             return
         plan = self._resolve_compiled_param_plan(

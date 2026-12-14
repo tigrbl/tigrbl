@@ -214,7 +214,7 @@ async def test_plain_rpc_reuses_view_and_preserves_lazy_input(
 ):
     from tigrbl_atoms.atoms.wire import plain_output
     from tigrbl_atoms.atoms.ingress import binding_inputs
-    from tigrbl_runtime.executors.packed import input_extract
+    from tigrbl_kernel import program_link
 
     app = ladder.build_app()
     hooks = app.tables["Probe"].hooks.create
@@ -248,7 +248,7 @@ async def test_plain_rpc_reuses_view_and_preserves_lazy_input(
         return await binding_inputs.prepare_request(*args, **kwargs)
 
     monkeypatch.setattr(plain_output, "bind", bind)
-    monkeypatch.setattr(input_extract, "prepare_request", prepare)
+    monkeypatch.setattr(program_link, "prepare_request", prepare)
     monkeypatch.setattr(hooks, "POST_HANDLER", [check_slots])
     count = 1 if carrier == "rpc" else 3
     await ladder.exchange(app, carrier, count=count)
@@ -901,3 +901,60 @@ async def test_hook_installed_session_is_seen_by_next_phase(
     monkeypatch.setattr(hooks, "POST_HANDLER", [check])
     await ladder.exchange(app, carrier, count=1)
     assert seen == [True]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("compiled, traced", [(True, False), (False, False), (True, True)])
+async def test_carriers_enter_kernel_operation_once(ladder, monkeypatch, compiled, traced):
+    from tigrbl_kernel import operation_chain
+
+    original = operation_chain.bind_operation
+    entered = []
+    phases = []
+    traces = []
+
+    def observe(*args):
+        run = original(*args)
+
+        async def counted(ctx, chains, invocation):
+            entered.append(ctx)
+            return await run(ctx, chains, invocation)
+
+        return counted
+
+    monkeypatch.setattr(operation_chain, "bind_operation", observe)
+    app = ladder.build_app()
+    app.runtime.compile_atom_runs = compiled
+    if traced:
+        def capture(kind, source, fields):
+            if kind == "Atom":
+                traces.append((fields["atom_phase"], fields["atom_label"]))
+
+        app.trace_sink = app.runtime.trace_sink = capture
+        app.trace_atoms = app.runtime.trace_atoms = True
+
+    async def hook(ctx):
+        phases.append(ctx.phase)
+
+    hooks = app.tables["Probe"].hooks.create
+    expected = ["PRE_HANDLER", "POST_HANDLER", "POST_COMMIT", "POST_RESPONSE"]
+    for name in expected:
+        monkeypatch.setattr(hooks, name, [*getattr(hooks, name), hook])
+
+    reference = None
+    for carrier in ("rpc", "ws_persistent", "wt_persistent"):
+        count = 1 if carrier == "rpc" else 3
+        phases.clear()
+        traces.clear()
+        before = len(entered)
+        await ladder.exchange(app, carrier, count=count)
+        assert len(entered) - before == count, carrier
+        assert phases == expected * count
+        if traced:
+            body = [item for item in traces if item[0] in (
+                *operation_chain.OPERATION_PHASES, "POST_COMMIT"
+            )]
+            if reference is None:
+                reference = body
+            assert reference and body == reference * count
+    assert len({id(ctx) for ctx in entered}) == 7

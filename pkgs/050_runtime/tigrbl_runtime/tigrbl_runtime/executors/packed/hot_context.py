@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from tigrbl_atoms.atoms.ingress.scope_dispatch import project_scope
-from tigrbl_atoms.atoms.ingress.envelopes import TEMP_ENVELOPE_KEYS
+from tigrbl_kernel.packed_dispatch import bind_scope, ensure_hot_context
 
 from ._shared import (
     Any,
@@ -225,58 +224,11 @@ class _PackedHotContextMixin:
 
     @classmethod
     def bind_scope(cls, env):
-        """Project stable scope fields once and allocate isolated invocation slots."""
-        fields = project_scope(env, dict)
-        params = fields["path_params"]
-
-        def create(temp):
-            hot = HotCtx(**fields)
-            if params is not None:
-                hot.path_params = hot.route_path_params = dict(params)
-            cls._sync_hot_from_temp(temp, hot)
-            return hot
-
-        def projected(temp):
-            # The caller will assign binding and channel selectors. Replay
-            # custom projections, including those supplied by ingress hooks.
-            route = temp.get("route")
-            dispatch = temp.get("dispatch")
-            if (
-                type(route) is dict
-                and type(dispatch) is dict
-                and route.keys() <= {"protocol", "selector", "path_params", "endpoint"}
-                and dispatch.keys()
-                <= {"channel_protocol", "channel_selector", "path_params"}
-                and "egress" not in temp
-                and TEMP_ENVELOPE_KEYS.isdisjoint(temp)
-            ):
-                hot = HotCtx(**fields)
-                if "path_params" in route:
-                    hot.route_path_params = hot.path_params = cls._coerce_dict(
-                        route["path_params"]
-                    )
-                elif params is not None:
-                    hot.route_path_params = hot.path_params = dict(params)
-                return hot
-            return create(temp)
-
-        create.projected = projected
-        return create
+        return bind_scope(cls, env, HotCtx)
 
     @classmethod
     def _ensure_hot_ctx(cls, ctx: _Ctx, env: Any) -> HotCtx:
-        temp = object.__getattribute__(ctx, "temp")
-        if not isinstance(temp, dict):
-            ctx.temp = {}
-            temp = ctx.temp
-        hot = temp.get("hot_ctx")
-        if isinstance(hot, HotCtx):
-            return hot
-
-        hot = project_scope(env, HotCtx)
-        cls._sync_hot_from_temp(temp, hot)
-        temp["hot_ctx"] = hot
-        return hot
+        return ensure_hot_context(cls, ctx, env, HotCtx)
 
     @staticmethod
     def _coerce_model_column_keys(obj: Any) -> tuple[str, ...] | None:

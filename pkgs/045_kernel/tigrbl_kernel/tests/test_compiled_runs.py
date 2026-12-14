@@ -115,3 +115,25 @@ def test_compiled_matches_interpreter_with_dependency_and_mutation(custom):
 
 def test_large_run_falls_back_without_generating_code():
     assert compile_run((("input", 0, ()),) * 97, _enter, _check) is None
+
+
+@pytest.mark.parametrize("compiled", [True, False])
+def test_kernel_keeps_custom_interleaved_steps_in_place(compiled):
+    from tigrbl_kernel.operation_chain import bind_operation_chain
+
+    labels = ("INGRESS_PARSE", "PRE_HANDLER", "CUSTOM", "HANDLER", "POST_COMMIT", "EGRESS_SHAPE")
+
+    def step(name):
+        def run(ctx):
+            ctx.events.append(name)
+        return run
+
+    entries = tuple((name, None, ((step(name), False),)) for name in labels)
+    hot = SimpleNamespace(route_rpc_envelope=None, body_bytes=None)
+    runner = bind_operation_chain(
+        entries, entries, None, lambda *_: hot, None, 0, None,
+        Context, _check, None, trace_atoms=False, compile_runs=compiled,
+    )
+    ctx = Context()
+    asyncio.run(runner(ctx))
+    assert ctx.events == list(labels)

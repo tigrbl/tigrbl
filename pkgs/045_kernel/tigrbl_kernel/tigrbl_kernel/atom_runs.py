@@ -16,7 +16,7 @@ def compile_run(entries, enter, check, prepare=None, lookup=None):
                assign=object.__setattr__, __builtins__={})
     lines = ["async def run(ctx, invocation=None, chains=None):", "    pass"]
     if prepare is not None:
-        lines.append("    pending = 'hot_ctx' not in ctx.temp")
+        lines.append("    pending = invocation is not None and 'hot_ctx' not in ctx.temp")
     for i, (phase, caps, calls) in enumerate(entries):
         name = f"p{i}"
         env[name] = phase
@@ -24,8 +24,8 @@ def compile_run(entries, enter, check, prepare=None, lookup=None):
         indent = "    "
         if prepare is not None:
             lines.extend((
-                f"    if (chains and chains.get({name})) or lookup(chains, {name}):",
-                f"        if invocation.phase != {name}:",
+                f"    if invocation is None or (chains and chains.get({name})) or lookup(chains, {name}):",
+                f"        if invocation is not None and invocation.phase != {name}:",
                 f"            invocation.phase = {name}",
                 "            ctx.owns_tx = invocation.owns_tx",
                 "        if pending:",
