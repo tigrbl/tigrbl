@@ -88,7 +88,8 @@ def _specialize_steps(steps, op):
     from tigrbl_atoms.atoms.resolve import paired_gen
     from tigrbl_atoms.atoms.storage import to_stored
     from tigrbl_atoms.atoms.wire import plain_output
-    from tigrbl_atoms.atoms.egress import asgi_send
+    from tigrbl_atoms.atoms.egress import asgi_send, linked as egress
+    from tigrbl_atoms.atoms.response import linked as response
     from tigrbl_atoms.atoms.sys import start_tx, commit_tx
     from tigrbl_atoms.atoms.sys.phase_db import bind_optional_transaction
 
@@ -103,12 +104,13 @@ def _specialize_steps(steps, op):
     output = plain_output.STEPS
     plain_result = plain and plain_output.eligible(view)
 
-    def matches(group):
+    def matches(group, flags=()):
         return i + len(group) <= len(steps) and all(
-            p == phase and k == kind and c is expected and not asynchronous
-            for (p, k, c, _, asynchronous), expected in zip(
-                steps[i : i + len(group)], group
-            )
+            p == phase
+            and k == kind
+            and c is group[j]
+            and asynchronous == (flags[j] if flags else False)
+            for j, (p, k, c, _, asynchronous) in enumerate(steps[i : i + len(group)])
         )
 
     i = 0
@@ -138,6 +140,30 @@ def _specialize_steps(steps, op):
             ):
                 yield phase, DIRECT_INVOKE_RUN, plain_output.bind(view), None, False
                 i += len(output)
+                continue
+            if (
+                phase == "POST_COMMIT"
+                and call is response.STEPS[0]
+                and matches(response.STEPS, (False, False, True, True))
+            ):
+                yield phase, DIRECT_INVOKE_RUN, response.publish, None, True
+                i += len(response.STEPS)
+                continue
+            if (
+                phase == "EGRESS_SHAPE"
+                and call is egress.SHAPE[0]
+                and matches(egress.SHAPE)
+            ):
+                yield phase, DIRECT_INVOKE_RUN, egress.shape, None, False
+                i += len(egress.SHAPE)
+                continue
+            if (
+                phase == "EGRESS_FINALIZE"
+                and call is egress.FINALIZE[0]
+                and matches(egress.FINALIZE)
+            ):
+                yield phase, DIRECT_INVOKE_RUN, egress.finalize, None, False
+                i += len(egress.FINALIZE)
                 continue
             if phase == "EGRESS_FINALIZE" and is_async and call is asgi_send._run:
                 sender = asgi_send.bind_unary_sender(

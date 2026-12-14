@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from tigrbl_typing.gw import GwRawEnvelope
 from tigrbl_kernel.ingress import resolve_ingress
 from tigrbl_kernel.packed_access import BoundOperation
 from tigrbl_atoms.atoms.ingress.binding_inputs import validate_operation
@@ -96,7 +97,7 @@ class _PackedExecuteMixin:
         if execution is not None:
             execution.start(ctx.model, ctx.op)
         env_ref = ctx.get("env")
-        if env_ref is None:
+        if env_ref is None or type(env_ref) is GwRawEnvelope:
             ctx["env"] = SimpleNamespace(method=ctx.op)
         elif getattr(env_ref, "method", None) in (None, "", "unknown"):
             try:

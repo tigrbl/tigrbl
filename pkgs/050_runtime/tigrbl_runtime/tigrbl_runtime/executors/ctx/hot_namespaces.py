@@ -79,8 +79,9 @@ class _HotNamespaceDict(dict[str, Any]):
         return value
 
     def setdefault(self, key: str, default: Any = None) -> Any:
-        if dict.__contains__(self, key):
-            return dict.__getitem__(self, key)
+        existing = dict.get(self, key, _LAZY_MISSING)
+        if existing is not _LAZY_MISSING:
+            return existing
         self[key] = default
         return default
 
@@ -212,11 +213,18 @@ class _HotTemp(dict[str, Any]):
         if isinstance(value, cls):
             return value
         temp = cls()
-        if type(value) is dict and "hot_ctx" not in value:
+        if type(value) is dict and (
+            "hot_ctx" not in value or next(reversed(value)) == "hot_ctx"
+        ):
+            # A trailing hot context was projected by ingress already. Preserve
+            # insertion order so wrapping earlier namespace keys cannot replay it.
             dict.update(temp, value)
+            hot = dict.pop(temp, "hot_ctx", _LAZY_MISSING)
             for key in ("route", "dispatch", "egress"):
                 if key in value:
                     dict.__setitem__(temp, key, temp._wrap_namespace(key, value[key]))
+            if hot is not _LAZY_MISSING:
+                dict.__setitem__(temp, "hot_ctx", hot)
         elif value:
             temp.update(value)
         return temp
@@ -306,8 +314,9 @@ class _HotTemp(dict[str, Any]):
             self[key] = value
 
     def setdefault(self, key: str, default: Any = None) -> Any:
-        if dict.__contains__(self, key):
-            return dict.__getitem__(self, key)
+        existing = dict.get(self, key, _LAZY_MISSING)
+        if existing is not _LAZY_MISSING:
+            return existing
         if self._deferred is not None and key in self._deferred:
             self._materialize()
             return dict.__getitem__(self, key)

@@ -13,6 +13,7 @@ from tigrbl_kernel.packed_access import (
     TRANSACTION_PHASES,
     TRANSIENT_PHASES,
 )
+from tigrbl_typing.gw import GwRawEnvelope
 from tigrbl_typing.status import create_standardized_error
 from tigrbl_atoms.atoms.ingress.envelopes import (
     prepare_error_builders,
@@ -41,7 +42,8 @@ class DecodedInvocation:
 
 
 def _normalize_response(ctx):
-    if ctx.get("result") is None:
+    bag = ctx.bag
+    if bag.get("result") is None:
         fallback = (
             ctx.get("obj")
             or ctx.get("objs")
@@ -55,15 +57,16 @@ def _normalize_response(ctx):
             ctx["result"] = fallback
 
     temp = ctx.temp
-    serializer = ctx.bag.get("response_serializer")
-    current_result = ctx.bag.get("result")
-    response_state = getattr(ctx, "response", None)
+    serializer = bag.get("response_serializer")
+    current_result = bag.get("result")
+    response_state = bag.get("response")
     if current_result is None and response_state is not None:
         current_result = getattr(response_state, "result", None)
     if current_result is None:
         current_result = getattr(ctx, "obj", None)
 
-    current_result = _unwrap_ctx_result(current_result)
+    if type(current_result) not in (dict, _Ctx._plain_result_type):
+        current_result = _unwrap_ctx_result(current_result)
 
     if has_error_response(ctx):
         ctx["result"] = None
@@ -75,12 +78,10 @@ def _normalize_response(ctx):
     else:
         ctx["result"] = _normalize_result_payload(current_result)
 
-    if getattr(ctx, "status_code", None) is None:
-        ctx.status_code = _default_status_for_alias(
-            getattr(ctx, "op", None), getattr(ctx, "target", None)
-        )
+    if bag.get("status_code") is None:
+        ctx.status_code = _default_status_for_alias(bag.get("op"), bag.get("target"))
 
-    response_obj = getattr(ctx, "response", None)
+    response_obj = bag.get("response")
     if response_obj is None:
         ctx.response = SimpleNamespace(result=ctx.get("result"))
     else:
@@ -109,7 +110,7 @@ async def _invoke(
         ctx.op = ctx.method
     env = ctx.get("env")
     op_name = getattr(ctx, "op", None) or getattr(ctx, "method", None)
-    if env is None:
+    if env is None or type(env) is GwRawEnvelope:
         ctx["env"] = SimpleNamespace(method=op_name)
     elif getattr(env, "method", None) in (None, "", "unknown"):
         try:

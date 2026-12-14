@@ -118,6 +118,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
 
     _plain_result_type = AttrDict
     _db_in_bag = True
+    _extension_fields_in_bag = True
     _FIELD_NAMES = {
         "env",
         "bag",
@@ -305,7 +306,10 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         if name in self._FIELD_NAMES:
             self._set_field_value(name, value)
             return
-        self.__setitem__(name, value)
+        if name in {"result", "response"}:
+            self.__setitem__(name, value)
+        else:
+            self.bag[name] = value
 
     def promote(self, cls: type[Any], /, **updates: object) -> Any:
         """Promote runtime contexts into atom dataclass contexts."""

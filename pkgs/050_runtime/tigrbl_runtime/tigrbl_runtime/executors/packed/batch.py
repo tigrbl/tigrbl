@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 
+from functools import lru_cache
+
+from tigrbl_kernel.models import BatchOpPlan
 from tigrbl_atoms.atoms.ingress.scope_dispatch import direct_program
 from ._shared import (
     Any,
@@ -10,6 +13,11 @@ from ._shared import (
     fields,
     is_dataclass,
 )
+
+
+@lru_cache(maxsize=128)
+def _batch_template(batch: BatchOpPlan) -> dict[str, Any]:
+    return {field.name: getattr(batch, field.name) for field in fields(batch)}
 
 
 class _PackedBatchMixin:
@@ -61,6 +69,9 @@ class _PackedBatchMixin:
         if hot_op_plan is None:
             return {}
         batch = getattr(hot_op_plan, "batch", None)
+        if type(batch) is BatchOpPlan:
+            # Hooks can mutate the per-invocation policy even with batching off.
+            return _batch_template(batch).copy()
         if isinstance(batch, Mapping):
             return dict(batch)
         if is_dataclass(batch):

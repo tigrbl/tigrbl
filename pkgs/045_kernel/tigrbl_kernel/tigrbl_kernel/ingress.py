@@ -39,6 +39,13 @@ async def select_program(services, ctx, env, plan, packed, hot, *, endpoint=_UNR
 
 async def resolve_ingress(services, ctx, env, plan, packed, hot):
     temp = ctx.temp
+    # Session ingress has already projected identity, method, and lane state.
+    if hot.scope_type == "webtransport":
+        selection = temp.get("webtransport_selection")
+        if selection is not None and selection.program_id >= 0:
+            if temp.get("program_id") != selection.program_id:
+                temp["program_id"] = selection.program_id
+            return selection.program_id
     endpoint = None
     if hot.scope_type == "http" and str(hot.method or "").upper() == "POST":
         endpoint = route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)

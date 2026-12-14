@@ -148,9 +148,7 @@ def _bound_control_event(session, shared_state, message, session_id, payload):
             "more": True,
         }
         binding = lane.rpc_reply = (writer, template)
-    event = binding[1].copy()
-    event["data"] = writer(payload)
-    return event
+    return dict(binding[1], data=writer(payload))
 
 
 async def close_unobserved_session(env, state, event):
@@ -175,7 +173,7 @@ async def _send_webtransport_payload(
         return
     shared_state = _webtransport_scope_state(env)
     message = ctx.get("channel_message")
-    if not isinstance(message, Mapping):
+    if type(message) is not dict and not isinstance(message, Mapping):
         message = {}
     session_id = None
     if isinstance(state, dict):

@@ -135,6 +135,8 @@ class _PackedInputExtractMixin:
     ):
         """Preserve each hook boundary and replace only the compiled input reader."""
 
+        shape_id = self._resolve_program_param_shape_id(packed, program_id, op)
+
         async def prepare_decoded(ctx):
             hot = ctx.temp.get("hot_ctx")
             if hot is None:
@@ -146,7 +148,7 @@ class _PackedInputExtractMixin:
             elif not prepare_decoded_request(self, ctx, hot):
                 return await parse_input(ctx)
             await self._prepare_compiled_input(
-                ctx, hot, packed, program_id, op, decoded=True
+                ctx, hot, packed, program_id, op, decoded=True, param_shape_id=shape_id
             )
             self._publish_route_payload(ctx, hot)
 
@@ -174,10 +176,12 @@ class _PackedInputExtractMixin:
         hot_op_plan: Any | None,
         *,
         decoded: bool = False,
+        param_shape_id: int | None = None,
     ) -> None:
-        param_shape_id = self._resolve_program_param_shape_id(
-            packed, program_id, hot_op_plan
-        )
+        if param_shape_id is None:
+            param_shape_id = self._resolve_program_param_shape_id(
+                packed, program_id, hot_op_plan
+            )
         if hot.slot_values is not None and hot.param_shape_id == param_shape_id:
             return
 
@@ -204,7 +208,11 @@ class _PackedInputExtractMixin:
 
         body_payload = input_payload(hot, plan, decoded=decoded)
         body_mapping = body_payload if isinstance(body_payload, dict) else None
-        if body_mapping is not None and plan.reserved_input_keys:
+        if (
+            body_mapping is not None
+            and plan.reserved_input_keys
+            and not plan.reserved_input_keys.isdisjoint(body_mapping)
+        ):
             reserved_body_keys = sorted(
                 key for key in body_mapping if key in plan.reserved_input_keys
             )

@@ -28,14 +28,19 @@ class _PackedHotContextMixin:
         }
         if not payload:
             return
-        ctx["payload"] = payload
-        ctx["in_data"] = payload
-        ctx["data"] = payload
+        target = ctx.bag if type(ctx) is _Ctx else ctx
+        target["payload"] = target["in_data"] = target["data"] = payload
 
     @staticmethod
     def _publish_route_payload(ctx: _Ctx, hot: HotCtx) -> None:
         payload = getattr(hot, "route_payload", None)
         if not isinstance(payload, Mapping):
+            return
+        if type(ctx) is _Ctx and type(payload) is dict:
+            bag = ctx.bag
+            bag["payload"] = payload.copy()
+            bag["in_data"] = payload.copy()
+            bag["data"] = payload.copy()
             return
         ctx["payload"] = dict(payload)
         ctx["in_data"] = dict(payload)

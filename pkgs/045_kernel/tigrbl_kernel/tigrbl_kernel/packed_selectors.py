@@ -261,6 +261,7 @@ class PackedSelectors:
         self._verify: ExactRouteVerifyCache = {}
         self._sessions: ExactWebSocketCache = {}
         self._rpc: ExactJsonRpcCache = {}
+        self._last_rpc = None
         self._last_route = None
 
     def exact_route(self, packed, method, path):
@@ -288,6 +289,7 @@ class PackedSelectors:
         if self._plan is not plan:
             self._sessions.clear()
             self._rpc.clear()
+            self._last_rpc = None
             self._plan = plan
 
     def exact_session(self, plan, packed, protocol, path):
@@ -296,6 +298,17 @@ class PackedSelectors:
         return resolve_program_id_from_exact_websocket(
             plan, packed, protocol, path, self._sessions
         )
+
+    def jsonrpc_method(self, plan, endpoint, method):
+        """Bind one successful method, scoped to the current compiled plan."""
+        last = self._last_rpc
+        if self._plan is plan and last and last[0] == endpoint and last[1] == method:
+            return last[2]
+        bucket = self.jsonrpc_routes(plan).get(endpoint)
+        entry = bucket.get(method) if bucket else None
+        if entry is not None:
+            self._last_rpc = (endpoint, method, entry)
+        return entry
 
     def jsonrpc_routes(self, plan):
         self._bind_plan(plan)

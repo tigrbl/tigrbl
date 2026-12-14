@@ -10,9 +10,7 @@ from .types import AsyncSession, PhaseChains, Session, _Ctx
 logger = logging.getLogger(__name__)
 
 _LOG_NOISE_REDUCED = False
-_NOISY_TIGRBL_LOGGERS = (
-    "tigrbl_core._spec.column_spec",
-)
+_NOISY_TIGRBL_LOGGERS = ("tigrbl_core._spec.column_spec",)
 
 
 def _reduce_log_noise() -> None:
@@ -37,9 +35,16 @@ def _normalize_result_payload(payload: Any) -> Any:
         or payload is None
     ):
         return payload
-    if hasattr(payload, "status_code") and hasattr(payload, "body"):
+    if type(payload) is _Ctx._plain_result_type:
+        if "status_code" in payload and "body" in payload:
+            return payload
+    elif (
+        type(payload) is not dict
+        and hasattr(payload, "status_code")
+        and hasattr(payload, "body")
+    ):
         return payload
-    if isinstance(payload, Mapping):
+    if type(payload) is dict or isinstance(payload, Mapping):
         return {str(k): _normalize_result_payload(v) for k, v in payload.items()}
     if isinstance(payload, (list, tuple, set)):
         return [_normalize_result_payload(v) for v in payload]

@@ -18,6 +18,7 @@ class WebTransportProgramSelection:
     rpc_envelope: Mapping[str, Any] | None = None
     disposition: str = "no_match"
     subscription_ack_version: int = 1
+    selector: str | None = None
 
 
 def _webtransport_route_rows(
@@ -133,6 +134,7 @@ class WebTransportBindings:
                         index,
                         params,
                         row.get("subscription_ack_version", 1),
+                        f"{path}:{method}",
                     )
         bidi = self.by_lane.get("bidi_stream")
         self.rpc = (
@@ -189,9 +191,9 @@ class WebTransportBindings:
                 )
             target = self.rpc_targets.get(rpc_method)
             if target is not None:
-                index, params, version = target
+                index, params, version, selector = target
                 return WebTransportProgramSelection(
-                    index, dict(params), lane, rpc_envelope, "dispatch", version
+                    index, dict(params), lane, rpc_envelope, "dispatch", version, selector
                 )
             candidates = self.methods.get(rpc_method, ())
             if not candidates:

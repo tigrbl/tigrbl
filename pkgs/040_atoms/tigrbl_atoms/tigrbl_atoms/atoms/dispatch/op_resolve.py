@@ -79,24 +79,29 @@ def _run(obj: object | None, ctx: Any) -> None:
     if isinstance(route, dict):
         route["opmeta_index"] = op_index
         route["binding"] = op_index
-    setattr(ctx, "binding", op_index)
-    setattr(ctx, "opmeta_index", op_index)
-    setattr(ctx, "model", getattr(meta, "model", None))
+    ctx.binding = op_index
     alias = getattr(meta, "alias", None)
-    setattr(ctx, "op", alias)
-    setattr(ctx, "target", getattr(meta, "target", None))
     target = getattr(meta, "target", None)
+    model = getattr(meta, "model", None)
+    # Native contexts store these extension attributes directly in their bag.
+    bag = ctx.bag if getattr(type(ctx), "_extension_fields_in_bag", False) else None
+    if bag is not None:
+        bag["opmeta_index"] = op_index
+        bag["model"] = model
+        bag["op"] = alias
+        bag["target"] = target
+    else:
+        ctx.opmeta_index = op_index
+        ctx.model = model
+        ctx.op = alias
+        ctx.target = target
     if isinstance(alias, str):
-        status = None
-        if isinstance(route, dict):
-            route_status = route.get("status_code")
-            if isinstance(route_status, int):
-                status = route_status
-        if status is None:
+        status = route.get("status_code") if isinstance(route, dict) else None
+        if not isinstance(status, int):
             status = _default_status(alias, target if isinstance(target, str) else None)
         if isinstance(route, dict):
             route["status_code"] = status
-        setattr(ctx, "status_code", status)
+        ctx.status_code = status
 
 
 class AtomImpl(Atom[Bound, Planned, Exception]):
