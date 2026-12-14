@@ -8,15 +8,14 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, InvalidRequestError
-
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_mariadb import register
-from tigrbl_engine_mariadb._generation import UnsupportedCatalog
 from tigrbl_migrations.composition import StorageComposition
 from tigrbl_migrations.errors import ExecutionError, LockError
 from tigrbl_migrations.execution import MigrationExecutor
 from tigrbl_migrations.manifests import DatabaseObject, StorageManifest
 from tigrbl_migrations.migration import Migration
+from tigrbl_migrations.publication.mariadb._generation import UnsupportedCatalog
 from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
@@ -277,3 +276,41 @@ def test_executor_reconciles_lost_commit_response(publication, monkeypatch):
     assert read(factory, "SELECT physical_name FROM tigrbl_schema_ownership") == [
         ("records",)
     ]
+
+
+def test_versioned_reader_releases_pin_without_native_ddl(monkeypatch):
+    from contextlib import contextmanager
+
+    from tigrbl_engine_mariadb.session import MariaDBSession
+    from tigrbl_migrations.publication.mariadb._publication import MariaDBPublication
+
+    pins = []
+
+    @contextmanager
+    def pin(self):
+        pins.append("generation_one")
+        try:
+            yield 1, pins[0]
+        finally:
+            pins.pop()
+
+    monkeypatch.setattr(MariaDBPublication, "_pin", pin)
+    register()
+    spec = EngineSpec.from_any(
+        {
+            "kind": "mariadb",
+            "dsn": "mysql+pymysql://writer@localhost/catalog",
+            "publication_reader_dsn": "mysql+pymysql://reader@localhost/catalog",
+        }
+    )
+    assert spec.supports()["migrations"]["transaction_mode"] == "versioned"
+    engine, factory = spec.build()
+    try:
+        reader = factory()
+        assert isinstance(reader, MariaDBSession)
+        assert reader.read_only
+        assert pins == ["generation_one"]
+        asyncio.run(reader.close())
+        assert not pins
+    finally:
+        engine.dispose()

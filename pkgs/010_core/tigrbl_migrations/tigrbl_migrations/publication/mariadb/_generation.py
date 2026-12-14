@@ -1,8 +1,8 @@
 """Reconstruct the supported MariaDB catalog subset into an empty generation."""
 
+import re
 from dataclasses import dataclass
 from itertools import groupby
-import re
 
 
 class UnsupportedCatalog(ValueError):

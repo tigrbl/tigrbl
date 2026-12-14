@@ -64,6 +64,18 @@ experimental integrations do not imply production support for every transport.
 - `LockError`: A migration execution lock cannot be acquired or released safely.
 - `MigrationLedger`: declared in tigrbl_migrations/ledger.py
 
+The optional `tigrbl_migrations.publication` modules coordinate staged writes,
+ledger snapshots, reader pins, and recovery. Install the corresponding engine
+for its driver and native sessions. Use `spec.supports()["migrations"]` to
+inspect the configured guarantees and `spec.migration_provider()` to obtain
+the writer. A versioned catalog publishes changes by switching the visible
+snapshot. This does not change the underlying database's DDL semantics.
+
+Pandas, DataFrame, and NumPy select this mode with `publication_path`,
+Redis with `publication_namespace`, S3 and S3FS with `publication_key`, and
+MariaDB with `publication_reader_dsn`. ClickHouse's `publication` extra
+supports experimental pinned reads only. Its registry has no migration writer.
+
 ### Non-Goals
 
 `tigrbl-migrations` owns component manifests, migration DAGs, schema ownership, ledgers, and deployment locks for Tigrbl. Its imports do not by themselves configure credentials, deploy a service, or certify the behavior of its consumers. Dependencies and neighboring packages retain their own documented responsibilities.

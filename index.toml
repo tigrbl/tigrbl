@@ -639,7 +639,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_dataframe"
 ecosystem = "pypi"
-dependencies = ["tigrbl", "tigrbl_engine_pandas"]
+dependencies = ["tigrbl", "tigrbl_migrations"]
 
 [[packages]]
 id = "tigrbl_engine_duckdb"
@@ -837,7 +837,7 @@ layer = "090_engines"
 order = 0
 path = "pkgs/090_engines/tigrbl_engine_s3fs"
 ecosystem = "pypi"
-dependencies = ["tigrbl", "tigrbl_engine_s3"]
+dependencies = ["tigrbl", "tigrbl_migrations"]
 
 [[packages]]
 id = "tigrbl_engine_snowflake"

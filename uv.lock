@@ -5528,11 +5528,13 @@ dependencies = [
 [package.optional-dependencies]
 publication = [
     { name = "kazoo" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "flake8" },
+    { name = "kazoo" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-benchmark" },
@@ -5551,12 +5553,14 @@ requires-dist = [
     { name = "clickhouse-connect", specifier = ">=0.6.0" },
     { name = "kazoo", marker = "extra == 'publication'", specifier = ">=2.10,<3" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-migrations", marker = "extra == 'publication'", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 provides-extras = ["publication"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "flake8", specifier = ">=7.0" },
+    { name = "kazoo", specifier = ">=2.10,<3" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
     { name = "pytest-benchmark", specifier = ">=4.0.0" },
@@ -5614,7 +5618,7 @@ source = { editable = "pkgs/090_engines/tigrbl_engine_dataframe" }
 dependencies = [
     { name = "pandas" },
     { name = "tigrbl" },
-    { name = "tigrbl-engine-pandas" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -5636,7 +5640,7 @@ dev = [
 requires-dist = [
     { name = "pandas", specifier = ">=2.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
-    { name = "tigrbl-engine-pandas", editable = "pkgs/090_engines/tigrbl_engine_pandas" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
@@ -6331,7 +6335,7 @@ source = { editable = "pkgs/090_engines/tigrbl_engine_s3fs" }
 dependencies = [
     { name = "s3fs" },
     { name = "tigrbl" },
-    { name = "tigrbl-engine-s3" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -6346,7 +6350,7 @@ dev = [
 requires-dist = [
     { name = "s3fs", specifier = ">=2024.6.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
-    { name = "tigrbl-engine-s3", editable = "pkgs/090_engines/tigrbl_engine_s3" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]

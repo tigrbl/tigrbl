@@ -1,29 +1,17 @@
-from botocore.session import get_session
-from .migrations import migration_capabilities, options
-
-from .engine import S3Engine, s3_capabilities, s3_engine
+from .engine import S3Engine, _clean_fragment, _connect, s3_capabilities, s3_engine
 from .session import S3Session
 
 
 class _Registration:
     def migration_capabilities(self, *, spec):
-        client = (spec.mapping or {}).get("client")
-        return migration_capabilities(
-            spec,
-            lambda: (
-                client.meta.service_model
-                if client is not None
-                else get_session().get_service_model("s3")
-            ),
-        )
+        from tigrbl_migrations.publication.s3 import boto_capabilities
+
+        return boto_capabilities(spec, _clean_fragment)
 
     def migration_provider(self, *, spec):
-        if options(spec.mapping) is None:
-            raise ValueError(
-                "engine 's3' has no migration provider without publication_key"
-            )
-        engine, _ = self.build(mapping=spec.mapping, spec=spec, dsn=spec.dsn)
-        return engine._publication_provider
+        from tigrbl_migrations.publication.s3 import boto_provider, migration_provider
+
+        return migration_provider(spec, _connect, boto_provider, _clean_fragment)
 
     def build(self, *, mapping, spec, dsn):
         return s3_engine(mapping=mapping, spec=spec, dsn=dsn)

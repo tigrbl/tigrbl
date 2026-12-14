@@ -5,16 +5,14 @@ from contextlib import contextmanager
 from uuid import uuid4
 
 import boto3
-from botocore.exceptions import ClientError
 import pytest
-
+from botocore.exceptions import ClientError
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_s3 import register as register_s3
 from tigrbl_engine_s3fs import register as register_s3fs
 from tigrbl_migrations import SQLiteMigrationProvider
 from tigrbl_migrations.errors import LockError
 from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
-
 
 _KEY = "catalog"
 _LOCK = "lease"
@@ -55,7 +53,10 @@ def store(request):
                 skip_instance_cache=True,
             )
             config = {"fs": fs}
-            put = lambda **kwargs: fs.call_s3("put_object", **kwargs)
+
+            def put(**kwargs):
+                return fs.call_s3("put_object", **kwargs)
+
         spec = EngineSpec.from_any({"kind": request.param, "bucket": bucket, **config})
         yield spec, client, bucket, put
     finally:
@@ -189,6 +190,7 @@ def _configured(spec):
 
 def test_registered_publication_lifecycle_and_normal_reads(store):
     from dataclasses import replace
+
     from tigrbl_migrations import (
         DatabaseObject,
         Migration,
@@ -318,3 +320,47 @@ def test_abandoned_lease_recovers_and_fences_stale_publisher(store):
     stale._release(owned)
     assert successor._read()[:2] == before[:2]
     assert spec.build()[1]().get_object("key") == b"successor"
+
+
+@pytest.mark.parametrize("kind", ["s3", "s3fs"])
+def test_publication_uses_the_selected_native_session(kind, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from botocore.session import get_session
+    from tigrbl_engine_s3 import S3Session
+    from tigrbl_engine_s3fs import S3FSSession
+    from tigrbl_migrations.publication.s3 import S3MigrationProvider
+
+    model = get_session().get_service_model("s3")
+    client = Mock()
+    client.meta.service_model = model
+    if kind == "s3":
+        register_s3()
+        native = S3Session
+        options = {"client": client}
+    else:
+        register_s3fs()
+        native = S3FSSession
+        fs = SimpleNamespace(call_s3=Mock(), asynchronous=False, loop=None)
+        options = {"fs": fs}
+        monkeypatch.setattr(
+            "tigrbl_migrations.publication.s3fs.sync", lambda loop, operation: model
+        )
+
+    mapping = {"kind": kind, "bucket": "catalog", **options}
+    _, direct = EngineSpec.from_any(mapping).build()
+    assert type(direct()) is native
+    spec = EngineSpec.from_any({**mapping, "publication_key": "current"})
+    assert isinstance(spec.migration_provider(), S3MigrationProvider)
+    snapshots = Mock(side_effect=[{"a": b"first"}, {"a": b"second"}])
+    monkeypatch.setattr(S3MigrationProvider, "snapshot", lambda self: snapshots())
+    _, factory = spec.build()
+    first = factory()
+    assert isinstance(first, native)
+    assert first.read_only
+    assert first.get_object("a") == b"first"
+    assert factory().get_object("a") == b"second"
+    assert first.get_object("a") == b"first"
+    with pytest.raises(RuntimeError, match="read-only"):
+        first.put_object("a", b"changed")

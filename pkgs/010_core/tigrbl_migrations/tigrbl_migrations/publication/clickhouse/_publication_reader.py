@@ -7,11 +7,9 @@ from dataclasses import replace
 from threading import RLock
 from uuid import uuid4
 
-from tigrbl_base._base import EngineSessionBase
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 
 from ._completion_evidence import ReadAdmission
-from .session import ClickHouseSession
 
 
 class PublicationPinError(RuntimeError):
@@ -26,7 +24,7 @@ def _commit_pin_transaction(transaction):
             ) from result
 
 
-class _GenerationReader(EngineSessionBase):
+class _GenerationReader:
     _has_transaction_boundary = False
 
     def __init__(
@@ -69,7 +67,7 @@ class _GenerationReader(EngineSessionBase):
         selected = copy(engine)
         selected.database = generation
         selected.kwargs = {**engine.kwargs, "settings": {"readonly": 1}}
-        self._session = ClickHouseSession(selected)
+        self._session = self.native_session(selected)
         if expected_generation is not None and dispatch is None:
             self._check_scoped_grants(selected.username, generation)
 
@@ -184,7 +182,7 @@ class _GenerationReader(EngineSessionBase):
                 self._recover_completed_markers()
 
 
-def publication_reader(engine, mapping):
+def publication_reader(engine, mapping, session_base, session_type):
     hosts = mapping.get("publication_keeper_hosts")
     root = mapping.get("publication_keeper_path")
     expected_generation = mapping.get("publication_reader_generation")
@@ -246,10 +244,13 @@ def publication_reader(engine, mapping):
             raise
         return keeper
 
+    class Reader(_GenerationReader, session_base):
+        native_session = session_type
+
     def open_session():
         keeper = open_keeper()
         try:
-            return _GenerationReader(
+            return Reader(
                 engine,
                 keeper,
                 root,

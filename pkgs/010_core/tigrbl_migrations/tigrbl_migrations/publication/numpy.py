@@ -1,16 +1,19 @@
 """Versioned publication for NumPy's single application table."""
 
-from io import BytesIO
 import json
+from dataclasses import replace
+from io import BytesIO
 
 import numpy as np
-
+from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
+
 from tigrbl_migrations.artifact import (
     ArtifactMigrationProvider,
     publication_path,
     table_rows,
 )
+from tigrbl_migrations.publication.capabilities import versioned_capabilities
 
 
 class NumpyPublication:
@@ -90,13 +93,7 @@ def migration_capabilities(*, spec):
         publication = None
     if publication is None:
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True,
-        downgrade=True,
-        rollback_on_failure=True,
-        transactional_ddl=True,
-        transaction_mode="versioned",
-    )
+    return versioned_capabilities()
 
 
 def migration_provider(*, spec):
@@ -104,3 +101,53 @@ def migration_provider(*, spec):
     if publication is None:
         raise ValueError("numpy migrations require a local publication_path")
     return publication.provider
+
+
+class _ReadOnlySnapshot:
+    """Read-only session over one committed migration snapshot."""
+
+    def __init__(self, engine) -> None:
+        super().__init__(engine)
+        self.apply_spec(None)
+
+    def apply_spec(self, spec: EngineSessionSpec | None) -> None:
+        super().apply_spec(replace(spec or EngineSessionSpec(), read_only=True))
+
+    def save(self, file=None, array=None, *, npz_key=None) -> None:
+        raise RuntimeError("write attempted in a read-only NumPy publication")
+
+    def _add_impl(self, obj):
+        raise RuntimeError("write attempted in a read-only NumPy publication")
+
+    async def _delete_impl(self, obj):
+        raise RuntimeError("write attempted in a read-only NumPy publication")
+
+    async def _tx_commit_impl(self) -> None:
+        await self._flush_impl()
+        await self._tx_rollback_impl()
+
+    async def _execute_impl(self, stmt):
+        if "delete" in type(stmt).__name__.lower():
+            raise RuntimeError("write attempted in a read-only NumPy publication")
+        return await super()._execute_impl(stmt)
+
+
+def build_reader(mapping, engine_type, catalog_type, session_type, rows_from_array):
+    publication = NumpyPublication.from_mapping(mapping)
+    table = mapping.get("table", "records")
+    pk = mapping.get("pk", "id")
+
+    class SnapshotSession(_ReadOnlySnapshot, session_type):
+        pass
+
+    def load():
+        columns, array = publication.snapshot()
+        array.flags.writeable = False
+        catalog = catalog_type(
+            rows=rows_from_array(array, columns), columns=columns, pk=pk
+        )
+        return engine_type(
+            array=array, table=table, pk=pk, columns=columns, catalog=catalog
+        )
+
+    return load(), lambda: SnapshotSession(load())

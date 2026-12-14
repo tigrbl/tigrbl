@@ -6,7 +6,6 @@ from uuid import uuid4
 
 import pytest
 from clickhouse_connect.driver.exceptions import DatabaseError
-
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_clickhouse import register
 
@@ -296,8 +295,9 @@ async def test_registry_reader_loses_admission_without_releasing_in_flight_query
 
     from kazoo.client import KazooClient
     from kazoo.exceptions import NotEmptyError
-
-    from tigrbl_engine_clickhouse._publication_reader import PublicationPinError
+    from tigrbl_migrations.publication.clickhouse._publication_reader import (
+        PublicationPinError,
+    )
 
     keeper_port = int(os.environ["TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT"])
     keeper_host = f"127.0.0.1:{keeper_port}"
@@ -434,16 +434,15 @@ def test_shared_lifecycle_with_clickhouse_generation_ledger(clickhouse):
     from contextlib import ExitStack, contextmanager
 
     from kazoo.client import KazooClient
-
-    from tigrbl_engine_clickhouse._snapshot_ledger import (
-        LEDGER_TABLE,
-        open_generation_ledger,
-        stage_generation_ledger,
-    )
     from tigrbl_migrations.composition import StorageComposition
     from tigrbl_migrations.errors import LockError
     from tigrbl_migrations.execution import MigrationExecutor
     from tigrbl_migrations.manifests import DatabaseObject, StorageManifest
+    from tigrbl_migrations.publication.clickhouse._snapshot_ledger import (
+        LEDGER_TABLE,
+        open_generation_ledger,
+        stage_generation_ledger,
+    )
     from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
     keeper_port = int(os.environ["TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT"])
@@ -652,12 +651,13 @@ async def test_reconstructs_scoped_generation_without_retiring_unknown_reads(
 ):
     from kazoo.client import KazooClient
     from kazoo.exceptions import NotEmptyError
-
-    from tigrbl_engine_clickhouse._generation_schema import (
+    from tigrbl_migrations.publication.clickhouse._generation_schema import (
         UnsupportedGenerationSchema,
         reconstruct_generation,
     )
-    from tigrbl_engine_clickhouse._publication_reader import PublicationPinError
+    from tigrbl_migrations.publication.clickhouse._publication_reader import (
+        PublicationPinError,
+    )
 
     keeper_host = f"127.0.0.1:{int(os.environ['TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT'])}"
     keeper = KazooClient(hosts=keeper_host, timeout=5)
@@ -793,8 +793,7 @@ async def test_query_finish_observation_survives_owner_and_never_releases_marker
 
     from kazoo.client import KazooClient
     from kazoo.exceptions import NotEmptyError
-
-    from tigrbl_engine_clickhouse._completion_evidence import (
+    from tigrbl_migrations.publication.clickhouse._completion_evidence import (
         ReadAdmission,
         observe_query_finish,
     )
@@ -950,8 +949,9 @@ async def test_dispatch_claim_survives_credential_holder_death(
     from kazoo.client import KazooClient
     from kazoo.exceptions import NoAuthError, NotEmptyError
     from kazoo.security import make_acl, make_digest_acl
-
-    from tigrbl_engine_clickhouse._completion_evidence import observe_query_finish
+    from tigrbl_migrations.publication.clickhouse._completion_evidence import (
+        observe_query_finish,
+    )
 
     keeper_host = f"127.0.0.1:{int(os.environ['TIGRBL_TEST_CLICKHOUSE_KEEPER_PORT'])}"
     root = f"/tigrbl_{uuid4().hex}"
@@ -970,7 +970,7 @@ import json
 import os
 import sys
 from kazoo.client import KazooClient
-from tigrbl_engine_clickhouse._read_dispatch import DispatchRejected, ReadDispatcher
+from tigrbl_migrations.publication.clickhouse._read_dispatch import DispatchRejected, ReadDispatcher
 
 keeper = KazooClient(hosts=sys.argv[1], timeout=5)
 keeper.start(timeout=5)
@@ -1198,3 +1198,37 @@ finally:
             for name in (generation, successor):
                 await admin.execute(f"DROP DATABASE IF EXISTS {name} SYNC")
             await admin.execute(f"DROP USER IF EXISTS {account}")
+
+
+def test_generation_reader_wraps_native_session_only_when_configured(monkeypatch):
+    import asyncio
+    from unittest.mock import MagicMock
+
+    from tigrbl_engine_clickhouse.engine import clickhouse_engine
+    from tigrbl_engine_clickhouse.session import ClickHouseSession
+
+    keeper = MagicMock()
+    keeper.get.return_value = (b"generation_one", MagicMock(version=3))
+    keeper.transaction.return_value.commit.return_value = []
+    monkeypatch.setattr("kazoo.client.KazooClient", lambda **kw: keeper)
+    _, native = clickhouse_engine()
+    assert type(native()) is ClickHouseSession
+    keeper.start.assert_not_called()
+    engine, factory = clickhouse_engine(
+        mapping={
+            "publication_keeper_hosts": "localhost:2181",
+            "publication_keeper_path": "/catalog",
+        }
+    )
+    reader = factory()
+    try:
+        assert reader.read_only
+        assert isinstance(reader._session, ClickHouseSession)
+        assert reader._session._engine.database == "generation_one"
+        assert engine.database == "default"
+        keeper.transaction.return_value.check.assert_called_once_with(
+            "/catalog/head", version=3
+        )
+    finally:
+        asyncio.run(reader.close())
+    keeper.close.assert_called_once()

@@ -1,22 +1,25 @@
-from .migrations import service_model
-from tigrbl_engine_s3.migrations import migration_capabilities, options
-
-from .engine import S3FSEngine, s3fs_capabilities, s3fs_engine
+from .engine import (
+    S3FSEngine,
+    _clean_fragment,
+    _connect,
+    s3fs_capabilities,
+    s3fs_engine,
+)
 from .session import S3FSSession
 
 
 class _Registration:
     def migration_capabilities(self, *, spec):
+        from tigrbl_migrations.publication.s3 import migration_capabilities
+        from tigrbl_migrations.publication.s3fs import service_model
 
-        return migration_capabilities(spec, service_model)
+        return migration_capabilities(spec, service_model, _clean_fragment)
 
     def migration_provider(self, *, spec):
-        if options(spec.mapping) is None:
-            raise ValueError(
-                "engine 's3fs' has no migration provider without publication_key"
-            )
-        engine, _ = self.build(mapping=spec.mapping, spec=spec, dsn=spec.dsn)
-        return engine._publication_provider
+        from tigrbl_migrations.publication.s3 import migration_provider
+        from tigrbl_migrations.publication.s3fs import fs_provider
+
+        return migration_provider(spec, _connect, fs_provider, _clean_fragment)
 
     def build(self, *, mapping, spec, dsn):
         return s3fs_engine(mapping=mapping, spec=spec, dsn=dsn)

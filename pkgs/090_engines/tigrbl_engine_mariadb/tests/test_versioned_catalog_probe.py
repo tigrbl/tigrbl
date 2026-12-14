@@ -5,18 +5,17 @@ probe deliberately does not install or advertise a migration provider.
 """
 
 import asyncio
-from contextlib import contextmanager
 import os
+from contextlib import contextmanager
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
-
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_mariadb import register
-from tigrbl_engine_mariadb._generation import (
+from tigrbl_migrations.publication.mariadb._generation import (
     UnsupportedCatalog,
     clone_generation,
     validate_generation,

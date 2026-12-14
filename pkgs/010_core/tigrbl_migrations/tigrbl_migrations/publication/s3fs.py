@@ -2,7 +2,8 @@
 
 from botocore.session import get_session
 from fsspec.asyn import sync
-from tigrbl_engine_s3.migrations import (
+
+from .s3 import (
     S3MigrationProvider,
     check_content_length,
     require_conditional_model,
@@ -13,7 +14,7 @@ def service_model():
     return get_session().get_service_model("s3")
 
 
-def fs_provider(engine, key):
+def fs_provider(engine, key, clean):
     fs = engine.fs
     require_conditional_model(service_model())
     if not callable(getattr(fs, "call_s3", None)) or getattr(fs, "asynchronous", False):
@@ -43,4 +44,5 @@ def fs_provider(engine, key):
         lambda **kwargs: sync(fs.loop, read, **kwargs),
         lambda **kwargs: fs.call_s3("put_object", **kwargs),
         lambda **kwargs: fs.call_s3("head_bucket", **kwargs),
+        clean,
     )

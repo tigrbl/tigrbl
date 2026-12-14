@@ -52,7 +52,7 @@ license-files = ["LICENSE", "NOTICE"]
 
 
 [project.optional-dependencies]
-publication = ["kazoo>=2.10,<3"]
+publication = ["kazoo>=2.10,<3", "tigrbl_migrations>=0.4.8,<0.5"]
 
 [project.urls]
 Organization = "https://github.com/tigrbl"
@@ -129,7 +129,8 @@ include = ["tigrbl_engine_clickhouse*"]
 
 [dependency-groups]
 dev = [
-  "tigrbl_migrations>=0.4.6.dev2,<0.5",
+  "kazoo>=2.10,<3",
+  "tigrbl_migrations>=0.4.8,<0.5",
   "pytest>=8.0",
   "pytest-asyncio>=0.24.0",
   "pytest-xdist>=3.6.1",

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
 from sqlite3 import Connection
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
@@ -16,11 +16,12 @@ from uuid import uuid4
 
 from redis import Redis
 from redis.exceptions import RedisError
-
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
+
 from tigrbl_migrations import SQLiteMigrationProvider
 from tigrbl_migrations.artifact import table_rows
 from tigrbl_migrations.errors import LockError
+from tigrbl_migrations.publication.capabilities import versioned_capabilities
 
 # Scripts use the namespace's hash slot and compare ownership before mutation.
 _RENEW = """
@@ -106,13 +107,7 @@ def migration_capabilities(*, spec):
         publication = None
     if publication is None:
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True,
-        downgrade=True,
-        rollback_on_failure=True,
-        transactional_ddl=True,
-        transaction_mode="versioned",
-    )
+    return versioned_capabilities()
 
 
 def migration_provider(*, spec):

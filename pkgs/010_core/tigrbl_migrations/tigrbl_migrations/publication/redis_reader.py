@@ -5,13 +5,12 @@ from __future__ import annotations
 from asyncio import to_thread
 from dataclasses import replace
 
-from tigrbl_base._base import EngineSessionBase
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 
-from .migrations import RedisMigrationProvider
+from .redis import RedisMigrationProvider, RedisPublication
 
 
-class _PublicationSession(EngineSessionBase):
+class _PublicationSession:
     def __init__(self, provider: RedisMigrationProvider):
         super().__init__(EngineSessionSpec(read_only=True))
         self._provider = provider
@@ -66,3 +65,12 @@ class _PublicationSession(EngineSessionBase):
 
     async def _close_impl(self) -> None:
         self._snapshot = None
+
+
+def build_reader(engine, mapping, dsn, session_base):
+    provider = RedisPublication.from_config(mapping, dsn).provider()
+
+    class SnapshotSession(_PublicationSession, session_base):
+        pass
+
+    return engine, lambda: SnapshotSession(provider)

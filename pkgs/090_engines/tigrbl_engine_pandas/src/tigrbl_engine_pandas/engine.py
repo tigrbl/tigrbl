@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
-import threading
 
 import pandas as pd
 
@@ -16,13 +16,7 @@ except Exception:
             self.read_only = read_only
 
 
-from .migrations import FramePublication, ReadOnlyFrameSnapshot
 from .session import TransactionalDataFrameSession
-
-
-class _PublishedSession(ReadOnlyFrameSnapshot, TransactionalDataFrameSession):
-    pass
-
 
 # ---- Engine object: in-memory catalog of DataFrames + versions ----
 
@@ -65,19 +59,10 @@ def pandas_engine(
       - dsn: optional DSN (not used here)
     """
     m = dict(mapping or {})
-    publication = FramePublication.from_mapping(m)
-    if publication is not None:
+    if m.get("publication_path") is not None:
+        from tigrbl_migrations.publication.frames import build_reader
 
-        def load() -> DataFrameCatalog:
-            return DataFrameCatalog(
-                tables=publication.snapshot(), pks=dict(publication.pks)
-            )
-
-        def snapshot_session() -> TransactionalDataFrameSession:
-            return _PublishedSession(load())
-
-        return load(), snapshot_session
-
+        return build_reader(m, DataFrameCatalog, TransactionalDataFrameSession)
     initial_tables = m.get("tables") or {}
     pks = m.get("pks") or {}
 

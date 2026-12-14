@@ -8,7 +8,6 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 
-from ._publication import MariaDBPublication, reader_config
 from .session import MariaDBSession, _MariaDBAlchemySession
 
 SessionFactory = Callable[[], MariaDBSession]
@@ -37,24 +36,15 @@ def mariadb_engine(
     **_: Any,
 ) -> tuple[Any, SessionFactory]:
     config = dict(mapping or {})
-    url = _mariadb_url(config, dsn)
-    publication_config = reader_config(config, url)
+    if config.get("publication_reader_dsn") is not None:
+        return publication_adapter().build_reader(config, spec, dsn)
     eng = create_engine(
-        url,
-        **(
-            {"isolation_level": "READ COMMITTED", "hide_parameters": True}
-            if publication_config is not None
-            else {}
-        ),
+        _mariadb_url(config, dsn),
         pool_size=int(config.get("pool_size") or getattr(spec, "pool_size", 10) or 10),
         max_overflow=int(config.get("max_overflow") or getattr(spec, "max", 20) or 20),
         pool_pre_ping=bool(config.get("pool_pre_ping", True)),
         future=True,
     )
-    if publication_config is not None:
-        publication = MariaDBPublication(eng, *publication_config)
-        return publication.reader, publication.session
-
     raw_maker = sessionmaker(
         bind=eng, class_=_MariaDBAlchemySession, expire_on_commit=False
     )
@@ -78,3 +68,9 @@ def mariadb_capabilities() -> dict[str, Any]:
         "read_only_enforced": True,
         "engine": "mariadb",
     }
+
+
+def publication_adapter():
+    from tigrbl_migrations.publication.mariadb import MariaDBProvider
+
+    return MariaDBProvider(_mariadb_url, MariaDBSession, _MariaDBAlchemySession)

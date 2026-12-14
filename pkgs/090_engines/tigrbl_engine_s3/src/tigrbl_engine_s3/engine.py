@@ -153,10 +153,7 @@ class S3Engine(EngineBase):
             raise RuntimeError("content-addressed storage is not enabled")
 
 
-def s3_engine(
-    *, mapping: dict[str, Any] | None = None, spec: Any = None, **_: Any
-) -> tuple[S3Engine, Callable[..., Any]]:
-    config = dict(mapping or {})
+def _connect(config, spec) -> S3Engine:
     bucket = config.get("bucket")
     if not isinstance(bucket, str) or not bucket:
         raise TypeError("mapping['bucket'] must be a non-empty string")
@@ -187,7 +184,7 @@ def s3_engine(
                 client_kwargs[target] = config[source]
         client = session.client("s3", **client_kwargs)
 
-    engine = S3Engine(
+    return S3Engine(
         client=client,
         bucket=bucket,
         prefix=str(config.get("prefix") or ""),
@@ -198,18 +195,19 @@ def s3_engine(
         spec=spec,
     )
 
-    from .migrations import options
 
-    if (publication_key := options(config)) is not None:
-        from .migrations import boto_provider
-        from .publication_session import _PublicationSession
-
-        engine._publication_provider = boto_provider(engine, publication_key)
-        return engine, lambda session_spec=None: _PublicationSession(
-            engine, engine._publication_provider, session_spec
-        )
-
+def s3_engine(
+    *, mapping: dict[str, Any] | None = None, spec: Any = None, **_: Any
+) -> tuple[S3Engine, Callable[..., Any]]:
+    config = dict(mapping or {})
+    engine = _connect(config, spec)
     from .session import S3Session
+
+    if config.get("publication_key") is not None:
+        from tigrbl_migrations.publication.object_reader import build_reader
+        from tigrbl_migrations.publication.s3 import boto_provider
+
+        return build_reader(engine, config, S3Session, boto_provider, _clean_fragment)
 
     def session_factory(session_spec: Any = None) -> S3Session:
         return S3Session(engine, spec=session_spec)

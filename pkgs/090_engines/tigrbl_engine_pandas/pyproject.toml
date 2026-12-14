@@ -50,7 +50,7 @@ requires-python = ">=3.11,<3.16"
 dependencies = [
   "pandas>=2.0",
   "tigrbl>=0.4.8",
-  "tigrbl-migrations>=0.4.6.dev2",
+  "tigrbl-migrations>=0.4.8",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

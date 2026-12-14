@@ -1,17 +1,19 @@
 """Fenced publication of a SQLite migration image in one S3 object."""
 
+import json
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from email.utils import parsedate_to_datetime
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from botocore.exceptions import ClientError
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
+
 from tigrbl_migrations import SQLiteMigrationProvider
 from tigrbl_migrations.errors import LockError
+from tigrbl_migrations.publication.capabilities import versioned_capabilities
 
 _MAX_IMAGE = 16 * 1024 * 1024
 _MAX_HEADER = 4096
@@ -31,13 +33,11 @@ def _clock(response):
     return int(parsedate_to_datetime(date).timestamp())
 
 
-def options(mapping):
+def options(mapping, clean):
     config = mapping or {}
     key = config.get("publication_key")
     if key is not None:
-        from .engine import _clean_fragment
-
-        _clean_fragment(key, name="publication_key")
+        clean(key, name="publication_key")
         if config.get("cas") or config.get("put_options"):
             raise ValueError(
                 "publication_key requires catalog mode without direct CAS or put_options"
@@ -51,20 +51,26 @@ def require_conditional_model(model):
         raise ValueError("publication requires an SDK supporting conditional PutObject")
 
 
-def migration_capabilities(spec, service_model):
+def boto_capabilities(spec, clean):
+    from botocore.session import get_session
+
+    def service_model():
+        client = (spec.mapping or {}).get("client")
+        if client is not None:
+            return client.meta.service_model
+        return get_session().get_service_model("s3")
+
+    return migration_capabilities(spec, service_model, clean)
+
+
+def migration_capabilities(spec, service_model, clean):
     try:
-        if options(spec.mapping) is None:
+        if options(spec.mapping, clean) is None:
             return MigrationCapabilities()
         require_conditional_model(service_model())
     except (AttributeError, TypeError, ValueError):
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True,
-        downgrade=True,
-        rollback_on_failure=True,
-        transactional_ddl=True,
-        transaction_mode="versioned",
-    )
+    return versioned_capabilities()
 
 
 @dataclass(frozen=True)
@@ -80,7 +86,8 @@ class S3MigrationProvider:
 
     lease_seconds = 120
 
-    def __init__(self, bucket, key, get, put, head_bucket):
+    def __init__(self, bucket, key, get, put, head_bucket, clean):
+        self.clean = clean
         self.bucket = bucket
         self.key = key
         self._get = get
@@ -182,7 +189,7 @@ class S3MigrationProvider:
                     size = db.execute("PRAGMA page_size").fetchone()[0]
                     if pages * size > _MAX_IMAGE:
                         raise ValueError("S3 catalog exceeds the 16 MiB limit")
-                    _objects(db)
+                    _objects(db, self.clean)
                 self._commit(owned, Path(local.path).read_bytes())
                 committed = True
         finally:
@@ -199,11 +206,10 @@ class S3MigrationProvider:
 
     def snapshot(self):
         with self.inspect() as (db, _):
-            return {} if db is None else _objects(db)
+            return {} if db is None else _objects(db, self.clean)
 
 
-def _objects(db):
-    from .engine import _clean_fragment
+def _objects(db, clean):
 
     if not db.execute(
         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=? COLLATE NOCASE",
@@ -216,7 +222,7 @@ def _objects(db):
     result = {}
     for key, value in db.execute("SELECT key, value FROM objects"):
         if (
-            _clean_fragment(key, name="object key") != key
+            clean(key, name="object key") != key
             or key in result
             or not isinstance(value, bytes)
         ):
@@ -232,7 +238,7 @@ def check_content_length(response):
         raise ValueError("S3 migration publication exceeds the size limit")
 
 
-def boto_provider(engine, key):
+def boto_provider(engine, key, clean):
     client = engine.client
     require_conditional_model(client.meta.service_model)
 
@@ -249,4 +255,14 @@ def boto_provider(engine, key):
         read,
         client.put_object,
         client.head_bucket,
+        clean,
     )
+
+
+def migration_provider(spec, connect, provider_factory, clean):
+    key = options(spec.mapping, clean)
+    if key is None:
+        raise ValueError(
+            f"engine {spec.kind!r} has no migration provider without publication_key"
+        )
+    return provider_factory(connect(spec.mapping, spec), key, clean)

@@ -2,10 +2,10 @@
 
 import argparse
 import asyncio
-from dataclasses import replace
 import json
 import os
 import sys
+from dataclasses import replace
 from time import monotonic, sleep
 from types import SimpleNamespace
 from uuid import uuid4
@@ -13,11 +13,9 @@ from uuid import uuid4
 import fakeredis
 import pytest
 from redis.exceptions import ConnectionError
-
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_redis import RedisSession, register
-from tigrbl_engine_redis.migrations import RedisPublication
 from tigrbl_migrations import (
     DatabaseObject,
     Migration,
@@ -27,6 +25,7 @@ from tigrbl_migrations import (
 )
 from tigrbl_migrations.cli import configure, execute
 from tigrbl_migrations.errors import LockError
+from tigrbl_migrations.publication.redis import RedisPublication
 from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 

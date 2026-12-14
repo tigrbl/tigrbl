@@ -1,14 +1,13 @@
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
-import threading
 from typing import Any, Callable
 
 import numpy as np
 
-from .migrations import NumpyPublication
-from .session import NumpySession, _PublishedNumpySession
+from .session import NumpySession
 
 
 @dataclass
@@ -104,24 +103,12 @@ def numpy_engine(
     if not isinstance(pk, str) or not pk:
         raise TypeError("mapping['pk'] must be a non-empty string")
 
-    publication = NumpyPublication.from_mapping(config)
-    if publication is not None:
+    if config.get("publication_path") is not None:
+        from tigrbl_migrations.publication.numpy import build_reader
 
-        def load() -> NumpyEngine:
-            columns, array = publication.snapshot()
-            array.flags.writeable = False
-            catalog = NumpyCatalog(
-                rows=_rows_from_array(array, columns), columns=columns, pk=pk
-            )
-            return NumpyEngine(
-                array=array, table=table, pk=pk, columns=columns, catalog=catalog
-            )
-
-        def snapshot_session() -> NumpySession:
-            return _PublishedNumpySession(load())
-
-        return load(), snapshot_session
-
+        return build_reader(
+            config, NumpyEngine, NumpyCatalog, NumpySession, _rows_from_array
+        )
     array = _resolve_array(config)
     inferred_cols = 1 if array.ndim <= 1 else int(array.shape[1])
     columns = list(

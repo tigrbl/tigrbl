@@ -14,7 +14,7 @@ dependencies = [
   "SQLAlchemy>=2.0.22,<3.0",
   "PyMySQL>=1.1,<2.0",
   "tigrbl>=0.4.8,<0.5",
-  "tigrbl_migrations>=0.4.6.dev2,<0.5",
+  "tigrbl_migrations>=0.4.8,<0.5",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

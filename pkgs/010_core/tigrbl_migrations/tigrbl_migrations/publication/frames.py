@@ -1,17 +1,18 @@
 """Versioned catalog snapshots shared by the pandas-backed engines."""
 
-from dataclasses import replace
 import json
+from dataclasses import replace
 
 import pandas as pd
-
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
+
 from tigrbl_migrations.artifact import (
     ArtifactMigrationProvider,
     publication_path,
     table_rows,
 )
+from tigrbl_migrations.publication.capabilities import versioned_capabilities
 
 
 class FramePublication:
@@ -84,13 +85,7 @@ def migration_capabilities(*, spec):
         publication = None
     if publication is None:
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True,
-        downgrade=True,
-        rollback_on_failure=True,
-        transactional_ddl=True,
-        transaction_mode="versioned",
-    )
+    return versioned_capabilities()
 
 
 def migration_provider(*, spec):
@@ -119,3 +114,15 @@ class ReadOnlyFrameSnapshot:
         if "delete" in type(stmt).__name__.lower():
             raise RuntimeError("write attempted in a read-only DataFrame publication")
         return await super()._execute_impl(stmt)
+
+
+def build_reader(mapping, catalog_type, session_type):
+    publication = FramePublication.from_mapping(mapping)
+
+    class SnapshotSession(ReadOnlyFrameSnapshot, session_type):
+        pass
+
+    def load():
+        return catalog_type(tables=publication.snapshot(), pks=dict(publication.pks))
+
+    return load(), lambda: SnapshotSession(load())
