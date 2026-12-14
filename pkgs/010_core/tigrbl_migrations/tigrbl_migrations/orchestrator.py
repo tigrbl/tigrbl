@@ -53,7 +53,7 @@ class MigrationOrchestrator:
                 manifest = by_component[migration.component]
                 if migration.kind is MigrationKind.STANDARD:
                     assert migration.upgrade is not None
-                    migration.upgrade(self.ledger.connection)
+                    migration.upgrade(self.ledger.migration_connection)
                     mode = "executed"
                 elif migration.kind is MigrationKind.ADOPT:
                     mode = "adopted"
@@ -139,7 +139,7 @@ class MigrationOrchestrator:
             plan = self.plan_downgrade(target)
             for migration in plan.ordered:
                 assert migration.downgrade is not None
-                migration.downgrade(self.ledger.connection)
+                migration.downgrade(self.ledger.migration_connection)
                 self.ledger.revert_revision(migration)
             for manifest in target.manifests:
                 self.ledger.reconcile_objects(manifest)

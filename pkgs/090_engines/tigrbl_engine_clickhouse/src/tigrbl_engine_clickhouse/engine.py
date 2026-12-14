@@ -2,6 +2,7 @@ from __future__ import annotations
 from typing import Any, Callable, Tuple, Mapping, Optional
 
 from tigrbl._concrete._engine import Engine  # first-class engine façade
+from ._publication_reader import publication_reader
 from .session import ClickHouseSession
 
 
@@ -56,6 +57,10 @@ def clickhouse_engine(
         verify=m.get("verify") or kwargs.get("verify"),
         **kwargs,
     )
+
+    publication_factory = publication_reader(engine, m)
+    if publication_factory is not None:
+        return engine, publication_factory
 
     def session_factory() -> ClickHouseSession:
         return ClickHouseSession(engine)

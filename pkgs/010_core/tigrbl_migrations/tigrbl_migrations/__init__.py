@@ -11,7 +11,7 @@ from .locks import DeploymentLock, LockedComponent
 from .manifests import ComponentManifest, DatabaseObject, SchemaRequirement, StorageManifest
 from .migration import Migration, MigrationGraph, MigrationKind, MigrationPlan, build_plan
 from .orchestrator import MigrationOrchestrator
-from .provider import MigrationProvider, SQLiteMigrationProvider
+from .provider import MigrationLedgerProvider, MigrationProvider, SQLiteMigrationProvider
 from .version import MANIFEST_VERSION
 
 __all__ = [
@@ -33,6 +33,7 @@ __all__ = [
     "MigrationGraph",
     "MigrationKind",
     "MigrationLedger",
+    "MigrationLedgerProvider",
     "MigrationOrchestrator",
     "MigrationPlan",
     "MigrationProvider",

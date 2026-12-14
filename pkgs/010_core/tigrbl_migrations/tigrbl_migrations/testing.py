@@ -40,6 +40,7 @@ def assert_transactional_migration_lifecycle(provider, *, verify_artifact=None) 
     from .execution import MigrationExecutor
     from .ledger import _execute, _rows
     from .manifests import DatabaseObject
+    from .provider import _ledger_for
 
     fault: str | None = "upgrade"
 
@@ -106,15 +107,11 @@ def assert_transactional_migration_lifecycle(provider, *, verify_artifact=None) 
                 assert _rows(
                     _execute(connection, "SELECT id FROM migration_extra")
                 ) == [(1,)]
-            owners = _rows(
-                _execute(
-                    connection, "SELECT physical_name FROM tigrbl_schema_ownership"
-                )
-            )
+            owners = _ledger_for(provider, connection).snapshot()["ownership"]
             expected = {
                 name for name in ("migration_base", "migration_extra") if name in tables
             }
-            assert {row[0] for row in owners} == expected
+            assert {row[1] for row in owners} == expected
         assert executor.status()["applied_revisions"] == revisions
         if verify_artifact is not None:
             verify_artifact(extra)

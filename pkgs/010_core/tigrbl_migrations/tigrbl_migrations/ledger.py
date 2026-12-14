@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import uuid
 from dataclasses import dataclass
 from typing import Any, Iterable
@@ -85,6 +86,51 @@ def _now() -> str:
 @dataclass(slots=True)
 class MigrationLedger:
     connection: Any
+
+    @property
+    def migration_connection(self) -> Any:
+        """Connection passed to migration callbacks for application schema and data."""
+        return self.connection
+
+    def begin_execution(
+        self, execution_id: str, direction: str, initial_state: dict
+    ) -> None:
+        _execute(
+            self.connection,
+            "INSERT INTO tigrbl_migration_executions "
+            "(execution_id, direction, initial_state, outcome) VALUES (?, ?, ?, ?)",
+            (execution_id, direction, json.dumps(initial_state), "pending"),
+        )
+
+    def execution(self, execution_id: str) -> tuple[str, str] | None:
+        rows = _rows(
+            _execute(
+                self.connection,
+                "SELECT initial_state, outcome FROM tigrbl_migration_executions "
+                "WHERE execution_id = ?",
+                (execution_id,),
+            )
+        )
+        if not rows:
+            return None
+        initial_state, outcome = rows[0]
+        return initial_state, outcome
+
+    def pending_executions(self) -> list[tuple[str, str]]:
+        return _rows(
+            _execute(
+                self.connection,
+                "SELECT execution_id, direction FROM tigrbl_migration_executions "
+                "WHERE outcome = 'pending' ORDER BY execution_id",
+            )
+        )
+
+    def complete_execution(self, execution_id: str, outcome: str) -> None:
+        _execute(
+            self.connection,
+            "UPDATE tigrbl_migration_executions SET outcome = ? WHERE execution_id = ?",
+            (outcome, execution_id),
+        )
 
     def bootstrap(self) -> None:
         for ddl in DDL:
