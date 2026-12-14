@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl"
-version = "0.4.8"
+version = "0.4.9"
 description = "Schema-first ASGI framework for REST, JSON-RPC, streaming, SSE, WebSocket, runtime plans, hooks, diagnostics, and engine plugins."
 readme = "README.md"
 license = "Apache-2.0"
@@ -53,17 +53,17 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl-core>=0.4.9",
-    "tigrbl-migrations>=0.4.8",
-    "tigrbl-base>=0.4.8",
-    "tigrbl-concrete>=0.4.9",
-    "tigrbl-orm>=0.4.8",
-    "tigrbl-runtime>=0.4.8",
-    "tigrbl-atoms>=0.4.8",
-    "tigrbl-kernel>=0.4.8",
-    "tigrbl-ops-control>=0.4.1",
-    "tigrbl-ops-stream>=0.4.1",
-    "tigrbl-ops-oltp>=0.4.9",
+    "tigrbl-core>=0.4.10",
+    "tigrbl-migrations>=0.4.9",
+    "tigrbl-base>=0.4.9",
+    "tigrbl-concrete>=0.4.10",
+    "tigrbl-orm>=0.4.9",
+    "tigrbl-runtime>=0.4.9",
+    "tigrbl-atoms>=0.4.9",
+    "tigrbl-kernel>=0.4.9",
+    "tigrbl-ops-control>=0.4.2",
+    "tigrbl-ops-stream>=0.4.2",
+    "tigrbl-ops-oltp>=0.4.10",
     "pydantic>=2.0.0",
     "sqlalchemy>=2.0",
     "aiosqlite>=0.19.0",
@@ -85,16 +85,16 @@ Issues = "https://github.com/tigrbl/tigrbl/issues"
 tigrbl = "tigrbl.cli:console_main"
 
 [project.optional-dependencies]
-mqtt = ["tigrbl-subprotocol-mqtt>=0.4.1"]
-moqt = ["tigrbl-subprotocol-moqt>=0.4.1"]
-haptics = ["tigrbl-subprotocol-haptics>=0.4.1"]
-agentbus = ["tigrbl-subprotocol-agentbus>=0.4.1"]
-protobuf = ["tigrbl-codec-protobuf>=0.4.1"]
-msgpack = ["tigrbl-codec-msgpack>=0.4.1"]
-fixed = ["tigrbl-codec-fixed>=0.4.1"]
-cbor = ["tigrbl-codec-cbor>=0.4.1"]
+mqtt = ["tigrbl-subprotocol-mqtt>=0.4.2"]
+moqt = ["tigrbl-subprotocol-moqt>=0.4.2"]
+haptics = ["tigrbl-subprotocol-haptics>=0.4.2"]
+agentbus = ["tigrbl-subprotocol-agentbus>=0.4.2"]
+protobuf = ["tigrbl-codec-protobuf>=0.4.2"]
+msgpack = ["tigrbl-codec-msgpack>=0.4.2"]
+fixed = ["tigrbl-codec-fixed>=0.4.2"]
+cbor = ["tigrbl-codec-cbor>=0.4.2"]
 numba = [
-    "tigrbl-runtime[numba]>=0.4.8",
+    "tigrbl-runtime[numba]>=0.4.9",
 ]
 postgres = [
     "asyncpg>=0.30.0",
@@ -105,8 +105,8 @@ templates = [
 ]
 servers = [
     "uvicorn",
-    "tigrcorn>=0.3.20",
-    "tigr-asgi-contract==0.3.6",
+    "tigrcorn>=0.3.22",
+    "tigr-asgi-contract==0.3.7",
     "hypercorn>=0.16.0",
     "gunicorn>=21.2.0",
 ]
@@ -114,8 +114,8 @@ uvicorn = [
     "uvicorn",
 ]
 tigrcorn = [
-    "tigrcorn>=0.3.20",
-    "tigr-asgi-contract==0.3.6",
+    "tigrcorn>=0.3.22",
+    "tigr-asgi-contract==0.3.7",
 ]
 hypercorn = [
     "hypercorn>=0.16.0",
@@ -124,7 +124,7 @@ gunicorn = [
     "gunicorn>=21.2.0",
 ]
 tests = [
-    "tigrbl-tests>=0.4.7",
+    "tigrbl-tests>=0.4.8",
 ]
 
 [tool.uv.sources]

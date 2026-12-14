@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl_engine_clickhouse"
-version = "0.4.7"
+version = "0.4.8"
 description = "ClickHouse engine plugin for analytical database sessions, warehouse workloads, and Tigrbl engine registration."
 readme = "README.md"
 license = "Apache-2.0"
@@ -45,7 +45,7 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-  "tigrbl>=0.4.8",
+  "tigrbl>=0.4.9",
   "clickhouse-connect>=0.6.0",
 ]
 license-files = ["LICENSE", "NOTICE"]

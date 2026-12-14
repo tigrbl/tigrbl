@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-base"
-version = "0.4.8"
+version = "0.4.9"
 description = "Base contract package for Tigrbl apps, routers, tables, sessions, middleware, requests, responses, bindings, and engine interfaces."
 readme = "README.md"
 license = "Apache-2.0"
@@ -53,8 +53,8 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl-core>=0.4.9",
-    "tigrbl-atoms>=0.4.8",
+    "tigrbl-core>=0.4.10",
+    "tigrbl-atoms>=0.4.9",
     "sqlalchemy>=2.0",
     "pydantic>=2.0",
 ]

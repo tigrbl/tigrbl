@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 description = "Read and write fixed-size records."
 name = "tigrbl-framing-fixed-size"
-version = "0.4.1"
+version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = [
-    "tigrbl-core>=0.4.9",
-    "tigrbl-framing-base>=0.4.1",
+    "tigrbl-core>=0.4.10",
+    "tigrbl-framing-base>=0.4.2",
 ]
 
 [tool.uv.sources]
