@@ -1,0 +1,4 @@
+Python 3.12.13, PyIceberg 0.12.0, local SQLite-backed Iceberg catalog
+python -m pytest -o asyncio_default_fixture_loop_scope=function pkgs/090_engines/tigrbl_engine_iceberg/tests/test_ltap.py pkgs/010_core/tigrbl_core/tests/test_engine_op_capabilities.py pkgs/060_ops/tigrbl_ops_ltap/docs/readme/test_examples.py pkgs/090_engines/tigrbl_engine_iceberg/docs/readme/test_examples.py pkgs/210_tests/tigrbl_tests/tests/unit/test_package_layers.py -q --disable-warnings
+..............                                                           [100%]
+14 passed, 3 warnings in 2.17s
