@@ -129,6 +129,30 @@ The walkthrough above is retained. The entry surface can be loaded with:
 
 Configure `tigrbl_engine_mariadb` through the APIs in [package source](https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_mariadb/src/tigrbl_engine_mariadb/__init__.py); its [manifest](https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_mariadb/pyproject.toml) describes installation requirements, not an implicit service configuration. No additional package-global configuration contract is inferred from dependencies.
 
+To opt in to versioned publication on MariaDB 11.4 or newer, configure
+the synchronous `mariadb` engine with a writer `dsn` and a
+`publication_reader_dsn` for the same pre-created authority database.
+Use a dedicated writer with privileges to create and drop generation
+databases, migrate their contents and manage generation SELECT grants.
+Provision a distinct reader with SELECT on the authority database and no
+write grants. Set `publication_reader_host` to the reader's MariaDB account
+host when it differs from `%`.
+
+Use `spec.migration_provider()` with the migration executor and the
+session factory from `spec.build()` for generation-relative reads. Each
+read-only session keeps its published generation until close, including
+across its own commits. Put changes to generation data in migrations and
+use unqualified SQL for managed tables. The consistency guarantee covers
+reads through the session factory. Direct SQL connections to physical
+databases and explicitly qualified cross-database reads are outside it.
+Bootstrap starts with an empty catalog.
+
+The provider supports ordinary InnoDB tables, indexes, defaults and
+generation-local foreign keys. It rejects unsupported catalog objects
+before switching the pointer. Call `spec.migration_provider().collect(limit=8,
+retain=1)` from maintenance to remove obsolete generations in bounded
+batches. The current generation and active reader pins are protected.
+
 ### Error Handling
 
 The inspected `tigrbl_engine_mariadb` source raises `ValueError`. Handle these at the calling boundary and consult the implementation for the triggering conditions.
