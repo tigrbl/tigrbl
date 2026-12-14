@@ -5,6 +5,8 @@ from enum import Enum
 from typing import Any
 
 from tigrbl_atoms import protocol_scope
+from tigrbl_atoms.atoms.ingress import identity_specs
+from tigrbl_core._spec import AtomLifetime
 from tigrbl_atoms.atoms.transport.asgi_channel import bind_asgi_ingress
 from tigrbl_atoms.protocol_scope import AsgiScope, AsgiScopeKind
 from tigrbl_typing.gw.raw import GwRawEnvelope
@@ -23,13 +25,28 @@ class AsgiLifecycle(str, Enum):
 class AsgiIngressPlan:
     lifecycle: AsgiLifecycle
     default_scheme: str | None = None
+    request_bound: bool = False
+
+
+def _compile_ingress(lifecycle, specs, scheme=None):
+    available = set()
+    request_bound = False
+    for spec in specs:
+        if not available.issuperset(spec.requires):
+            raise ValueError(f"missing identity prerequisites for {spec.name}")
+        available.update(spec.provides)
+        if spec.lifetime == AtomLifetime.REQUEST:
+            request_bound = spec.compilation.bindable
+    if request_bound and lifecycle != AsgiLifecycle.REQUEST:
+        raise ValueError("request identity requires a request scope")
+    return AsgiIngressPlan(lifecycle, scheme, request_bound)
 
 
 _INGRESS_PLANS = {
-    AsgiScopeKind.HTTP: AsgiIngressPlan(AsgiLifecycle.REQUEST),
-    AsgiScopeKind.WEBSOCKET: AsgiIngressPlan(AsgiLifecycle.WEBSOCKET_SESSION, "ws"),
-    AsgiScopeKind.WEBTRANSPORT: AsgiIngressPlan(
-        AsgiLifecycle.WEBTRANSPORT_SESSION, "webtransport"
+    AsgiScopeKind.HTTP: _compile_ingress(AsgiLifecycle.REQUEST, identity_specs.HTTP),
+    AsgiScopeKind.WEBSOCKET: _compile_ingress(AsgiLifecycle.WEBSOCKET_SESSION, identity_specs.WEBSOCKET, "ws"),
+    AsgiScopeKind.WEBTRANSPORT: _compile_ingress(
+        AsgiLifecycle.WEBTRANSPORT_SESSION, identity_specs.WEBTRANSPORT, "webtransport"
     ),
     AsgiScopeKind.LIFESPAN: AsgiIngressPlan(AsgiLifecycle.APPLICATION),
 }
@@ -104,7 +121,9 @@ async def dispatch_scope(
     scope["app"] = app
     if plan.default_scheme and not scope.get("scheme"):
         scope["scheme"] = plan.default_scheme
-    send = bind_asgi_ingress(scope, projection, send, app.trace_sink)
+    send = bind_asgi_ingress(
+        scope, projection, send, app.trace_sink, request_bound=plan.request_bound
+    )
     if plan.lifecycle is AsgiLifecycle.APPLICATION:
         await app._handle_lifespan(scope, receive, send)
         return

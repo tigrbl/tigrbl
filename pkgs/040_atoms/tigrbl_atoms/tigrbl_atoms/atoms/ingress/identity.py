@@ -7,6 +7,38 @@ from os import urandom
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
 
+def _bound_request(scope, state, metadata):
+    """Read reusable facts only when the live v1 mapping still agrees."""
+    connection = getattr(metadata, "connection", None)
+    connection_id = getattr(connection, "connection_id", None)
+    request = metadata.get("request_id")
+    if (type(connection_id) is not str or not connection_id.strip() or type(metadata.get("version")) is not int
+            or metadata["version"] != 1 or connection_id != metadata.get("connection_id")
+            or type(request) is not str or not request.strip() or "transport_session_id" in metadata):
+        return None
+    result = {"connection_id": connection_id, "request_id": request}
+    stream = metadata.get("http_stream_id")
+    if stream is not None:
+        if not isinstance(stream, str) or not re.fullmatch(r"0|[1-9][0-9]*", stream):
+            return None
+        result["http_stream_id"] = stream
+    if state.get("tigrbl_trusted_correlation") is True or any(
+        key.lower() == b"traceparent" for key, _ in scope.get("headers", ())
+    ):
+        result["correlation_id"] = _trusted_correlation(scope) or _uuid_hex()
+        result.update(_trace_identity(scope))
+    else:
+        raw = bytearray(urandom(40))
+        for offset in (0, 16):
+            raw[offset + 6] = (raw[offset + 6] & 15) | 64
+            raw[offset + 8] = (raw[offset + 8] & 63) | 128
+        text = raw.hex()
+        result["correlation_id"] = text[:32]
+        result["trace_id"] = text[32:64]
+        result["span_id"] = text[64:]
+    return result
+
+
 def _uuid_hex():
     """Build UUIDv4 hex directly without allocating an intermediate UUID."""
     data = bytearray(urandom(16))
@@ -76,7 +108,7 @@ def _trace_identity(scope):
     return {"trace_id": _uuid_hex(), "span_id": urandom(8).hex()}
 
 
-def prepare_transport_identity(scope):
+def prepare_transport_identity(scope, *, borrow=False):
     """Resolve carrier metadata once, retaining WT identity across dispatches."""
     scope_type = projected_scope_type(scope)
     if scope_type not in {"http", "websocket", "webtransport"}:
@@ -90,16 +122,24 @@ def prepare_transport_identity(scope):
         return existing.copy()
 
     extensions = scope.get("extensions")
-    extensions = extensions if isinstance(extensions, Mapping) else {}
-    normalized = scope.get("ext")
-    normalized = normalized if isinstance(normalized, Mapping) else {}
-    metadata = extensions.get("tigr.transport_identity", normalized.get("transport_identity"))
+    if type(extensions) is not dict and not isinstance(extensions, Mapping):
+        extensions = {}
+    if "tigr.transport_identity" in extensions:
+        metadata = extensions["tigr.transport_identity"]
+    else:
+        normalized = scope.get("ext")
+        metadata = normalized.get("transport_identity") if isinstance(normalized, Mapping) else None
+    if scope_type == "http" and isinstance(metadata, dict) and type(metadata) is not dict:
+        identity = _bound_request(scope, state, metadata)
+        if identity is not None:
+            state["_tigrbl_transport_identity"] = identity if borrow else identity.copy()
+            return identity
     if (scope_type == "http" and metadata is None
             and state.get("tigrbl_trusted_correlation") is not True
             and type(scope.get("headers", ())) in (list, tuple)
             and not any(key.lower() == b"traceparent" for key, _ in scope.get("headers", ()))):
         identity = _fresh_http_identity()
-        state["_tigrbl_transport_identity"] = identity.copy()
+        state["_tigrbl_transport_identity"] = identity if borrow else identity.copy()
         return identity
     legacy_session = _legacy_transport_session(scope, extensions, scope_type)
     identity = {}
@@ -136,7 +176,7 @@ def prepare_transport_identity(scope):
             identity["transport_session_id"] = legacy_session or _uuid_hex()
         if scope_type == "webtransport":
             identity["correlation_id"] = _uuid_hex()
-    state["_tigrbl_transport_identity"] = identity.copy()
+    state["_tigrbl_transport_identity"] = identity if borrow else identity.copy()
     return identity
 
 

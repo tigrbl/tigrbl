@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from datetime import datetime, timezone
+from inspect import CO_COROUTINE, iscoroutinefunction
+from types import FunctionType, MethodType
 from time import perf_counter_ns
 from typing import Any
 
@@ -70,7 +72,8 @@ def _observe_webtransport_close(scope: dict[str, Any], send: Any) -> Any:
 
 
 def bind_asgi_ingress(
-    scope: dict[str, Any], projection: AsgiScope, send: Any, sink: TraceSink | None
+    scope: dict[str, Any], projection: AsgiScope, send: Any, sink: TraceSink | None,
+    *, request_bound=False,
 ) -> Any:
     """Bind transport identity and HTTP response correlation to the carrier."""
     scope_type = projection.kind.value
@@ -86,7 +89,10 @@ def bind_asgi_ingress(
     ):
         return send
 
-    identity = prepare_transport_identity(scope)
+    if request_bound and sink is None:
+        identity = prepare_transport_identity(scope, borrow=True)
+    else:
+        identity = prepare_transport_identity(scope)
     if sink is not None:
         details = {**identity, "path": scope.get("path")}
         emit_trace(sink, "Scope opened", transport_name(scope_type), details)
@@ -94,6 +100,19 @@ def bind_asgi_ingress(
         return send
 
     correlation_id = identity["correlation_id"].encode("ascii")
+
+    if request_bound and sink is None:
+        bind = getattr(send, "bind_tigr_correlation", None)
+        if callable(bind):
+            # The capability is synchronous. Avoid general callable inspection
+            # for the ordinary methods and functions exposed by ASGI servers.
+            asynchronous = (
+                bind.__code__.co_flags & CO_COROUTINE
+                if type(bind) in (MethodType, FunctionType)
+                else iscoroutinefunction(bind) or iscoroutinefunction(bind.__call__)
+            )
+            if not asynchronous and bind(correlation_id) is True:
+                return send
 
     async def send_with_correlation(message):
         if message.get("type") == "http.response.start":

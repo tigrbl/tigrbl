@@ -9,6 +9,7 @@ class AtomLifetime(StrEnum):
     APPLICATION = "application"
     CONNECTION = "connection"
     SESSION = "session"
+    REQUEST = "request"
     STREAM = "stream"
     RECORD = "record"
     INVOCATION = "invocation"

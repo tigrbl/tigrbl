@@ -11,9 +11,9 @@ def test_hooked_rpc_binding_and_result_parity(monkeypatch):
     identities = []
     original = asgi_channel.prepare_transport_identity
 
-    def observe(scope):
+    def observe(scope, **kwargs):
         identities.append(scope["type"])
-        return original(scope)
+        return original(scope, **kwargs)
 
     monkeypatch.setattr(asgi_channel, "prepare_transport_identity", observe)
 
