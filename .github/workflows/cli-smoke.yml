@@ -20,9 +20,8 @@ on:
 jobs:
   runner-policy:
     if: ${{ inputs.policy_only && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
-    runs-on:
-      group: tigrbl-trusted
-      labels: ${{ 'sad-lewin' }}
+    # The API-only trust check must be able to run while the test pool is busy.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: read
