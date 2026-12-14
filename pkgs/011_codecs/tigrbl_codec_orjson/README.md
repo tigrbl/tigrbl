@@ -1,10 +1,5 @@
 # tigrbl-codec-orjson
 
-Select this optional provider with `JsonCodecSpec(provider="orjson")` or
-`JsonRpcFramingSpec().record(provider="orjson")`. It writes compact UTF-8
-bytes. Nonfinite values encode as `null`, integer precision is limited and
-ASCII escaping is unavailable. The standard provider remains the default.
-
 <!-- readme-standards:begin branding -->
 <p align="center"><a href="https://github.com/tigrbl/tigrbl"><img src="https://raw.githubusercontent.com/tigrbl/tigrbl/master/assets/tigrbl.brand.theme.svg" alt="Tigrbl" width="300"></a></p>
 <p align="center"><strong>tigrbl-codec-orjson</strong></p>
@@ -39,6 +34,11 @@ ASCII escaping is unavailable. The standard provider remains the default.
 ### Summary
 
 Serialize compact UTF-8 JSON with the optional orjson provider.
+
+Select this optional provider with `JsonCodecSpec(provider="orjson")` or
+`JsonRpcFramingSpec().record(provider="orjson")`. It writes compact UTF-8
+bytes. Nonfinite values encode as `null`, integer precision is limited and
+ASCII escaping is unavailable. The standard provider remains the default.
 
 ### Why This Package
 
