@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import threading
 from dataclasses import dataclass, field
 from pathlib import Path
+import threading
 from typing import Any, Callable
 
 import numpy as np
@@ -103,12 +103,6 @@ def numpy_engine(
     if not isinstance(pk, str) or not pk:
         raise TypeError("mapping['pk'] must be a non-empty string")
 
-    if config.get("publication_path") is not None:
-        from tigrbl_migrations.publication.numpy import build_reader
-
-        return build_reader(
-            config, NumpyEngine, NumpyCatalog, NumpySession, _rows_from_array
-        )
     array = _resolve_array(config)
     inferred_cols = 1 if array.ndim <= 1 else int(array.shape[1])
     columns = list(

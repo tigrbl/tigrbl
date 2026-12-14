@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from uuid import uuid4
 
 from .composition import StorageComposition
 from .errors import ExecutionError, LedgerError
+from .ledger import MigrationLedger
 from .migration import Migration, MigrationPlan
 from .orchestrator import MigrationOrchestrator
-from .provider import MigrationProvider, _ledger_for
+from .provider import MigrationProvider
 
 
 @dataclass(slots=True)
@@ -21,24 +21,22 @@ class MigrationExecutor:
     migrations: tuple[Migration, ...]
     artifact_versions: Mapping[str, str]
 
-    def _runner(self, connection) -> MigrationOrchestrator:
+    def _runner(self, ledger: MigrationLedger) -> MigrationOrchestrator:
         return MigrationOrchestrator(
             self.composition,
             self.migrations,
-            _ledger_for(self.provider, connection),
+            ledger,
             self.artifact_versions,
         )
 
     def status(self) -> dict:
-        with self.provider.inspect() as (connection, tables):
-            revisions = []
-            incomplete = []
-            if "tigrbl_schema_migrations" in tables:
-                revisions = sorted(
-                    self._runner(connection).ledger.applied_revisions(bootstrap=False)
-                )
-            if "tigrbl_migration_executions" in tables:
-                incomplete = self._runner(connection).ledger.pending_executions()
+        with self.provider.inspect_ledger() as ledger:
+            revisions = (
+                sorted(ledger.applied_revisions(bootstrap=False))
+                if ledger is not None
+                else []
+            )
+            incomplete = ledger.pending_executions() if ledger is not None else []
             return {
                 "applied_revisions": revisions,
                 "incomplete_executions": [
@@ -48,18 +46,18 @@ class MigrationExecutor:
             }
 
     def preview(self, target: StorageComposition | None = None) -> MigrationPlan:
-        with self.provider.inspect() as (connection, tables):
-            runner = self._runner(connection)
-            if "tigrbl_schema_migrations" not in tables:
+        with self.provider.inspect_ledger() as ledger:
+            if ledger is None:
                 if target is not None:
                     raise LedgerError("no installed revisions to downgrade")
                 from .migration import build_plan
 
                 return build_plan(
-                    runner.graph(),
+                    self.composition.graph(self.migrations),
                     applied=(),
                     declared_heads=self.composition.declared_heads,
                 )
+            runner = self._runner(ledger)
             if target is None:
                 return runner.plan(bootstrap=False)
             return runner.plan_downgrade(target, bootstrap=False)
@@ -82,12 +80,12 @@ class MigrationExecutor:
         direction = "upgrade" if target is None else "downgrade"
         try:
             with self.provider.transaction() as connection:
-                ledger = self._runner(connection).ledger
+                ledger = self.provider.ledger(connection)
                 ledger.bootstrap()
                 before = ledger.snapshot()
                 ledger.begin_execution(execution_id, direction, before)
             with self.provider.transaction() as connection:
-                runner = self._runner(connection)
+                runner = self._runner(self.provider.ledger(connection))
                 recorded = runner.ledger.execution(execution_id)
                 if recorded is None:
                     raise LedgerError("unknown migration execution")
@@ -111,7 +109,7 @@ class MigrationExecutor:
     def rollback(self, execution_id: str) -> str:
         """Verify an aborted transaction or report an already committed execution."""
         with self.provider.transaction() as connection:
-            ledger = self._runner(connection).ledger
+            ledger = self.provider.ledger(connection)
             ledger.bootstrap()
             recorded = ledger.execution(execution_id)
             if recorded is None:
@@ -119,7 +117,7 @@ class MigrationExecutor:
             initial_state, outcome = recorded
             if outcome in {"committed", "rolled_back"}:
                 return str(outcome)
-            if ledger.snapshot() != json.loads(initial_state):
+            if ledger.snapshot() != initial_state:
                 raise LedgerError(
                     "schema ledger or ownership changed after execution intent"
                 )

@@ -6,7 +6,7 @@ from pathlib import Path
 from sqlite3 import Connection
 from typing import Any
 
-from .provider import SQLiteMigrationProvider
+from ._migration_provider import SQLiteMigrationProvider
 
 
 def publication_path(mapping: dict[str, Any]) -> Path | None:

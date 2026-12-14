@@ -123,7 +123,10 @@ class S3FSEngine(EngineBase):
             raise RuntimeError("content-addressed storage is not enabled")
 
 
-def _connect(config, spec) -> S3FSEngine:
+def s3fs_engine(
+    *, mapping: dict[str, Any] | None = None, spec: Any = None, **_: Any
+) -> tuple[S3FSEngine, Callable[..., Any]]:
+    config = dict(mapping or {})
     bucket = config.get("bucket")
     if not isinstance(bucket, str) or not bucket:
         raise TypeError("mapping['bucket'] must be a non-empty string")
@@ -155,7 +158,7 @@ def _connect(config, spec) -> S3FSEngine:
             storage_options["client_kwargs"] = client_kwargs
         fs = s3fs.S3FileSystem(**storage_options)
 
-    return S3FSEngine(
+    engine = S3FSEngine(
         fs=fs,
         bucket=bucket,
         prefix=str(config.get("prefix") or ""),
@@ -165,19 +168,7 @@ def _connect(config, spec) -> S3FSEngine:
         spec=spec,
     )
 
-
-def s3fs_engine(
-    *, mapping: dict[str, Any] | None = None, spec: Any = None, **_: Any
-) -> tuple[S3FSEngine, Callable[..., Any]]:
-    config = dict(mapping or {})
-    engine = _connect(config, spec)
     from .session import S3FSSession
-
-    if config.get("publication_key") is not None:
-        from tigrbl_migrations.publication.object_reader import build_reader
-        from tigrbl_migrations.publication.s3fs import fs_provider
-
-        return build_reader(engine, config, S3FSSession, fs_provider, _clean_fragment)
 
     def session_factory(session_spec: Any = None) -> S3FSSession:
         return S3FSSession(engine, spec=session_spec)

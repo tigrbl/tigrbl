@@ -45,7 +45,8 @@ class MigrationOrchestrator:
             if plan.forward_only and not acknowledge_forward_only:
                 completed = True
                 raise MigrationError(
-                    "forward-only migrations require acknowledgement: " + ", ".join(plan.forward_only)
+                    "forward-only migrations require acknowledgement: "
+                    + ", ".join(plan.forward_only)
                 )
             self._verify_history(self.graph(), plan.already_applied)
             by_component = self.composition.by_component
@@ -92,10 +93,15 @@ class MigrationOrchestrator:
     def _verify_history(self, graph: MigrationGraph, applied) -> None:
         for revision in applied:
             migration = graph.migrations[revision]
-            if self.ledger.recorded_checksum(
-                component=migration.component, revision=revision
-            ) != migration.checksum():
-                raise LedgerError(f"migration {revision} checksum differs from the ledger")
+            if (
+                self.ledger.recorded_checksum(
+                    component=migration.component, revision=revision
+                )
+                != migration.checksum()
+            ):
+                raise LedgerError(
+                    f"migration {revision} checksum differs from the ledger"
+                )
 
     def plan_downgrade(
         self, target: StorageComposition, *, bootstrap: bool = True
@@ -103,14 +109,23 @@ class MigrationOrchestrator:
         graph = self.graph()
         current = self.plan(bootstrap=bootstrap)
         if current.ordered:
-            raise GraphError("downgrade requires the composition to describe the installed heads")
+            raise GraphError(
+                "downgrade requires the composition to describe the installed heads"
+            )
         if target.by_component.keys() != self.composition.by_component.keys():
-            raise GraphError("downgrade requires a target manifest for every installed component")
+            raise GraphError(
+                "downgrade requires a target manifest for every installed component"
+            )
         kept = set()
         for component, revision in target.declared_heads.items():
-            if revision not in graph.migrations or graph.migrations[revision].component != component:
+            if (
+                revision not in graph.migrations
+                or graph.migrations[revision].component != component
+            ):
                 raise GraphError(f"invalid downgrade head {revision} for {component}")
-            if revision not in graph.closure(self.composition.declared_heads[component]):
+            if revision not in graph.closure(
+                self.composition.declared_heads[component]
+            ):
                 raise GraphError(f"downgrade head {revision} is not an ancestor")
             kept.update(graph.closure(revision))
         target.graph(tuple(graph.migrations[revision] for revision in kept))
@@ -121,7 +136,9 @@ class MigrationOrchestrator:
         )
         for migration in ordered:
             if migration.kind is not MigrationKind.STANDARD or not migration.reversible:
-                raise MigrationError(f"revision {migration.revision} has no supported inverse")
+                raise MigrationError(
+                    f"revision {migration.revision} has no supported inverse"
+                )
         self._verify_history(graph, current.already_applied)
         return MigrationPlan(
             ordered=ordered,
@@ -130,7 +147,9 @@ class MigrationOrchestrator:
             resulting_heads=target.declared_heads,
         )
 
-    def downgrade(self, target: StorageComposition, *, execution_id: str | None = None) -> MigrationPlan:
+    def downgrade(
+        self, target: StorageComposition, *, execution_id: str | None = None
+    ) -> MigrationPlan:
         """Reverse to explicitly selected historical manifests in the caller's transaction."""
         self.ledger.bootstrap()
         execution_id = self.ledger.acquire_lock(execution_id)
@@ -144,7 +163,8 @@ class MigrationOrchestrator:
             for manifest in target.manifests:
                 self.ledger.reconcile_objects(manifest)
                 self.ledger.record_component(
-                    manifest, artifact_version=self.artifact_versions[manifest.component_id]
+                    manifest,
+                    artifact_version=self.artifact_versions[manifest.component_id],
                 )
             completed = True
             return plan

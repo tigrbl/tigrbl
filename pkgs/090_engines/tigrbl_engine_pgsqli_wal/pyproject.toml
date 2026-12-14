@@ -51,6 +51,7 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
+  "tigrbl-engine-sqlite>=0.4.7",
   "SQLAlchemy>=2.0,<3.0",
   "tigrbl-engine-postgres>=0.4.8",
   "tigrbl-migrations>=0.4.8",
@@ -70,6 +71,7 @@ Issues = "https://github.com/tigrbl/tigrbl/issues"
 pgsqli_wal = "tigrbl_engine_pgsqli_wal:register"
 
 [tool.uv.sources]
+tigrbl-engine-sqlite = { workspace = true }
 tigrbl-engine-postgres = { workspace = true }
 tigrbl-migrations = { workspace = true }
 

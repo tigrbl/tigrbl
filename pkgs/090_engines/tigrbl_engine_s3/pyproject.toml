@@ -12,7 +12,6 @@ requires-python = ">=3.11,<3.16"
 dependencies = [
     "boto3>=1.35.0",
     "tigrbl>=0.4.8",
-    "tigrbl-migrations>=0.4.8",
 ]
 keywords = ["tigrbl", "engine", "s3", "boto3", "object-storage", "cas"]
 classifiers = [
@@ -40,7 +39,6 @@ s3 = "tigrbl_engine_s3:register"
 dev = ["pytest>=8.0", "pytest-asyncio>=0.24.0", "ruff>=0.11.0", "readme-standards==0.1.3; python_version >= \"3.11\""]
 
 [tool.uv.sources]
-tigrbl-migrations = { workspace = true }
 tigrbl = { workspace = true }
 
 [tool.readme_standards]

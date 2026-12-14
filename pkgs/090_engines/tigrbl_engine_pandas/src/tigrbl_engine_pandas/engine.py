@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
+import threading
 
 import pandas as pd
 
@@ -59,10 +59,6 @@ def pandas_engine(
       - dsn: optional DSN (not used here)
     """
     m = dict(mapping or {})
-    if m.get("publication_path") is not None:
-        from tigrbl_migrations.publication.frames import build_reader
-
-        return build_reader(m, DataFrameCatalog, TransactionalDataFrameSession)
     initial_tables = m.get("tables") or {}
     pks = m.get("pks") or {}
 

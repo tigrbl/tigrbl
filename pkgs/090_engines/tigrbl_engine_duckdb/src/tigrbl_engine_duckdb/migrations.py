@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-import re
 
 import duckdb
 from filelock import FileLock
+from tigrbl_concrete.engine.sql_provider import SQLMigrationProvider
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
 from tigrbl_migrations import LockError, MigrationError
 
 from .duck_builder import _config, _duckdb_location, _is_quack_location
-
 
 # Keep transaction control and external catalog effects outside migration callbacks.
 _ALLOWED_STATEMENTS = {
@@ -58,7 +58,7 @@ class DuckDBMigrationConnection:
         return self._connection.fetchone()
 
 
-class DuckDBMigrationProvider:
+class DuckDBMigrationProvider(SQLMigrationProvider):
     """Serialize cooperative runners for one local file from plan through commit."""
 
     def __init__(self, path: Path, *, timeout: float = 10.0) -> None:

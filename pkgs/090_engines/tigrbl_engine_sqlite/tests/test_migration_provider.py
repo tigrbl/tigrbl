@@ -1,8 +1,7 @@
 import pytest
-
+from tigrbl_concrete.engine.sql_testing import assert_transactional_migration_lifecycle
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_sqlite.plugin import register
-from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
 def test_capability_describes_the_configured_file_provider(tmp_path):

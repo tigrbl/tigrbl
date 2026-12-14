@@ -370,6 +370,12 @@ Changes to `tigrbl_engine_sqlite` follow the maintainer review process of [tigrb
 
 ### Lifecycle and Migration
 
+Import `SQLiteMigrationProvider` from `tigrbl_engine_sqlite` or obtain it
+through `spec.migration_provider()` for a file-backed SQLite engine.
+The provider owns writer locking, transaction boundaries and read-only
+inspection. Existing database files retain their ledger schema. CSV and XLSX
+adapters use `tigrbl_engine_sqlite.artifact` for their SQLite-backed catalogs.
+
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
 ---

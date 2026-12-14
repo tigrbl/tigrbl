@@ -45,7 +45,6 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
   "tigrbl>=0.4.8",
-  "tigrbl-migrations>=0.4.8",
   "redis>=5.0.0",  # provides redis.asyncio
   "tigrbl-ops-realtime>=0.4.8",
 ]
@@ -63,7 +62,6 @@ Issues = "https://github.com/tigrbl/tigrbl/issues"
 redis = "tigrbl_engine_redis:register"
 
 [tool.uv.sources]
-tigrbl-migrations = { workspace = true }
 tigrbl = { workspace = true }
 tigrbl-ops-realtime = { workspace = true }
 

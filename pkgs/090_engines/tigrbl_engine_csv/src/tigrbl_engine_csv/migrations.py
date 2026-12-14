@@ -4,7 +4,7 @@ import csv
 import io
 import json
 
-from tigrbl_migrations.artifact import (
+from tigrbl_engine_sqlite.artifact import (
     ArtifactMigrationProvider,
     publication_path,
     table_rows,

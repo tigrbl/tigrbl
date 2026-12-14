@@ -4,14 +4,13 @@ from dataclasses import replace
 from threading import Barrier
 
 import pytest
-
+from tigrbl_concrete.engine.sql_ledger import SQLMigrationLedger as MigrationLedger
+from tigrbl_engine_sqlite import SQLiteMigrationProvider
 from tigrbl_migrations import (
     DatabaseObject,
     ExecutionError,
     Migration,
     MigrationExecutor,
-    MigrationLedger,
-    SQLiteMigrationProvider,
     StorageComposition,
     StorageManifest,
 )
@@ -159,6 +158,8 @@ def test_lost_commit_acknowledgement_is_reconciled(tmp_path):
     backing = SQLiteMigrationProvider(tmp_path / "schema.db")
 
     class LostAcknowledgement:
+        ledger = backing.ledger
+
         @contextmanager
         def transaction(self):
             with backing.transaction() as connection:
@@ -243,7 +244,7 @@ def test_migration_cli_uses_the_same_executor(tmp_path, monkeypatch, capsys):
 
 
 def test_failed_artifact_render_restores_schema_ledger_and_published_bytes(tmp_path):
-    from tigrbl_migrations.artifact import ArtifactMigrationProvider
+    from tigrbl_engine_sqlite.artifact import ArtifactMigrationProvider
 
     fail_render = False
 

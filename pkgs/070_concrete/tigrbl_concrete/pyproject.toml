@@ -41,6 +41,7 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
+    "tigrbl-migrations>=0.4.8",
     "orjson",
     "pydantic>=2.0",
     "sqlalchemy",
@@ -66,6 +67,7 @@ Repository = "https://github.com/tigrbl/tigrbl/tree/master/pkgs/070_concrete/tig
 Issues = "https://github.com/tigrbl/tigrbl/issues"
 
 [tool.uv.sources]
+tigrbl-migrations = { workspace = true }
 "tigrbl-atoms" = { workspace = true }
 "tigrbl-base" = { workspace = true }
 "tigrbl-core" = { workspace = true }

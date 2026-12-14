@@ -1,13 +1,7 @@
-from .engine import mariadb_capabilities, mariadb_engine, publication_adapter
+from .engine import mariadb_capabilities, mariadb_engine
 
 
 class _Registration:
-    def migration_capabilities(self, *, spec):
-        return publication_adapter().migration_capabilities(spec=spec)
-
-    def migration_provider(self, *, spec):
-        return publication_adapter().migration_provider(spec=spec)
-
     def build(self, *, mapping, spec, dsn):
         return mariadb_engine(mapping=mapping, spec=spec, dsn=dsn)
 
@@ -21,3 +15,4 @@ def register() -> None:
     registration = _Registration()
     register_engine("mariadb", registration)
     register_engine("mysql", registration)
+

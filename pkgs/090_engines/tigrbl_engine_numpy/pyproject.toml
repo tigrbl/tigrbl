@@ -50,7 +50,6 @@ requires-python = ">=3.11,<3.16"
 dependencies = [
     "numpy>=1.26",
     "tigrbl>=0.4.8",
-    "tigrbl-migrations>=0.4.8",
 ]
 license-files = ["LICENSE", "NOTICE"]
 
@@ -75,7 +74,6 @@ dev = [
 ]
 
 [tool.uv.sources]
-tigrbl-migrations = { workspace = true }
 tigrbl = { workspace = true }
 
 [tool.readme_standards]

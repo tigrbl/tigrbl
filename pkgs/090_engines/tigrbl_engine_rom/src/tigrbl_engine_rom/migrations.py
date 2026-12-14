@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
-from tigrbl_migrations import SQLiteMigrationProvider
+from tigrbl_engine_sqlite import SQLiteMigrationProvider
 
 from .engine import ROMEngine
 

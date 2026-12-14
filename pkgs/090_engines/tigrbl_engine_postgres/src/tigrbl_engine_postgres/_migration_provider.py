@@ -5,6 +5,7 @@ from contextlib import contextmanager
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Connection
+from tigrbl_concrete.engine.sql_provider import SQLMigrationProvider
 
 # Keep the existing provider key so capture and migration transactions contend.
 _MIGRATION_LOCK = 0x54494752424C
@@ -14,7 +15,7 @@ def _transaction_is_provider_owned(_connection) -> None:
     raise RuntimeError("migration callbacks may not close the provider transaction")
 
 
-class PostgresMigrationProvider:
+class PostgresMigrationProvider(SQLMigrationProvider):
     def __init__(self, url, *, synchronous_commit: bool = False) -> None:
         self.engine = create_engine(url, isolation_level="READ COMMITTED")
         self.synchronous_commit = synchronous_commit

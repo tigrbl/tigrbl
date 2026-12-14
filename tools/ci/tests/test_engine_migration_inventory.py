@@ -5,10 +5,10 @@ from importlib.metadata import EntryPoint
 from pathlib import Path
 
 import pytest
+
 from tigrbl_core._spec import plugins, registry
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
-
 from tools.ci.migration_provider_inventory import inventory
 
 try:
@@ -40,25 +40,5 @@ def test_pending_engine_registration_refuses_unsupported_migrations(
     for kind in registry.known_engine_kinds():
         spec = EngineSpec.from_any({"kind": kind})
         assert spec.supports()["migrations"] == asdict(MigrationCapabilities())
-        with pytest.raises(
-            ValueError, match=f"engine '{kind}' has no migration provider"
-        ):
+        with pytest.raises(ValueError, match=f"engine '{kind}' has no migration provider"):
             spec.migration_provider()
-
-
-def test_publication_providers_do_not_import_engine_packages():
-    """Engine session types must be supplied by their registration, never imported back."""
-    import ast
-
-    from tigrbl_migrations import publication
-
-    for path in Path(publication.__file__).parent.rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Import):
-                modules = [alias.name for alias in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                modules = [node.module]
-            else:
-                continue
-            for module in modules:
-                assert not module.startswith("tigrbl_engine_"), (path, module)
