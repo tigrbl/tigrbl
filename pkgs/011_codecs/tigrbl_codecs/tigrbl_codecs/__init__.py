@@ -29,10 +29,13 @@ def link_codec(spec: CodecSpec, *, target: str = "python") -> Codec:
     )
     if spec.kind not in ("json", "text", "bytes", "msgpack", "cbor", "fixed", "protobuf"):
         raise ValueError(f"unknown codec {spec.kind}")
+    name = spec.kind
+    if name == "json" and getattr(spec, "provider", "json") == "orjson":
+        name = "orjson"
     try:
-        provider = import_module("tigrbl_codec_" + spec.kind)
+        provider = import_module("tigrbl_codec_" + name)
     except ModuleNotFoundError as exc:
         raise ValueError(
-            f"{spec.kind}: install tigrbl-codec-{spec.kind} (missing {exc.name})"
+            f"{spec.kind}: install tigrbl-codec-{name} (missing {exc.name})"
         ) from exc
     return Codec(caps, *provider.link(spec))

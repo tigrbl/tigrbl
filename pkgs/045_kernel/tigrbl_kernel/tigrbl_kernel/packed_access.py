@@ -46,7 +46,7 @@ DIRECT_INVOKE_RUN_WITH_DEP = 3
 
 @dataclass(frozen=True, slots=True)
 class BoundOperation:
-    """Session-local operation link. Invocation context and cleanup are never cached."""
+    """Plan-bound operation link. Invocation context and cleanup are never cached."""
 
     packed: PackedKernel
     index: int
@@ -58,6 +58,17 @@ class BoundOperation:
             return None
         runner = link(plan.packed, index)
         return None if runner is None else cls(plan.packed, index, runner)
+
+    async def execute(self, ctx, hot):
+        """Use the same linked decoded entry as a session invocation."""
+        decoded = getattr(self.runner, "run_decoded", None)
+        if (
+            decoded is not None
+            and hot.route_rpc_envelope is not None
+            and hot.body_bytes is not None
+        ):
+            return await decoded(ctx, None, None)
+        return await self.runner(ctx)
 
     async def __call__(self, ctx, *, phase=None):
         await self.runner(ctx, phase=phase)
@@ -84,11 +95,13 @@ def link_direct_operation(owner, model, alias):
 
 def _specialize_steps(steps, op):
     """Only substitute exact builtins. User steps and tracing keep their order."""
+    from tigrbl_atoms.atoms.dispatch import op_resolve
     from tigrbl_atoms.atoms.emit import paired_pre
     from tigrbl_atoms.atoms.resolve import paired_gen
     from tigrbl_atoms.atoms.storage import to_stored
     from tigrbl_atoms.atoms.wire import plain_output
-    from tigrbl_atoms.atoms.egress import asgi_send
+    from tigrbl_atoms.atoms.egress import asgi_send, linked as egress
+    from tigrbl_atoms.atoms.response import linked as response
     from tigrbl_atoms.atoms.sys import start_tx, commit_tx
     from tigrbl_atoms.atoms.sys.phase_db import bind_optional_transaction
 
@@ -103,18 +116,23 @@ def _specialize_steps(steps, op):
     output = plain_output.STEPS
     plain_result = plain and plain_output.eligible(view)
 
-    def matches(group):
+    def matches(group, flags=()):
         return i + len(group) <= len(steps) and all(
-            p == phase and k == kind and c is expected and not asynchronous
-            for (p, k, c, _, asynchronous), expected in zip(
-                steps[i : i + len(group)], group
-            )
+            p == phase
+            and k == kind
+            and c is group[j]
+            and asynchronous == (flags[j] if flags else False)
+            for j, (p, k, c, _, asynchronous) in enumerate(steps[i : i + len(group)])
         )
 
     i = 0
     while i < len(steps):
         phase, kind, call, dep, is_async = steps[i]
         if kind == DIRECT_INVOKE_RUN_WITH_NONE:
+            if call is op_resolve._run and not is_async:
+                yield phase, DIRECT_INVOKE_RUN, op_resolve.bind(), None, False
+                i += 1
+                continue
             if (
                 plain
                 and phase == "PRE_HANDLER"
@@ -138,6 +156,30 @@ def _specialize_steps(steps, op):
             ):
                 yield phase, DIRECT_INVOKE_RUN, plain_output.bind(view), None, False
                 i += len(output)
+                continue
+            if (
+                phase == "POST_COMMIT"
+                and call is response.STEPS[0]
+                and matches(response.STEPS, (False, False, True, True))
+            ):
+                yield phase, DIRECT_INVOKE_RUN, response.publish, None, True
+                i += len(response.STEPS)
+                continue
+            if (
+                phase == "EGRESS_SHAPE"
+                and call is egress.SHAPE[0]
+                and matches(egress.SHAPE)
+            ):
+                yield phase, DIRECT_INVOKE_RUN, egress.shape, None, False
+                i += len(egress.SHAPE)
+                continue
+            if (
+                phase == "EGRESS_FINALIZE"
+                and call is egress.FINALIZE[0]
+                and matches(egress.FINALIZE)
+            ):
+                yield phase, DIRECT_INVOKE_RUN, egress.finalize, None, False
+                i += len(egress.FINALIZE)
                 continue
             if phase == "EGRESS_FINALIZE" and is_async and call is asgi_send._run:
                 sender = asgi_send.bind_unary_sender(

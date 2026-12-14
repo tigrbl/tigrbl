@@ -767,6 +767,12 @@ def build_error_ctx(
 
 
 class Atom(ABC, Generic[S, T, E]):
+    @property
+    def spec(self):
+        from .effects import spec_for
+
+        return spec_for(self, self.anchor, self.name)
+
     name: str = "atom"
     anchor: str = ""
 

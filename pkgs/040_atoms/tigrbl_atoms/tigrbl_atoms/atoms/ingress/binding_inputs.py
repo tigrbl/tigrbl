@@ -34,7 +34,8 @@ def _active_transport_kind(hot: Any, fallback: int) -> int:
 def prepare_decoded_request(services, ctx, hot):
     """Keep hook-visible request bytes while reusing named stream parameters."""
     if (
-        hot.dispatch_binding_protocol not in {"webtransport.jsonrpc", "http.jsonrpc", "https.jsonrpc"}
+        hot.dispatch_binding_protocol
+        not in {"webtransport.jsonrpc", "http.jsonrpc", "https.jsonrpc"}
         or not hot.parsed_json_loaded
         or not isinstance(hot.parsed_json, dict)
         or not isinstance(hot.parsed_json.get("params"), dict)
@@ -48,6 +49,9 @@ def prepare_decoded_request(services, ctx, hot):
         hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
         if hot.path_params is None and hot.route_path_params is not None:
             hot.path_params = hot.route_path_params
+        return True
+    defer = getattr(services, "_defer_request", None)
+    if defer is not None and defer(ctx, hot):
         return True
     request = services._ensure_hot_request(ctx, hot)
     if request is not None and hasattr(request, "body"):

@@ -56,8 +56,13 @@ class WebTransportReader:
         record: Callable[[Mapping[str, Any]], Awaitable[None]],
         *,
         eager_drain: bool,
+        initial_event: dict[str, Any] | None = None,
     ) -> None:
-        event = await self._read(receive)
+        # A classified event has already left the queue. Record it before
+        # continuing with buffered records or reading another ASGI event.
+        event = (
+            initial_event if initial_event is not None else await self._read(receive)
+        )
         while (
             event.get("type") in STREAM_TERMINATION_EVENTS
             or event.get("type") == "webtransport.connect"

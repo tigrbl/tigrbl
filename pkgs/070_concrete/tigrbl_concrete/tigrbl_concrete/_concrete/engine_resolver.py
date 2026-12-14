@@ -318,7 +318,7 @@ def resolve_provider(
         p = _resolve_named(engine_name)
         if p is not None:
             return p
-        if model is not None and op_alias is not None:
+        if (_OP or _OP_NAME) and model is not None and op_alias is not None:
             logger.debug("resolve_provider: checking op-level provider")
             for m in _with_class(model):
                 p = _resolve_named(_OP_NAME.get((m, op_alias)))
@@ -334,7 +334,7 @@ def resolve_provider(
                 if p:
                     logger.debug("resolve_provider: found op-level provider %r", p)
                     return p
-        if model is not None:
+        if (_TAB or _TAB_NAME) and model is not None:
             logger.debug("resolve_provider: checking model-level provider")
             for m in _with_class(model):
                 p = _resolve_named(_TAB_NAME.get(m))
@@ -346,7 +346,7 @@ def resolve_provider(
                 if p:
                     logger.debug("resolve_provider: found model-level provider %r", p)
                     return p
-        if router is not None:
+        if (_ROUTER or _ROUTER_NAME) and router is not None:
             logger.debug("resolve_provider: checking router-level provider")
             for a in _with_class(router):
                 p = _resolve_named(_ROUTER_NAME.get(id(a)))
@@ -387,6 +387,27 @@ def acquire(
     Raises:
         RuntimeError: if no Provider can be resolved and no default is set.
     """
+    result = _acquire_optional(
+        router=router, model=model, op_alias=op_alias,
+        engine_name=engine_name, require_ready=require_ready,
+    )
+    if result is None:
+        raise RuntimeError(
+            f"No database provider configured for op={op_alias} "
+            f"model={getattr(model, '__name__', model)} "
+            f"router={type(router).__name__ if router else None} and no default"
+        )
+    return result
+
+
+def _acquire_optional(
+    *,
+    router: Any = None,
+    model: Any = None,
+    op_alias: str | None = None,
+    engine_name: str | None = None,
+    require_ready: bool = False,
+) -> tuple[SessionT, Callable[[], asyncio.Task[Any] | None]] | None:
     logger.debug(
         "acquire called with router=%r model=%r op_alias=%r", router, model, op_alias
     )
@@ -433,12 +454,7 @@ def acquire(
 
             return db, _release
     if p is None:
-        logger.debug("acquire: no provider resolved; raising error")
-        raise RuntimeError(
-            f"No database provider configured for op={op_alias} "
-            f"model={getattr(model, '__name__', model)} "
-            f"router={type(router).__name__ if router else None} and no default"
-        )
+        return None
     if require_ready:
         _require_ready(p)
     db: SessionT = p.session()
@@ -470,6 +486,11 @@ def acquire(
         return None
 
     return db, _release
+
+
+# The packed executor probes for a provider even on unscoped operations.
+acquire._optional_acquire = _acquire_optional
+_acquire_optional._required_acquire = acquire
 
 
 def iter_providers() -> list[Provider]:

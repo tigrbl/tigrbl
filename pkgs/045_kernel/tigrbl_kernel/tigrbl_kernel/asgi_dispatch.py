@@ -5,6 +5,8 @@ from enum import Enum
 from typing import Any
 
 from tigrbl_atoms import protocol_scope
+from tigrbl_atoms.atoms.ingress import identity_specs
+from tigrbl_core._spec import AtomLifetime
 from tigrbl_atoms.atoms.transport.asgi_channel import bind_asgi_ingress
 from tigrbl_atoms.protocol_scope import AsgiScope, AsgiScopeKind
 from tigrbl_typing.gw.raw import GwRawEnvelope
@@ -23,13 +25,28 @@ class AsgiLifecycle(str, Enum):
 class AsgiIngressPlan:
     lifecycle: AsgiLifecycle
     default_scheme: str | None = None
+    request_bound: bool = False
+
+
+def _compile_ingress(lifecycle, specs, scheme=None):
+    available = set()
+    request_bound = False
+    for spec in specs:
+        if not available.issuperset(spec.requires):
+            raise ValueError(f"missing identity prerequisites for {spec.name}")
+        available.update(spec.provides)
+        if spec.lifetime == AtomLifetime.REQUEST:
+            request_bound = spec.compilation.bindable
+    if request_bound and lifecycle != AsgiLifecycle.REQUEST:
+        raise ValueError("request identity requires a request scope")
+    return AsgiIngressPlan(lifecycle, scheme, request_bound)
 
 
 _INGRESS_PLANS = {
-    AsgiScopeKind.HTTP: AsgiIngressPlan(AsgiLifecycle.REQUEST),
-    AsgiScopeKind.WEBSOCKET: AsgiIngressPlan(AsgiLifecycle.WEBSOCKET_SESSION, "ws"),
-    AsgiScopeKind.WEBTRANSPORT: AsgiIngressPlan(
-        AsgiLifecycle.WEBTRANSPORT_SESSION, "webtransport"
+    AsgiScopeKind.HTTP: _compile_ingress(AsgiLifecycle.REQUEST, identity_specs.HTTP),
+    AsgiScopeKind.WEBSOCKET: _compile_ingress(AsgiLifecycle.WEBSOCKET_SESSION, identity_specs.WEBSOCKET, "ws"),
+    AsgiScopeKind.WEBTRANSPORT: _compile_ingress(
+        AsgiLifecycle.WEBTRANSPORT_SESSION, identity_specs.WEBTRANSPORT, "webtransport"
     ),
     AsgiScopeKind.LIFESPAN: AsgiIngressPlan(AsgiLifecycle.APPLICATION),
 }
@@ -104,7 +121,9 @@ async def dispatch_scope(
     scope["app"] = app
     if plan.default_scheme and not scope.get("scheme"):
         scope["scheme"] = plan.default_scheme
-    send = bind_asgi_ingress(scope, projection, send, app.trace_sink)
+    send = bind_asgi_ingress(
+        scope, projection, send, app.trace_sink, request_bound=plan.request_bound
+    )
     if plan.lifecycle is AsgiLifecycle.APPLICATION:
         await app._handle_lifespan(scope, receive, send)
         return
@@ -152,6 +171,9 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
         kind = protocol_scope.scope_type(scope)
         if kind == "websocket":
             ctx["link_operation"] = getattr(impl, "link_operation", None)
+            ctx["bind_operation"] = getattr(
+                getattr(impl, "selectors", None), "rpc_operation", None
+            )
         if kind == "webtransport":
             from tigrbl_atoms.atoms.transport.asgi_channel import (
                 webtransport_scope_state,
@@ -162,8 +184,9 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
             if session is not None and not session.linked:
                 session.lane_defaults = lane_defaults(plan, scope["path"])
                 session.linked = True
-        identity = prepare_transport_identity(scope)
         state = scope.get("state", {})
+        cached = state.get("_tigrbl_transport_identity") if kind == "http" and isinstance(state, dict) else None
+        identity = cached.copy() if isinstance(cached, dict) else prepare_transport_identity(scope)
         batch_item = (
             state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
         )
@@ -186,7 +209,11 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
             if not skip_channel_prelude:
                 await asgi.prepare_channel_context(env, ctx)
                 if isinstance(scope, dict) and kind == "websocket":
-                    from .websocket_records import dispatch_socket, socket_route, session_entry
+                    from .websocket_records import (
+                        dispatch_socket,
+                        socket_route,
+                        session_entry,
+                    )
 
                     channel = ctx["channel"]
                     entry = session_entry(plan, channel)
@@ -278,6 +305,7 @@ class KernelAsgiApp:
         seed = self._context_seed(env, plan)
         scope = env.scope
         create = bind_scope(env)
+        projected = getattr(create, "projected", create)
         prepare = bind_webtransport_channel(env)
         bindings = WebTransportBindings.for_path(plan, scope["path"])
         from tigrbl_atoms.atoms.transport.asgi._asgi_webtransport import (
@@ -290,9 +318,11 @@ class KernelAsgiApp:
 
         carrier = bind_transport_identity(scope)
 
-        async def receive_unit(event=None):
+        async def receive_unit(event=None, *, initial_event=None):
             temp = {"identity": carrier()}
             ctx = dict(seed, temp=temp)
+            if initial_event is not None:
+                ctx["_initial_event"] = initial_event
             if event is not None:
                 ctx["_stream_event"] = event
             await prepare(ctx)
@@ -301,20 +331,27 @@ class KernelAsgiApp:
         from .packed_access import BoundOperation
 
         links = {}
+        select_message = bindings.select
+        invoke = impl.invoke
         link = getattr(impl, "link_operation", None)
+        bind = getattr(getattr(impl, "selectors", None), "rpc_operation", None)
 
         async def execute(ctx, message):
             temp = ctx["temp"]
-            hot = create(temp)
-            selection = bindings.select(message)
+            selection = select_message(message)
+            hot = projected(temp) if selection.program_id >= 0 else create(temp)
             project_webtransport_program(ctx, env, temp, hot, message, selection)
             if selection.rpc_envelope is not None and selection.program_id >= 0:
                 index = selection.program_id
                 if index not in links:
-                    links[index] = BoundOperation.resolve(plan, index, link)
+                    links[index] = (
+                        bind(plan, index, link)
+                        if bind is not None
+                        else BoundOperation.resolve(plan, index, link)
+                    )
                 temp["_bound_operation"] = links[index]
             temp["hot_ctx"] = hot
-            await impl.invoke(
+            await invoke(
                 runtime=services,
                 env=env,
                 ctx=ctx,

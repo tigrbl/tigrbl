@@ -108,13 +108,15 @@ class PhaseDb:
 
 def enter_compiled_phase(ctx: Any, phase: str, caps: DbCapabilities) -> None:
     """Use linked permissions with the current invocation's session and ownership."""
-    ctx.phase = phase
-    state = getattr(ctx, "bag", None)
     # A hook may install a session between any two linked phases.
-    if not isinstance(state, dict) or (
-        "_raw_db" not in state and not getattr(type(ctx), "_db_in_bag", False)
-    ):
-        state = ctx
+    if getattr(type(ctx), "_db_in_bag", False):
+        object.__setattr__(ctx, "phase", phase)
+        state = ctx.bag
+    else:
+        ctx.phase = phase
+        state = getattr(ctx, "bag", None)
+        if not isinstance(state, dict) or "_raw_db" not in state:
+            state = ctx
     raw = state.get("_raw_db")
     if raw is not None:
         ctx.db = PhaseDb(
