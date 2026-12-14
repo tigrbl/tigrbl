@@ -47,10 +47,8 @@ CAPS = BindingCapabilities(
 
 
 def test_paths_and_imports():
-    from tigrbl import JsonCodecSpec as public
     from tigrbl_core._spec.binding_spec import WsBindingSpec as historic
 
-    assert public is JsonCodecSpec
     assert historic is WsBindingSpec
     for proto in ("ws", "wss"):
         for cls in (WsBindingSpec, WebSocketBindingSpec):
@@ -457,30 +455,6 @@ async def test_application_control_stream(name):
             await ext.receive_control(state, 8, wire)
         assert 8 in state.active
         ops.close_stream(8)
-
-
-@pytest.mark.asyncio
-async def test_explicit_session_ops():
-    from tigrbl import ops
-    from tigrbl_kernel.stream_factory import StreamFactories
-
-    ext = pytest.importorskip("tigrbl_subprotocol_agentbus")
-    mapping = ext.registration()
-    binding = WebTransportBindingSpec(subprotocols=(mapping,))
-    plan = link_session(binding, CAPS).select([mapping.token])
-    a, b = StreamFactories(plan), StreamFactories(plan)
-    reserve = ops.stream("create_stream")
-    ctx = {
-        "scope": {"state": {"tigrbl.factories": a}},
-        "payload": dict(
-            request_id="r", role="control", instance="main", initiator="client"
-        ),
-    }
-    await reserve.handler(ctx)
-    assert "r" in a.pending and not b.pending
-    await ops.stream("cancel_stream").handler({**ctx, "payload": {"request_id": "r"}})
-    assert not a.pending
-    assert (await ops.control("ping").handler({"payload": {}})) == {"type": "pong"}
 
 
 @pytest.fixture

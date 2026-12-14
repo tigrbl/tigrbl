@@ -7242,6 +7242,8 @@ dev = [
     { name = "ruff" },
     { name = "tigrbl-engine-postgres" },
     { name = "tigrbl-engine-sqlite" },
+    { name = "uvicorn" },
+    { name = "websockets" },
 ]
 
 [package.metadata]
@@ -7272,6 +7274,8 @@ dev = [
     { name = "ruff", specifier = ">=0.11.0" },
     { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
     { name = "tigrbl-engine-sqlite", editable = "pkgs/090_engines/tigrbl_engine_sqlite" },
+    { name = "uvicorn" },
+    { name = "websockets", specifier = ">=13" },
 ]
 
 [[package]]
