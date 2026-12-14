@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [master, main, "release/**"]
+    branches: [master, main]
   workflow_dispatch:
 
 jobs:
@@ -22,115 +22,121 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - lane: unit
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_spec_snapshots.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py
-              tools/ci/tests/test_evidence_registry.py
-              -p no:cacheprovider
-          - lane: integration
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openapi_uvicorn.py
-              pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openrpc_uvicorn.py
-              -p no:cacheprovider
-          - lane: spec-conformance
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_spec_snapshots.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_openapi_documentation_security_behavior.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_openrpc_documentation_security_behavior.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_docs_security_parity.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_jsonrpc_openrpc.py
-              -p no:cacheprovider
-          - lane: security-negative
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/security/test_schemes.py
-              tools/ci/tests/test_http_auth_challenges.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_authorize_runtime_secdep.py
-              -p no:cacheprovider
-          - lane: docs-ui-smoke
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openapi_uvicorn.py
-              pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_swagger_uvicorn.py
-              pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openrpc_uvicorn.py
-              pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_lens_uvicorn.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_operator_surface_docs_parity.py
-              -p no:cacheprovider
-          - lane: cli-smoke
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_srv.py
-              -p no:cacheprovider
-          - lane: operator-surface-smoke
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_operator_surface_closure.py
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_operator_surface_docs_parity.py
-              -p no:cacheprovider
-          - lane: server-compat-smoke
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_srv.py
-              -p no:cacheprovider
-          - lane: clean-room-package
-            cmd: >-
-              python tools/conformance/clean_room_package_smoke.py
-          - lane: next-target-datatypes
-            cmd: >-
-              python -m pytest --noconftest -q
-              pkgs/010_core/tigrbl_core/tests/test_semantic_datatype_core.py
-              pkgs/010_core/tigrbl_core/tests/test_column_datatype_integration.py
-              pkgs/010_core/tigrbl_core/tests/test_adapter_registry_contract.py
-              pkgs/010_core/tigrbl_core/tests/test_engine_bridge_lowering.py
-              pkgs/010_core/tigrbl_core/tests/test_reflection_roundtrip_recovery.py
-              pkgs/010_core/tigrbl_core/tests/test_engine_family_alignment.py
-              pkgs/010_core/tigrbl_core/tests/test_table_portability_contract.py
-              pkgs/010_core/tigrbl_core/tests/test_schema_roundtrip_recovery.py
-              pkgs/020_base/tigrbl_base/tests/test_column_datatype_lowering.py
-              pkgs/150_client/tigrbl_client/tests/unit/test_tigrbl_nested_crud.py
-              -p no:cacheprovider
+        # Gate B owns CLI, operator and UI checks. Gate C owns spec and security.
+        lane: >-
+          ${{ fromJSON(github.event_name == 'pull_request' &&
+            '["unit","clean-room-package","next-target-datatypes"]' ||
+            '["unit","integration","spec-conformance","security-negative","docs-ui-smoke","cli-smoke","operator-surface-smoke","server-compat-smoke","clean-room-package","next-target-datatypes"]') }}
     env:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
+      - uses: ./.github/actions/setup-ci
 
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
+      - name: Check evidence registry
+        if: matrix.lane == 'unit' && github.event_name == 'pull_request'
+        run: uv run --no-sync python -m pytest --noconftest -q tools/ci/tests/test_evidence_registry.py -p no:cacheprovider
 
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY_PATH="$GITHUB_WORKSPACE"
-          for base in "$GITHUB_WORKSPACE/pkgs"/*; do
-            if [[ -d "$base" ]]; then
-              for child in "$base"/*; do
-                [[ -d "$child" ]] || continue
-                PY_PATH="$PY_PATH:$child"
-                if [[ -d "$child/src" ]]; then
-                  PY_PATH="$PY_PATH:$child/src"
-                fi
-              done
-            fi
-          done
-          PY_PATH="$PY_PATH:$GITHUB_WORKSPACE/pkgs/050_runtime/tigrbl_runtime"
-          echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"
+      - name: Run unit lane
+        if: matrix.lane == 'unit' && github.event_name != 'pull_request'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_spec_snapshots.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py
+          tools/ci/tests/test_evidence_registry.py
+          -p no:cacheprovider
 
-      - name: Run ${{ matrix.lane }} lane
-        shell: bash
-        run: uv run --no-sync ${{ matrix.cmd }}
+      - name: Run integration lane
+        if: matrix.lane == 'integration'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openapi_uvicorn.py
+          pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openrpc_uvicorn.py
+          -p no:cacheprovider
+
+      - name: Run spec-conformance lane
+        if: matrix.lane == 'spec-conformance'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_spec_snapshots.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_openapi_documentation_security_behavior.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_openrpc_documentation_security_behavior.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_docs_security_parity.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_jsonrpc_openrpc.py
+          -p no:cacheprovider
+
+      - name: Run security-negative lane
+        if: matrix.lane == 'security-negative'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/security/test_schemes.py
+          tools/ci/tests/test_http_auth_challenges.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_authorize_runtime_secdep.py
+          -p no:cacheprovider
+
+      - name: Run docs-ui-smoke lane
+        if: matrix.lane == 'docs-ui-smoke'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openapi_uvicorn.py
+          pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_swagger_uvicorn.py
+          pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_openrpc_uvicorn.py
+          pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_lens_uvicorn.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_operator_surface_docs_parity.py
+          -p no:cacheprovider
+
+      - name: Run cli-smoke lane
+        if: matrix.lane == 'cli-smoke'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_srv.py
+          -p no:cacheprovider
+
+      - name: Run operator-surface-smoke lane
+        if: matrix.lane == 'operator-surface-smoke'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_operator_surface_closure.py
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_operator_surface_docs_parity.py
+          -p no:cacheprovider
+
+      - name: Run server-compat-smoke lane
+        if: matrix.lane == 'server-compat-smoke'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_srv.py
+          -p no:cacheprovider
+
+      - name: Run clean-room-package lane
+        if: matrix.lane == 'clean-room-package'
+        run: >-
+          uv run --no-sync
+          python tools/conformance/clean_room_package_smoke.py
+
+      - name: Run next-target-datatypes lane
+        if: matrix.lane == 'next-target-datatypes'
+        run: >-
+          uv run --no-sync
+          python -m pytest --noconftest -q
+          pkgs/010_core/tigrbl_core/tests/test_semantic_datatype_core.py
+          pkgs/010_core/tigrbl_core/tests/test_column_datatype_integration.py
+          pkgs/010_core/tigrbl_core/tests/test_adapter_registry_contract.py
+          pkgs/010_core/tigrbl_core/tests/test_engine_bridge_lowering.py
+          pkgs/010_core/tigrbl_core/tests/test_reflection_roundtrip_recovery.py
+          pkgs/010_core/tigrbl_core/tests/test_engine_family_alignment.py
+          pkgs/010_core/tigrbl_core/tests/test_table_portability_contract.py
+          pkgs/010_core/tigrbl_core/tests/test_schema_roundtrip_recovery.py
+          pkgs/020_base/tigrbl_base/tests/test_column_datatype_lowering.py
+          pkgs/150_client/tigrbl_client/tests/unit/test_tigrbl_nested_crud.py
+          -p no:cacheprovider

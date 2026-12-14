@@ -10,6 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   runner-policy:
+    needs: workflow-source
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
     with:
       policy_only: true
@@ -124,3 +125,49 @@ jobs:
     uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+  ci-success:
+    name: CI success
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    needs:
+      - runner-policy
+      - workflow-source
+      - branch-coverage
+      - proposed-branch-coverage
+      - cli-smoke
+      - evidence-lanes
+      - gate-b-surface-closure
+      - gate-c-conformance-security
+      - gate-d-reproducibility
+      - proposed-gate-d-reproducibility
+      - gate-e-promotion
+      - gate-runtime-boundary
+      - operator-surface
+      - proposed-operator-surface
+      - policy-governance
+      - post-promotion-handoff
+      - release-certification-automation
+      - readme-standards
+    steps:
+      - name: Require all selected checks
+        shell: python
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          import json, os
+
+          jobs = json.loads(os.environ["RESULTS"])
+          source = jobs["workflow-source"]["outputs"]
+          inactive = set()
+          for job, key in [("branch-coverage", "coverage"),
+                           ("gate-d-reproducibility", "reproducibility"),
+                           ("operator-surface", "operator")]:
+              changed = source[key]
+              if changed not in ("true", "false"):
+                  raise SystemExit(f"Missing workflow selection for {job}")
+              inactive.add(job if changed == "true" else "proposed-" + job)
+          for name, job in jobs.items():
+              expected = "skipped" if name in inactive else "success"
+              if job["result"] != expected:
+                  raise SystemExit(f"{name} returned {job['result']}, expected {expected}")
