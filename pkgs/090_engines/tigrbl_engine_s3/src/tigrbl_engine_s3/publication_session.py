@@ -1,0 +1,47 @@
+"""Read-only object sessions backed by a committed migration catalog."""
+
+from dataclasses import replace
+
+from .engine import _clean_fragment
+from .session import S3Session
+from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
+
+
+class _PublicationSession(S3Session):
+    def __init__(self, engine, provider, spec=None):
+        self._provider = provider
+        self._snapshot = None
+        super().__init__(engine, replace(spec or EngineSessionSpec(), read_only=True))
+
+    def apply_spec(self, spec):
+        super().apply_spec(replace(spec or EngineSessionSpec(), read_only=True))
+
+    def _objects(self):
+        self._require_open_session()
+        if self._snapshot is None:
+            self._snapshot = self._provider.snapshot()
+        return self._snapshot
+
+    def get_object(self, key):
+        key = _clean_fragment(key, name="key")
+        try:
+            return self._objects()[key]
+        except KeyError:
+            raise FileNotFoundError(key) from None
+
+    def object_exists(self, key):
+        return _clean_fragment(key, name="key") in self._objects()
+
+    def head_object(self, key):
+        return {"ContentLength": len(self.get_object(key))}
+
+    def list_objects(self, prefix=""):
+        prefix = _clean_fragment(prefix, name="prefix", allow_empty=True)
+        return sorted(key for key in self._objects() if key.startswith(prefix))
+
+    def get_cas(self, address):
+        raise RuntimeError(
+            "catalog mode does not expose direct content-addressed objects"
+        )
+
+    cas_exists = get_cas

@@ -360,6 +360,20 @@ Changes to `tigrbl_engine_s3` follow the maintainer review process of [tigrbl/ti
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
+Set `publication_key` to a reserved key under the configured bucket prefix to
+enable versioned migrations. The object store and installed SDK must support
+both conditional PUT headers. Keep the publication key reserved for the
+provider. This mode stages SQLite-compatible migrations and replaces schema,
+rows, and ledger together. Writers hold a 120-second fenced lease measured by
+the object store clock. If a writer is interrupted, another can take over
+after expiry. Run each migration transaction within that lease.
+
+The catalog can publish a table named `objects` with unique canonical text
+keys and binary values in the `key` and `value` columns. Readers pin a read-only
+snapshot on first access. The catalog limit is 16 MiB. Direct object sessions
+retain their existing behavior. Catalog mode requires conditional PUT support
+in the client service model, which older dependency installations can lack.
+
 ---
 
 ## License and Attribution
