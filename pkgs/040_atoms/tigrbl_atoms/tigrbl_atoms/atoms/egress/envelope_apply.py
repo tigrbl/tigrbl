@@ -41,6 +41,19 @@ def _is_jsonrpc(ctx: Any, egress: MutableMapping[str, Any]) -> bool:
     return False
 
 
+def publish_rpc(ctx, egress, envelope, payload, error=None):
+    """Use an explicit gateway request ID before the projected frame ID."""
+    request = getattr(getattr(ctx, "gw_raw", None), "rpc", None)
+    if not isinstance(request, dict):
+        request = envelope
+    rpc_id = request.get("id") if isinstance(request, dict) else None
+    egress["enveloped"] = (
+        error_envelope(error, rpc_id)
+        if isinstance(error, dict)
+        else result_response(payload, rpc_id)
+    )
+
+
 def _run(obj: object | None, ctx: Any) -> None:
     del obj
     temp = _ensure_temp(ctx)
@@ -58,17 +71,10 @@ def _run(obj: object | None, ctx: Any) -> None:
 
     route = temp.get("route") if isinstance(temp, dict) else None
     maybe_env = route.get("rpc_envelope") if isinstance(route, dict) else None
-    if (isinstance(maybe_env, dict) and maybe_env.get("jsonrpc") == "2.0") or _is_jsonrpc(ctx, egress):
-        request_rpc = getattr(getattr(ctx, "gw_raw", None), "rpc", None)
-        if not isinstance(request_rpc, dict):
-            request_rpc = maybe_env
-
-        rpc_id = request_rpc.get("id") if isinstance(request_rpc, dict) else None
-        egress["enveloped"] = (
-            error_envelope(rpc_error, rpc_id)
-            if isinstance(rpc_error, dict)
-            else result_response(payload, rpc_id)
-        )
+    if (
+        isinstance(maybe_env, dict) and maybe_env.get("jsonrpc") == "2.0"
+    ) or _is_jsonrpc(ctx, egress):
+        publish_rpc(ctx, egress, maybe_env, payload, rpc_error)
         return
 
     envelope = egress.get("envelope")

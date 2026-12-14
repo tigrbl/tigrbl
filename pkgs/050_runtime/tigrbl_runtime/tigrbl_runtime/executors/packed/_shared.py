@@ -118,6 +118,7 @@ class _CompiledParamPlan:
     needs_query: bool
     needs_header: bool
     needs_path: bool
+    direct_assembly: bool = False
 
 
 __all__ = [

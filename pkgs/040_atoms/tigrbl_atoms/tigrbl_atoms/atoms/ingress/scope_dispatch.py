@@ -1,6 +1,7 @@
 """Pure ASGI selectors shared by packed and channel ingress."""
 
 from collections.abc import Mapping
+from types import SimpleNamespace
 from tigrbl_atoms.packed_inputs import coerce_header_pairs
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
@@ -84,3 +85,48 @@ def direct_program(scope, plan, packed, selectors):
     if callable(getattr(program, "direct_session_runner", None)):
         return program_id, program
     return None
+
+
+def prepare_exact_scope(services, env, ctx, plan, packed, factory):
+    """Project a clean RPC mount once, keeping REST precedence and hook views."""
+    from .route import resolve_jsonrpc_endpoint_for_path
+    from ..transport.asgi._asgi_scope import build_asgi_channel
+
+    scope = env.scope
+    if scope.get("method") != "POST" or projected_scope_type(scope) != "http":
+        return False
+    temp = ctx.get("temp")
+    if type(temp) is not dict or temp.keys() - {"identity"} or "channel" in ctx:
+        return False
+    path = scope.get("path")
+    if not path or services.selectors.exact_route(packed, "POST", path) >= 0:
+        return False
+    hot = project_scope(env, factory)
+    endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
+    methods = (
+        services.selectors.jsonrpc_routes(plan).get(endpoint) if endpoint else None
+    )
+    if methods is None:
+        return False
+    hot.ingress_methods = methods
+    hot.dispatch_channel_protocol = str(scope.get("scheme") or "http").lower()
+    hot.dispatch_channel_selector = hot.selector
+    hot.ingress_endpoint = endpoint
+    ctx["scope"] = scope
+    ctx["path"] = path
+    ctx["method"] = hot.method
+    temp["route"] = {}
+    temp["dispatch"] = {
+        "channel_protocol": hot.dispatch_channel_protocol,
+        "channel_selector": hot.selector,
+        "path_params": dict(hot.path_params or {}),
+        "endpoint": endpoint,
+    }
+    temp["hot_ctx"] = hot
+    snapshot = scope.copy()
+    snapshot["headers"] = tuple(scope.get("headers") or ())
+    def make_channel(send=hot.raw_send, receive=hot.raw_receive):
+        return build_asgi_channel(SimpleNamespace(scope=snapshot, send=send, receive=receive))
+
+    hot.channel_factory = make_channel
+    return True

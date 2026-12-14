@@ -175,6 +175,11 @@ async def test_persistent_rpc_binds_writer_and_operation_once(monkeypatch):
     assert writer.call_count == 9
     assert resolve.call_count == 1
     await ladder.exchange(app, "ws_persistent", count=8)
+    # The same compiled operation is reused across carrier sessions.
+    assert resolve.call_count == 1
+    await ladder.exchange(app, "rpc")
+    assert resolve.call_count == 1
+    await ladder.exchange(ladder.build_app(), "ws_persistent", count=2)
     assert resolve.call_count == 2
 
 

@@ -86,6 +86,15 @@ def project_control_record(event, stream_id, decoders, pending):
     records = decoder.feed_bodies(raw, final=more is False)
     if more is False:
         decoders.pop(stream_id, None)
+    if len(records) == 1:
+        body, record = records[0]
+        projected = DecodedRecordEvent(event, body, record)
+        projected.pop("bytes", None)
+        projected["framing"] = "jsonrpc"
+        projected["jsonrpc_complete"] = True
+        projected["more"] = more is not False
+        pending.append(projected)
+        return
     for index, (body, record) in enumerate(records):
         projected = DecodedRecordEvent(event, body, record)
         projected.pop("bytes", None)

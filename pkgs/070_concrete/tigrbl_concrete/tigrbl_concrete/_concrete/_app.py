@@ -447,7 +447,11 @@ class App(AppBase):
             if mounted is not None:
                 await mounted
                 return True
-            static_response = _serve_static(self, Request.from_scope(scope, app=self))
+            static_response = (
+                _serve_static(self, Request.from_scope(scope, app=self))
+                if getattr(self, "_static_mounts", None)
+                else None
+            )
             if static_response is not None:
                 await static_response(scope, receive, send)
                 return True

@@ -13,7 +13,26 @@ from .asgi_dispatch import select_asgi_operation_miss
 _UNRESOLVED = object()
 
 
-async def select_program(services, ctx, env, plan, packed, hot, *, endpoint=_UNRESOLVED):
+def _bind_method(services, ctx, plan, packed, hot, endpoint):
+    index = route.select_jsonrpc_method(services, ctx, plan, hot, endpoint)
+    runtime = getattr(services, "runtime", None)
+    if (
+        index >= 0
+        and getattr(plan, "packed", None) is packed
+        and not getattr(runtime, "trace_atoms", False)
+        and not getattr(runtime, "trace_sink", None)
+    ):
+        bind = getattr(services.selectors, "rpc_operation", None)
+        if bind is not None:
+            ctx.temp["_bound_operation"] = bind(
+                plan, index, services.link_operation
+            )
+    return index
+
+
+async def select_program(
+    services, ctx, env, plan, packed, hot, *, endpoint=_UNRESOLVED
+):
     if hot.scope_type == "webtransport":
         selection = ctx.temp.get("webtransport_selection")
         if selection is not None:
@@ -23,11 +42,13 @@ async def select_program(services, ctx, env, plan, packed, hot, *, endpoint=_UNR
     if program_id >= 0:
         return program_id
     if hot.scope_type == "http":
-        program_id = route.prime_exact_route_program(services, ctx, env, packed, hot)
+        # The exact-scope atom has already ruled out an exact REST match.
+        if not getattr(hot, "ingress_endpoint", None):
+            program_id = route.prime_exact_route_program(services, ctx, env, packed, hot)
         if program_id < 0 and endpoint is not _UNRESOLVED:
             if not endpoint:
                 return -1
-            return route.select_jsonrpc_method(services, ctx, plan, hot, endpoint)
+            return _bind_method(services, ctx, plan, packed, hot, endpoint)
         if program_id < 0:
             program_id = await route.prime_exact_jsonrpc_program(
                 services, ctx, env, plan, packed
@@ -39,9 +60,18 @@ async def select_program(services, ctx, env, plan, packed, hot, *, endpoint=_UNR
 
 async def resolve_ingress(services, ctx, env, plan, packed, hot):
     temp = ctx.temp
+    # Session ingress has already projected identity, method, and lane state.
+    if hot.scope_type == "webtransport":
+        selection = temp.get("webtransport_selection")
+        if selection is not None and selection.program_id >= 0:
+            if temp.get("program_id") != selection.program_id:
+                temp["program_id"] = selection.program_id
+            return selection.program_id
     endpoint = None
     if hot.scope_type == "http" and str(hot.method or "").upper() == "POST":
-        endpoint = route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
+        endpoint = getattr(
+            hot, "ingress_endpoint", None
+        ) or route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     if endpoint:
         await route.prepare_jsonrpc_request(services, ctx, hot)
         if (
@@ -77,7 +107,13 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             )
             return
 
-    program_id = await select_program(services, ctx, env, plan, packed, hot, endpoint=endpoint)
+    if (endpoint and getattr(hot, "ingress_endpoint", None) == endpoint
+            and services._require_program_id_from_ctx(ctx) < 0):
+        program_id = _bind_method(services, ctx, plan, packed, hot, endpoint)
+    else:
+        program_id = await select_program(
+            services, ctx, env, plan, packed, hot, endpoint=endpoint
+        )
     if program_id >= 0 and hot.scope_type in {"websocket", "webtransport"}:
         temp["program_id"] = program_id
         return program_id

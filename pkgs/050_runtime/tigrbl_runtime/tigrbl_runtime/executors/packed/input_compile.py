@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tigrbl_kernel.core import DEFAULT_PHASE_ORDER
+from tigrbl_kernel.atom_runs import schedule_input
 from tigrbl_kernel.trace import instrument_atom
 
 from tigrbl_atoms.atoms.ingress.binding_inputs import invalid_input
@@ -39,36 +39,16 @@ class _PackedInputCompileMixin:
             hot = ctx.temp["hot_ctx"]
             if hot.compiled_input_ready:
                 plan = hot.input_plan or self._resolve_compiled_param_plan(
-                    ctx,
-                    packed,
-                    program_id,
-                    hot.param_shape_id,
+                    ctx, packed, program_id, hot.param_shape_id
                 )
-                validate_input(ctx, hot, plan)
+                if not trace_atoms and type(ctx) is _Ctx:
+                    if validate_input(ctx, hot, plan, publish=True):
+                        return
+                else:
+                    validate_input(ctx, hot, plan)
                 self._publish_compiled_payload(ctx, hot)
 
-        phase_rank = {
-            str(normalize_phase(phase)): index
-            for index, phase in enumerate(DEFAULT_PHASE_ORDER)
-        }
-
-        def phase_entry(phase: str) -> int:
-            rank = phase_rank[phase]
-            return next(
-                (index for index, step in enumerate(compiled_steps)
-                 if phase_rank.get(step[0], len(phase_rank)) >= rank),
-                len(compiled_steps),
-            )
-
-        compiled_steps.insert(
-            validation_index if validation_index is not None else phase_entry("PRE_HANDLER"),
-            ("PRE_HANDLER", shared._DIRECT_INVOKE_STEP, validate_and_publish, None, False),
-        )
-        compiled_steps.insert(
-            phase_entry("INGRESS_PARSE"),
-            ("INGRESS_PARSE", shared._DIRECT_INVOKE_STEP, parse_input, None, True),
-        )
-
+        schedule_input(compiled_steps, validation_index, parse_input, validate_and_publish, normalize_phase)
         return parse_input
 
     @staticmethod
@@ -247,6 +227,7 @@ class _PackedInputCompileMixin:
             needs_query=needs_query,
             needs_header=needs_header,
             needs_path=needs_path,
+            direct_assembly=all(f.in_enabled and not f.is_virtual and f.default_factory is None for f in field_plans),
         )
         self._compiled_param_plan_cache[cache_key] = plan
         return plan
@@ -256,7 +237,9 @@ class _PackedInputCompileMixin:
         ctx: _Ctx,
         hot: HotCtx,
         plan: shared._CompiledParamPlan,
-    ) -> None:
+        *,
+        publish: bool = False,
+    ) -> bool | None:
         field_names = plan.field_names
         slot_values = hot.slot_values or []
         slot_present = hot.slot_present or bytearray()
@@ -341,15 +324,22 @@ class _PackedInputCompileMixin:
             tuple(dict(error) for error in errors) if errors else None
         )
         hot.compiled_in_coerced = tuple(coerced)
-        hot.in_present_names = tuple(
-            field_names[idx]
-            for idx in range(min(len(field_names), len(slot_present)))
-            if slot_present[idx]
+        complete = len(slot_present) == len(field_names) == len(slot_values) and all(slot_present)
+        hot.in_present_names = field_names if complete else tuple(
+            name for name, present in zip(field_names, slot_present) if present
         )
 
         if errors:
             raise invalid_input(errors)
 
+        if getattr(plan, "direct_assembly", False) and len(slot_present) == len(field_names) == len(slot_values):
+            self._assemble_present_slots(hot, slot_values, slot_present, plan)
+            if publish and complete and field_names and hot.slot_field_names == field_names:
+                payload = dict(zip(field_names, slot_values))
+                bag = ctx.bag
+                bag["payload"] = bag["in_data"] = bag["data"] = payload
+                return True
+            return
         assembled_values = list(slot_values)
         assembled_present = bytearray(len(field_names))
         virtual_values = list(slot_values)

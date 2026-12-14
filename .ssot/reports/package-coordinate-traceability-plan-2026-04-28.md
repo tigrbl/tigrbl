@@ -158,6 +158,7 @@ Tracked under `feat:bindingspec-kernelplan-protocol-compilation-001`. Publicatio
 - `tigrbl-codec-cbor`
 - `tigrbl-codec-fixed`
 - `tigrbl-codec-json`
+- `tigrbl-codec-orjson`
 - `tigrbl-codec-jsonrpc`
 - `tigrbl-codec-msgpack`
 - `tigrbl-codec-protobuf`

@@ -147,6 +147,17 @@ async def ensure_body_bytes(ctx: Any, hot: Any) -> bytes:
         hot.body_view = memoryview(hot.body_bytes)
         return hot.body_bytes
     message = await hot.raw_receive()
+    if (
+        type(message) is dict
+        and message.get("type") == "http.request"
+        and not message.get("more_body")
+        and type(message.get("body")) is bytes
+    ):
+        body = hot.body_bytes = message["body"]
+        hot.body_view = memoryview(body)
+        if body:
+            ctx.body = body
+        return body
     chunks: list[bytes] = []
     while isinstance(message, dict) and message.get("type") == "http.request":
         chunk = message.get("body", b"")

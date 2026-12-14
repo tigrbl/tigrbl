@@ -28,6 +28,7 @@ members = [
     "tigrbl-codec-fixed",
     "tigrbl-codec-json",
     "tigrbl-codec-msgpack",
+    "tigrbl-codec-orjson",
     "tigrbl-codec-protobuf",
     "tigrbl-codec-text",
     "tigrbl-codecs",
@@ -5326,6 +5327,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "msgpack", specifier = ">=1.0" }]
+
+[[package]]
+name = "tigrbl-codec-orjson"
+version = "0.4.1"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_orjson" }
+dependencies = [
+    { name = "orjson" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "orjson", specifier = ">=3.10,<4" }]
 
 [[package]]
 name = "tigrbl-codec-protobuf"

@@ -10,8 +10,11 @@ class JsonCodecSpec(CodecSpec):
     kind: str = field(default="json", kw_only=True)
     ensure_ascii: bool = False
     compact: bool = True
+    provider: str = field(default="json", kw_only=True)
 
     def __post_init__(self):
+        if self.provider not in ("json", "orjson"):
+            raise ValueError("unsupported JSON provider")
         if self.kind != "json":
             raise ValueError("wrong codec discriminator")
 

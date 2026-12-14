@@ -4,6 +4,7 @@ from tigrbl_atoms.atoms.sys.phase_db import enter_compiled_phase
 from tigrbl_kernel.packed_access import link_phase_steps, index_operation_phases
 from tigrbl_kernel.trace import instrument_atom
 
+from .._invoke_support import _check_sync_result
 from ._shared import (
     Any,
     PackedKernel,
@@ -222,58 +223,49 @@ class _PackedRunnerResolveMixin:
             phases, parse_input, prepare_context, packed, program_id, hot_op_plan
         )
 
+        from tigrbl_kernel.atom_runs import bind_interpreter, compile_run
+
+        decoded_run = operation_run = transient_run = None
+        if not trace_atoms and getattr(self.runtime, "compile_atom_runs", True):
+            args = (enter_compiled_phase, _check_sync_result)
+            decoded_run = compile_run(decoded_entries, *args)
+            operation_run = compile_run(operation, *args, prepare_decoded, _g)
+            transient_run = compile_run(transient, *args, prepare_decoded, _g)
+
         async def _runner(ctx: _Ctx, *, phase=None) -> None:
             if phase is None:
+                return await run_decoded(ctx, None, None)
+            if "hot_ctx" not in ctx.temp:
+                await prepare_decoded(ctx)
+            await execute_entries(ctx, phase_entries.get(phase, ()))
+
+        execute_entries = bind_interpreter(
+            _Ctx, trace_atoms, prepare_decoded, enter_compiled_phase, _check_sync_result, _g
+        )
+
+        async def run_decoded(ctx, chains, invocation):
+            if invocation is None:
                 ctx.phase = "INGRESS_BEGIN"
                 hot = prepare_context(ctx, packed, program_id, hot_op_plan)
                 if hot is None:
                     return
-                if not trace_atoms and hot.route_rpc_envelope is not None and hot.body_bytes is not None:
-                    return await _runner.run_decoded(ctx, None, None)
-                selected = phases
-            else:
-                selected = phase_entries.get(phase, ())
-                if "hot_ctx" not in ctx.temp:
-                    await prepare_decoded(ctx)
-            await execute_entries(ctx, selected)
-
-        async def execute_entries(ctx, selected, invocation=None, chains=None):
-            pending = invocation is not None and "hot_ctx" not in ctx.temp
-            for phase_name, caps, calls in selected:
-                if invocation is not None:
-                    if not (chains and chains.get(phase_name)) and not _g(
-                        chains, phase_name
-                    ):
-                        continue
-                    if invocation.phase != phase_name:
-                        invocation.phase = phase_name
-                        ctx.owns_tx = invocation.owns_tx
-                    if pending:
-                        ctx.phase = phase_name
-                        await prepare_decoded(ctx)
-                        pending = False
-                enter_compiled_phase(ctx, phase_name, caps)
-                for call, is_async in calls:
-                    rv = call(ctx)
-                    if is_async:
-                        await rv
-                    elif rv is not None and callable(
-                        getattr(type(rv), "__await__", None)
-                    ):
-                        close = getattr(rv, "close", None)
-                        if callable(close):
-                            close()
-                        raise RuntimeError(
-                            f"sync compiled step returned awaitable in phase {phase_name!r}"
-                        )
-
-        async def run_decoded(ctx, chains, invocation):
-            if invocation is None:
+                if (
+                    trace_atoms
+                    or hot.route_rpc_envelope is None
+                    or hot.body_bytes is None
+                ):
+                    return await execute_entries(ctx, phases)
+                if decoded_run is not None and type(ctx) is _Ctx:
+                    return await decoded_run(ctx)
                 return await execute_entries(ctx, decoded_entries)
             # Keep each phase's permissions and rollback boundary, including
             # when a hook changes ctx.phase or the database handle.
             selected = transient if invocation.skip_persist else operation
-            await execute_entries(ctx, selected, invocation, chains)
+            run = transient_run if invocation.skip_persist else operation_run
+            if run is not None and type(ctx) is _Ctx:
+                await run(ctx, invocation, chains)
+            else:
+                await execute_entries(ctx, selected, invocation, chains)
             invocation.phase = None
             temp = _normalize_response(ctx)
             if not invocation.skip_post_commit:
