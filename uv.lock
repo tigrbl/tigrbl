@@ -5110,7 +5110,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-atoms"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/040_atoms/tigrbl_atoms" }
 dependencies = [
     { name = "jinja2" },
@@ -5292,7 +5292,7 @@ source = { editable = "pkgs/011_codecs/tigrbl_codec_bytes" }
 
 [[package]]
 name = "tigrbl-codec-cbor"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_cbor" }
 dependencies = [
     { name = "cbor2" },
@@ -5382,7 +5382,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-concrete"
-version = "0.4.10"
+version = "0.4.11"
 source = { editable = "pkgs/070_concrete/tigrbl_concrete" }
 dependencies = [
     { name = "orjson" },
@@ -5438,7 +5438,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-core"
-version = "0.4.10"
+version = "0.4.11"
 source = { editable = "pkgs/010_core/tigrbl_core" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -6535,7 +6535,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-framing"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "pkgs/014_framing/tigrbl_framing" }
 dependencies = [
     { name = "tigrbl-codecs" },
@@ -6647,7 +6647,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-jsonrpc"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_jsonrpc" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6748,7 +6748,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-whole-message"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_whole_message" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6763,7 +6763,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-kernel"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/045_kernel/tigrbl_kernel" }
 dependencies = [
     { name = "tigrbl-atoms" },
@@ -7085,7 +7085,7 @@ requires-dist = [{ name = "tigrbl-framing-jsonrpc", editable = "pkgs/013_applica
 
 [[package]]
 name = "tigrbl-runtime"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/050_runtime/tigrbl_runtime" }
 dependencies = [
     { name = "tigrbl-atoms" },
@@ -7225,7 +7225,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-tests"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/210_tests/tigrbl_tests" }
 dependencies = [
     { name = "asyncpg" },
