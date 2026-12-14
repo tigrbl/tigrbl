@@ -385,6 +385,10 @@ class KernelAsgiApp:
                 from .invocation_records import bind_stream
 
                 execute = bind_stream(impl, mount, "WebTransport")
+                if hasattr(prepare, "bind_record"):
+                    receive_unit.bind_record = lambda stream: prepare.bind_record(
+                        stream, seed, carrier
+                    )
 
             async def run_streams():
                 await dispatch_streams(env, bindings.owned, receive_unit, execute)

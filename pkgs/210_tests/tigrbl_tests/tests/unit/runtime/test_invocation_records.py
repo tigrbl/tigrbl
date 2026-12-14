@@ -453,3 +453,97 @@ async def test_wt_fragmented_commands_keep_one_projection_and_resolver(
     assert len(seen) == 2
     assert resolver.call_count == 1
     assert validate.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_http_mount_keeps_head_body_and_headers_isolated(mounted):
+    from unittest.mock import AsyncMock
+
+    _, op, _, seen = mounted
+    binding = replace(op.bindings[0], methods=("POST", "HEAD"))
+    app = TigrblApp(ops=(replace(op, bindings=(binding,)),))
+    plan = RecordPlan.link(binding.record)
+    wire = plan.encode(dict(action="echo", input={}, tag=1))
+    answer = plan.encode(dict(answer={}, tag=1))
+    for method in ("POST", "HEAD", "POST"):
+        scope = dict(
+            type="http",
+            scheme="http",
+            method=method,
+            path="/cmd",
+            http_version="1.1",
+            state={},
+            headers=[],
+            query_string=b"",
+        )
+        send = AsyncMock()
+        await app(
+            scope, AsyncMock(return_value=dict(type="http.request", body=wire)), send
+        )
+        start, body = [call.args[0] for call in send.await_args_list]
+        headers = dict(start["headers"])
+        assert start["status"] == 200
+        if method == "HEAD":
+            assert body["body"] == b""
+            assert b"content-length" not in headers and b"content-type" not in headers
+        else:
+            assert body["body"] == answer
+            assert int(headers[b"content-length"]) == len(answer)
+            assert headers[b"content-type"] == b"application/octet-stream"
+        start["headers"].clear()
+    assert len(seen) == 3
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("trace", [False, True])
+async def test_wt_bound_continuations_keep_channel_views_local(
+    mounted, monkeypatch, trace
+):
+    from unittest.mock import AsyncMock, Mock
+    from tigrbl_atoms.atoms.transport.asgi import _asgi_context
+    from tigrbl_kernel import invocation_records
+
+    bench, op, _, seen = mounted
+    app = TigrblApp(ops=(op,))
+    plan = RecordPlan.link(op.bindings[2].record)
+    wire = plan.encode(dict(action="echo", input={}, tag=1))
+    original = invocation_records.dispatch
+    captures = []
+    receive = Mock(wraps=_asgi_context.receive_webtransport)
+    monkeypatch.setattr(_asgi_context, "receive_webtransport", receive)
+
+    async def observe(ctx, *args, **kwargs):
+        channel = ctx["channel"]
+        state = channel.state
+        identity = ctx["temp"]["identity"]
+        message = ctx["channel_message"]
+        sid = message["stream_id"]
+        assert state["stream_id"] == identity["stream_id"] == sid
+        assert state["last_event"] is message
+        assert list(state["receive_queue"]) == [message]
+        assert ctx["body"] == wire
+        assert "changed" not in channel.headers
+        assert state["event_projection"]["lane"] == "bidi_stream"
+        assert ctx["channel_event_projection"]["lane"] == "bidi_stream"
+        channel.headers["changed"] = "yes"
+        state["event_projection"]["lane"] = "changed"
+        captures.append((sid, identity["stream_correlation_id"], channel))
+        return await original(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(invocation_records, "dispatch", observe)
+    events = [dict(type="webtransport.connect", session_id="s")]
+    events.extend(bench.event(wire, sid) for sid in (4, 8, 4, 8, 4, 8))
+    events.extend(bench.event(b"", sid, more=False) for sid in (4, 8))
+    events.append(dict(type="webtransport.disconnect", session_id="s"))
+    scope = bench.scope()
+    if trace:
+        from tigrbl_atoms.atoms.transport.asgi_channel import webtransport_scope_state
+
+        webtransport_scope_state(scope)["trace_events"] = True
+    await app(scope, AsyncMock(side_effect=events), AsyncMock())
+    assert len(seen) == len(captures) == 6
+    assert len({id(ch) for _, _, ch in captures}) == 6
+    assert len({(sid, key) for sid, key, _ in captures}) == 2
+    assert len({key for _, key, _ in captures}) == 2
+    # Connect, both stream opens, disconnect. Observers also see all continuations.
+    assert receive.call_count == (10 if trace else 4)

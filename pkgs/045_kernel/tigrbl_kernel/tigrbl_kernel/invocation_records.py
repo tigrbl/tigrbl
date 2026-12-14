@@ -57,14 +57,7 @@ def register(bucket, binding, index, meta, mount):
         raise ValueError("record requires an invocation frame")
     row = mounts[mount] = dict(binding=binding, plan=record, mount=mount)
     if http:
-        # Stateful providers keep a fresh boundary in each request.
-        if getattr(record.framing.capabilities, "stateless_messages", False):
-            row.update(read=record.bind_message_reader(), write=record.bind_writer())
-        else:
-            row.update(
-                read=lambda data: record.bind_message_reader()(data),
-                write=record.encode,
-            )
+        row["http"] = _bind_http(record, mount.split(" ", 1)[0])
     return row
 
 
@@ -157,65 +150,98 @@ def bind_stream(impl, row, carrier):
     return execute
 
 
-async def http_record(env, ctx, row, impl):
-    ctx["link_operation"] = getattr(impl, "link_operation", None)
-    ctx["bind_operation"] = getattr(
-        getattr(impl, "selectors", None), "bound_operation", None
-    )
-    plan = row["plan"]
-    body = None
-    status = 200
-    value = _DECODE_ERROR
-    while True:
-        event = await env.receive()
-        if event["type"] == "http.disconnect":
-            return
-        if event["type"] != "http.request":
-            raise ValueError("expected HTTP request")
-        chunk = event.get("body", b"")
-        more = event.get("more_body", False)
-        if body is None:
-            if len(chunk) > plan.spec.max_record_bytes:
-                status = 413
-                break
-            if not more:
-                data = bytes(chunk)
-                break
-            body = bytearray(chunk)
-        else:
-            if len(body) + len(chunk) > plan.spec.max_record_bytes:
-                status = 413
-                break
-            body.extend(chunk)
-            if not more:
-                data = bytes(body)
-                break
-    if status == 200:
-        try:
-            value = row["read"](data)
-        except ValueError:
-            value = _DECODE_ERROR
-        if value is _DECODE_ERROR:
-            status = 400
-        else:
-            ctx["request"] = Request(env.scope, app=ctx["app"])
-            ctx["request"].body = data
+def _bind_http(plan, method):
+    """Compile a whole-message ingress and fixed binary response per exact mount."""
+    limit = plan.spec.max_record_bytes
+    if getattr(plan.framing.capabilities, "stateless_messages", False):
+        read = plan.bind_message_reader()
+        write = plan.bind_writer()
+    else:
+        # Stateful boundaries belong to the individual request.
+        def read(data):
+            return plan.bind_message_reader()(data)
 
-    async def deliver(reply):
+        write = plan.encode
+
+    content_type = (b"content-type", b"application/octet-stream")
+    send_body = method != "HEAD"
+
+    async def receive(env, ctx):
+        body = None
+        status = 200
+        value = _DECODE_ERROR
+        while True:
+            event = await env.receive()
+            if event["type"] == "http.disconnect":
+                return
+            if event["type"] != "http.request":
+                raise ValueError("expected HTTP request")
+            chunk = event.get("body", b"")
+            more = event.get("more_body", False)
+            if body is None:
+                if len(chunk) > limit:
+                    status = 413
+                    break
+                if not more:
+                    data = bytes(chunk)
+                    break
+                body = bytearray(chunk)
+            else:
+                if len(body) + len(chunk) > limit:
+                    status = 413
+                    break
+                body.extend(chunk)
+                if not more:
+                    data = bytes(body)
+                    break
+        if status == 200:
+            try:
+                value = read(data)
+            except ValueError:
+                value = _DECODE_ERROR
+            if value is _DECODE_ERROR:
+                status = 400
+            else:
+                request = Request(env.scope, app=ctx["app"])
+                request.body = data
+                ctx["request"] = request
+
+        return status, value
+
+    async def respond(env, status, reply):
         code = 204 if status == 200 and reply is None else status
         try:
-            data = row["write"](reply) if reply is not None else b""
+            data = write(reply) if reply is not None else b""
         except ValueError:
             if status == 200:
                 raise
             # The error envelope itself may exceed a small record limit.
             data = b""
-        headers, data = finalize_transport_response(
-            env.scope, code, [(b"content-type", b"application/octet-stream")], data
-        )
+        if code == 200 and send_body:
+            headers = [
+                content_type,
+                (b"content-length", str(len(data)).encode("ascii")),
+            ]
+        else:
+            headers, data = finalize_transport_response(
+                env.scope, code, [content_type], data
+            )
         await env.send(
             {"type": "http.response.start", "status": code, "headers": headers}
         )
         await env.send({"type": "http.response.body", "body": data, "more_body": False})
 
-    await dispatch(ctx, row, "HTTP", deliver, value=value)
+    return receive, respond
+
+
+async def http_record(env, ctx, row, impl):
+    receive, respond = row["http"]
+    result = await receive(env, ctx)
+    if result is None:
+        return
+    status, value = result
+    ctx["link_operation"] = getattr(impl, "link_operation", None)
+    ctx["bind_operation"] = getattr(
+        getattr(impl, "selectors", None), "bound_operation", None
+    )
+    await dispatch(ctx, row, "HTTP", partial(respond, env, status), value=value)

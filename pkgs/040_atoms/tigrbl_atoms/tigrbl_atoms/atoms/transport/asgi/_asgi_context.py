@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
+from collections import deque
 import json
 from typing import Any, Mapping
+
+from ..asgi_channel import message_payload
 
 from tigrbl_typing.channel import OpChannel
 
@@ -47,10 +50,12 @@ def bind_webtransport_channel(env):
     """Parse carrier metadata once. Operation hooks own their mutable views."""
     template = build_asgi_channel(env)
     method = template.method or template.protocol.upper()
-    dispatch = dict(channel_protocol=template.protocol, channel_selector=template.selector)
+    dispatch = dict(
+        channel_protocol=template.protocol, channel_selector=template.selector
+    )
 
-    async def prepare(ctx):
-        channel = OpChannel(
+    def make_channel(state):
+        return OpChannel(
             kind=template.kind,
             family=template.family,
             exchange=template.exchange,
@@ -65,8 +70,11 @@ def bind_webtransport_channel(env):
             headers=dict(template.headers),
             query={k: list(v) for k, v in template.query.items()},
             path_params=dict(template.path_params),
-            state={},
+            state=state,
         )
+
+    async def prepare(ctx):
+        channel = make_channel({})
         ctx["scope"] = env.scope
         temp = ctx["temp"]
         ctx["channel"] = channel
@@ -77,6 +85,58 @@ def bind_webtransport_channel(env):
         await receive_webtransport(env, channel, ctx, temp["dispatch"], temp["route"])
         return channel
 
+    def bind_record(stream, seed, carrier):
+        """Bind a validated, unobserved byte stream. Views stay record-local."""
+        session, lane = stream.session, stream.lane
+        shared = stream.shared
+        sid = stream.stream_id
+        projection = stream.projection.copy()
+        correlation = shared["stream_correlations"][str(sid)]
+        state_base = dict(
+            connected=True,
+            webtransport_session=session,
+            session_id=stream.ctx["channel"].state["session_id"],
+            stream_id=sid,
+            stream_direction=lane.stream_direction,
+            framing="bytes",
+        )
+        route = dict(protocol=None, selector=template.path, endpoint=None)
+        kind = "webtransport.stream.receive"
+
+        def receive(event):
+            session.advance_stream(lane, kind, "receive", event)
+            identity = carrier()
+            identity.update(stream_id=sid, stream_correlation_id=correlation)
+            shared["identity"] = identity
+            shared["last_event_type"] = kind
+            state = dict(
+                state_base,
+                identity=identity,
+                last_event=event,
+                receive_queue=deque((event,)),
+                event_projection=projection.copy(),
+            )
+            channel = make_channel(state)
+            temp = dict(
+                identity=identity,
+                route=dict(route, path_params=channel.path_params.copy()),
+                dispatch=dict(dispatch, path_params=channel.path_params.copy()),
+            )
+            return dict(
+                seed,
+                temp=temp,
+                scope=env.scope,
+                channel=channel,
+                path=channel.path,
+                method=method,
+                channel_message=event,
+                body=message_payload(event),
+                channel_event_projection=projection.copy(),
+            )
+
+        return receive
+
+    prepare.bind_record = bind_record
     return prepare
 
 

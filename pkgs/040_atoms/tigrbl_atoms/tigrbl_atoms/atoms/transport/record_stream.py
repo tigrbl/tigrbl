@@ -142,6 +142,8 @@ class RecordStream(StreamInbox, BoundStream):
         self._output = self.lane.bind_output(
             event["session_id"], self.stream_id, "bytes"
         )
+        self.encode = factories.bind_encoder(self.stream_id) if self.bidi else None
+        self.receive_record = None
         self.on_close = None
         self.closed = False
 
@@ -213,7 +215,7 @@ class RecordStream(StreamInbox, BoundStream):
             raise RuntimeError("stream closed")
         if not self.bidi:
             raise RuntimeError("stream is receive-only")
-        data = self.factories.encode(self.stream_id, value)
+        data = self.encode(value)
         await self._write(data, True)
 
     async def finish(self):
@@ -233,6 +235,7 @@ class RecordStream(StreamInbox, BoundStream):
         if self.closed:
             return
         self.closed = True
+        self.receive_record = None
         self.session.close_stream(str(self.stream_id))
         self.end(discard=True)
         if self.on_close is not None:
