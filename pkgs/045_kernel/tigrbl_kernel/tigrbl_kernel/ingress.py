@@ -13,6 +13,23 @@ from .asgi_dispatch import select_asgi_operation_miss
 _UNRESOLVED = object()
 
 
+def _bind_method(services, ctx, plan, packed, hot, endpoint):
+    index = route.select_jsonrpc_method(services, ctx, plan, hot, endpoint)
+    runtime = getattr(services, "runtime", None)
+    if (
+        index >= 0
+        and getattr(plan, "packed", None) is packed
+        and not getattr(runtime, "trace_atoms", False)
+        and not getattr(runtime, "trace_sink", None)
+    ):
+        bind = getattr(services.selectors, "rpc_operation", None)
+        if bind is not None:
+            ctx.temp["_bound_operation"] = bind(
+                plan, index, services.link_operation
+            )
+    return index
+
+
 async def select_program(
     services, ctx, env, plan, packed, hot, *, endpoint=_UNRESOLVED
 ):
@@ -31,20 +48,7 @@ async def select_program(
         if program_id < 0 and endpoint is not _UNRESOLVED:
             if not endpoint:
                 return -1
-            index = route.select_jsonrpc_method(services, ctx, plan, hot, endpoint)
-            runtime = getattr(services, "runtime", None)
-            if (
-                index >= 0
-                and getattr(plan, "packed", None) is packed
-                and not getattr(runtime, "trace_atoms", False)
-                and not getattr(runtime, "trace_sink", None)
-            ):
-                bind = getattr(services.selectors, "rpc_operation", None)
-                if bind is not None:
-                    ctx.temp["_bound_operation"] = bind(
-                        plan, index, services.link_operation
-                    )
-            return index
+            return _bind_method(services, ctx, plan, packed, hot, endpoint)
         if program_id < 0:
             program_id = await route.prime_exact_jsonrpc_program(
                 services, ctx, env, plan, packed
@@ -103,9 +107,13 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             )
             return
 
-    program_id = await select_program(
-        services, ctx, env, plan, packed, hot, endpoint=endpoint
-    )
+    if (endpoint and getattr(hot, "ingress_endpoint", None) == endpoint
+            and services._require_program_id_from_ctx(ctx) < 0):
+        program_id = _bind_method(services, ctx, plan, packed, hot, endpoint)
+    else:
+        program_id = await select_program(
+            services, ctx, env, plan, packed, hot, endpoint=endpoint
+        )
     if program_id >= 0 and hot.scope_type in {"websocket", "webtransport"}:
         temp["program_id"] = program_id
         return program_id

@@ -87,8 +87,9 @@ def bind_asgi_ingress(
         return send
 
     identity = prepare_transport_identity(scope)
-    details = {**identity, "path": scope.get("path")}
-    emit_trace(sink, "Scope opened", transport_name(scope_type), details)
+    if sink is not None:
+        details = {**identity, "path": scope.get("path")}
+        emit_trace(sink, "Scope opened", transport_name(scope_type), details)
     if scope_type != "http":
         return send
 

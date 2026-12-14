@@ -15,11 +15,24 @@ def _uuid_hex():
     return data.hex()
 
 
+def _fresh_http_identity():
+    # One entropy request, three independent UUIDv4 fields and one span.
+    raw = bytearray(urandom(56))
+    for offset in (0, 16, 32):
+        raw[offset + 6] = (raw[offset + 6] & 15) | 64
+        raw[offset + 8] = (raw[offset + 8] & 63) | 128
+    text = raw.hex()
+    return {"request_id": text[:32], "correlation_id": text[32:64],
+            "trace_id": text[64:96], "span_id": text[96:]}
+
+
 def _opaque(value):
     return value if isinstance(value, str) and value.strip() else None
 
 
 def _legacy_transport_session(scope, extensions, scope_type):
+    if scope_type == "http":
+        return None
     unit = extensions.get("tigrcorn.unit")
     unit = unit if isinstance(unit, Mapping) else {}
     state = scope.get("ext")
@@ -81,6 +94,13 @@ def prepare_transport_identity(scope):
     normalized = scope.get("ext")
     normalized = normalized if isinstance(normalized, Mapping) else {}
     metadata = extensions.get("tigr.transport_identity", normalized.get("transport_identity"))
+    if (scope_type == "http" and metadata is None
+            and state.get("tigrbl_trusted_correlation") is not True
+            and type(scope.get("headers", ())) in (list, tuple)
+            and not any(key.lower() == b"traceparent" for key, _ in scope.get("headers", ()))):
+        identity = _fresh_http_identity()
+        state["_tigrbl_transport_identity"] = identity.copy()
+        return identity
     legacy_session = _legacy_transport_session(scope, extensions, scope_type)
     identity = {}
     if metadata is not None:

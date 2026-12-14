@@ -357,7 +357,9 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             )
             if bag is values:
                 for name in cls._FIELD_NAMES.intersection(bag):
-                    del bag[name]
+                    # A linked invocation can carry a binding, unlike phase state.
+                    if name != "binding":
+                        del bag[name]
 
         if request is not None:
             ctx.request = request

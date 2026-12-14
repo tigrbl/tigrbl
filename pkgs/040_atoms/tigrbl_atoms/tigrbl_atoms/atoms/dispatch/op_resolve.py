@@ -80,12 +80,27 @@ def bind():
             index = last[3]
         else:
             index = _lookup_op_index(plan, protocol, selector)
-            if index is None:
+            if index is None and protocol != "webtransport.jsonrpc":
                 return
             last = plan, protocol, selector, index
+        if index is None:
+            # Cache only the plan lookup miss, never the selected session.
+            index = _selected_index(temp, protocol, selector)
+            if index is None:
+                return
         _publish(ctx, plan, dispatch, route, index)
 
     return resolve
+
+
+def _selected_index(temp, protocol, selector):
+    if protocol == "webtransport.jsonrpc":
+        selected = temp.get("webtransport_selection")
+        if selected is not None and getattr(selected, "selector", None) == selector:
+            index = selected.program_id
+            if index >= 0 and index == temp.get("program_id"):
+                return index
+    return None
 
 
 def _run(obj: object | None, ctx: Any) -> None:
@@ -103,6 +118,8 @@ def _run(obj: object | None, ctx: Any) -> None:
     if isinstance(protocol, str) and isinstance(selector, str):
         op_index = _lookup_op_index(plan, protocol, selector)
 
+    if op_index is None and isinstance(temp, dict):
+        op_index = _selected_index(temp, protocol, selector)
     if op_index is None:
         return
 
@@ -120,18 +137,19 @@ def _publish(ctx, plan, dispatch, route, op_index):
     if isinstance(route, dict):
         route["opmeta_index"] = op_index
         route["binding"] = op_index
-    ctx.binding = op_index
     alias = getattr(meta, "alias", None)
     target = getattr(meta, "target", None)
     model = getattr(meta, "model", None)
     # Native contexts store these extension attributes directly in their bag.
     bag = ctx.bag if getattr(type(ctx), "_extension_fields_in_bag", False) else None
     if bag is not None:
+        bag["binding"] = op_index
         bag["opmeta_index"] = op_index
         bag["model"] = model
         bag["op"] = alias
         bag["target"] = target
     else:
+        ctx.binding = op_index
         ctx.opmeta_index = op_index
         ctx.model = model
         ctx.op = alias
@@ -142,7 +160,10 @@ def _publish(ctx, plan, dispatch, route, op_index):
             status = _default_status(alias, target if isinstance(target, str) else None)
         if isinstance(route, dict):
             route["status_code"] = status
-        ctx.status_code = status
+        if bag is None:
+            ctx.status_code = status
+        else:
+            bag["status_code"] = status
 
 
 class AtomImpl(Atom[Bound, Planned, Exception]):

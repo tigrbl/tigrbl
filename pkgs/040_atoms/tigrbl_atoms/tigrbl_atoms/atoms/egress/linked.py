@@ -35,7 +35,12 @@ def shape(ctx):
         and getattr(ctx, "response_headers", None) is None
         and egress.get("headers") is None
     ):
-        payload = _response_payload(ctx)
+        if getattr(type(ctx), "_extension_fields_in_bag", False):
+            payload = ctx.bag.get("response_payload")
+            if payload is None:
+                payload = temp.get("response_payload")
+        else:
+            payload = _response_payload(ctx)
         egress["result"] = result
         wire = result if payload is None else payload
         egress["wire_payload"] = wire
@@ -71,3 +76,46 @@ def finalize(ctx):
         return
     for step in FINALIZE:
         step(None, ctx)
+
+
+# Only trusted built-ins supply source. No request or catalog strings enter code.
+# Fall back to the complete atom on noncanonical states (including errors).
+def lowering(call):
+    if call is shape:
+        return ("""
+temp = ctx.temp
+route = temp.get('route')
+rpc = route.get('rpc_envelope') if is_map(route, mapping) else None
+out = temp.get('egress')
+if (typ(rpc) is mapping and rpc.get('jsonrpc') == '2.0'
+        and is_map(out, mapping) and 'result' not in out and 'wire_payload' not in out
+        and out.get('headers') is None and temp.get('rpc_error') is None
+        and attr(ctx, 'response_headers', None) is None
+        and (result := attr(ctx, 'result', None)) is not None):
+    value = response_payload(ctx)
+    out['result'] = result
+    out['wire_payload'] = result if value is None else value
+    publish_rpc(ctx, out, rpc, out['wire_payload'])
+    out['headers'] = ctx.response_headers = {'content-type': 'application/json'}
+else:
+    shape_fallback(ctx)
+""", dict(is_map=isinstance, typ=type, mapping=dict, attr=getattr, response_payload=_response_payload,
+          publish_rpc=envelope_apply.publish_rpc, shape_fallback=shape))
+    if call is finalize:
+        return ("""
+temp = ctx.temp
+route = temp.get('route')
+rpc = route.get('rpc_envelope') if is_map(route, mapping) else None
+out = temp.get('egress')
+if (typ(rpc) is mapping and rpc.get('jsonrpc') == '2.0' and 'id' in rpc
+        and is_map(out, mapping) and typ(out.get('headers')) is mapping
+        and typ(out.get('enveloped')) is mapping and out['enveloped'].get('jsonrpc') == '2.0'
+        and out.get('transport_response') is None
+        and typ(out.get('status_code', attr(ctx, 'status_code', None))) is integer):
+    out['status_code'] = ctx.status_code = 200
+    out['transport_response'] = ctx.transport_response = {
+        'status_code': 200, 'headers': out['headers'].copy(), 'body': out['enveloped']}
+else:
+    finalize_fallback(ctx)
+""", dict(is_map=isinstance, typ=type, mapping=dict, integer=int, attr=getattr, finalize_fallback=finalize))
+    raise ValueError("unknown egress atom")

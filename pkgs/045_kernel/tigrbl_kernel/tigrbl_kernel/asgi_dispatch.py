@@ -165,8 +165,9 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
             if session is not None and not session.linked:
                 session.lane_defaults = lane_defaults(plan, scope["path"])
                 session.linked = True
-        identity = prepare_transport_identity(scope)
         state = scope.get("state", {})
+        cached = state.get("_tigrbl_transport_identity") if kind == "http" and isinstance(state, dict) else None
+        identity = cached.copy() if isinstance(cached, dict) else prepare_transport_identity(scope)
         batch_item = (
             state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
         )

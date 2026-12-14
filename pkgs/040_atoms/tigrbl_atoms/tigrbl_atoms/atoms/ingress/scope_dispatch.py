@@ -1,6 +1,7 @@
 """Pure ASGI selectors shared by packed and channel ingress."""
 
 from collections.abc import Mapping
+from types import SimpleNamespace
 from tigrbl_atoms.packed_inputs import coerce_header_pairs
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
@@ -122,12 +123,10 @@ def prepare_exact_scope(services, env, ctx, plan, packed, factory):
         "endpoint": endpoint,
     }
     temp["hot_ctx"] = hot
-    from types import SimpleNamespace
-
     snapshot = scope.copy()
     snapshot["headers"] = tuple(scope.get("headers") or ())
-    channel_env = SimpleNamespace(
-        scope=snapshot, send=hot.raw_send, receive=hot.raw_receive
-    )
-    hot.channel_factory = lambda: build_asgi_channel(channel_env)
+    def make_channel(send=hot.raw_send, receive=hot.raw_receive):
+        return build_asgi_channel(SimpleNamespace(scope=snapshot, send=send, receive=receive))
+
+    hot.channel_factory = make_channel
     return True

@@ -131,7 +131,9 @@ def _bound_control_event(session, shared_state, message, session_id, payload):
     if binding is not None and binding[0] is writer:
         template = binding[1]
         if template["session_id"] == session_id and template["stream_id"] == stream_id:
-            return dict(template, data=writer(payload))
+            event = template.copy()
+            event["data"] = writer(payload)
+            return event
     if writer is None:
         from ...framing.jsonrpc_records import bind_jsonrpc_writer
 

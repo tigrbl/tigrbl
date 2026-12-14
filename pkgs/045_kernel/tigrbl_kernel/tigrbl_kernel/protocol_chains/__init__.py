@@ -51,7 +51,8 @@ async def _invoke_selected(
         ctx["temp"] = operation_ctx.get("temp", {})
         defer_response(complete)
 
-    seed = dict(ctx, payload=payload, target=meta.target, router=router)
+    seed = dict(ctx, payload=payload, target=meta.target, router=router,
+                binding=index, opmeta_index=index)
     if key and isinstance(payload, Mapping) and key in payload:
         seed["path_params"] = {key: payload[key]}
     if not isinstance(payload, dict):

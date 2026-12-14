@@ -1,7 +1,7 @@
 """Lower linked canonical steps to straight-line Python at plan link time."""
 from functools import partial
 
-from tigrbl_atoms.effects import effects_for
+from tigrbl_atoms.effects import spec_for
 
 
 def compile_run(entries, enter, check, prepare=None, lookup=None):
@@ -52,9 +52,12 @@ def compile_run(entries, enter, check, prepare=None, lookup=None):
             expr = f"{key}({args})"
             if suspend:
                 lines.append(indent + "await " + expr)
-            elif effects_for(call).fusible:
-                # Exact publication atoms have no return value.
-                lines.append(indent + expr)
+            elif spec_for(call).compilation.inlineable:
+                from tigrbl_atoms.atoms.egress.linked import lowering
+
+                body, bindings = lowering(call)
+                env.update(bindings)
+                lines.extend(indent + line for line in body.strip().splitlines())
             else:
                 lines.append(indent + "rv = " + expr)
                 lines.append(indent + f"if rv is not None: check(rv, {name})")
@@ -93,3 +96,31 @@ def bind_interpreter(_Ctx, trace_atoms, prepare_decoded, enter_compiled_phase, _
                 elif rv is not None:
                     _check_sync_result(rv, phase_name)
     return execute_entries
+
+
+def schedule_input(compiled_steps, validation_index, parse_input, validate_and_publish, normalize_phase):
+    """Insert input steps without reordering pre-handler hooks or phase transitions."""
+    from .core import DEFAULT_PHASE_ORDER
+    from .packed_access import DIRECT_INVOKE_STEP
+
+    phase_rank = {
+        str(normalize_phase(phase)): index
+        for index, phase in enumerate(DEFAULT_PHASE_ORDER)
+    }
+
+    def phase_entry(phase: str) -> int:
+        rank = phase_rank[phase]
+        return next(
+            (index for index, step in enumerate(compiled_steps)
+             if phase_rank.get(step[0], len(phase_rank)) >= rank),
+            len(compiled_steps),
+        )
+
+    compiled_steps.insert(
+        validation_index if validation_index is not None else phase_entry("PRE_HANDLER"),
+        ("PRE_HANDLER", DIRECT_INVOKE_STEP, validate_and_publish, None, False),
+    )
+    compiled_steps.insert(
+        phase_entry("INGRESS_PARSE"),
+        ("INGRESS_PARSE", DIRECT_INVOKE_STEP, parse_input, None, True),
+    )

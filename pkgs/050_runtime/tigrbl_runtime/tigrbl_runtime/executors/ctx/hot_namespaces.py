@@ -42,6 +42,8 @@ class _HotNamespaceDict(dict[str, Any]):
                 _sync_hot_namespace_value(kind, hot, key, value)
 
     def _lazy_value(self, key: str) -> Any:
+        if key in {"binding", "status_code"} or (key == "opmeta_index" and self._kind == "dispatch"):
+            return _LAZY_MISSING
         if self._kind == "egress" and key not in {"transport_response", "sent"}:
             return _LAZY_MISSING
         hot = self._temp._hot_ctx()
@@ -51,6 +53,9 @@ class _HotNamespaceDict(dict[str, Any]):
 
     def __setitem__(self, key: str, value: Any) -> None:
         dict.__setitem__(self, key, value)
+        # These are namespace-only fields. The route index still updates HotCtx.
+        if key in {"binding", "status_code"} or (key == "opmeta_index" and self._kind == "dispatch"):
+            return
         if self._kind == "egress" and key not in {"transport_response", "sent"}:
             return
         hot = self._temp._hot_ctx()
