@@ -71,6 +71,8 @@ class HotCtx(EnvelopeState):
     headers: dict[str, str] | None = None
     query: dict[str, Any] | None = None
     flags: dict[str, Any] = field(default_factory=dict)
+    ingress_endpoint: str | None = None
+    channel_factory: Any = None
 
 
 class _HotSlotMap(ABCMapping[str, Any]):

@@ -729,3 +729,109 @@ def test_transport_trace_is_explicit_for_spec_apps(ladder):
         AppSpec(title="Traced", version="1"), trace_transport_events=True
     )
     assert app.trace_transport_events is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["rpc", "ws_persistent", "wt_persistent"])
+async def test_hook_views_are_stable_and_invocation_local(ladder, monkeypatch, carrier):
+    app = ladder.build_app()
+    views = []
+
+    async def capture(ctx):
+        assert "request" in ctx and "channel" in ctx
+        assert ctx.request is ctx["request"] is ctx.get("request")
+        assert ctx.channel is ctx["channel"] is ctx.get("channel")
+        assert ctx.request is not None and ctx.channel is not None
+        views.append((ctx.request, ctx.channel))
+
+    monkeypatch.setattr(app.tables["Probe"].hooks.create, "PRE_HANDLER", [capture])
+    count = 1 if carrier == "rpc" else 3
+    for _ in range(2):
+        await ladder.exchange(app, carrier, count=count)
+    assert len(views) == count * 2
+    assert views[0][0] is not views[count][0]
+    assert views[0][1] is not views[count][1]
+
+
+def test_link_lifetime_is_bounded_by_plan():
+    from tigrbl_kernel.packed_selectors import PackedSelectors
+
+    selectors = PackedSelectors()
+    calls = []
+
+    def link(packed, index):
+        calls.append((packed, index))
+        return object()
+
+    a, b = (SimpleNamespace(packed=object()) for _ in range(2))
+    first = selectors.rpc_operation(a, 0, link)
+    assert first is selectors.rpc_operation(a, 0, link)
+    assert first is not selectors.rpc_operation(b, 0, link)
+    assert calls == [(a.packed, 0), (b.packed, 0)]
+
+
+@pytest.mark.asyncio
+async def test_classified_connect_precedes_pending_data_without_requeue():
+    from tigrbl_atoms.atoms.transport.webtransport_reader import WebTransportReader
+
+    reader = WebTransportReader()
+    connect = {"type": "webtransport.connect"}
+    data = {"type": "webtransport.stream.receive", "stream_id": 4}
+    reader.pending.append(data)
+    seen = []
+
+    async def receive():
+        pytest.fail("unexpected second receive")
+
+    async def record(event):
+        seen.append(event)
+
+    await reader.receive_unit(receive, record, eager_drain=False, initial_event=connect)
+    assert seen == [connect, data]
+    assert not reader.pending
+
+
+def test_bound_result_is_published_once():
+    from tigrbl_runtime.executors.ctx.response_state import _ResponseState
+    from tigrbl_runtime.executors.phase_runner import _normalize_response
+
+    class Bag(dict):
+        writes = 0
+
+        def __setitem__(self, key, value):
+            if key == "result":
+                self.writes += 1
+            super().__setitem__(key, value)
+
+    ctx = Bag(result={"key": "value"}, status_code=200)
+    ctx.bag = ctx
+    ctx.temp = {}
+    ctx["response"] = _ResponseState(ctx)
+    _normalize_response(ctx)
+    assert ctx.writes == 1
+    assert ctx["response"].result is ctx["result"]
+    assert ctx["result"].key == "value"
+
+
+@pytest.mark.asyncio
+async def test_http_lazy_views_respect_replacement_and_deletion(ladder, monkeypatch):
+    app = ladder.build_app()
+    seen = []
+
+    async def capture(ctx):
+        assert "channel" in ctx and "request" in ctx
+        assert "channel" not in ctx.bag
+        assert "request" not in ctx.bag
+        marker = object()
+        ctx.channel = marker
+        assert ctx.pop("channel") is marker
+        assert "channel" not in ctx
+        assert ctx.get("channel") is None
+        request = ctx.setdefault("request", marker)
+        assert request is not marker
+        assert request is dict(ctx.items())["request"]
+        seen.append(request.body)
+
+    monkeypatch.setattr(app.tables["Probe"].hooks.create, "PRE_HANDLER", [capture])
+    await ladder.exchange(app, "rpc")
+    assert len(seen) == 1 and seen[0]

@@ -186,7 +186,11 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
             if not skip_channel_prelude:
                 await asgi.prepare_channel_context(env, ctx)
                 if isinstance(scope, dict) and kind == "websocket":
-                    from .websocket_records import dispatch_socket, socket_route, session_entry
+                    from .websocket_records import (
+                        dispatch_socket,
+                        socket_route,
+                        session_entry,
+                    )
 
                     channel = ctx["channel"]
                     entry = session_entry(plan, channel)
@@ -290,9 +294,11 @@ class KernelAsgiApp:
 
         carrier = bind_transport_identity(scope)
 
-        async def receive_unit(event=None):
+        async def receive_unit(event=None, *, initial_event=None):
             temp = {"identity": carrier()}
             ctx = dict(seed, temp=temp)
+            if initial_event is not None:
+                ctx["_initial_event"] = initial_event
             if event is not None:
                 ctx["_stream_event"] = event
             await prepare(ctx)
@@ -302,6 +308,7 @@ class KernelAsgiApp:
 
         links = {}
         link = getattr(impl, "link_operation", None)
+        bind = getattr(getattr(impl, "selectors", None), "rpc_operation", None)
 
         async def execute(ctx, message):
             temp = ctx["temp"]
@@ -311,7 +318,11 @@ class KernelAsgiApp:
             if selection.rpc_envelope is not None and selection.program_id >= 0:
                 index = selection.program_id
                 if index not in links:
-                    links[index] = BoundOperation.resolve(plan, index, link)
+                    links[index] = (
+                        bind(plan, index, link)
+                        if bind is not None
+                        else BoundOperation.resolve(plan, index, link)
+                    )
                 temp["_bound_operation"] = links[index]
             temp["hot_ctx"] = hot
             await impl.invoke(

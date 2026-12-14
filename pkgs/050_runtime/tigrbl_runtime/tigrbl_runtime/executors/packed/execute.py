@@ -40,16 +40,19 @@ class _PackedExecuteMixin:
             temp = ctx.temp
 
         hot = self._ensure_hot_ctx(ctx, env)
+        if hot.channel_factory is not None:
+            temp._views = {"channel": hot.channel_factory}
+            hot.channel_factory = None
         ctx.plan = plan
         ctx.kernel_plan = plan
         if hot.method and getattr(ctx, "method", None) in (None, ""):
             ctx.method = hot.method
         if hot.path and getattr(ctx, "path", None) in (None, ""):
             ctx.path = hot.path
-        bound = temp.get("_bound_operation")
         program_id = await resolve_ingress(self, ctx, env, plan, packed, hot)
         if program_id is None:
             return
+        bound = temp.get("_bound_operation")
 
         if (
             execution is not None
@@ -175,7 +178,10 @@ class _PackedExecuteMixin:
                     ctx.phase = "HANDLER"
                     await direct(ctx)
                 elif bound is not None:
-                    await bound.runner(ctx)
+                    if getattr(self.runtime, "trace_atoms", False):
+                        await bound.runner(ctx)
+                    else:
+                        await bound.execute(ctx, hot)
                 else:
                     await self._resolve_program_runner(packed, program_id, hot_op_plan)(
                         ctx

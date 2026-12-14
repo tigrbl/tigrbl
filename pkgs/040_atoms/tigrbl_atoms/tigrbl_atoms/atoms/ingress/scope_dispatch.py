@@ -84,3 +84,46 @@ def direct_program(scope, plan, packed, selectors):
     if callable(getattr(program, "direct_session_runner", None)):
         return program_id, program
     return None
+
+
+def prepare_exact_scope(services, env, ctx, plan, packed, factory):
+    """Project a clean RPC mount once, keeping REST precedence and hook views."""
+    from .route import resolve_jsonrpc_endpoint_for_path
+    from ..transport.asgi._asgi_scope import build_asgi_channel
+
+    scope = env.scope
+    if scope.get("method") != "POST" or projected_scope_type(scope) != "http":
+        return False
+    temp = ctx.get("temp")
+    if type(temp) is not dict or temp.keys() - {"identity"} or "channel" in ctx:
+        return False
+    path = scope.get("path")
+    if not path or services.selectors.exact_route(packed, "POST", path) >= 0:
+        return False
+    hot = project_scope(env, factory)
+    endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
+    if not endpoint or endpoint not in services.selectors.jsonrpc_routes(plan):
+        return False
+    hot.dispatch_channel_protocol = str(scope.get("scheme") or "http").lower()
+    hot.dispatch_channel_selector = hot.selector
+    hot.ingress_endpoint = endpoint
+    ctx["scope"] = scope
+    ctx["path"] = path
+    ctx["method"] = hot.method
+    temp["route"] = {}
+    temp["dispatch"] = {
+        "channel_protocol": hot.dispatch_channel_protocol,
+        "channel_selector": hot.selector,
+        "path_params": dict(hot.path_params or {}),
+        "endpoint": endpoint,
+    }
+    temp["hot_ctx"] = hot
+    from types import SimpleNamespace
+
+    snapshot = scope.copy()
+    snapshot["headers"] = tuple(scope.get("headers") or ())
+    channel_env = SimpleNamespace(
+        scope=snapshot, send=hot.raw_send, receive=hot.raw_receive
+    )
+    hot.channel_factory = lambda: build_asgi_channel(channel_env)
+    return True

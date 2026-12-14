@@ -4,7 +4,8 @@ from __future__ import annotations
 from functools import lru_cache
 
 from tigrbl_kernel.models import BatchOpPlan
-from tigrbl_atoms.atoms.ingress.scope_dispatch import direct_program
+from tigrbl_atoms.atoms.ingress.scope_dispatch import direct_program, prepare_exact_scope
+from ..ctx.hot import HotCtx
 from ._shared import (
     Any,
     KernelPlan,
@@ -30,11 +31,18 @@ class _PackedBatchMixin:
         plan: Any,
         packed_plan: Any | None = None,
     ) -> bool:
-        del runtime
         if not isinstance(plan, KernelPlan) or not isinstance(
             packed_plan, PackedKernel
         ):
             return False
+        if (
+            type(ctx) is dict
+            and getattr(env, "scope", None)
+            and not getattr(runtime, "trace_atoms", False)
+            and getattr(runtime, "trace_sink", None) is None
+            and prepare_exact_scope(self, env, ctx, plan, packed_plan, HotCtx)
+        ):
+            return True
         selected = direct_program(
             getattr(env, "scope", None) or {}, plan, packed_plan, self.selectors
         )
@@ -80,7 +88,11 @@ class _PackedBatchMixin:
 
     @classmethod
     def _seed_batch_policy_from_hot_plan(
-        cls, ctx: Any, hot_op_plan: Any | None, *, batch_policy: dict[str, Any] | None = None
+        cls,
+        ctx: Any,
+        hot_op_plan: Any | None,
+        *,
+        batch_policy: dict[str, Any] | None = None,
     ) -> None:
         if batch_policy is None:
             batch_policy = cls._batch_policy_mapping(hot_op_plan)
@@ -106,8 +118,12 @@ class _PackedBatchMixin:
 
     @classmethod
     def _seed_batch_scheduler(
-        cls, ctx: Any, hot_op_plan: Any | None, env: Any | None = None,
-        *, batch_policy: dict[str, Any] | None = None,
+        cls,
+        ctx: Any,
+        hot_op_plan: Any | None,
+        env: Any | None = None,
+        *,
+        batch_policy: dict[str, Any] | None = None,
     ) -> None:
         if batch_policy is None:
             batch_policy = cls._batch_policy_mapping(hot_op_plan)

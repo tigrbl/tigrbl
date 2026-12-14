@@ -20,6 +20,7 @@ from tigrbl_atoms.atoms.ingress.envelopes import parsed_payload
 from tigrbl_atoms.types import BaseCtx
 from tigrbl_base._base import AttrDict
 
+from .response_state import _ResponseState
 from .hot import (
     _LAZY_MISSING,
     _HotTemp,
@@ -34,51 +35,6 @@ AsyncSession = Session = Any  # type: ignore[assignment]
 @runtime_checkable
 class Request(Protocol):
     state: Any
-
-
-class _ResponseState:
-    """Context-bound response namespace.
-
-    Keeps ``ctx['result']`` synchronized with ``ctx.response.result`` updates so
-    POST_RESPONSE hooks can safely shape egress payloads.
-    """
-
-    __slots__ = ("_ctx", "_data")
-
-    def __init__(self, ctx: "_Ctx", value: Any = None) -> None:
-        object.__setattr__(self, "_ctx", ctx)
-        object.__setattr__(self, "_data", {})
-
-        source = getattr(value, "__dict__", None)
-        if isinstance(source, dict):
-            for key, item in source.items():
-                setattr(self, key, item)
-        elif value is not None:
-            result = getattr(value, "result", None)
-            setattr(self, "result", result)
-
-    def __getattr__(self, name: str) -> Any:
-        data = object.__getattribute__(self, "_data")
-        return data.get(name)
-
-    def __delitem__(self, key: str) -> None:
-        if key in self._FIELD_NAMES:
-            object.__setattr__(self, key, None)
-            return
-        del object.__getattribute__(self, "bag")[key]
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        if (
-            name == "result"
-            and isinstance(value, Mapping)
-            and not isinstance(value, AttrDict)
-        ):
-            value = AttrDict(value)
-        data = object.__getattribute__(self, "_data")
-        data[name] = value
-        if name == "result":
-            ctx = object.__getattribute__(self, "_ctx")
-            ctx["result"] = value
 
 
 @runtime_checkable
@@ -180,7 +136,22 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             return hot if isinstance(hot, HotCtx) else None
         return None
 
+    def _materialize(self, name):
+        factories = self.temp._views
+        if factories and name in factories:
+            if name not in self.bag:
+                self.bag[name] = factories[name]()
+            del factories[name]
+
     def _lazy_bag_value(self, name: str, *, cache: bool) -> Any:
+        if name in {"request", "channel"}:
+            factories = self.temp._views
+            if factories and name in factories:
+                if not cache:
+                    return True
+                self._materialize(name)
+                return self.bag[name]
+            return _LAZY_MISSING
         if name not in {"payload", "path_params"}:
             return _LAZY_MISSING
         hot = self._hot_ctx()
@@ -205,7 +176,12 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     def __getattr__(self, name: str) -> Any:
         bag = object.__getattribute__(self, "bag")
         value = bag.get(name, _LAZY_MISSING)
-        if value is _LAZY_MISSING and name in {"payload", "path_params"}:
+        if value is _LAZY_MISSING and name in {
+            "payload",
+            "path_params",
+            "request",
+            "channel",
+        }:
             value = self._lazy_bag_value(name, cache=True)
         return None if value is _LAZY_MISSING else value
 
@@ -238,11 +214,19 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         if key == "response" and key not in bag:
             bag[key] = _ResponseState(self)
         value = bag.get(key, _LAZY_MISSING)
-        if value is _LAZY_MISSING and key in {"payload", "path_params"}:
+        if value is _LAZY_MISSING and key in {
+            "payload",
+            "path_params",
+            "request",
+            "channel",
+        }:
             value = self._lazy_bag_value(key, cache=True)
         return default if value is _LAZY_MISSING else value
 
     def items(self):
+        if self.temp._views:
+            for name in tuple(self.temp._views):
+                self._materialize(name)
         merged = {name: self._get_field_value(name) for name in self._FIELD_NAMES}
         merged.update(object.__getattribute__(self, "bag"))
         return merged.items()
@@ -260,15 +244,18 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         return len(dict(self.items()))
 
     def setdefault(self, key: str, default: Any = None) -> Any:
+        self._materialize(key)
         return object.__getattribute__(self, "bag").setdefault(key, default)
 
     def update(self, *args: Any, **kwargs: Any) -> None:
         object.__getattribute__(self, "bag").update(*args, **kwargs)
 
     def pop(self, key: str, default: Any = None) -> Any:
+        self._materialize(key)
         return object.__getattribute__(self, "bag").pop(key, default)
 
     def clear(self) -> None:
+        self.temp._views = None
         object.__getattribute__(self, "bag").clear()
 
     def __setitem__(self, key: str, value: Any) -> None:
@@ -297,6 +284,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     def __delitem__(self, key: str) -> None:
         if key in self._FIELD_NAMES:
             raise KeyError(key)
+        self._materialize(key)
         del object.__getattribute__(self, "bag")[key]
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -354,7 +342,9 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             if isinstance(seed, BaseCtx):
                 values = {f.name: getattr(seed, f.name) for f in fields(type(seed))}
                 bag = dict(values.pop("bag", {}) or {})
-                bag.update((k, v) for k, v in values.items() if k not in cls._FIELD_NAMES)
+                bag.update(
+                    (k, v) for k, v in values.items() if k not in cls._FIELD_NAMES
+                )
             else:
                 values = bag = seed.copy() if type(seed) is dict else dict(seed)
             ctx = cls(

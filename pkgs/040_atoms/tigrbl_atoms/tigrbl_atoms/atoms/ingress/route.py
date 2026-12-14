@@ -223,11 +223,11 @@ async def prime_exact_jsonrpc_program(
 async def prepare_jsonrpc_request(services, ctx, hot):
     body_bytes = await services._ensure_body_bytes(ctx, hot)
     # A newly materialized request takes the buffered body from hot directly.
-    request = getattr(ctx, "request", None)
-    if request is None:
-        services._ensure_hot_request(ctx, hot)
-    elif body_bytes is not None and hasattr(request, "body"):
-        request.body = body_bytes
+    defer = getattr(services, "_defer_request", None)
+    if defer is None or not defer(ctx, hot):
+        request = services._ensure_hot_request(ctx, hot)
+        if request is not None and body_bytes is not None and hasattr(request, "body"):
+            request.body = body_bytes
 
     if not hot.parsed_json_loaded:
         parsed = None
@@ -295,7 +295,9 @@ def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
     return int(program_id)
 
 
-def prime_exact_route_program(services, ctx: Any, env: Any, packed: Any, hot=None) -> int:
+def prime_exact_route_program(
+    services, ctx: Any, env: Any, packed: Any, hot=None
+) -> int:
     if hot is None:
         hot = services._ensure_hot_ctx(ctx, env)
     if hot.scope_type != "http" or not hot.method or not hot.path:

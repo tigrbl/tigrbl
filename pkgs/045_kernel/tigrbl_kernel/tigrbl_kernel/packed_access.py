@@ -46,7 +46,7 @@ DIRECT_INVOKE_RUN_WITH_DEP = 3
 
 @dataclass(frozen=True, slots=True)
 class BoundOperation:
-    """Session-local operation link. Invocation context and cleanup are never cached."""
+    """Plan-bound operation link. Invocation context and cleanup are never cached."""
 
     packed: PackedKernel
     index: int
@@ -58,6 +58,17 @@ class BoundOperation:
             return None
         runner = link(plan.packed, index)
         return None if runner is None else cls(plan.packed, index, runner)
+
+    async def execute(self, ctx, hot):
+        """Use the same linked decoded entry as a session invocation."""
+        decoded = getattr(self.runner, "run_decoded", None)
+        if (
+            decoded is not None
+            and hot.route_rpc_envelope is not None
+            and hot.body_bytes is not None
+        ):
+            return await decoded(ctx, None, None)
+        return await self.runner(ctx)
 
     async def __call__(self, ctx, *, phase=None):
         await self.runner(ctx, phase=phase)

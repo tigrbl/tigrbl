@@ -30,6 +30,7 @@ from ._invoke_support import (
     _unwrap_ctx_result as _unwrap_ctx_result,
     logger as logger,
 )
+from .ctx.response_state import _ResponseState
 from .types import AsyncSession, PhaseChains, Request, Session, _Ctx
 
 
@@ -68,6 +69,7 @@ def _normalize_response(ctx):
     if type(current_result) not in (dict, _Ctx._plain_result_type):
         current_result = _unwrap_ctx_result(current_result)
 
+    published = False
     if has_error_response(ctx):
         ctx["result"] = None
     elif callable(serializer):
@@ -75,12 +77,18 @@ def _normalize_response(ctx):
             ctx["result"] = serializer(current_result)
         except Exception:
             logger.exception("response serialization failed", exc_info=True)
+    elif type(response_state) is _ResponseState and response_state._ctx is ctx:
+        # Publishing through the bound response also writes the bag.
+        response_state.result = _normalize_result_payload(current_result)
+        published = True
     else:
         ctx["result"] = _normalize_result_payload(current_result)
 
     if bag.get("status_code") is None:
         ctx.status_code = _default_status_for_alias(bag.get("op"), bag.get("target"))
 
+    if published:
+        return temp
     response_obj = bag.get("response")
     if response_obj is None:
         ctx.response = SimpleNamespace(result=ctx.get("result"))

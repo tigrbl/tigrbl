@@ -224,18 +224,10 @@ class _PackedRunnerResolveMixin:
 
         async def _runner(ctx: _Ctx, *, phase=None) -> None:
             if phase is None:
-                ctx.phase = "INGRESS_BEGIN"
-                hot = prepare_context(ctx, packed, program_id, hot_op_plan)
-                if hot is None:
-                    return
-                if not trace_atoms and hot.route_rpc_envelope is not None and hot.body_bytes is not None:
-                    return await _runner.run_decoded(ctx, None, None)
-                selected = phases
-            else:
-                selected = phase_entries.get(phase, ())
-                if "hot_ctx" not in ctx.temp:
-                    await prepare_decoded(ctx)
-            await execute_entries(ctx, selected)
+                return await run_decoded(ctx, None, None)
+            if "hot_ctx" not in ctx.temp:
+                await prepare_decoded(ctx)
+            await execute_entries(ctx, phase_entries.get(phase, ()))
 
         async def execute_entries(ctx, selected, invocation=None, chains=None):
             pending = invocation is not None and "hot_ctx" not in ctx.temp
@@ -269,6 +261,16 @@ class _PackedRunnerResolveMixin:
 
         async def run_decoded(ctx, chains, invocation):
             if invocation is None:
+                ctx.phase = "INGRESS_BEGIN"
+                hot = prepare_context(ctx, packed, program_id, hot_op_plan)
+                if hot is None:
+                    return
+                if (
+                    trace_atoms
+                    or hot.route_rpc_envelope is None
+                    or hot.body_bytes is None
+                ):
+                    return await execute_entries(ctx, phases)
                 return await execute_entries(ctx, decoded_entries)
             # Keep each phase's permissions and rollback boundary, including
             # when a hook changes ctx.phase or the database handle.

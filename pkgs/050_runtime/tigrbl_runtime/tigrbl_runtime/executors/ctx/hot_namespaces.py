@@ -135,11 +135,12 @@ _LAZY_TEMP_KEYS = frozenset(TEMP_ENVELOPE_KEYS).union(
 
 
 class _HotTemp(dict[str, Any]):
-    __slots__ = ("_deferred",)
+    __slots__ = ("_deferred", "_views")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._deferred = None
+        self._views = None
 
     def defer_defaults(self, factories):
         """Register isolated scratch defaults on a freshly validated invocation."""
