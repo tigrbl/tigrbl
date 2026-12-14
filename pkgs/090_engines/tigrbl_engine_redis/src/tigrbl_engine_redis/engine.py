@@ -2,6 +2,8 @@ from __future__ import annotations
 from typing import Any, Callable, Tuple, Mapping, Optional
 
 from tigrbl._concrete._engine import Engine  # first-class engine façade
+from .migrations import RedisPublication
+from .publication_session import _PublicationSession
 from .session import RedisSession
 
 
@@ -46,6 +48,11 @@ def redis_engine(
     port = m.get("port") or kwargs.get("port")
     db = m.get("db") or kwargs.get("db")
     engine = RedisEngine(url=url, host=host, port=port, db=db, **kwargs)
+
+    publication = RedisPublication.from_config(m, dsn)
+    if publication is not None:
+        provider = publication.provider()
+        return engine, lambda: _PublicationSession(provider)
 
     def session_factory() -> RedisSession:
         # Let the session lazily create the redis client

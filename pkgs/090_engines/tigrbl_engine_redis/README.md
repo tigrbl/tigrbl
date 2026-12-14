@@ -373,6 +373,18 @@ Changes to `tigrbl_engine_redis` follow the maintainer review process of [tigrbl
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
+Set `publication_namespace` and a standalone Redis URL to opt into versioned
+migrations. The executor stages SQLite-compatible migrations, then publishes
+schema, rows, and ledger in one Redis update. Set `publication_table` to select
+the table (default `records`). It uses unique text keys and text or binary
+values. Sessions pin a read-only snapshot on begin or first read and expose
+`get` and `GET`.
+
+Use a durable Redis instance with eviction disabled for the reserved catalog
+keys. Catalog images are limited to 32 MiB. Direct Redis sessions and Redis
+CacheThrough have no migration provider. This mode provides versioned DDL and
+does not provide online backfill, cutover, or high-availability failover proof.
+
 ---
 
 ## License and Attribution
