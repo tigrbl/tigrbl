@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 import os
 from pathlib import Path
 import tempfile
@@ -578,3 +579,32 @@ class NumpySession(EngineSessionBase):
         if isinstance(limit, int):
             items = items[: max(0, limit)]
         return items
+
+
+class _PublishedNumpySession(NumpySession):
+    """Read-only session over one committed migration snapshot."""
+
+    def __init__(self, engine: "NumpyEngine") -> None:
+        super().__init__(engine)
+        self.apply_spec(None)
+
+    def apply_spec(self, spec: EngineSessionSpec | None) -> None:
+        super().apply_spec(replace(spec or EngineSessionSpec(), read_only=True))
+
+    def save(self, file=None, array=None, *, npz_key=None) -> None:
+        raise RuntimeError("write attempted in a read-only NumPy publication")
+
+    def _add_impl(self, obj):
+        raise RuntimeError("write attempted in a read-only NumPy publication")
+
+    async def _delete_impl(self, obj):
+        raise RuntimeError("write attempted in a read-only NumPy publication")
+
+    async def _tx_commit_impl(self) -> None:
+        await self._flush_impl()
+        await self._tx_rollback_impl()
+
+    async def _execute_impl(self, stmt):
+        if "delete" in type(stmt).__name__.lower():
+            raise RuntimeError("write attempted in a read-only NumPy publication")
+        return await super()._execute_impl(stmt)

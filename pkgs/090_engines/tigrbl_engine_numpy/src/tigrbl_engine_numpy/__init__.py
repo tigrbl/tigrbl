@@ -1,8 +1,12 @@
 from .engine import NumpyEngine, numpy_capabilities, numpy_engine
+from .migrations import migration_capabilities, migration_provider
 from .session import NumpySession
 
 
 class _Registration:
+    migration_capabilities = staticmethod(migration_capabilities)
+    migration_provider = staticmethod(migration_provider)
+
     def build(self, *, mapping, spec, dsn):
         return numpy_engine(mapping=mapping, spec=spec, dsn=dsn)
 

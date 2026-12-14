@@ -1,5 +1,7 @@
 """tigrbl_engine_pandas: DataFrame-backed Tigrbl engine"""
 
+from .migrations import migration_capabilities, migration_provider
+
 from .engine import pandas_engine, pandas_capabilities, DataFrameCatalog
 from .session import TransactionalDataFrameSession
 
@@ -13,6 +15,9 @@ __all__ = [
 
 
 class _Registration:
+    migration_capabilities = staticmethod(migration_capabilities)
+    migration_provider = staticmethod(migration_provider)
+
     def build(self, *, mapping, spec, dsn):
         return pandas_engine(mapping=mapping, spec=spec, dsn=dsn)
 
