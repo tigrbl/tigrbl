@@ -1,0 +1,375 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-codecs",
+    "tigrbl-engine-iceberg",
+    "tigrbl-framing-app-frame",
+    "tigrbl-framing-datagram",
+    "tigrbl-framing-delimiter",
+    "tigrbl-framing-fixed-size",
+    "tigrbl-framing-length-prefixed",
+    "tigrbl-framing-ndjson",
+    "tigrbl-framing-stream",
+    "tigrbl-framing-varint-length",
+    "tigrbl-framing-whole-message",
+    "tigrbl-ops-webtransport",
+    "tigrbl-protocols",
+    "tigrbl-subprotocol-agentbus",
+    "tigrbl-subprotocol-haptics",
+    "tigrbl-subprotocol-moqt",
+    "tigrbl-subprotocol-mqtt"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-codecs",
+      "version": "0.4.2",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-datagram",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_datagram/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-delimiter",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_delimiter/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-fixed-size",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_fixed_size/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-length-prefixed",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_length_prefixed/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-stream",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_stream/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-varint-length",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_varint_length/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-whole-message",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_whole_message/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-app-frame",
+      "version": "0.4.2",
+      "path": "pkgs/013_application_framing/tigrbl_framing_app_frame/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-ndjson",
+      "version": "0.4.2",
+      "path": "pkgs/014_framing/tigrbl_framing_ndjson/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-protocols",
+      "version": "0.4.2",
+      "path": "pkgs/015_protocols/tigrbl_protocols/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-ops-webtransport",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_webtransport/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-engine-iceberg",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl-subprotocol-agentbus",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-subprotocol-haptics",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_haptics/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-subprotocol-moqt",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_moqt/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-subprotocol-mqtt",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt/pyproject.toml",
+      "old_version": "0.4.2"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-codecs",
+      "version": "0.4.2",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-datagram",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_datagram/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-delimiter",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_delimiter/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-fixed-size",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_fixed_size/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-length-prefixed",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_length_prefixed/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-stream",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_stream/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-varint-length",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_varint_length/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-whole-message",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_whole_message/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-app-frame",
+      "version": "0.4.2",
+      "path": "pkgs/013_application_framing/tigrbl_framing_app_frame/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-framing-ndjson",
+      "version": "0.4.2",
+      "path": "pkgs/014_framing/tigrbl_framing_ndjson/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-protocols",
+      "version": "0.4.2",
+      "path": "pkgs/015_protocols/tigrbl_protocols/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-ops-webtransport",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_webtransport/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-engine-iceberg",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl-subprotocol-agentbus",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-subprotocol-haptics",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_haptics/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-subprotocol-moqt",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_moqt/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "name": "tigrbl-subprotocol-mqtt",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt/pyproject.toml",
+      "old_version": "0.4.2"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-codecs==0.4.2",
+      "name": "tigrbl-codecs",
+      "version": "0.4.2",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-datagram==0.4.2",
+      "name": "tigrbl-framing-datagram",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_datagram/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-delimiter==0.4.2",
+      "name": "tigrbl-framing-delimiter",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_delimiter/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-fixed-size==0.4.2",
+      "name": "tigrbl-framing-fixed-size",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_fixed_size/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-length-prefixed==0.4.2",
+      "name": "tigrbl-framing-length-prefixed",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_length_prefixed/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-stream==0.4.2",
+      "name": "tigrbl-framing-stream",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_stream/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-varint-length==0.4.2",
+      "name": "tigrbl-framing-varint-length",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_varint_length/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-whole-message==0.4.2",
+      "name": "tigrbl-framing-whole-message",
+      "version": "0.4.2",
+      "path": "pkgs/012_record_framing/tigrbl_framing_whole_message/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-app-frame==0.4.2",
+      "name": "tigrbl-framing-app-frame",
+      "version": "0.4.2",
+      "path": "pkgs/013_application_framing/tigrbl_framing_app_frame/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-ndjson==0.4.2",
+      "name": "tigrbl-framing-ndjson",
+      "version": "0.4.2",
+      "path": "pkgs/014_framing/tigrbl_framing_ndjson/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-protocols==0.4.2",
+      "name": "tigrbl-protocols",
+      "version": "0.4.2",
+      "path": "pkgs/015_protocols/tigrbl_protocols/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-ops-webtransport==0.4.10",
+      "name": "tigrbl-ops-webtransport",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_webtransport/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-engine-iceberg==0.4.9",
+      "name": "tigrbl-engine-iceberg",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-subprotocol-agentbus==0.4.2",
+      "name": "tigrbl-subprotocol-agentbus",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-subprotocol-haptics==0.4.2",
+      "name": "tigrbl-subprotocol-haptics",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_haptics/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-subprotocol-moqt==0.4.2",
+      "name": "tigrbl-subprotocol-moqt",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_moqt/pyproject.toml",
+      "old_version": "0.4.2"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-subprotocol-mqtt==0.4.2",
+      "name": "tigrbl-subprotocol-mqtt",
+      "version": "0.4.2",
+      "path": "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt/pyproject.toml",
+      "old_version": "0.4.2"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "3e651963d5713137a52f8ce9ddbba7b7f75408d1",
+    "source_tree_sha256": "a149195ab9be927b9b45df4c44c0082ba885a094e5b9b189b9780521eef63fe3"
+  }
+}
