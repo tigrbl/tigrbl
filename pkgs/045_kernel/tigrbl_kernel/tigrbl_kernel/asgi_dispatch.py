@@ -167,6 +167,7 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
     from tigrbl_atoms.atoms.transport.completion_fence import observe_http_completion
 
     scope = getattr(env, "scope", None)
+    kind = None
     if isinstance(scope, dict):
         kind = protocol_scope.scope_type(scope)
         if kind == "websocket":
@@ -186,7 +187,7 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
                 session.linked = True
         state = scope.get("state", {})
         cached = state.get("_tigrbl_transport_identity") if kind == "http" and isinstance(state, dict) else None
-        identity = cached.copy() if isinstance(cached, dict) else prepare_transport_identity(scope)
+        identity = cached.copy() if isinstance(cached, dict) else prepare_transport_identity(scope, scope_type=kind)
         batch_item = (
             state.get("_tigrbl_rpc_batch_item") if isinstance(state, dict) else None
         )
@@ -204,10 +205,10 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
             packed_plan=packed_plan,
         )
     )
-    with observe_http_completion(env) as http_completion:
+    with observe_http_completion(env, kind=kind) as http_completion:
         try:
             if not skip_channel_prelude:
-                await asgi.prepare_channel_context(env, ctx)
+                await asgi.prepare_channel_context(env, ctx, scope_type=kind or None)
                 if isinstance(scope, dict) and kind == "websocket":
                     from .websocket_records import (
                         dispatch_socket,
@@ -398,7 +399,7 @@ class KernelAsgiApp:
                 await asgi.send_transport_via_channel(env, ctx)
             else:
                 await execute(ctx, message)
-            await asgi.complete_channel(env, ctx)
+            await asgi.complete_channel(env, ctx, scope_type="webtransport")
 
         return next_unit
 

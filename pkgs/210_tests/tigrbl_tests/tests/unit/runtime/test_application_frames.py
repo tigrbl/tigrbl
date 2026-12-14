@@ -128,13 +128,21 @@ def test_unframed_record_is_not_an_invocation():
 
 
 @pytest.mark.parametrize("compiled", [False, True])
-def test_application_output_does_not_require_rpc_fields(compiled):
+@pytest.mark.parametrize("field", [None, "tag"])
+def test_application_output_does_not_require_rpc_fields(compiled, field):
+    from dataclasses import replace
     import asyncio
     from tigrbl_atoms.atoms.egress import application
     from tigrbl_kernel.atom_runs import compile_run
 
     frame = command_plan().application.invocation
-    hot = SimpleNamespace(application_frame=frame, frame_value={"tag": 0})
+    if field:
+        def unexpected(value):
+            pytest.fail("mapping projection called the correlation fallback")
+
+        frame = replace(frame, correlation_key=field, correlation=unexpected)
+    hot = SimpleNamespace(application_frame=frame, frame_value={"tag": 42})
+    hot.frame_value["tag"] = 0
     ctx = SimpleNamespace(temp={"hot_ctx": hot}, result=7, bag={})
     if compiled:
         run = compile_run(
@@ -184,3 +192,39 @@ async def test_http_batch_suppresses_unexpected_notification_output():
         SimpleNamespace(app=app), {"type": "http"}, [item, dict(item, id=0)], {}
     )
     assert results == [{"jsonrpc": "2.0", "id": 0, "result": 42}]
+
+
+@pytest.mark.parametrize("reply", [True, False])
+def test_command_identity_reuses_reply_decision(reply):
+    from dataclasses import replace
+    from tigrbl_atoms.atoms.session.invocation import session_context
+
+    frame = replace(command_plan().application.invocation, expects_reply=lambda _: pytest.fail())
+    ctx = session_context(
+        frame, {}, 0, None, {"correlation_id": "request"}, reply_required=reply
+    )
+    assert ("frame_id" in ctx["identity"]) is reply
+
+
+def test_direct_target_follows_model_rebinding(monkeypatch):
+    from importlib import import_module
+
+    rpc = import_module("tigrbl_concrete._mapping.router.rpc")
+
+    class Model:
+        pass
+
+    router = SimpleNamespace(tables={"Model": Model})
+    monkeypatch.setattr(rpc, "resolve_ops", lambda model: pytest.fail("rebuilt specs"))
+    for target in ("create", "update"):
+        spec = SimpleNamespace(alias="save", target=target)
+        Model.ops = SimpleNamespace(by_alias={"save": (spec,)})
+        assert rpc._fallback_resolution(router, "Model", "save").target == target
+
+    class Child(Model):
+        pass
+
+    fallback = SimpleNamespace(alias="save", target="replace")
+    monkeypatch.setattr(rpc, "resolve_ops", lambda model: (fallback,))
+    assert rpc._fallback_resolution(router, Child, "save").target == "replace"
+    assert rpc._fallback_resolution(router, Model, "unknown").target == "unknown"

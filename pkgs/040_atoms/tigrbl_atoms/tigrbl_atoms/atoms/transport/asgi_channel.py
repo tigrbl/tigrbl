@@ -90,9 +90,9 @@ def bind_asgi_ingress(
         return send
 
     if request_bound and sink is None:
-        identity = prepare_transport_identity(scope, borrow=True)
+        identity = prepare_transport_identity(scope, borrow=True, scope_type=scope_type)
     else:
-        identity = prepare_transport_identity(scope)
+        identity = prepare_transport_identity(scope, scope_type=scope_type)
     if sink is not None:
         details = {**identity, "path": scope.get("path")}
         emit_trace(sink, "Scope opened", transport_name(scope_type), details)

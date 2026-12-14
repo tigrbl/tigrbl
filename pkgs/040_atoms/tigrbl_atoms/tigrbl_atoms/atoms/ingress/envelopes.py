@@ -11,6 +11,7 @@ from tigrbl_typing.status import create_standardized_error, to_rpc_error_payload
 JSON_RECORD = RecordPlan.link(JsonRpcFramingSpec().record())
 JSONRPC = JSON_RECORD.application.invocation
 
+ENVELOPE_KEYS = {"route": ("rpc_envelope",), "dispatch": ("rpc", "rpc_method")}
 TEMP_ENVELOPE_KEYS = frozenset({"jsonrpc_request_id"})
 
 

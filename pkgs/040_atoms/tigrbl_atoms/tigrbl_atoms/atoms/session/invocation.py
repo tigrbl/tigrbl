@@ -35,6 +35,8 @@ def session_context(
     session_ctx: Any,
     message_identity: Mapping[str, Any] | None = None,
     item_index: int | None = None,
+    *,
+    reply_required: bool | None = None,
 ) -> dict[str, Any]:
     temp = {"application_frame": frame}
     context = {"temp": temp}
@@ -47,7 +49,9 @@ def session_context(
         context["frame_value"] = payload
     if message_identity is not None:
         identity = dict(message_identity)
-        if frame.expects_reply(payload):
+        if reply_required is None:
+            reply_required = frame.expects_reply(payload)
+        if reply_required:
             identity["rpc_id" if frame is JSONRPC else "frame_id"] = request_id
         if item_index is not None:
             identity.pop("attempt_id", None)

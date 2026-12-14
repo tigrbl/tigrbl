@@ -145,3 +145,30 @@ def test_shared_hook_owner_is_read_once_and_rechecked_for_next_event():
     ctx["router"] = router
     assert wt._iter_webtransport_hooks(ctx) == ()
     assert app.reads == 2 and router.reads == 1
+
+
+def test_namespace_readers_follow_replaced_state_and_preserve_explicit_fields():
+    temp = _HotTemp.from_mapping({"hot_ctx": HotCtx(route_selector="first")})
+    route = temp["route"]
+    route["payload"] = {}
+    temp["hot_ctx"] = HotCtx(
+        route_selector="second", route_program_id=0, route_payload={"n": 1}
+    )
+    assert route.get("selector") == "second"
+    assert route["program_id"] == 0
+    assert route["payload"] == {}
+    assert "short_circuit" not in route
+    temp["hot_ctx"].route_short_circuit = True
+    assert route.get("short_circuit") is True
+
+
+def test_namespace_only_misses_skip_slot_discovery(monkeypatch):
+    temp = _HotTemp.from_mapping({"hot_ctx": HotCtx()})
+    dispatch = temp["dispatch"]
+    temp.defer_defaults({"scratch": dict})
+    monkeypatch.setattr(_HotTemp, "_hot_ctx", lambda self: pytest.fail("slot lookup"))
+    assert dispatch.get("unknown") is None
+    assert "unknown" not in dispatch
+    assert temp.get("unknown") is None
+    assert "unknown" not in temp
+    assert temp.get("scratch") == {}

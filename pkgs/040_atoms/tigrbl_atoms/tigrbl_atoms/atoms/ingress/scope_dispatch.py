@@ -32,7 +32,7 @@ def exact_session_program(scope, select):
     return select(str(scope.get("scheme") or "ws").lower(), str(scope["path"]))
 
 
-def project_scope(env, factory):
+def project_scope(env, factory, *, scope_type=None):
     """Populate invocation fields while preserving ASGI scope and I/O identity."""
     scope = getattr(env, "scope", None)
     if scope is None:
@@ -40,7 +40,8 @@ def project_scope(env, factory):
     scope_dict = scope if isinstance(scope, Mapping) else {}
     method = str(scope_dict.get("method") or "").upper()
     path = str(scope_dict.get("path") or "")
-    scope_type = projected_scope_type(scope_dict)
+    if scope_type is None:
+        scope_type = projected_scope_type(scope_dict)
     scheme = str(scope_dict.get("scheme") or "").lower()
     protocol, selector, is_channel = _binding_selector(scope_type, scheme, method, path)
     path_params = scope_dict.get("path_params")
@@ -101,7 +102,7 @@ def prepare_exact_scope(services, env, ctx, plan, packed, factory):
     path = scope.get("path")
     if not path or services.selectors.exact_route(packed, "POST", path) >= 0:
         return False
-    hot = project_scope(env, factory)
+    hot = project_scope(env, factory, scope_type="http")
     endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     methods = (
         services.selectors.jsonrpc_routes(plan).get(endpoint) if endpoint else None

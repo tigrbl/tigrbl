@@ -166,6 +166,7 @@ INVOCATION = InvocationFraming(
     result_response,
     error_envelope,
     failure,
+    correlation_key="id",
 )
 
 

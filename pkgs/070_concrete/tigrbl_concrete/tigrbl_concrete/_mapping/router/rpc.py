@@ -105,8 +105,14 @@ def _fallback_resolution(
     if model is None:
         raise AttributeError(f"Unknown model '{model_or_name}'")
 
-    specs = resolve_ops(model)
-    spec = next((sp for sp in specs if sp.alias == alias), None)
+    # Binding replaces the model-local index. Never borrow an inherited index
+    # from a base model or retain a resolution across a rebind.
+    index = getattr(vars(model).get("ops"), "by_alias", None)
+    group = index.get(alias) if isinstance(index, Mapping) else None
+    if isinstance(group, tuple) and len(group) == 1:
+        spec = group[0]
+    else:
+        spec = next((sp for sp in resolve_ops(model) if sp.alias == alias), None)
     target = spec.target if spec is not None else alias
     return SimpleNamespace(model=model, target=target)
 

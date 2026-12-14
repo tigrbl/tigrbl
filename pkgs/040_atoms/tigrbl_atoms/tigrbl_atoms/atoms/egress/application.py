@@ -29,7 +29,10 @@ def frame(ctx):
     request = (
         getattr(getattr(ctx, "gw_raw", None), "rpc", None) if frame is JSONRPC else None
     )
-    key = frame.correlation(request if isinstance(request, dict) else hot.frame_value)
+    # Read the current value after hooks, including an explicit gateway override.
+    value = request if isinstance(request, dict) else hot.frame_value
+    field = getattr(frame, "correlation_key", None)
+    key = value.get(field) if field is not None and type(value) is dict else frame.correlation(value)
     egress["enveloped"] = (
         frame.error(error, key)
         if isinstance(error, dict)
@@ -79,7 +82,10 @@ if ('result' not in out and 'wire_payload' not in out and temp.get('rpc_error') 
         payload = result
     if payload is not None:
         out['wire_payload'] = payload
-    out['enveloped'] = provider.result(payload, provider.correlation(hot.frame_value))
+    field = attr(provider, 'correlation_key', None)
+    value = hot.frame_value
+    key = value.get(field) if field is not None and typ(value) is mapping else provider.correlation(value)
+    out['enveloped'] = provider.result(payload, key)
     if (typ(out['enveloped']) is mapping and out.get('headers') is None
             and attr(ctx, 'response_headers', None) is None):
         out['headers'] = ctx.response_headers = {'content-type': 'application/json'}

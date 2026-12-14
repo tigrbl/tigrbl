@@ -16,7 +16,7 @@ from ._asgi_webtransport import (
 )
 
 
-async def prepare_channel_context(env: Any, ctx: Any) -> OpChannel:
+async def prepare_channel_context(env: Any, ctx: Any, *, scope_type=None) -> OpChannel:
     ctx["scope"] = env.scope
     temp = ctx.get("temp")
     if not isinstance(temp, dict):
@@ -31,13 +31,16 @@ async def prepare_channel_context(env: Any, ctx: Any) -> OpChannel:
     )
     protocol = str(route.get("protocol") or _scheme(getattr(env, "scope", {}) or {}))
     framing = route.get("framing")
+    if scope_type is None:
+        scope_type = projected_scope_type(env.scope or {}, "http")
     channel = build_asgi_channel(
         env,
+        scope_type=scope_type,
         exchange=exchange,
         protocol=protocol or None,
         framing=str(framing) if isinstance(framing, str) else None,
     )
-    return await _attach_channel(env, ctx, temp, route, channel)
+    return await _attach_channel(env, ctx, temp, route, channel, scope_type)
 
 
 def bind_webtransport_channel(env):
@@ -77,7 +80,7 @@ def bind_webtransport_channel(env):
     return prepare
 
 
-async def _attach_channel(env, ctx, temp, route, channel):
+async def _attach_channel(env, ctx, temp, route, channel, scope_type):
     ctx["channel"] = channel
     ctx["path"] = channel.path
     ctx["method"] = channel.method or channel.protocol.upper()
@@ -91,8 +94,6 @@ async def _attach_channel(env, ctx, temp, route, channel):
         if endpoint:
             dispatch.setdefault("endpoint", endpoint)
 
-    scope = getattr(env, "scope", {}) or {}
-    scope_type = projected_scope_type(scope, "http")
     chain = SESSION_INGRESS.get(scope_type, ())
     for atom in chain:
         await atom(env, channel, ctx, dispatch, route)

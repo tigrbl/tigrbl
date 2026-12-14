@@ -18,6 +18,7 @@ class WebTransportProgramSelection:
     disposition: str = "no_match"
     subscription_ack_version: int = 1
     selector: str | None = None
+    frame_selector: str | None = None
 
 
 def _webtransport_route_rows(
@@ -172,7 +173,8 @@ class WebTransportBindings:
             if target is not None:
                 index, params, version, selector = target
                 return WebTransportProgramSelection(
-                    index, dict(params), lane, rpc_envelope, "dispatch", version, selector
+                    index, dict(params), lane, rpc_envelope, "dispatch", version, selector,
+                    frame_selector=rpc_method,
                 )
             candidates = self.methods.get(rpc_method, ())
             if not candidates:
@@ -201,6 +203,7 @@ class WebTransportBindings:
             path_params=dict(path_params),
             lane=lane,
             rpc_envelope=rpc_envelope,
+            frame_selector=rpc_method,
             disposition="dispatch",
             subscription_ack_version=row.get("subscription_ack_version", 1),
         )

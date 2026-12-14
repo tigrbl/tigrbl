@@ -83,7 +83,9 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
     )
     selector = hot.path
     if selection.rpc_envelope is not None:
-        rpc_method = JSONRPC.selector(selection.rpc_envelope)
+        rpc_method = getattr(selection, "frame_selector", None)
+        if rpc_method is None:
+            rpc_method = JSONRPC.selector(selection.rpc_envelope)
         selector = getattr(selection, "selector", None) or f"{hot.path}:{rpc_method}"
         try:
             params = (

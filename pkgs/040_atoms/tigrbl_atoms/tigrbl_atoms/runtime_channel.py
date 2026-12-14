@@ -256,8 +256,10 @@ class WebTransportSessionState:
     streams: dict[str, WebTransportLaneState] = field(default_factory=dict)
     datagrams_seen: set[str] = field(default_factory=set)
     stream_id_provisioning: WebTransportStreamIdProvisioning = field(init=False)
+    _active_streams: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        self._active_streams = sum(not lane.closed for lane in self.streams.values())
         self.stream_id_provisioning = WebTransportStreamIdProvisioning(
             max_streams=self.max_streams
         )
@@ -394,6 +396,8 @@ class WebTransportSessionState:
     def close_stream(self, stream_id: str) -> None:
         state = self.streams.get(stream_id)
         if state is not None:
+            if not state.closed:
+                self._active_streams -= 1
             state.closed = True
             state.receive_closed = True
             state.send_closed = True
@@ -411,8 +415,7 @@ class WebTransportSessionState:
         lane = str(projection["lane"])
         lane_metadata = self._stream_lane_metadata(payload=payload, projection=projection)
         if state is None:
-            active_streams = sum(not item.closed for item in self.streams.values())
-            if active_streams >= self.stream_id_provisioning.max_streams:
+            if self._active_streams >= self.stream_id_provisioning.max_streams:
                 raise ValueError("WebTransport session max_streams exceeded")
             state = WebTransportLaneState(
                 lane=lane,
@@ -426,6 +429,7 @@ class WebTransportSessionState:
                 stream_id_width=lane_metadata["stream_id_width"],
             )
             self.streams[stream_id] = state
+            self._active_streams += 1
         elif state.lane != lane:
             raise ValueError("WebTransport stream_id lane metadata changed")
         elif not self._same_stream_metadata(state, lane_metadata):
@@ -442,7 +446,8 @@ class WebTransportSessionState:
         """Apply a chunk or terminal event after lane identity has been checked."""
         if self.closed:
             raise ValueError("WebTransport session is closed")
-        if state.closed and event not in {
+        was_closed = state.closed
+        if was_closed and event not in {
             "webtransport.stream.close",
             "webtransport.stream.reset",
             "webtransport.stream.stop_sending",
@@ -470,6 +475,8 @@ class WebTransportSessionState:
             state.closed = state.receive_closed
         elif state.stream_direction == "server_to_client":
             state.closed = state.send_closed
+        if state.closed and not was_closed:
+            self._active_streams -= 1
 
     def _apply_datagram_event(self, payload: dict[str, Any]) -> None:
         datagram_id = str(payload["datagram_id"])

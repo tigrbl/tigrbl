@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Mapping as ABCMapping
 from typing import Any
 
+from tigrbl_atoms.atoms.ingress.envelopes import ENVELOPE_KEYS
+
 from .hot_state import (
     HotCtx,
     _ensure_hot_in_values_view,
@@ -18,64 +20,62 @@ def _coerce_optional_dict(value: Any) -> dict[str, Any] | None:
     return None
 
 
+def _present(value):
+    return value if value is not None else _LAZY_MISSING
+
+
+def _index(value):
+    return value if value >= 0 else _LAZY_MISSING
+
+
+def _input(hot):
+    return _present(_ensure_hot_in_values_view(hot))
+
+
+def _envelope_readers(kind):
+    return {
+        key: lambda hot, name=key: hot.envelope_value(kind, name, _LAZY_MISSING)
+        for key in ENVELOPE_KEYS[kind]
+    }
+
+
+# Bind slot readers once. Values remain live until the compatibility view
+# materializes them, including after a hook replaces the invocation state.
+_NAMESPACE_READERS = {
+    "route": {
+        **_envelope_readers("route"),
+        "selector": lambda hot: hot.route_selector or _LAZY_MISSING,
+        "protocol": lambda hot: hot.route_protocol or _LAZY_MISSING,
+        "program_id": lambda hot: _index(
+            hot.route_program_id if hot.route_program_id >= 0 else hot.program_id
+        ),
+        "opmeta_index": lambda hot: _index(
+            hot.route_opmeta_index if hot.route_opmeta_index >= 0 else hot.route_program_id
+        ),
+        "method_not_allowed": lambda hot: True if hot.route_method_not_allowed else _LAZY_MISSING,
+        "short_circuit": lambda hot: True if hot.route_short_circuit else _LAZY_MISSING,
+        "payload": lambda hot: hot.route_payload if hot.route_payload is not None else _input(hot),
+        "path_params": lambda hot: _present(hot.route_path_params or hot.path_params),
+    },
+    "dispatch": {
+        **_envelope_readers("dispatch"),
+        "binding_protocol": lambda hot: hot.dispatch_binding_protocol or _LAZY_MISSING,
+        "binding_selector": lambda hot: hot.dispatch_binding_selector or _LAZY_MISSING,
+        "channel_protocol": lambda hot: hot.dispatch_channel_protocol or _LAZY_MISSING,
+        "channel_selector": lambda hot: hot.dispatch_channel_selector or _LAZY_MISSING,
+        "normalized_input": _input,
+        "parsed_payload": _input,
+    },
+    "egress": {
+        "transport_response": lambda hot: _present(hot.egress_transport_response),
+        "sent": lambda hot: True if hot.egress_sent else _LAZY_MISSING,
+    },
+}
+
+
 def _namespace_lazy_value(kind: str, hot: HotCtx, key: str) -> Any:
-    if kind == "route":
-        if key == "selector":
-            value = hot.route_selector
-            return value if value else _LAZY_MISSING
-        if key == "protocol":
-            value = hot.route_protocol
-            return value if value else _LAZY_MISSING
-        if key == "program_id":
-            value = (
-                hot.route_program_id if hot.route_program_id >= 0 else hot.program_id
-            )
-            return value if value >= 0 else _LAZY_MISSING
-        if key == "opmeta_index":
-            value = (
-                hot.route_opmeta_index
-                if hot.route_opmeta_index >= 0
-                else hot.route_program_id
-            )
-            return value if value >= 0 else _LAZY_MISSING
-        if key == "method_not_allowed":
-            return True if hot.route_method_not_allowed else _LAZY_MISSING
-        if key == "short_circuit":
-            return True if hot.route_short_circuit else _LAZY_MISSING
-        if key == "payload":
-            if hot.route_payload is not None:
-                return hot.route_payload
-            value = _ensure_hot_in_values_view(hot)
-            return value if value is not None else _LAZY_MISSING
-        if key == "path_params":
-            value = hot.route_path_params or hot.path_params
-            return value if value is not None else _LAZY_MISSING
-        return hot.envelope_value(kind, key, _LAZY_MISSING)
-    if kind == "dispatch":
-        if key == "binding_protocol":
-            value = hot.dispatch_binding_protocol
-            return value if value else _LAZY_MISSING
-        if key == "binding_selector":
-            value = hot.dispatch_binding_selector
-            return value if value else _LAZY_MISSING
-        if key == "channel_protocol":
-            value = hot.dispatch_channel_protocol
-            return value if value else _LAZY_MISSING
-        if key == "channel_selector":
-            value = hot.dispatch_channel_selector
-            return value if value else _LAZY_MISSING
-        if key in {"normalized_input", "parsed_payload"}:
-            value = _ensure_hot_in_values_view(hot)
-            return value if value is not None else _LAZY_MISSING
-        return hot.envelope_value(kind, key, _LAZY_MISSING)
-    if kind == "egress":
-        if key == "transport_response":
-            value = hot.egress_transport_response
-            return value if value is not None else _LAZY_MISSING
-        if key == "sent":
-            return True if hot.egress_sent else _LAZY_MISSING
-        return _LAZY_MISSING
-    return _LAZY_MISSING
+    reader = _NAMESPACE_READERS.get(kind, {}).get(key)
+    return reader(hot) if reader else _LAZY_MISSING
 
 
 def _sync_hot_namespace_value(kind: str, hot: HotCtx, key: str, value: Any) -> None:

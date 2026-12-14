@@ -89,7 +89,8 @@ async def _dispatch_item(
     model, alias, invoke, policy = target
     kwargs: dict[str, Any] = {
         "ctx": session_context(
-            frame, payload, request_id, session_ctx, message_identity, item_index
+            frame, payload, request_id, session_ctx, message_identity, item_index,
+            reply_required=reply_required,
         )
     }
     realtime = dict(kwargs["ctx"].get("realtime", {}))

@@ -29,6 +29,8 @@ class InvocationFraming:
     result: Callable[[Any, Any], Any]
     error: Callable[[Any, Any], Any]
     failure: Callable[..., Any]
+    # Opt in only when correlation is exactly value.get(key) for plain dicts.
+    correlation_key: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
