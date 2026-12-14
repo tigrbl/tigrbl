@@ -1,0 +1,60 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-framing-jsonrpc",
+    "tigrbl-framing-whole-message"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-framing-whole-message",
+      "version": "0.4.3",
+      "path": "pkgs/012_record_framing/tigrbl_framing_whole_message/pyproject.toml",
+      "old_version": "0.4.3"
+    },
+    {
+      "name": "tigrbl-framing-jsonrpc",
+      "version": "0.4.3",
+      "path": "pkgs/013_application_framing/tigrbl_framing_jsonrpc/pyproject.toml",
+      "old_version": "0.4.3"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-framing-whole-message",
+      "version": "0.4.3",
+      "path": "pkgs/012_record_framing/tigrbl_framing_whole_message/pyproject.toml",
+      "old_version": "0.4.3"
+    },
+    {
+      "name": "tigrbl-framing-jsonrpc",
+      "version": "0.4.3",
+      "path": "pkgs/013_application_framing/tigrbl_framing_jsonrpc/pyproject.toml",
+      "old_version": "0.4.3"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-whole-message==0.4.3",
+      "name": "tigrbl-framing-whole-message",
+      "version": "0.4.3",
+      "path": "pkgs/012_record_framing/tigrbl_framing_whole_message/pyproject.toml",
+      "old_version": "0.4.3"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-framing-jsonrpc==0.4.3",
+      "name": "tigrbl-framing-jsonrpc",
+      "version": "0.4.3",
+      "path": "pkgs/013_application_framing/tigrbl_framing_jsonrpc/pyproject.toml",
+      "old_version": "0.4.3"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "f8cf2cf1e6ad8c945e340bb8f36373107d8f4145",
+    "source_tree_sha256": "ce780fac9bbf8002fd7912ba64f62cb3c61d700d751cc1a9a578587e1aa23382"
+  }
+}
