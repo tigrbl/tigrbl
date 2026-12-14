@@ -10,6 +10,16 @@ CONTROL_RECORD = jsonrpc_records.default_control_plan()
 CONTROL_FRAME = CONTROL_RECORD.application.invocation
 
 
+def session_writer(state, record, bind):
+    """Keep a session-local writer scoped to the linked record contract."""
+    if state is None:
+        return bind()
+    binding = state.get("_record_writer")
+    if binding is None or binding[0] is not record:
+        binding = state["_record_writer"] = (record, bind())
+    return binding[1]
+
+
 def control_reply(base, payload, *, ctx=None, state=None, writer=None):
     request_id = base.get("jsonrpc_request_id")
     temp = getattr(ctx, "temp", None)
@@ -21,11 +31,9 @@ def control_reply(base, payload, *, ctx=None, state=None, writer=None):
     if request_id is None and base.get("framing") != "jsonrpc":
         return None
     if writer is None:
-        writer = state.get("_rpc_writer") if state is not None else None
-        if writer is None:
-            writer = jsonrpc_records.bind_jsonrpc_writer()
-            if state is not None:
-                state["_rpc_writer"] = writer
+        writer = session_writer(
+            state, CONTROL_RECORD, jsonrpc_records.bind_jsonrpc_writer
+        )
     return "jsonrpc", encode_control_reply(payload, request_id, writer)
 
 

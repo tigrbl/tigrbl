@@ -104,6 +104,7 @@ async def dispatch_streams(env, routes, receive, execute):
         if stream is not None and stream.closed:
             raise ValueError("reused stream ID")
         opening = stream is None
+        defer_context = False
         if opening:
             if exclusive and streams:
                 raise ValueError("concurrent stream on exclusive binding")
@@ -126,11 +127,20 @@ async def dispatch_streams(env, routes, receive, execute):
         elif stream.ended or stream.bidi != (lane == "bidi_stream"):
             raise ValueError("invalid stream continuation")
         elif row["lifetime"] == "record":
-            ctx = await receive(event)
+            # Observers see every fragment before decoding. Otherwise allocate
+            # an operation context only for events that complete a record.
+            defer_context = not stream.observed and stream.bound_chunk(event)
+            if not defer_context:
+                ctx = await receive(event)
         else:
             await stream.observe(event)
         final = event.get("more") is False
         values = stream.feed(data, final=final)
+        if defer_context:
+            if values:
+                ctx = await receive(event)
+            else:
+                await stream.observe(event)
         for value in values:
             if row["lifetime"] == "record":
                 item = (value, event, ctx if len(values) == 1 else record_context(ctx))

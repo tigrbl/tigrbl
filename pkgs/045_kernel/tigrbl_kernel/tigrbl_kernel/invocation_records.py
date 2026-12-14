@@ -56,6 +56,15 @@ def register(bucket, binding, index, meta, mount):
     if record.application is None or record.application.invocation is None:
         raise ValueError("record requires an invocation frame")
     row = mounts[mount] = dict(binding=binding, plan=record, mount=mount)
+    if http:
+        # Stateful providers keep a fresh boundary in each request.
+        if getattr(record.framing.capabilities, "stateless_messages", False):
+            row.update(read=record.bind_message_reader(), write=record.bind_writer())
+        else:
+            row.update(
+                read=lambda data: record.bind_message_reader()(data),
+                write=record.encode,
+            )
     return row
 
 
@@ -80,7 +89,7 @@ def _resolver(ctx, row):
     return entry[3]
 
 
-async def dispatch(ctx, row, carrier, deliver, *, value):
+async def dispatch(ctx, row, carrier, deliver, *, value, resolve=None):
     """Keep completion and cleanup per message, even on a persistent stream."""
     app = ctx["app"]
     record = row["plan"]
@@ -90,7 +99,8 @@ async def dispatch(ctx, row, carrier, deliver, *, value):
         if value is _DECODE_ERROR:
             reply = frame.failure("decode")
         else:
-            resolve = _resolver(ctx, row)
+            if resolve is None:
+                resolve = _resolver(ctx, row)
             reply = await _dispatch_message(
                 frame,
                 app,
@@ -127,11 +137,21 @@ def bind_stream(impl, row, carrier):
     link = getattr(impl, "link_operation", None)
     bind = getattr(getattr(impl, "selectors", None), "bound_operation", None)
 
+    resolve = None
+
     async def execute(ctx, message=None):
+        nonlocal resolve
         ctx["link_operation"] = link
         ctx["bind_operation"] = bind
+        if resolve is None and ctx["record"] is not _DECODE_ERROR:
+            resolve = _resolver(ctx, row)
         await dispatch(
-            ctx, row, carrier, ctx["_record_stream"].send, value=ctx["record"]
+            ctx,
+            row,
+            carrier,
+            ctx["_record_stream"].send,
+            value=ctx["record"],
+            resolve=resolve,
         )
 
     return execute
@@ -143,7 +163,7 @@ async def http_record(env, ctx, row, impl):
         getattr(impl, "selectors", None), "bound_operation", None
     )
     plan = row["plan"]
-    body = bytearray()
+    body = None
     status = 200
     value = _DECODE_ERROR
     while True:
@@ -153,27 +173,38 @@ async def http_record(env, ctx, row, impl):
         if event["type"] != "http.request":
             raise ValueError("expected HTTP request")
         chunk = event.get("body", b"")
-        if len(body) + len(chunk) > plan.spec.max_record_bytes:
-            status = 413
-            break
-        body.extend(chunk)
-        if not event.get("more_body"):
-            break
+        more = event.get("more_body", False)
+        if body is None:
+            if len(chunk) > plan.spec.max_record_bytes:
+                status = 413
+                break
+            if not more:
+                data = bytes(chunk)
+                break
+            body = bytearray(chunk)
+        else:
+            if len(body) + len(chunk) > plan.spec.max_record_bytes:
+                status = 413
+                break
+            body.extend(chunk)
+            if not more:
+                data = bytes(body)
+                break
     if status == 200:
-        data = bytes(body)
-        ctx["request"] = Request(env.scope, app=ctx["app"])
-        ctx["request"].body = data
         try:
-            value = plan.bind_message_reader()(data)
+            value = row["read"](data)
         except ValueError:
             value = _DECODE_ERROR
         if value is _DECODE_ERROR:
             status = 400
+        else:
+            ctx["request"] = Request(env.scope, app=ctx["app"])
+            ctx["request"].body = data
 
     async def deliver(reply):
         code = 204 if status == 200 and reply is None else status
         try:
-            data = plan.encode(reply) if reply is not None else b""
+            data = row["write"](reply) if reply is not None else b""
         except ValueError:
             if status == 200:
                 raise

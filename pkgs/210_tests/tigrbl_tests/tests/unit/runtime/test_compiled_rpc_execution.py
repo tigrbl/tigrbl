@@ -393,21 +393,20 @@ async def test_unary_emitter_preserves_custom_headers_and_head():
 async def test_bound_lane_reply_isolated_and_validated(ladder, monkeypatch):
     from tigrbl_atoms.atoms.transport.asgi import _asgi_send
 
-    original = _asgi_send._bound_control_event
+    original = _asgi_send.emit_stream_event
     events = []
     bindings = []
 
-    def capture(session, state, message, session_id, payload):
-        event = original(session, state, message, session_id, payload)
-        if event is not None:
-            events.append(event)
-            bindings.append(session.streams[str(message["stream_id"])].rpc_reply)
-        return event
+    async def capture(session, state, ctx, send, event):
+        events.append(event)
+        bindings.append(session.streams[str(event["stream_id"])].output_template)
+        await original(session, state, ctx, send, event)
 
-    monkeypatch.setattr(_asgi_send, "_bound_control_event", capture)
+    monkeypatch.setattr(_asgi_send, "emit_stream_event", capture)
     await ladder.exchange(ladder.build_app(), "wt_persistent", count=3)
     assert len(events) == 3
     assert len({id(event) for event in events}) == 3
+    assert all(binding and "data" not in binding for binding in bindings)
     assert len({id(binding) for binding in bindings}) == 1
     assert len({event["data"] for event in events}) == 3
 

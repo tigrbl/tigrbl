@@ -78,7 +78,7 @@ class WebTransportSessionPlan(WebTransportReader):
                 "_hook_routes",
                 "_trace_events",
                 "_observe_events",
-                "_rpc_writer",
+                "_record_writer",
             ):
                 state.pop(key, None)
             self.close()

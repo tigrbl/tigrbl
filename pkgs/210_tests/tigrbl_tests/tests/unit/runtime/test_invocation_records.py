@@ -326,3 +326,130 @@ def test_final_result_preserves_hook_changes_and_response_identity():
     assert _final_result(value)["1"] == [{"2": "late"}]
     response = mapping(status_code=204, body=b"")
     assert _final_result(response) is response
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reuse", [True, False])
+async def test_http_reader_and_writer_lifetime(mounted, monkeypatch, reuse):
+    import tigrbl_framing_whole_message as whole
+
+    bench, op, _, seen = mounted
+    plan = RecordPlan.link(op.bindings[0].record)
+    wire = plan.encode(dict(action="echo", input={}, tag=0))
+    answer = plan.encode(dict(answer={}, tag=0))
+    if not reuse:
+        caps = replace(whole.CAPABILITIES, stateless_messages=False)
+        monkeypatch.setattr(whole, "CAPABILITIES", caps)
+        monkeypatch.setattr(whole.WholeMessageFramer, "capabilities", caps)
+    app = TigrblApp(ops=(replace(op, bindings=(op.bindings[0],)),))
+    new_framer = RecordPlan.new_framer
+    created = []
+
+    def track(self):
+        framer = new_framer(self)
+        created.append(framer)
+        return framer
+
+    monkeypatch.setattr(RecordPlan, "new_framer", track)
+    app.runtime.kernel.kernel_plan(app)
+    initial = len(created)
+    for chunks, code in (
+        ([wire], 200),
+        ([b"?"], 400),
+        ([b"x" * 512, b"!"], 413),
+        ([wire[:2], wire[2:]], 200),
+    ):
+        sent = await bench.exchange(app, "http", chunks)
+        assert sent[0]["status"] == code
+        if code == 200:
+            assert bench.bodies(sent) == [answer]
+    assert len(seen) == 2
+    # Stateful mounts instantiate three readers and four writers.
+    assert len(created) - initial == (0 if reuse else 7)
+
+
+@pytest.mark.parametrize("framing_kind", ["bytes", "jsonrpc"])
+def test_wt_projection_is_scoped_and_checks_each_event(monkeypatch, framing_kind):
+    from unittest.mock import Mock
+    from tigrbl_atoms.atoms.transport.asgi import _asgi_webtransport as wt
+    from tigrbl_atoms.runtime_channel import WebTransportSessionState
+
+    validate = Mock(wraps=wt.validate_webtransport_event_payload)
+    monkeypatch.setattr(wt, "validate_webtransport_event_payload", validate)
+    session = WebTransportSessionState("s")
+    payload = dict(
+        session_id="s",
+        stream_id=4,
+        stream_direction="bidi",
+        stream_initiator="client",
+        framing=framing_kind,
+        more=True,
+        data=b"x",
+    )
+
+    def receive(**changes):
+        return wt.project_payload(
+            session, "webtransport.stream.receive", "receive", dict(payload, **changes)
+        )
+
+    receive()["lane"] = "changed"
+    assert receive(data=b"second")["lane"] == "bidi_stream"
+    assert validate.call_count == 1
+    with pytest.raises(ValueError, match="session"):
+        receive(session_id="foreign")
+    with pytest.raises(ValueError):
+        receive(stream_initiator="server")
+    with pytest.raises(ValueError):
+        receive(datagram_id=2)
+    with pytest.raises(ValueError):
+        receive(framing="unknown-framing")
+    assert validate.call_count == 4
+    receive(stream_id=8)
+    assert validate.call_count == 5
+    receive(more=False)
+    with pytest.raises(ValueError, match="closed"):
+        receive()
+    wt.project_payload(
+        session, "webtransport.stream.send", "send", dict(payload, more=False)
+    )
+    lane = session.streams["4"]
+    assert (lane.chunks_received, lane.chunks_sent) == (3, 1)
+    assert lane.closed
+
+
+def test_session_writer_is_bound_to_one_plan_and_session():
+    from tigrbl_atoms.atoms.session.control_records import session_writer
+
+    first, second = object(), object()
+    state = {}
+    writer = session_writer(state, first, object)
+    assert session_writer(state, first, object) is writer
+    assert session_writer({}, first, object) is not writer
+    assert session_writer(state, second, object) is not writer
+
+
+@pytest.mark.asyncio
+async def test_wt_fragmented_commands_keep_one_projection_and_resolver(
+    mounted, monkeypatch
+):
+    from unittest.mock import Mock
+    from tigrbl_atoms.atoms.transport.asgi import _asgi_webtransport as wt
+    from tigrbl_kernel import invocation_records
+
+    bench, op, _, seen = mounted
+    plan = RecordPlan.link(op.bindings[2].record)
+    wire = plan.encode(dict(action="echo", input={}, tag=1))
+    validate = Mock(wraps=wt.validate_webtransport_event_payload)
+    resolver = Mock(wraps=invocation_records._resolver)
+    monkeypatch.setattr(wt, "validate_webtransport_event_payload", validate)
+    monkeypatch.setattr(invocation_records, "_resolver", resolver)
+    sent = await bench.exchange(
+        TigrblApp(ops=(op,)),
+        "wt",
+        [wire[:1], wire[1:3], wire[3:], wire],
+        gate_replies=False,
+    )
+    assert bench.bodies(sent) == [plan.encode(dict(answer={}, tag=1))] * 2
+    assert len(seen) == 2
+    assert resolver.call_count == 1
+    assert validate.call_count == 1

@@ -241,10 +241,31 @@ class WebTransportLaneState:
     send_closed: bool = False
     chunks_received: int = 0
     chunks_sent: int = 0
-    rpc_reply: object | None = field(default=None, repr=False, compare=False)
-    rpc_projection: dict[str, object] | None = field(
+    stream_projection: tuple[str, dict[str, object]] | None = field(
         default=None, repr=False, compare=False
     )
+    output_template: dict[str, Any] | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def bind_output(self, session_id, stream_id, framing):
+        """Keep only transport fields. The sender copies this before adding data."""
+        template = self.output_template
+        if (
+            template is None
+            or template["session_id"] != session_id
+            or template["stream_id"] != stream_id
+            or template["framing"] != framing
+        ):
+            template = self.output_template = dict(
+                type="webtransport.stream.send",
+                session_id=session_id,
+                stream_id=stream_id,
+                stream_direction=self.stream_direction,
+                stream_initiator=self.stream_initiator,
+                framing=framing,
+            )
+        return template
 
 
 @dataclass(slots=True)
@@ -462,10 +483,14 @@ class WebTransportSessionState:
             state.receive_closed = True
             state.send_closed = True
         elif channel == "receive":
+            if state.receive_closed:
+                raise ValueError("WebTransport stream direction closed")
             state.chunks_received += 1
             if "more" in payload and not bool(payload["more"]):
                 state.receive_closed = True
         elif channel == "send":
+            if state.send_closed:
+                raise ValueError("WebTransport stream direction closed")
             state.chunks_sent += 1
             if "more" in payload and not bool(payload["more"]):
                 state.send_closed = True
