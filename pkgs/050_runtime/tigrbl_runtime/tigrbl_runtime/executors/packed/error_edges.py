@@ -50,6 +50,8 @@ class _PackedErrorEdgesMixin:
 
         op_alias = alias if isinstance(alias, str) else None
 
+        operation_key = (model, op_alias) if model is not None and op_alias is not None else None
+
         def _release(db: Any) -> asyncio.Task[Any] | None:
             close = getattr(db, "close", None)
             if not callable(close):
@@ -83,7 +85,8 @@ class _PackedErrorEdgesMixin:
                         return None
                     if inline_release and getattr(optional, "_inline_release", False):
                         return optional(
-                            router=owner, model=model, op_alias=op_alias, inline_release=True
+                            router=owner, model=model, op_alias=op_alias,
+                            inline_release=True, operation_key=operation_key,
                         )
                     return optional(router=owner, model=model, op_alias=op_alias)
                 session = acquire(router=owner, model=model, op_alias=op_alias)

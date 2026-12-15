@@ -412,12 +412,23 @@ def acquire(
 def _acquire_optional(
     *,
     inline_release: bool = False,
+    operation_key: tuple[Any, str] | None = None,
     router: Any = None,
     model: Any = None,
     op_alias: str | None = None,
     engine_name: str | None = None,
     require_ready: bool = False,
 ) -> tuple[SessionT, Callable[[], Any] | None] | None:
+    # The packed executor can bind the highest precedence key. Check the
+    # mutable registry under the same lock and create a fresh session outside.
+    if operation_key is not None and inline_release and engine_name is None and not require_ready:
+        with _LOCK:
+            name = _OP_NAME.get(operation_key)
+            provider = _OP.get(operation_key) if name is None else _provider_by_name(name)
+        if provider is not None:
+            db = provider.session()
+            return db, getattr(db, "close", None)
+
     logger.debug(
         "acquire called with router=%r model=%r op_alias=%r", router, model, op_alias
     )
