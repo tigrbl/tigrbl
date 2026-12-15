@@ -1,4 +1,5 @@
 """Transfer operations. The provider owns staging and the caller owns the session."""
+
 from contextlib import aclosing
 
 
@@ -21,7 +22,10 @@ async def read_transfer(reader, policy):
             if not isinstance(chunk, bytes) or len(chunk) > policy.max_buffer_bytes:
                 raise ValueError("invalid provider chunk")
             total += len(chunk)
-            if policy.max_transfer_bytes is not None and total > policy.max_transfer_bytes:
+            if (
+                policy.max_transfer_bytes is not None
+                and total > policy.max_transfer_bytes
+            ):
                 raise ValueError("download exceeds transfer limit")
             yield chunk
 

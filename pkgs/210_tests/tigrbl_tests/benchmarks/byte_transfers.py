@@ -1,12 +1,17 @@
 """Compare buffered bytes and incremental responses on ASGI and live HTTP/1.1."""
 
-from pathlib import Path
-import sys
-import invocation_frames as b
 import asyncio
-import httpx, logging, random, statistics, json, time
-from tigrbl import TigrblApp, Response, Request, StreamingResponse
+import json
+import logging
+import random
+import statistics
+import sys
+import time
+from pathlib import Path
 
+import httpx
+import invocation_frames as b
+from tigrbl import Request, Response, StreamingResponse, TigrblApp
 from tigrcorn.config.load import build_config
 from tigrcorn.server.runner import TigrCornServer
 

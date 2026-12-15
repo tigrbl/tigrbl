@@ -397,7 +397,7 @@ def _inject_atoms(
             handler_target = _subject.removeprefix("handler_")
             if handler_target == "persistence" and dedicated_persistence:
                 continue
-            if handler_target == "custom" and bound_custom_handler:
+            if handler_target in {"custom", "upload", "download"} and bound_custom_handler:
                 continue  # The model already wired this operation into HANDLER.
             if handler_target != "persistence" and target and handler_target != target:
                 continue

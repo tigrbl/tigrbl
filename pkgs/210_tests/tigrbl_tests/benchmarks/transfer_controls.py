@@ -1,9 +1,14 @@
-import sys, asyncio, statistics, json
+import asyncio
+import json
+import statistics
+import sys
+from itertools import islice
+
 import invocation_frames as b
 
 
 async def run():
-    rows = list(__import__("itertools").islice(b.cases(80), 5))
+    rows = list(islice(b.cases(80), 5))
     out = {}
     for case in rows:
         if "fresh" in case[0]:
@@ -17,8 +22,10 @@ async def run():
                 count += 1
 
         sys.setprofile(profile)
-        await b.measure(case)
-        sys.setprofile(None)
+        try:
+            await b.measure(case)
+        finally:
+            sys.setprofile(None)
         samples = [await b.measure(case) for i in range(11)]
         print(case[0], count, round(statistics.median(samples), 2))
         out[case[0]] = dict(

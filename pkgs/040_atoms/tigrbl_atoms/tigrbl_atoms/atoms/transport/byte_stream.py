@@ -1,4 +1,5 @@
 """Single-owner transfer input. Only an explicit end can authorize a commit."""
+
 from .bound_stream import BoundStream
 
 

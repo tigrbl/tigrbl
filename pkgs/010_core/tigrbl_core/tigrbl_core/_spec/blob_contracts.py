@@ -1,5 +1,6 @@
 """Storage implementations own staging, visibility and cleanup."""
-from typing import Protocol, AsyncIterator
+
+from typing import AsyncIterator, Protocol
 
 
 class BlobWriter(Protocol):

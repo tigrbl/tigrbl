@@ -314,6 +314,14 @@ class Router(RouterBase):
     ) -> Callable[[Handler], Handler]:
         return _route_impl(self, path, methods=methods, **kwargs)
 
+    def upload(self, path: str, **kwargs: Any):
+        from .._decorators.transfer import transfer_route
+        return transfer_route(self, path, "upload", **kwargs)
+
+    def download(self, path: str, **kwargs: Any):
+        from .._decorators.transfer import transfer_route
+        return transfer_route(self, path, "download", **kwargs)
+
     def get(self, path: str, **kwargs: Any) -> Callable[[Handler], Handler]:
         return _rest_get(self, path, **kwargs)
 

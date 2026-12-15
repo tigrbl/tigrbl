@@ -1,4 +1,5 @@
 """One in-flight S3 request per transfer. SDK methods are synchronous."""
+
 import asyncio
 
 PART_SIZE = 5 * 1024 * 1024
@@ -29,10 +30,14 @@ class MultipartWriter:
             raise ValueError("multipart part limit exceeded")
         client = self.engine.client
         if "UploadId" not in self.params:
-            response = client.create_multipart_upload(**self.params, **self.engine.put_options)
+            response = client.create_multipart_upload(
+                **self.params, **self.engine.put_options
+            )
             self.params["UploadId"] = response["UploadId"]
         number = len(self.parts) + 1
-        result = client.upload_part(**self.params, PartNumber=number, Body=bytes(self.pending))
+        result = client.upload_part(
+            **self.params, PartNumber=number, Body=bytes(self.pending)
+        )
         self.parts.append(dict(PartNumber=number, ETag=result["ETag"]))
         self.pending.clear()
 
@@ -54,7 +59,9 @@ class MultipartWriter:
         else:
             if self.pending:
                 self._send_part()
-            self.engine.client.complete_multipart_upload(**self.params, MultipartUpload={"Parts":self.parts})
+            self.engine.client.complete_multipart_upload(
+                **self.params, MultipartUpload={"Parts": self.parts}
+            )
         self.closed = True
         self.pending.clear()
 
@@ -76,8 +83,10 @@ class MultipartWriter:
 async def read_object(engine, key, chunk_size):
     fields = dict(Bucket=engine.bucket, Key=engine.object_key(key))
     response = {}
+
     def open_body():
         response.update(engine.client.get_object(**fields))
+
     try:
         await _sdk(open_body)
         while chunk := await _sdk(response["Body"].read, chunk_size):

@@ -1,4 +1,5 @@
 """Version 1 binary transfer protocol. One compiled operation per logical lane."""
+
 import asyncio
 from struct import Struct
 
@@ -29,7 +30,7 @@ async def serve_transfers(socket, ctx, policy, execute):
 
     async def control(key, kind, data=b""):
         async with lock:
-            await socket.send(_HEADER.pack(key,kind) + data)
+            await socket.send(_HEADER.pack(key, kind) + data)
 
     async def write(key, value, final):
         if final:
@@ -41,7 +42,9 @@ async def serve_transfers(socket, ctx, policy, execute):
 
     async def run(lane):
         current = record_context(ctx)
-        current["temp"]["identity"] = invocation_identity(ctx["temp"]["identity"], websocket=True)
+        current["temp"]["identity"] = invocation_identity(
+            ctx["temp"]["identity"], websocket=True
+        )
         current["temp"]["_long_lived"] = True
         current["channel"].state["transport_sent"] = True
         current["stream"] = lane
@@ -64,7 +67,7 @@ async def serve_transfers(socket, ctx, policy, execute):
             if len(packet) < _HEADER.size or socket.message.get("text") is not None:
                 raise ValueError("expected binary transfer envelope")
             key, kind = _HEADER.unpack_from(packet)
-            data = packet[_HEADER.size:]
+            data = packet[_HEADER.size :]
             if kind == _OPEN:
                 if key in lanes or len(lanes) >= 16 or data:
                     raise ValueError("invalid transfer open")
@@ -84,9 +87,17 @@ async def serve_transfers(socket, ctx, policy, execute):
                 lane.task.cancel()
             elif kind == _FIN and not data and not lane.ended:
                 lane.end()
-            elif kind == _DATA and lane.credit and not lane.ended and len(data) <= policy.chunk_size:
+            elif (
+                kind == _DATA
+                and lane.credit
+                and not lane.ended
+                and len(data) <= policy.chunk_size
+            ):
                 lane.buffered += len(data)
-                if policy.max_transfer_bytes is not None and lane.buffered + lane.bytes_received > policy.max_transfer_bytes:
+                if (
+                    policy.max_transfer_bytes is not None
+                    and lane.buffered + lane.bytes_received > policy.max_transfer_bytes
+                ):
                     lane.task.cancel()
                     await control(key, _ERROR)
                     continue

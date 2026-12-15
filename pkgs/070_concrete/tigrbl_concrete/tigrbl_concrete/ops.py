@@ -93,11 +93,19 @@ def tail(*, alias: str = "tail") -> Op:
     return _make_builtin_op("tail", alias)
 
 
-def upload(*, alias: str = "upload") -> Op:
+def upload(*, alias: str = "upload", transfer=None, **options) -> Op:
+    if transfer is not None or options:
+        from ._decorators.transfer import transfer_op
+        from tigrbl_core._spec import TransferSpec
+        return transfer_op("upload", alias, transfer=transfer or TransferSpec(), **options)
     return _make_builtin_op("upload", alias)
 
 
-def download(*, alias: str = "download") -> Op:
+def download(*, alias: str = "download", transfer=None, **options) -> Op:
+    if transfer is not None or options:
+        from ._decorators.transfer import transfer_op
+        from tigrbl_core._spec import TransferSpec
+        return transfer_op("download", alias, transfer=transfer or TransferSpec(), **options)
     return _make_builtin_op("download", alias)
 
 

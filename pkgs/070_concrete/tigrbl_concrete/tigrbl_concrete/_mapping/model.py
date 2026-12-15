@@ -549,6 +549,13 @@ def _build_core_handler(model: type, spec: OpSpec, core_callable: Any):
 
 
 def _materialize_handlers(model: type, specs: Tuple[OpSpec, ...]) -> Tuple[OpSpec, ...]:
+    if any("transfer_storage" in spec.extra for spec in specs):
+        from .._decorators.transfer import provider_handler, http_handler
+        specs = tuple(
+            replace(spec,handler=http_handler(spec.target, provider_handler(
+                spec.extra["transfer_storage"],model.__tablename__,spec.target,spec.transfer),spec.transfer))
+            if "transfer_storage" in spec.extra else spec for spec in specs
+        )
     specs = _normalize_bindings(model, tuple(specs))
     _ensure_model_namespaces(model)
     all_specs, by_key, by_alias = _index_specs(specs)
@@ -888,7 +895,9 @@ def _bind_model_hooks(model: type, specs: Tuple[OpSpec, ...]) -> None:
             label = f"hook:wire:tigrbl:core:crud:ops:{alias}@HANDLER"
 
             target = getattr(op_spec, "target", None)
-            bound_custom_handler = target == "custom" and callable(op_handler)
+            bound_custom_handler = callable(op_handler) and (
+                target == "custom" or getattr(op_spec, "transfer", None) is not None
+            )
             # Transactional CRUD keeps its persistence step. A transaction-free
             # handler supplies the final result without a database fallback.
             sets_result = bound_custom_handler or (
@@ -1193,7 +1202,7 @@ def _default_route_binding(
     methods: tuple[str, ...],
 ) -> HttpRestBindingSpec | HttpStreamBindingSpec | SseBindingSpec:
     exchange = getattr(spec, "exchange", "request_response")
-    if exchange == "server_stream":
+    if exchange == "server_stream" and getattr(spec,"transfer",None) is None:
         return HttpStreamBindingSpec(
             proto="http.stream",
             path=path,

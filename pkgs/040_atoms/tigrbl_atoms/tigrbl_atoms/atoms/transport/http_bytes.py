@@ -1,4 +1,5 @@
 """Demand-driven ASGI input. No background pump or queue."""
+
 from .byte_stream import ByteStream
 
 

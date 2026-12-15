@@ -1,9 +1,10 @@
 """Explicit transfer policy. Ordinary bytes and record operations stay buffered."""
+
 from dataclasses import dataclass
 from typing import Literal
 
-from .serde import SerdeMixin
 from .engine_op_capabilities import EngineOpRequirement
+from .serde import SerdeMixin
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,5 +27,9 @@ class TransferSpec(SerdeMixin):
         action = {"upload": "write", "download": "read"}[target]
         if self.mode == "buffered":
             return EngineOpRequirement("blob." + action, "1.0.0")
-        guarantees = ("bounded_memory", "abortable") if target == "upload" else ("bounded_memory",)
+        guarantees = (
+            ("bounded_memory", "abortable")
+            if target == "upload"
+            else ("bounded_memory",)
+        )
         return EngineOpRequirement(f"blob.{action}_stream", "1.0.0", guarantees)

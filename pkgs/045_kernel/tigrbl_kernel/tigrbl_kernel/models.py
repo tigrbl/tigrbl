@@ -404,6 +404,7 @@ class KernelPlan:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    has_transfer_templates: bool = field(init=False, repr=False, compare=False)
     has_http_invocations: bool = field(init=False, repr=False, compare=False)
     _operation_ids: dict[tuple[int, str], int | None] = field(
         default_factory=dict, init=False, repr=False, compare=False
@@ -414,6 +415,11 @@ class KernelPlan:
     )
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "has_transfer_templates", any(
+            getattr(self.opmeta[row["meta_index"]], "transfer", None) is not None
+            for proto, bucket in self.proto_indices.items() if proto.endswith(".rest")
+            for row in bucket.get("templated", ()) if "meta_index" in row and row["meta_index"] < len(self.opmeta)
+        ))
         object.__setattr__(self, "has_http_invocations", any(
             self.proto_indices.get(proto, {}).get("invocations")
             for proto in ("http.rest", "https.rest")
