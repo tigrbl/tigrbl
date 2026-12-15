@@ -417,7 +417,7 @@ def _schedule_compiled_input(
         services._publish_route_payload(ctx, hot)
 
     transfer = getattr(hot_op_plan, "transfer", None)
-    if transfer is not None and transfer.mode == "incremental":
+    if transfer is not None:
         from tigrbl_atoms.atoms.transport.http_bytes import HttpBytes
 
         async def parse_input(ctx: Any) -> None:

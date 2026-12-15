@@ -32,23 +32,45 @@ HTTP is the default. Upload uses POST and download uses GET. Set method to overr
 
 ## Table member content
 
-With a configured S3 client and the S3 engine package installed, register the provider and define storage before declaring the table.
+With a configured S3 client and the S3 engine package installed, register the provider and define the object engine before declaring the table.
 
 ```python
 from tigrbl import EngineSpec, ops
 from tigrbl_engine_s3 import register
 
 register()
-storage = EngineSpec(kind="s3", mapping={"client": client, "bucket": bucket})
+objects = EngineSpec(kind="s3", mapping={"client": client, "bucket": bucket})
 
 # Inside the table class
 __tigrbl_ops__ = (
-    ops.upload(storage=storage),
-    ops.download(storage=storage),
+    ops.upload(engine=objects),
+    ops.download(engine=objects),
 )
 ```
 
-This adds HTTP POST and GET on the member content path, for example /asset/{item_id}/content. Use handler= instead of storage= for application-managed bytes. Existing operations declared without either keep their buffered behavior. The table engine can remain a database. The storage binding requires the corresponding provider capability and a separate session. Authorize the member and storage key in application policy. Streaming does not make external storage and a database transaction atomic. Stage content before committing references and clean up unreferenced objects if persistence fails. S3 multipart uploads also allocate a part buffer independently of the transport budget.
+This adds HTTP POST and GET at the member content path, for example `/asset/{item_id}/content`. The table can keep a relational engine for CRUD. Authorize access to the member and object key in application policy.
+
+## Choosing an engine
+
+Every canonical factory accepts either `engine=` or `engine_name=`. Use a registered name to share an inventory entry. The same selection works on apps, routers and tables.
+
+```python
+from tigrbl import TigrblApp, ops
+from tigrbl_core._spec import TransferSpec
+
+# With "objects" registered in the engine inventory
+small = TransferSpec(mode="buffered", max_buffer_bytes=1024 * 1024)
+app = TigrblApp(ops=(
+    ops.upload(path="/files/{key}", engine_name="objects", transfer=small),
+    ops.download(path="/files/{key}", engine_name="objects"),
+))
+```
+
+An explicit selector takes precedence over `@engine_ctx(objects)` on a handler. The decorator selects the same provider when the declaration has no explicit selector. Supplying a handler keeps application code responsible for moving bytes. Omit the handler to use the engine capability directly. Bare `ops.upload()` and `ops.download()` keep the legacy operation behavior.
+
+The adapter binds one capability at mount time. Buffered operations select `blob.write` or `blob.read` and enforce the smaller of the buffer and total transfer limits. Generic buffered readers can allocate the full object before validation. The S3 reader limits its SDK read. Incremental operations select `blob.write_stream` or `blob.read_stream`. S3 also holds a multipart part buffer.
+
+The operation chain acquires one session per transfer, including each WS lane and WT stream. Uploads use a write transaction. S3 stages parts, publishes at commit and aborts pending multipart uploads on rollback or close. A receipt follows commit. Downloads use a read transaction. Buffered reads materialize in the handler. For incremental HTTP the handler creates a reader before commit and the session stays open through delivery. The reader must support consumption after commit. WS and WT consume the reader inside the handler. An S3 commit cannot make a separate SQL update atomic or recall bytes already sent.
 
 ## Persistent peers
 
@@ -58,6 +80,6 @@ WebTransport uses one client-initiated bidirectional stream per operation. Send 
 
 ## Deployment and verification
 
-The HTTP adapter uses standard ASGI body events. Progressive delivery also requires the server and any proxy to avoid collecting the full body. Tigrcorn PR 80 enables progressive multi-message delivery. Provide required headers before sending bytes. For computed entity metadata, use an HTTP-only download with transfer=TransferSpec(mode="buffered"). Tigrbl checks for "tigr.http.response.buffer" in scope extensions once before opening the producer. If unavailable it returns HTTP 501. Otherwise it requests collection on http.response.start and continues yielding bounded chunks to the server. Server limits and spooling govern whole-response storage. This option applies to HTTP download handlers. Table storage operations continue using incremental provider bindings. Declared trailer responses still use collection.
+The HTTP adapter uses standard ASGI body events. Progressive delivery also requires the server and any proxy to avoid collecting the full body. Tigrcorn PR 80 enables progressive multi-message delivery. Provide required headers before sending bytes. For computed entity metadata, use an HTTP-only download with transfer=TransferSpec(mode="buffered"). Tigrbl checks for "tigr.http.response.buffer" in scope extensions once before opening the producer. If unavailable it returns HTTP 501. Otherwise it requests collection on http.response.start and continues yielding bounded chunks to the server. Server limits and spooling govern whole-response storage. This option applies to HTTP download handlers. Engine-backed buffered reads return ordinary HTTP responses without this extension. Declared trailer responses still use collection.
 
 See [measurements](../pkgs/210_tests/tigrbl_tests/benchmarks/TRANSFER_RESULTS.md) for workload definitions and limitations.

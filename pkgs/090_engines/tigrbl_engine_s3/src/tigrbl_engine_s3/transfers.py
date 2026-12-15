@@ -17,7 +17,9 @@ async def _sdk(call, *args, **kwargs):
 
 
 class MultipartWriter:
-    def __init__(self, engine, key):
+    def __init__(self, engine, key, *, transactional=False):
+        self.transactional = transactional
+        self.sealed = False
         self.engine = engine
         self.params = dict(Bucket=engine.bucket, Key=engine.object_key(key))
         self.parts = []
@@ -42,7 +44,7 @@ class MultipartWriter:
         self.pending.clear()
 
     async def write(self, chunk):
-        if self.closed:
+        if self.closed or self.sealed:
             raise ValueError("writer closed")
         data = memoryview(chunk)
         self.total += len(data)
@@ -66,10 +68,17 @@ class MultipartWriter:
         self.pending.clear()
 
     async def finish(self):
-        if self.closed:
+        if self.closed or self.sealed:
             raise ValueError("writer closed")
-        await _sdk(self._publish)
+        self.sealed = True
+        if not self.transactional:
+            await self.publish()
         return {"size": self.total}
+
+    async def publish(self):
+        if not self.sealed or self.closed:
+            raise RuntimeError("multipart writer is incomplete or closed")
+        await _sdk(self._publish)
 
     async def abort(self):
         if self.closed:

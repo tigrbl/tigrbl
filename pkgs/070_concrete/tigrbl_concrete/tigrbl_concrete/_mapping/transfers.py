@@ -50,14 +50,24 @@ def transfer_bindings(target, path, carriers, method, policy):
     return tuple(bindings)
 
 
-def persistent_handler(direction, handler, policy):
+async def _send_receipt(ctx):
+    import json
+
+    result = ctx.temp.pop("transfer_receipt", None)
+    if result is not None:
+        await ctx.stream.send(json.dumps(result).encode())
+
+
+def persistent_handler(direction, handler, policy, deferred=False):
     async def handle(ctx):
         stream = ctx.stream
         if direction == "upload":
             result = await handler(ctx)
             if not stream.ended or stream.buffered:
                 raise ValueError("incomplete transfer")
-            if result is not None:
+            if deferred:
+                ctx.temp["transfer_receipt"] = result
+            elif result is not None:
                 import json
 
                 await stream.send(json.dumps(result).encode())
@@ -68,6 +78,11 @@ def persistent_handler(direction, handler, policy):
 
             from tigrbl_ops_realtime.transfers import read_transfer
 
+            if deferred and policy.mode == "buffered":
+                data = await handler(ctx)
+                for offset in range(0, len(data), policy.chunk_size):
+                    await stream.send(data[offset : offset + policy.chunk_size])
+                return
             async with aclosing(read_transfer(handler(ctx), policy)) as chunks:
                 async for chunk in chunks:
                     await stream.send(chunk)
@@ -75,7 +90,7 @@ def persistent_handler(direction, handler, policy):
     return handle
 
 
-def http_handler(direction, handler, policy):
+def http_handler(direction, handler, policy, managed=False):
     from tigrbl_ops_realtime.transfers import read_transfer
 
     from .._concrete._streaming_response import StreamingResponse
@@ -87,10 +102,17 @@ def http_handler(direction, handler, policy):
             if not ctx.stream.finished:
                 raise ValueError("upload handler returned before EOF")
             return result
+    elif managed and policy.mode == "buffered":
+        from .._concrete._response import Response
+
+        async def endpoint(ctx):
+            return Response(
+                content=await handler(ctx), media_type="application/octet-stream"
+            )
     else:
 
         class Download(StreamingResponse):
-            buffer_response = policy.mode == "buffered"
+            buffer_response = not managed and policy.mode == "buffered"
 
             @property
             def body_iterator(self):
@@ -117,40 +139,68 @@ def http_handler(direction, handler, policy):
     return endpoint
 
 
-def provider_handler(storage, table, target, policy):
-    """Resolve the table capability once and use a fresh session for each object."""
-    from contextlib import aclosing
+def provider_handler(op, model, table=None, owner=None):
+    """Link the capability once. The operation lifecycle owns the session."""
+    from inspect import isawaitable
 
     from tigrbl_ops_realtime.transfers import bind_transfer, write_transfer
 
-    bound = bind_transfer(storage, table, target, policy)
-    _, factory = storage.build()
+    from .._concrete.engine_resolver import resolve_provider
+
+    provider = resolve_provider(router=owner, model=model, op_alias=op.alias)
+    if provider is None:
+        raise ValueError("a transfer requires a handler or a bound engine")
+    policy = op.transfer
+    bound = bind_transfer(provider.spec, table, op.target, policy)
 
     def key(ctx):
         params = ctx.get("path_params", {})
         return params.get("key") or params["item_id"]
 
-    if target == "upload":
+    if policy.mode == "buffered":
+        limit = policy.max_buffer_bytes
+        if policy.max_transfer_bytes is not None:
+            limit = min(limit, policy.max_transfer_bytes)
+        if op.target == "upload":
+
+            async def store(ctx):
+                data = bytearray()
+                async for chunk in ctx.stream:
+                    if len(data) + len(chunk) > limit:
+                        raise ValueError("upload exceeds buffer limit")
+                    data.extend(chunk)
+                result = bound(ctx._raw_db, key(ctx), bytes(data))
+                if isawaitable(result):
+                    await result
+                return {"size": len(data)}
+
+            return store
+
+        from inspect import signature
+        from functools import partial
+
+        if "max_bytes" in signature(bound).parameters:
+            bound = partial(bound, max_bytes=limit)
+
+        async def load(ctx):
+            data = bound(ctx._raw_db, key(ctx))
+            if isawaitable(data):
+                data = await data
+            if not isinstance(data, bytes) or len(data) > limit:
+                raise ValueError("invalid or oversized buffered download")
+            return data
+
+        return load
+
+    if op.target == "upload":
 
         async def upload(ctx):
-            session = factory()
-            try:
-                return await write_transfer(ctx.stream, bound(session, key(ctx)))
-            finally:
-                await session.close()
+            return await write_transfer(ctx.stream, bound(ctx._raw_db, key(ctx)))
 
         return upload
 
-    async def download(ctx):
-        session = factory()
-        try:
-            async with aclosing(
-                bound(session, key(ctx), chunk_size=policy.chunk_size)
-            ) as reader:
-                async for chunk in reader:
-                    yield chunk
-        finally:
-            await session.close()
+    def download(ctx):
+        return bound(ctx._raw_db, key(ctx), chunk_size=policy.chunk_size)
 
     return download
 
@@ -161,14 +211,17 @@ def bind_transfer_ops(owner, op):
 
     if not op.bindings:
         raise ValueError("app and router transfers require a path or explicit bindings")
+    from .._concrete._route import ensure_route_ops_model
+    from .._concrete.engine_resolver import register_declared_engine
+
     handler = op.handler
-    if "transfer_storage" in op.extra:
-        handler = provider_handler(
-            op.extra["transfer_storage"], None, op.target, op.transfer
-        )
+    if handler is None:
+        model = ensure_route_ops_model(owner)
+        register_declared_engine(model, op)
+        handler = provider_handler(op, model, owner=owner)
     for binding in op.bindings:
         if isinstance(binding, HttpRestBindingSpec):
-            endpoint = http_handler(op.target, handler, op.transfer)
+            endpoint = http_handler(op.target, handler, op.transfer, op.handler is None)
             endpoint.__tigrbl_transfer_op__ = replace(op, bindings=(binding,))
             owner.add_route(
                 binding.path,
@@ -183,12 +236,19 @@ def bind_transfer_ops(owner, op):
             )
         elif isinstance(binding, (WsBindingSpec, WebTransportBindingSpec)):
             alias = op.alias if len(op.bindings) == 1 else f"{op.alias}_{binding.proto}"
+            deferred = op.requires_db
+            hooks = op.hooks
+            if deferred and op.target == "upload":
+                from tigrbl_core._spec.hook_spec import HookSpec
+
+                hooks = (*hooks, HookSpec(phase="POST_COMMIT", fn=_send_receipt))
             yield replace(
                 op,
+                hooks=hooks,
                 alias=alias,
                 bindings=(binding,),
                 expose_method=False,
-                handler=persistent_handler(op.target, handler, op.transfer),
+                handler=persistent_handler(op.target, handler, op.transfer, deferred),
             )
         else:
             raise ValueError("unsupported byte transfer binding")

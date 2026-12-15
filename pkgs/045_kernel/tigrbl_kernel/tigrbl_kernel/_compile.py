@@ -283,6 +283,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                 transfer=getattr(sp, "transfer", None),
                 requires_db=(True if getattr(sp, "engine_requirements", None)
                              or getattr(sp, "engine", None) is not None
+                             or getattr(sp, "engine_name", None) is not None
                              else getattr(sp, "requires_db", None)),
             ))
             try:
@@ -461,7 +462,11 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         if mount and not owns:
                             raise ValueError("invocation requires a record handler")
                         if owns:
-                            if binding.lifetime != "record" and sp.persist != "skip":
+                            if (
+                                binding.lifetime != "record"
+                                and sp.persist != "skip"
+                                and not (binding.lifetime == "stream" and getattr(sp, "transfer", None) is not None)
+                            ):
                                 raise ValueError(
                                     "long-lived handlers require persist='skip'"
                                 )
@@ -477,7 +482,11 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                     ):
                         from tigrbl_framing import RecordPlan
 
-                        if binding.lifetime != "record" and sp.persist != "skip":
+                        if (
+                            binding.lifetime != "record"
+                            and sp.persist != "skip"
+                            and not (binding.lifetime == "stream" and getattr(sp, "transfer", None) is not None)
+                        ):
                             raise ValueError(
                                 "long-lived handlers require persist='skip'"
                             )

@@ -588,6 +588,10 @@ def _mro_collect_decorated_ops(table: type) -> List["OpSpec"]:
 
             resolved_alias = op_spec.alias or op_spec.target or name
             wrapped_core = _wrap_ctx_core(table, func)
+            engine = getattr(op_spec, "engine", None)
+            engine_name = getattr(op_spec, "engine_name", None)
+            if engine is None and engine_name is None:
+                engine = getattr(func, "__tigrbl_engine_ctx__", None)
             out.append(
                 OpSpec(
                     table=table,
@@ -611,7 +615,9 @@ def _mro_collect_decorated_ops(table: type) -> List["OpSpec"]:
                     tx_scope=getattr(op_spec, "tx_scope", "inherit"),
                     requires_db=getattr(op_spec, "requires_db", None),
                     subevents=tuple(getattr(op_spec, "subevents", ()) or ()),
-                    engine=getattr(op_spec, "engine", None),
+                    engine=engine,
+                    engine_name=engine_name,
+                    engine_requirements=getattr(op_spec, "engine_requirements", ()),
                     response=getattr(op_spec, "response", None),
                     returns=getattr(op_spec, "returns", None),
                     core=getattr(op_spec, "core", None) or wrapped_core,

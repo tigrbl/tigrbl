@@ -65,3 +65,39 @@ def test_opt_in_capabilities():
     assert len(list(_Registration().operation_bindings(spec=spec, table="blob"))) == 4
     spec.mapping["client"] = object()
     assert not list(_Registration().operation_bindings(spec=spec, table="blob"))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("end", ["commit", "rollback", "close"])
+async def test_multipart_transaction(end):
+    client = Client()
+    _, factory = s3_engine(mapping={"client": client, "bucket": "test"})
+    db = factory()
+    await db.begin()
+    writer = db.open_writer("object")
+    await writer.write(b"x" * PART_SIZE)
+    await writer.finish()
+    assert not hasattr(client, "data")
+    await getattr(db, end)()
+    assert hasattr(client, "data") == (end == "commit")
+    assert client.aborted == (end != "commit")
+
+
+@pytest.mark.asyncio
+async def test_failed_multipart_commit_aborts_on_rollback():
+    class Failed(Client):
+        def complete_multipart_upload(self, **params):
+            raise OSError("unavailable")
+
+    client = Failed()
+    _, factory = s3_engine(mapping={"client": client, "bucket": "test"})
+    db = factory()
+    await db.begin()
+    writer = db.open_writer("object")
+    await writer.write(b"x" * PART_SIZE)
+    await writer.finish()
+    with pytest.raises(OSError):
+        await db.commit()
+    await db.rollback()
+    assert client.aborted
+    assert not hasattr(client, "data")

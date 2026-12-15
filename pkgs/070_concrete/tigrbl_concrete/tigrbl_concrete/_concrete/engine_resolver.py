@@ -253,6 +253,13 @@ def register_table_engine_name(model: Any, name: str | None) -> None:
         _TAB_NAME[model] = name
 
 
+def register_declared_engine(model, op):
+    if getattr(op, "engine_name", None) is not None:
+        register_op_engine_name(model, op.alias, op.engine_name)
+    elif getattr(op, "engine", None) is not None:
+        register_op(model, op.alias, op.engine)
+
+
 def register_op(model: Any, alias: str, ctx: EngineCfg | None) -> None:
     """
     Register an op-level Provider for (model, alias).
@@ -265,6 +272,7 @@ def register_op(model: Any, alias: str, ctx: EngineCfg | None) -> None:
         logger.debug("register_op: no provider; skipping registration")
         return
     with _LOCK:
+        _OP_NAME.pop((model, alias), None)
         _OP[(model, alias)] = prov
         logger.debug(
             "register_op: registered provider for model %r alias %s", model, alias
@@ -276,6 +284,7 @@ def register_op_engine_name(model: Any, alias: str, name: str | None) -> None:
         return
     with _LOCK:
         _provider_by_name(name)
+        _OP.pop((model, alias), None)
         _OP_NAME[(model, alias)] = name
 
 

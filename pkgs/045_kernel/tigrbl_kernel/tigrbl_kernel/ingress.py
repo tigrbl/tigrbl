@@ -98,7 +98,7 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
                     continue
                 index = row["meta_index"]
                 policy = plan.opmeta[index].transfer
-                if policy is not None and policy.mode == "incremental":
+                if policy is not None:
                     from tigrbl_atoms.atoms.transport.http_bytes import HttpBytes
                     from tigrbl_atoms.transport_kinds import TRANSPORT_KIND_REST
                     ctx["stream"] = HttpBytes(hot.raw_receive, policy)

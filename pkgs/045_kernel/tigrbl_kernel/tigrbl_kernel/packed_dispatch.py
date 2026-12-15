@@ -158,7 +158,7 @@ async def execute_selected(
     if (
         not direct_session
         and (binding.direct_db if direct is not None else batch_enabled or binding.needs_db)
-        and not dict.get(temp, "_long_lived")
+        and (not dict.get(temp, "_long_lived") or hot_op_plan.transfer is not None)
         and getattr(ctx, "_raw_db", None) is None
     ):
         try:

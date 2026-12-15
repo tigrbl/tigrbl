@@ -14,7 +14,7 @@ class _Registration:
             return client is None or all(callable(getattr(client, m, None)) for m in methods)
 
         if supports("get_object"):
-            yield EngineOpBinding(EngineOpCapability("blob.read", "1.0.0"), S3Session.get_object)
+            yield EngineOpBinding(EngineOpCapability("blob.read", "1.0.0"), S3Session.read_blob)
             yield EngineOpBinding(EngineOpCapability("blob.read_stream", "1.0.0", ("bounded_memory",)), S3Session.open_reader)
         if supports("put_object"):
             yield EngineOpBinding(EngineOpCapability("blob.write", "1.0.0"), S3Session.put_object)

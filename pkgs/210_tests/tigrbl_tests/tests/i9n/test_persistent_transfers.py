@@ -10,7 +10,8 @@ from tigrbl import TigrblApp, ops
 @pytest.mark.parametrize("direction", ["upload", "download"])
 @pytest.mark.parametrize("combined", [False, True])
 @pytest.mark.parametrize("router", [False, True])
-async def test_persistent_transfer(carrier, direction, combined, router):
+@pytest.mark.parametrize("managed", ["incremental", "buffered", None])
+async def test_persistent_transfer(carrier, direction, combined, router, managed):
     from tigrbl import TigrblRouter
     from tigrbl_concrete._mapping.bound_ops import bound_operations
 
@@ -41,6 +42,39 @@ async def test_persistent_transfer(carrier, direction, combined, router):
                 handler=upload if direction == "upload" else download,
             ),
         )
+    if managed:
+        from io import BytesIO
+        from tigrbl import EngineSpec
+        from tigrbl_core._spec import TransferSpec
+        from tigrbl_engine_s3 import register
+
+        class Client:
+            def put_object(self, Key, Body, **kwargs):
+                assert Key == "test"
+                seen.extend((Body[:3], Body[3:]))
+
+            def get_object(self, Key, **kwargs):
+                assert Key == "test"
+                return {"Body": BytesIO(b"abcdef")}
+
+            def unexpected(self, **kwargs):
+                raise AssertionError("unexpected multipart")
+
+            create_multipart_upload = upload_part = complete_multipart_upload = (
+                abort_multipart_upload
+            ) = unexpected
+
+        register()
+        engine = EngineSpec(kind="s3", mapping={"client": Client(), "bucket": "test"})
+        declarations = (
+            getattr(ops, direction)(
+                path=path + "/{key}",
+                carriers=carriers if combined else (carrier,),
+                engine=engine,
+                transfer=TransferSpec(mode=managed),
+            ),
+        )
+        path += "/{key}"
     if router:
         app = TigrblApp()
         app.include_router(TigrblRouter(ops=declarations))
@@ -54,7 +88,7 @@ async def test_persistent_transfer(carrier, direction, combined, router):
     sent = []
     scope = dict(
         type="websocket" if carrier == "ws" else carrier,
-        path=path,
+        path=path.replace("{key}", "test"),
         scheme=carrier,
         headers=[],
         query_string=b"",
@@ -92,6 +126,13 @@ async def test_persistent_transfer(carrier, direction, combined, router):
         }
 
     async def send(message):
+        if (
+            managed
+            and direction == "upload"
+            and message["type"] in ("websocket.send", "webtransport.stream.send")
+        ):
+            if message.get("data") or message.get("bytes", b"")[4:5] == b"\x01":
+                assert seen == chunks
         sent.append(message)
         if message["type"] == "websocket.send" and message["bytes"][4] in (2, 5):
             gate.set()

@@ -70,7 +70,7 @@ async def test_aborted_input_and_limits():
         await anext(HttpBytes(oversized, TransferSpec(max_transfer_bytes=3)))
 
 
-async def request(app, path, method):
+async def request(app, path, method, *, expected=200):
     messages = []
     pieces = iter([b"first", b"last"])
 
@@ -95,7 +95,7 @@ async def request(app, path, method):
         receive,
         send,
     )
-    assert messages[0]["status"] == 200, messages
+    assert messages[0]["status"] == expected, messages
     return b"".join(m.get("body", b"") for m in messages)
 
 
@@ -212,8 +212,8 @@ async def test_provider_backed_table():
         __allow_unmapped__ = True
         name = Column(String, nullable=False)
         __tigrbl_ops__ = (
-            ops.upload(storage=storage),
-            ops.download(storage=storage, transfer=TransferSpec(chunk_size=3)),
+            ops.upload(engine=storage),
+            ops.download(engine=storage, transfer=TransferSpec(chunk_size=3)),
         )
 
     app = TigrblApp(engine=mem(async_=False))
@@ -225,8 +225,8 @@ async def test_provider_backed_table():
 
     direct = TigrblApp(
         ops=(
-            ops.upload(path="/objects/{key}", storage=storage),
-            ops.download(path="/objects/{key}", storage=storage),
+            ops.upload(path="/objects/{key}", engine=storage),
+            ops.download(path="/objects/{key}", engine=storage),
         )
     )
     assert b"size" in await request(direct, "/objects/test", "POST")
@@ -367,3 +367,70 @@ def test_unmounted_transfer_requires_path():
 
     with pytest.raises(ValueError, match="path or explicit bindings"):
         TigrblApp(ops=(ops.upload(handler=store),))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["buffered", "incremental"])
+@pytest.mark.parametrize("named", [True, False])
+async def test_transfer_lifecycle(mode, named, monkeypatch):
+    from io import BytesIO
+    from tigrbl import EngineSpec, TigrblRouter
+    from tigrbl_concrete._concrete.engine_resolver import register_engine
+    from tigrbl_engine_s3 import register
+    from tigrbl_engine_s3.session import S3Session
+
+    events = []
+
+    class Client:
+        def put_object(self, Body, **kwargs):
+            events.append("publish")
+            self.data = Body
+
+        def get_object(self, **kwargs):
+            return {"Body": BytesIO(self.data)}
+
+        def unexpected(self, **kwargs):
+            raise AssertionError("unexpected multipart")
+
+        create_multipart_upload = upload_part = complete_multipart_upload = (
+            abort_multipart_upload
+        ) = unexpected
+
+    def trace(name):
+        original = getattr(S3Session, name)
+
+        async def wrapped(self, *args, **kwargs):
+            events.append(name)
+            return await original(self, *args, **kwargs)
+
+        monkeypatch.setattr(S3Session, name, wrapped)
+
+    for name in ("begin", "commit", "rollback", "close"):
+        trace(name)
+    register()
+    engine = EngineSpec(kind="s3", mapping={"client": Client(), "bucket": "test"})
+    if named:
+        register_engine("transfer_" + mode, engine)
+    opts = dict(engine_name="transfer_" + mode) if named else dict(engine=engine)
+    policy = TransferSpec(mode=mode)
+    app = TigrblApp()
+    app.include_router(
+        TigrblRouter(
+            ops=(
+                ops.upload(path="/files/{key}", transfer=policy, **opts),
+                ops.download(path="/files/{key}", transfer=policy, **opts),
+            )
+        )
+    )
+    assert b"size" in await request(app, "/files/x", "POST")
+    assert events == ["begin", "commit", "publish", "close"]
+    events.clear()
+    assert await request(app, "/files/x", "GET") == b"firstlast"
+    assert events == ["begin", "commit", "close"]
+    events.clear()
+    limit = TransferSpec(
+        mode=mode, chunk_size=4, max_buffer_bytes=8, max_transfer_bytes=8
+    )
+    limited = TigrblApp(ops=(ops.upload(path="/files/{key}", transfer=limit, **opts),))
+    await request(limited, "/files/y", "POST", expected=400)
+    assert events == ["begin", "rollback", "close"]

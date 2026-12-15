@@ -549,18 +549,18 @@ def _build_core_handler(model: type, spec: OpSpec, core_callable: Any):
 
 
 def _materialize_handlers(model: type, specs: Tuple[OpSpec, ...]) -> Tuple[OpSpec, ...]:
+    from .._concrete.engine_resolver import register_declared_engine
+
+    for spec in specs:
+        register_declared_engine(model, spec)
     if any(getattr(spec, "transfer", None) is not None for spec in specs):
         from .transfers import http_handler, provider_handler
 
         def adapt(spec):
             if getattr(spec, "transfer", None) is None or spec.target not in ("upload", "download"):
                 return spec
-            handler = spec.handler
-            if "transfer_storage" in spec.extra:
-                handler = provider_handler(
-                    spec.extra["transfer_storage"], model.__tablename__, spec.target, spec.transfer
-                )
-            endpoint = http_handler(spec.target, handler, spec.transfer)
+            handler = spec.handler or provider_handler(spec, model, model.__tablename__)
+            endpoint = http_handler(spec.target, handler, spec.transfer, spec.handler is None)
             return replace(spec, handler=endpoint, core=endpoint, core_raw=endpoint)
 
         specs = tuple(adapt(spec) for spec in specs)

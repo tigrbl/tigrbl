@@ -61,6 +61,11 @@ def makeOp(
         if value is not None and not callable(value):
             raise TypeError(f"operation {name} must be callable")
 
+    if engine_name is None and engine is None:
+        engine = getattr(handler, "__tigrbl_engine_ctx__", None)
+    if engine_name is not None and engine is not None:
+        raise ValueError("choose either engine or engine_name")
+
     # Transfer adapters own the declared handler. Do not install the producer
     # a second time as a standalone persistence core.
     resolved_core = core if core is not None or transfer is not None else handler

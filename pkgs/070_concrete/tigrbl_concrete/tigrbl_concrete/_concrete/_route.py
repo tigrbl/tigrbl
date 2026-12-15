@@ -408,6 +408,9 @@ def upsert_route_opspec(
         return
 
     ops_ns = getattr(model, "ops", None)
+    from .engine_resolver import register_declared_engine
+
+    register_declared_engine(model, spec)
     existing_specs = tuple(getattr(ops_ns, "all", ()) or ())
     updated_specs = tuple(
         current
