@@ -411,12 +411,13 @@ def acquire(
 
 def _acquire_optional(
     *,
+    inline_release: bool = False,
     router: Any = None,
     model: Any = None,
     op_alias: str | None = None,
     engine_name: str | None = None,
     require_ready: bool = False,
-) -> tuple[SessionT, Callable[[], asyncio.Task[Any] | None]] | None:
+) -> tuple[SessionT, Callable[[], Any] | None] | None:
     logger.debug(
         "acquire called with router=%r model=%r op_alias=%r", router, model, op_alias
     )
@@ -467,6 +468,8 @@ def _acquire_optional(
     if require_ready:
         _require_ready(p)
     db: SessionT = p.session()
+    if inline_release:
+        return db, getattr(db, "close", None)
     logger.debug("acquire: session %r acquired from provider %r", db, p)
 
     def _release() -> asyncio.Task[Any] | None:
@@ -513,6 +516,7 @@ acquire._can_omit_acquisition = _can_omit_acquisition
 # The packed executor probes for a provider even on unscoped operations.
 acquire._optional_acquire = _acquire_optional
 _acquire_optional._required_acquire = acquire
+_acquire_optional._inline_release = True
 
 
 def iter_providers() -> list[Provider]:

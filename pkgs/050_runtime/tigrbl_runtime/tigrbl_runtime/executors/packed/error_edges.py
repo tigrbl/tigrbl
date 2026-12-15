@@ -67,7 +67,7 @@ class _PackedErrorEdgesMixin:
                 pass
             return None
 
-        def _optional(ctx: _Ctx) -> tuple[Any, Any] | None:
+        def _optional(ctx: _Ctx, *, inline_release=True) -> tuple[Any, Any] | None:
             # Cache the linked operation, never a provider selected by another owner.
             owner = ctx.get("router") or ctx.get("app")
             acquire = getattr(owner, "_tigrbl_runtime_acquire_db", None)
@@ -81,6 +81,10 @@ class _PackedErrorEdgesMixin:
                     absent = getattr(acquire, "_can_omit_acquisition", None)
                     if isinstance(absent, FunctionType) and absent(owner, model) is True:
                         return None
+                    if inline_release and getattr(optional, "_inline_release", False):
+                        return optional(
+                            router=owner, model=model, op_alias=op_alias, inline_release=True
+                        )
                     return optional(router=owner, model=model, op_alias=op_alias)
                 session = acquire(router=owner, model=model, op_alias=op_alias)
                 if session is not None:
@@ -94,7 +98,7 @@ class _PackedErrorEdgesMixin:
             return None
 
         def _acquire(ctx: _Ctx) -> tuple[Any, Any]:
-            session = _optional(ctx)
+            session = _optional(ctx, inline_release=False)
             if session is not None:
                 return session
             raise RuntimeError("No runtime database acquisition callback is configured")
