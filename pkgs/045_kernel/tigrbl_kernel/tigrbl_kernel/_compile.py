@@ -466,6 +466,10 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                                     "long-lived handlers require persist='skip'"
                                 )
                             route_metadata.update(link_socket_records(binding, plan=mount["plan"] if mount else None))
+                            if getattr(sp, "transfer", None) is not None:
+                                if binding.lifetime != "stream" or binding.framing.kind != "bytes":
+                                    raise ValueError("expected a WS byte stream")
+                                route_metadata["transfer"] = sp.transfer
                             if mount and len(route_metadata["socket_records"]) > 1:
                                 raise ValueError("conflicting invocation subprotocol records")
                     if binding.proto == "webtransport" and getattr(
@@ -482,6 +486,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             factory=binding.stream_factory,
                             record_plan=mount["plan"] if mount else RecordPlan.link(binding.record),
                             capacity=binding.queue_capacity,
+                            transfer=getattr(sp, "transfer", None),
                             exclusive=binding.exclusive_receive,
                         )
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
