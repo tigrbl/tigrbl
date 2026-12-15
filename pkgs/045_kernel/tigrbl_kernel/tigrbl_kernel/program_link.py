@@ -324,7 +324,11 @@ def link_program(
         ):
             return None
         return _bind_unary_http(
-            compiled_steps, parse_input, route_plans[0], hot_op_plan
+            compiled_steps,
+            parse_input,
+            route_plans[0],
+            hot_op_plan,
+            services.can_omit_http_db,
         )
 
     phases = tuple(
@@ -443,7 +447,7 @@ def _schedule_compiled_input(
     return parse_input
 
 
-def _bind_unary_http(steps, parse_input, route, op):
+def _bind_unary_http(steps, parse_input, route, op, can_omit_db):
     """Lower only the closed, unobserved sequence of canonical route atoms."""
     from tigrbl_atoms.atoms.dispatch import op_resolve
     from tigrbl_atoms.atoms.egress import asgi_send, linked as egress
@@ -537,17 +541,11 @@ def _bind_unary_http(steps, parse_input, route, op):
 
     async def unary_http(env, fields, params, completion):
         app = fields["app"]
-        can_skip = getattr(
-            getattr(app, "_tigrbl_runtime_acquire_db", None),
-            "_can_omit_acquisition",
-            None,
-        )
         path = env.scope["path"].rstrip("/") or "/"
         mounts = getattr(app, "_jsonrpc_endpoint_mounts", None)
         prefix = getattr(app, "jsonrpc_prefix", None)
         if (
-            can_skip is None
-            or not can_skip(app, op.model)
+            not can_omit_db(app, op.model)
             or (isinstance(prefix, str) and path == prefix.rstrip("/"))
             or (
                 mounts
