@@ -22,6 +22,24 @@ class S3Session(EngineSessionBase):
         self._puts: dict[str, bytes] = {}
         self._deletes: set[str] = set()
 
+    def open_writer(self, key: str):
+        from .transfers import MultipartWriter
+
+        self._require_write()
+        if self.in_transaction():
+            raise RuntimeError("multipart publication requires tx_scope=none")
+        return MultipartWriter(self.engine, key)
+
+    def open_reader(self, key: str, *, chunk_size: int = 65536):
+        from .transfers import read_object
+
+        self._require_open_session()
+        if type(chunk_size) is not int or chunk_size < 1:
+            raise ValueError("expected a positive chunk size")
+        if self.in_transaction():
+            raise RuntimeError("streaming reads require a clean session")
+        return read_object(self.engine, key, chunk_size)
+
     def put_object(self, key: str, data: bytes | bytearray | memoryview) -> str:
         self._require_write()
         physical_key = self.engine.object_key(key)

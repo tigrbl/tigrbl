@@ -1,0 +1,87 @@
+"""One in-flight S3 request per transfer. SDK methods are synchronous."""
+import asyncio
+
+PART_SIZE = 5 * 1024 * 1024
+
+
+async def _sdk(call, *args, **kwargs):
+    # A cancelled to_thread call still owns the SDK body. Join before closing
+    # or aborting, including creation of the multipart upload ID.
+    task = asyncio.create_task(asyncio.to_thread(call, *args, **kwargs))
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise
+
+
+class MultipartWriter:
+    def __init__(self, engine, key):
+        self.engine = engine
+        self.params = dict(Bucket=engine.bucket, Key=engine.object_key(key))
+        self.parts = []
+        self.pending = bytearray()
+        self.closed = False
+        self.total = 0
+
+    def _send_part(self):
+        if len(self.parts) >= 10000:
+            raise ValueError("multipart part limit exceeded")
+        client = self.engine.client
+        if "UploadId" not in self.params:
+            response = client.create_multipart_upload(**self.params, **self.engine.put_options)
+            self.params["UploadId"] = response["UploadId"]
+        number = len(self.parts) + 1
+        result = client.upload_part(**self.params, PartNumber=number, Body=bytes(self.pending))
+        self.parts.append(dict(PartNumber=number, ETag=result["ETag"]))
+        self.pending.clear()
+
+    async def write(self, chunk):
+        if self.closed:
+            raise ValueError("writer closed")
+        data = memoryview(chunk)
+        self.total += len(data)
+        while data:
+            size = min(PART_SIZE - len(self.pending), len(data))
+            self.pending.extend(data[:size])
+            data = data[size:]
+            if len(self.pending) == PART_SIZE:
+                await _sdk(self._send_part)
+
+    def _publish(self):
+        if not self.parts:
+            self.engine.put_key(self.params["Key"], bytes(self.pending))
+        else:
+            if self.pending:
+                self._send_part()
+            self.engine.client.complete_multipart_upload(**self.params, MultipartUpload={"Parts":self.parts})
+        self.closed = True
+        self.pending.clear()
+
+    async def finish(self):
+        if self.closed:
+            raise ValueError("writer closed")
+        await _sdk(self._publish)
+        return {"size": self.total}
+
+    async def abort(self):
+        if self.closed:
+            return
+        self.closed = True
+        self.pending.clear()
+        if "UploadId" in self.params:
+            await _sdk(self.engine.client.abort_multipart_upload, **self.params)
+
+
+async def read_object(engine, key, chunk_size):
+    fields = dict(Bucket=engine.bucket, Key=engine.object_key(key))
+    response = {}
+    def open_body():
+        response.update(engine.client.get_object(**fields))
+    try:
+        await _sdk(open_body)
+        while chunk := await _sdk(response["Body"].read, chunk_size):
+            yield chunk
+    finally:
+        if "Body" in response:
+            await _sdk(response["Body"].close)
