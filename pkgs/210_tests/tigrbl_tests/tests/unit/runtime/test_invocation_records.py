@@ -40,6 +40,28 @@ def mounted(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("carrier", ["http", "ws", "wt"])
+async def test_identity_ready_at_dispatch(mounted, carrier, monkeypatch):
+    from tigrbl_kernel import invocation_records
+
+    bench, op, _, seen = mounted
+    dispatch = invocation_records.dispatch
+    prepared = []
+
+    async def capture(ctx, *args, **kwargs):
+        identity = ctx["temp"]["identity"]
+        prepared.append((identity["invocation_id"], identity["attempt_id"]))
+        await dispatch(ctx, *args, **kwargs)
+
+    monkeypatch.setattr(invocation_records, "dispatch", capture)
+    plan = RecordPlan.link(op.bindings[2 if carrier == "wt" else 0].record)
+    wire = plan.encode(dict(action="echo", input={}, tag=0))
+    await bench.exchange(TigrblApp(ops=(op,)), carrier, [wire])
+    assert len(prepared) == 1
+    assert prepared == [(i["invocation_id"], i["attempt_id"]) for _, i in seen]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["http", "ws", "wt"])
 async def test_public_commands(mounted, carrier):
     bench, op, second, seen = mounted
     app = TigrblApp(ops=(op, second))

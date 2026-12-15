@@ -6,6 +6,7 @@ from functools import partial
 
 from tigrbl_framing import RecordPlan
 from tigrbl_atoms._request import Request
+from tigrbl_atoms.atoms.ingress.identity import invocation_identity
 from tigrbl_atoms.atoms.egress.asgi_send import finalize_transport_response
 from tigrbl_core._spec.framing import WholeMessageFramingSpec
 
@@ -101,6 +102,7 @@ async def dispatch(ctx, row, carrier, deliver, *, value, resolve=None):
                 trace=trace,
                 session_ctx=ctx,
                 carrier_name=carrier,
+                message_identity=ctx["temp"]["identity"],
                 resolve=partial(
                     resolve, defer_response=completed.append, cleanup=cleanup
                 ),
@@ -136,6 +138,11 @@ def bind_stream(impl, row, carrier):
         nonlocal resolve
         ctx["link_operation"] = link
         ctx["bind_operation"] = bind
+        # WS prepares identity in its record loop. WT may split one chunk
+        # into several records, each with its own invocation and attempt.
+        if carrier == "WebTransport" and ctx["record"] is not _DECODE_ERROR:
+            temp = ctx["temp"]
+            temp["identity"] = invocation_identity(temp["identity"])
         if resolve is None and ctx["record"] is not _DECODE_ERROR:
             resolve = _resolver(ctx, row)
         await dispatch(
@@ -240,6 +247,9 @@ async def http_record(env, ctx, row, impl):
     if result is None:
         return
     status, value = result
+    if value is not _DECODE_ERROR:
+        temp = ctx["temp"]
+        temp["identity"] = invocation_identity(temp["identity"])
     ctx["link_operation"] = getattr(impl, "link_operation", None)
     ctx["bind_operation"] = getattr(
         getattr(impl, "selectors", None), "bound_operation", None

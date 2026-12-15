@@ -151,13 +151,15 @@ async def _dispatch_message(
     resolve: Any,
     session_ctx: Any = None,
     carrier_name="WebSocket",
+    message_identity=None,
 ) -> Any:
-    state = _ctx_get(session_ctx, "temp", {})
-    carrier = state.get("identity", {}) if isinstance(state, Mapping) else {}
-    message_identity = (
-        carrier if "invocation_id" in carrier and "attempt_id" in carrier
-        else invocation_identity(carrier, websocket=carrier_name == "WebSocket")
-    )
+    if message_identity is None:
+        state = _ctx_get(session_ctx, "temp", {})
+        carrier = state.get("identity", {}) if isinstance(state, Mapping) else {}
+        message_identity = (
+            carrier if "invocation_id" in carrier and "attempt_id" in carrier
+            else invocation_identity(carrier, websocket=carrier_name == "WebSocket")
+        )
     items = frame.batch(payload)
     if items is not None:
 
