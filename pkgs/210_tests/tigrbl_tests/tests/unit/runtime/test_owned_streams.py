@@ -620,9 +620,12 @@ async def test_bound_encoder_obeys_live_credit_and_pause(bench):
         with pytest.raises(BlockingIOError):
             await stream.send("paused")
         stream.flow.paused = False
+        before = stream.lane.chunks_sent
         await stream.send("allowed")
+        assert stream.lane.chunks_sent == before + 1
         with pytest.raises(BlockingIOError):
             await stream.send("exhausted")
+        assert stream.lane.chunks_sent == before + 1
         checked.append(stream.flow.credit)
 
     app, plan = bench.echo_app("stream", dict(operations=0), handler=handler)

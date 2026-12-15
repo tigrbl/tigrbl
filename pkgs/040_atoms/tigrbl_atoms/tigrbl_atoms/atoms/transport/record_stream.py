@@ -5,6 +5,7 @@ from collections import deque
 from dataclasses import replace
 
 from .bound_stream import BoundStream
+from .asgi_channel import webtransport_data_sender
 from .asgi._asgi_webtransport import (
     _run_webtransport_hooks,
     _trace_webtransport_event,
@@ -143,6 +144,9 @@ class RecordStream(StreamInbox, BoundStream):
             event["session_id"], self.stream_id, "bytes"
         )
         self.encode = factories.bind_encoder(self.stream_id) if self.bidi else None
+        self.data_send = (
+            webtransport_data_sender(env.send) if self.bidi and not self.observed else None
+        )
         self.receive_record = None
         self.on_close = None
         self.closed = False
@@ -216,7 +220,16 @@ class RecordStream(StreamInbox, BoundStream):
         if not self.bidi:
             raise RuntimeError("stream is receive-only")
         data = self.encode(value)
-        await self._write(data, True)
+        if self.data_send is None:
+            await self._write(data, True)
+            return
+        if self.lane.send_closed:
+            raise RuntimeError("stream is not writable")
+        self.session.advance_data_send(self.lane)
+        event = self._output.copy()
+        event["data"] = data
+        event["more"] = True
+        await self.data_send(event)
 
     async def finish(self):
         state = self.factories.states.get(self.stream_id)

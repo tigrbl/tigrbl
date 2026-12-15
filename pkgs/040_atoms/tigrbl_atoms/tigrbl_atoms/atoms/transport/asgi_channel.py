@@ -68,7 +68,16 @@ def _observe_webtransport_close(scope: dict[str, Any], send: Any) -> Any:
         if message.get("type") == "webtransport.close":
             webtransport_scope_state(scope)["closed"] = True
 
+    send_and_observe._tigrbl_data_send = (id(send_and_observe), send)
     return send_and_observe
+
+
+def webtransport_data_sender(send):
+    """Only bypass our own session-close observer for known stream data."""
+    binding = getattr(send, "_tigrbl_data_send", None) if type(send) is FunctionType else None
+    if type(binding) is tuple and len(binding) == 2 and binding[0] == id(send):
+        return binding[1]
+    return send
 
 
 def bind_asgi_ingress(
