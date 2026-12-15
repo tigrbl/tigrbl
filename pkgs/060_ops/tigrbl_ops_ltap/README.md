@@ -239,7 +239,7 @@ Pinned pages keep one stable view while another request commits changes.
 
 ### How
 
-Bind `LtapTable` for each configured table and mount one `SnapshotTable` catalog resource. Its public name defaults to `TableSnapshot`. Each record describes one snapshot of the selected table with `snapshot_id`, `committed_at`, and `parent_snapshot_id`. Read the source rows through `LtapTable` with `as_of_snapshot`. No replica table is created.
+Bind `LtapTable` for each configured table and mount one `SnapshotTable` catalog resource. Each record describes one snapshot of the selected table with `snapshot_id`, `committed_at`, and `parent_snapshot_id`. Read the source rows through `LtapTable` with `as_of_snapshot`. No replica table is created.
 
 ### When
 

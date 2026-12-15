@@ -90,7 +90,7 @@ def _operation(
 
 
 def _resource(base, name, namespace, ops):
-    profile = ltap_profile(base.profile_kind, namespace, ops)
+    profile = ltap_profile(base.__name__.lower(), namespace, ops)
     return type(
         name, (base,), {"TABLE_PROFILE": profile, "__module__": base.__module__}
     )
@@ -98,8 +98,6 @@ def _resource(base, name, namespace, ops):
 
 class LtapTable:
     """Read source rows at a selected snapshot."""
-
-    profile_kind = "ltaptable"
 
     @classmethod
     def bind(
@@ -158,10 +156,8 @@ class LtapTable:
 class SnapshotTable:
     """One metadata record per snapshot of the selected source table."""
 
-    profile_kind = "tablesnapshot"
-
     @classmethod
-    def bind(cls, service: LtapService, *, name="TableSnapshot", namespace="ltap"):
+    def bind(cls, service: LtapService, *, name="SnapshotTable", namespace="ltap"):
         root = "/tables/{table_id}/snapshots"
         operations = (
             _operation(

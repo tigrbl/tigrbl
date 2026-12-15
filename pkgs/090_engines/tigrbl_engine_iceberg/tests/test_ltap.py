@@ -249,8 +249,8 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         prefix="",
     )
     snapshots = SnapshotTable.bind(service)
-    assert snapshots.__name__ == "TableSnapshot"
-    assert snapshots.TABLE_PROFILE.kind == "ltap.tablesnapshot"
+    assert snapshots.__name__ == "SnapshotTable"
+    assert snapshots.TABLE_PROFILE.kind == "ltap.snapshottable"
     app.include_table(snapshots, prefix="")
     app.set_auth(
         authn=lambda request: {"id": state["principal"]},
@@ -270,8 +270,8 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
     assert {
         "Order.read",
         "Order.list",
-        "TableSnapshot.read",
-        "TableSnapshot.list",
+        "SnapshotTable.read",
+        "SnapshotTable.list",
     } <= methods
 
     async with AsyncClient(
@@ -293,7 +293,7 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
 
         root = "/tables/orders/snapshots"
         assert (await client.get(root)).status_code == 403
-        assert "error" in await rpc("TableSnapshot.list", table_id="orders")
+        assert "error" in await rpc("SnapshotTable.list", table_id="orders")
         assert state["loads"] == 0
         state["allow"] = True
 
@@ -308,7 +308,7 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         append(writer, [2], ["allowed"])
         writer.delete(EqualTo("id", 3))
         second_history = await rpc(
-            "TableSnapshot.list",
+            "SnapshotTable.list",
             table_id="orders",
             page_size=1,
             cursor=first_history["cursor"],
@@ -353,14 +353,14 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         exact = await client.get(f"{root}/{pinned}")
         assert (
             exact.json()
-            == (await rpc("TableSnapshot.read", table_id="orders", snapshot_id=pinned))[
+            == (await rpc("SnapshotTable.read", table_id="orders", snapshot_id=pinned))[
                 "result"
             ]
         )
         head = await client.get(root + "/_ops/current")
         assert (
             head.json()
-            == (await rpc("TableSnapshot.read", table_id="orders"))["result"]
+            == (await rpc("SnapshotTable.read", table_id="orders"))["result"]
         )
         assert head.json()["snapshot_id"] != pinned
         assert (
@@ -370,7 +370,7 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         assert "error" in await rpc("Order.list", page_size=0)
         assert (await client.get(f"{root}/0")).status_code == 404
         assert "error" in await rpc(
-            "TableSnapshot.read", table_id="orders", snapshot_id="0"
+            "SnapshotTable.read", table_id="orders", snapshot_id="0"
         )
         state["allow"] = False
         loads = state["loads"]

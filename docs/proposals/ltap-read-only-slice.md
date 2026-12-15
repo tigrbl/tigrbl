@@ -9,14 +9,14 @@ of Vanguard and Priv.
 ## First slice
 
 Ship an opt-in, namespaced custom `LtapTable` profile, a catalog-backed
-`TableSnapshot` resource, and one Apache Iceberg provider using PyIceberg.
+`SnapshotTable` resource, and one Apache Iceberg provider using PyIceberg.
 Support historical row reads and lists on the data table, and snapshot listing
 and lookup on the control plane. Use the catalog as the source of truth.
 
 | Public operation | REST example | JSON-RPC method | Provider capability |
 | --- | --- | --- | --- |
-| `TableSnapshot.list` | `GET /tables/{table_id}/snapshots` | `TableSnapshot.list` | `ltap.list_snapshots` |
-| `TableSnapshot.read` | `GET /tables/{table_id}/snapshots/{snapshot_id}` or `GET /tables/{table_id}/snapshots/_ops/current` | `TableSnapshot.read` | `ltap.get_snapshot` |
+| `SnapshotTable.list` | `GET /tables/{table_id}/snapshots` | `SnapshotTable.list` | `ltap.list_snapshots` |
+| `SnapshotTable.read` | `GET /tables/{table_id}/snapshots/{snapshot_id}` or `GET /tables/{table_id}/snapshots/_ops/current` | `SnapshotTable.read` | `ltap.get_snapshot` |
 | `Order.read` | `GET /orders/{item_id}?as_of_snapshot=…` | `Order.read` | `ltap.read_at_snapshot` |
 | `Order.list` | `GET /orders?as_of_snapshot=…` | `Order.list` | `ltap.list_at_snapshot` |
 
@@ -61,7 +61,7 @@ queries to the operations and key/filter types the provider expressly supports.
    REST, RPC or docs projection. An incompatible required LTAP binding fails
    application binding. An unsupported optional profile op is omitted from
    all projections. Bind capability and handler from the same registration.
-   For the shared `TableSnapshot` resource, use a configured inventory of
+   For the shared `SnapshotTable` resource, use a configured inventory of
    table bindings and expose it for eligible tables only. The authorized
    public table ID selects an inventory entry at runtime. Verify table
    identity and provider preconditions again when handling the request.
