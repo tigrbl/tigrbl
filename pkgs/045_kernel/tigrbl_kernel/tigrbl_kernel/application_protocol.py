@@ -135,3 +135,10 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
             protocol, MappingProxyType(records), MappingProxyType(factories)
         )
     return SessionPlans(candidates, negotiation, MappingProxyType(plans))
+
+
+def message_preset(token):
+    """Compatibility preset for callers without an explicit record plan."""
+    if token != "jsonrpc":
+        raise ValueError(f"unsupported session binding {token}")
+    return RecordPlan.link(JsonRpcFramingSpec().record())

@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl_tests"
+  ],
+  "python": [
+    {
+      "name": "tigrbl_tests",
+      "version": "0.4.9",
+      "path": "pkgs/210_tests/tigrbl_tests/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl_tests",
+      "version": "0.4.9",
+      "path": "pkgs/210_tests/tigrbl_tests/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_tests==0.4.9",
+      "name": "tigrbl_tests",
+      "version": "0.4.9",
+      "path": "pkgs/210_tests/tigrbl_tests/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "f8cf2cf1e6ad8c945e340bb8f36373107d8f4145",
+    "source_tree_sha256": "ce780fac9bbf8002fd7912ba64f62cb3c61d700d751cc1a9a578587e1aa23382"
+  }
+}

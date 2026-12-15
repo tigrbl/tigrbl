@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-runtime"
-version = "0.4.9"
+version = "0.4.10"
 description = "Execution bridge for compiled Tigrbl kernel plans and narrow runtime context/carrier compatibility."
 readme = "README.md"
 license = "Apache-2.0"
@@ -38,10 +38,10 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
     "tigrbl-typing>=0.4.9",
-    "tigrbl-kernel>=0.4.9",
-    "tigrbl-atoms>=0.4.9",
+    "tigrbl-kernel>=0.4.10",
+    "tigrbl-atoms>=0.4.10",
     "tigrbl-base>=0.4.9",
-    "tigrbl-core>=0.4.10",
+    "tigrbl-core>=0.4.11",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

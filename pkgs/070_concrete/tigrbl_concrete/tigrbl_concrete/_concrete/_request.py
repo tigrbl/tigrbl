@@ -93,6 +93,14 @@ def _b64url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode((data + pad).encode("ascii"))
 
 
+def _decode_headers(headers):
+    return {key.decode("latin-1").lower(): value.decode("latin-1") for key, value in headers}
+
+
+def _decode_query(raw):
+    return parse_qs(raw.decode("latin-1"), keep_blank_values=True)
+
+
 @dataclass(init=False)
 class Request(RequestBase):
     method: str
@@ -123,6 +131,8 @@ class Request(RequestBase):
         state: SimpleNamespace | None = None,
         scope: dict[str, Any] | None = None,
         receive: Any | None = None,
+        *,
+        _defer_views: bool = False,
     ) -> None:
         """Create a request from canonical fields or an ASGI scope.
 
@@ -142,7 +152,7 @@ class Request(RequestBase):
         if isinstance(method, dict):
             if scope is not None:
                 raise TypeError("scope cannot be provided when first argument is scope")
-            self._init_from_scope(method, app=app, state=state)
+            self._init_from_scope(method, app=app, state=state, defer_views=_defer_views)
             return
 
         if path is None:
@@ -166,24 +176,43 @@ class Request(RequestBase):
         *,
         app: Any | None,
         state: SimpleNamespace | None,
+        defer_views: bool = False,
     ) -> None:
         self.method = (scope.get("method") or "GET").upper()
         self.path = scope.get("path") or "/"
-        self.headers = {
-            key.decode("latin-1").lower(): value.decode("latin-1")
-            for key, value in scope.get("headers", [])
-        }
-        self.query = parse_qs(
-            scope.get("query_string", b"").decode("latin-1"),
-            keep_blank_values=True,
-        )
+        # Keep the carrier snapshot independent of later scope edits. Linked
+        # requests decode into the normal mutable slots on their first read.
+        if defer_views:
+            self._raw_headers = tuple(scope.get("headers", ()))
+            self._raw_query = scope.get("query_string", b"")
+        else:
+            self.headers = _decode_headers(scope.get("headers", ()))
+            self.query = _decode_query(scope.get("query_string", b""))
         self.path_params = scope.get("path_params") or {}
         self.body = b""
         self.script_name = scope.get("root_path") or ""
         self.app = app
         self.state = state or SimpleNamespace()
         self.scope = scope
-        self.__post_init__()
+        if not defer_views:
+            self.__post_init__()
+
+    def __getattr__(self, name):
+        if name == "headers" and "_raw_headers" in self.__dict__:
+            self.headers = Headers(_decode_headers(self._raw_headers))
+            del self._raw_headers
+            return self.headers
+        if name == "query" and "_raw_query" in self.__dict__:
+            self.query = _decode_query(self._raw_query)
+            del self._raw_query
+            return self.query
+        raise AttributeError(name)
+
+    @classmethod
+    def from_linked_scope(cls, scope, *, app):
+        if cls is not Request:
+            return cls.from_scope(scope, app=app)
+        return cls(scope, app=app, _defer_views=True)
 
     @classmethod
     def from_scope(
@@ -201,6 +230,12 @@ class Request(RequestBase):
 
     def json(self) -> AwaitableValue:
         return AwaitableValue(self.json_sync())
+
+    def _cache_ingress_json(self, body: bytes, value: Any) -> None:
+        # Only seed from successful decoding of this exact request body.
+        if self.body is body:
+            self._json_cache = value
+            self._json_loaded = True
 
     def json_sync(self) -> Any:
         if self._json_loaded:

@@ -136,7 +136,7 @@ class _PackedHotAccessMixin:
         if request is not None:
             return request
         raw_scope = hot.raw_scope
-        if not isinstance(raw_scope, Mapping):
+        if type(raw_scope) is not dict and not isinstance(raw_scope, Mapping):
             return None
         request = Request(dict(raw_scope), app=getattr(ctx, "app", None))
         if hot.body_bytes is not None:

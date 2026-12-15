@@ -29,11 +29,14 @@ async def dispatch_streams(env, routes, receive, execute):
     state["tigrbl.factories"] = factories
     streams = {}
     tasks = {}
+    retiring = set()
+    overloaded = {}  # Stream ID -> whether the peer has sent FIN.
     reader = None
     closing = False
     inbox = StreamInbox(rows[0]["factory"].max_concurrent)
     owner = rows[0]["lifetime"] == "session"
     exclusive = rows[0].get("exclusive", False)
+    bind_record = getattr(receive, "bind_record", None)
     disconnected = None
     pulling = False
 
@@ -55,6 +58,10 @@ async def dispatch_streams(env, routes, receive, execute):
                 async for value, message, current in stream:
                     await invoke(current, message, record=value, _record_stream=stream)
             await stream.finish()
+        except asyncio.CancelledError:
+            if stream.stream_id in overloaded and not closing:
+                await stream.finish()
+            raise
         finally:
             stream.abort()
 
@@ -72,6 +79,26 @@ async def dispatch_streams(env, routes, receive, execute):
 
         task.add_done_callback(done)
 
+    def retire(sid):
+        # A peer reset may trigger asynchronous handler cleanup. Keep its task
+        # owned by the session without stalling the only ASGI reader.
+        task = tasks.pop(sid, None)
+        if task is None:
+            return
+        retiring.add(task)
+
+        def reaped(finished):
+            retiring.discard(finished)
+            if sid in overloaded:
+                streams.pop(sid, None)
+                if overloaded[sid]:
+                    del overloaded[sid]
+            if not finished.cancelled():
+                finished.exception()
+
+        task.add_done_callback(reaped)
+        task.cancel()
+
     async def pump(event):
         sid = event.get("stream_id")
         kind = event["type"]
@@ -80,10 +107,8 @@ async def dispatch_streams(env, routes, receive, execute):
             stream = streams.pop(sid, None)
             if stream:
                 stream.abort()
-            task = tasks.pop(sid, None)
-            if task:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
+            overloaded.pop(sid, None)
+            retire(sid)
             return
         if (
             kind != "webtransport.stream.receive"
@@ -100,10 +125,20 @@ async def dispatch_streams(env, routes, receive, execute):
         if row is None:
             raise ValueError("unsupported stream lane")
         event, data = bind_stream_chunk(event, session_id)
+        if sid in overloaded:
+            # The local send direction is finished. Drain in-flight peer data
+            # until its FIN without reopening the stream or growing its queue.
+            if not event["more"]:
+                if sid in streams:
+                    overloaded[sid] = True
+                else:
+                    del overloaded[sid]
+            return
         stream = streams.get(sid)
         if stream is not None and stream.closed:
             raise ValueError("reused stream ID")
         opening = stream is None
+        defer_context = False
         if opening:
             if exclusive and streams:
                 raise ValueError("concurrent stream on exclusive binding")
@@ -121,16 +156,33 @@ async def dispatch_streams(env, routes, receive, execute):
             if owner:
                 stream.on_close = streams.pop
                 inbox.offer(stream)
-            elif not exclusive:
+            elif not exclusive and row["lifetime"] == "stream":
                 start(sid, run_stream(stream, row, ctx, event))
+            elif bind_record and not stream.observed:
+                stream.receive_record = bind_record(stream)
         elif stream.ended or stream.bidi != (lane == "bidi_stream"):
             raise ValueError("invalid stream continuation")
         elif row["lifetime"] == "record":
-            ctx = await receive(event)
+            # Observers see every fragment before decoding. Otherwise allocate
+            # an operation context only for events that complete a record.
+            defer_context = not stream.observed and stream.bound_chunk(event)
+            if not defer_context:
+                ctx = await receive(event)
         else:
             await stream.observe(event)
         final = event.get("more") is False
         values = stream.feed(data, final=final)
+        if defer_context:
+            if values:
+                if stream.receive_record is not None:
+                    ctx = stream.receive_record(event)
+                else:
+                    ctx = await receive(event)
+            else:
+                await stream.observe(event)
+        # Don't wake a consumer just to suspend it on a partial first record.
+        if row["lifetime"] == "record" and sid not in tasks and (values or final):
+            start(sid, run_stream(stream, row, None, None))
         for value in values:
             if row["lifetime"] == "record":
                 item = (value, event, ctx if len(values) == 1 else record_context(ctx))
@@ -138,6 +190,19 @@ async def dispatch_streams(env, routes, receive, execute):
                 item = value
             if not exclusive and stream.full():
                 await asyncio.sleep(0)
+                if (
+                    stream.full()
+                    and stream.bidi
+                    and not owner
+                    and row["factory"].max_concurrent > 1
+                ):
+                    # This adapter supports FIN, but has no wire reset.
+                    # Finish only the overloaded lane and reclaim its worker.
+                    if len(overloaded) >= row["factory"].max_concurrent:
+                        raise BufferError("too many overloaded streams")
+                    overloaded[sid] = final
+                    retire(sid)
+                    return
             stream.offer(item)
         if final:
             stream.flow.receive_finished = True
@@ -203,13 +268,17 @@ async def dispatch_streams(env, routes, receive, execute):
             if owner:
                 start(None, invoke(initial, connect, session=inbox))
             reader = asyncio.create_task(read_events())
-            outcome = (await asyncio.gather(reader, return_exceptions=True))[0]
-            if isinstance(outcome, BaseException) and not isinstance(
-                outcome, asyncio.CancelledError
-            ):
-                raise outcome
+            try:
+                outcome = await reader
+            except asyncio.CancelledError:
+                # A completed owner or a failed worker stops the reader. Never
+                # consume cancellation of the application task itself.
+                if asyncio.current_task().cancelling():
+                    raise
+                outcome = None
             inbox.end()
-            await asyncio.sleep(0)
+            if tasks:
+                await asyncio.sleep(0)
             for task in tuple(tasks.values()):
                 if task.done():
                     await task
@@ -224,10 +293,22 @@ async def dispatch_streams(env, routes, receive, execute):
     finally:
         closing = True
         inbox.end(discard=True)
-        pending = [task for task in (*tasks.values(), reader) if task is not None]
+        pending = []
+        for task in (*tasks.values(), reader):
+            if task is None:
+                continue
+            if not task.done():
+                pending.append(task)
+            elif not task.cancelled():
+                task.exception()
         for task in pending:
             task.cancel()
-        await asyncio.gather(*pending, return_exceptions=True)
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        if retiring:
+            for task in retiring:
+                task.cancel()
+            await asyncio.gather(*retiring, return_exceptions=True)
         for stream in tuple(streams.values()):
             stream.abort()
         factories.close()

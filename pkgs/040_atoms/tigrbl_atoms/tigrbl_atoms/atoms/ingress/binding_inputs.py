@@ -34,19 +34,14 @@ def _active_transport_kind(hot: Any, fallback: int) -> int:
 def prepare_decoded_request(services, ctx, hot):
     """Keep hook-visible request bytes while reusing named stream parameters."""
     if (
-        hot.dispatch_binding_protocol
-        not in {"webtransport.jsonrpc", "http.jsonrpc", "https.jsonrpc"}
-        or not hot.parsed_json_loaded
-        or not isinstance(hot.parsed_json, dict)
-        or not isinstance(hot.parsed_json.get("params"), dict)
+        getattr(hot, "application_frame", None) is None
         or not isinstance(hot.route_payload, dict)
     ):
         return False
     if hot.raw_headers and not hot.content_type:
         hot.content_type = services._content_type_from_raw_headers(hot.raw_headers)
     if hot.scope_type == "http":
-        # HTTP ingress has already published the request and body for hooks.
-        hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
+        # The selected binding already published its transport kind and body.
         if hot.path_params is None and hot.route_path_params is not None:
             hot.path_params = hot.route_path_params
         return True
@@ -73,7 +68,6 @@ async def prepare_request(services, ctx, hot, packed, program_id, param_shape_id
             hot.raw_query_string = bytes(query_string)
     if hot.path_params is None and hot.route_path_params is not None:
         hot.path_params = hot.route_path_params
-    request = services._ensure_hot_request(ctx, hot)
     hot.transport_kind_id = _active_transport_kind(hot, hot.transport_kind_id)
     plan = getattr(ctx, "kernel_plan", None)
     policy = None
@@ -86,6 +80,17 @@ async def prepare_request(services, ctx, hot, packed, program_id, param_shape_id
             policy = rest_request_json_policy(
                 plan, hot.dispatch_binding_protocol, hot.dispatch_binding_selector
             )
+    if (
+        policy is None
+        and param_shape_id < 0
+        and hot.scope_type == "http"
+        and hot.transport_kind_id == TRANSPORT_KIND_REST
+        and hot.method in {"GET", "HEAD", "OPTIONS"}
+        and (defer := getattr(services, "_defer_request", None)) is not None
+        and defer(ctx, hot)
+    ):
+        return
+    request = services._ensure_hot_request(ctx, hot)
     if policy is not None:
         body_bytes = await services._ensure_body_bytes(ctx, hot)
         if ctx.temp.get("hot", {}).get("strict_json_policy") != policy:
@@ -110,6 +115,11 @@ async def prepare_request(services, ctx, hot, packed, program_id, param_shape_id
                     parsed = json.loads(body_bytes)
                 except Exception:
                     parsed = None
+                else:
+                    if hot.transport_kind_id == TRANSPORT_KIND_REST:
+                        cache = getattr(request, "_cache_ingress_json", None)
+                        if cache is not None:
+                            cache(body_bytes, parsed)
                 hot.parsed_json = parsed
                 hot.parsed_json_loaded = True
                 if hot.transport_kind_id == TRANSPORT_KIND_JSONRPC and isinstance(

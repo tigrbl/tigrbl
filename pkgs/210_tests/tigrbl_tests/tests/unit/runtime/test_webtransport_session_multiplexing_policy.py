@@ -327,3 +327,55 @@ def test_webtransport_session_close_is_idempotent_but_blocks_further_payload_eve
             channel="receive",
             payload={"more": True, "session_id": "sess-1", "stream_id": "bidi-1", "stream_direction": "bidi"},
         )
+
+
+@pytest.mark.parametrize("terminal", ["close", "reset", "stop_sending"])
+def test_stream_slot_released_once_after_half_close(terminal):
+    session = WebTransportSessionState(session_id="s", max_streams=1)
+
+    def receive(name):
+        session.apply_event(
+            event="webtransport.stream.receive",
+            channel="receive",
+            payload=dict(session_id="s", stream_id=name, stream_direction="bidi", more=False),
+        )
+
+    receive("first")
+    with pytest.raises(ValueError, match="max_streams"):
+        receive("second")
+    lane = session.streams["first"]
+    for _ in range(2):
+        session.advance_stream(lane, f"webtransport.stream.{terminal}", "receive", {})
+    session.close_stream("first")
+    receive("second")
+    with pytest.raises(ValueError, match="max_streams"):
+        receive("third")
+    session.close()
+    assert session._active_streams == 0
+
+
+def test_stream_admission_counts_initial_lanes_without_rescanning():
+    class Lanes(dict):
+        scans = 0
+
+        def values(self):
+            self.scans += 1
+            return super().values()
+
+    first = WebTransportSessionState(session_id="s")
+
+    def open_lane(session, name):
+        session.advance_event(
+            event="webtransport.stream.receive",
+            channel="receive",
+            payload=dict(session_id="s", stream_id=name, stream_direction="bidi", more=True),
+        )
+
+    open_lane(first, "a")
+    lanes = Lanes(first.streams)
+    restored = WebTransportSessionState(session_id="s", max_streams=1, streams=lanes)
+    with pytest.raises(ValueError, match="max_streams"):
+        open_lane(restored, "b")
+    restored.close_stream("a")
+    open_lane(restored, "b")
+    assert lanes.scans == 1

@@ -9,6 +9,7 @@ from .binding import JsonFramingSpec as JsonFramingSpec
 from .binding import JsonRpcFramingSpec as JsonRpcFramingSpec
 from .capabilities import ApplicationFrameCapabilities as ApplicationFrameCapabilities
 from .capabilities import StructuredFraming as StructuredFraming
+from .capabilities import InvocationFraming as InvocationFraming
 from .binding import NdjsonFramingSpec as NdjsonFramingSpec
 from .binding import SseFramingSpec as SseFramingSpec
 from .binding import MultipartFormDataFramingSpec as MultipartFormDataFramingSpec

@@ -79,7 +79,7 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
     from unittest.mock import Mock, patch
 
     from tigrbl_kernel import webtransport_selection
-    from tigrbl_runtime.executors.packed import hot_context
+    from tigrbl_kernel import packed_dispatch
     from tigrbl_runtime.executors.packed.executor import PackedPlanExecutor
 
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
@@ -91,8 +91,8 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
     previous = app._webtransport_trace_latest
     rows = Mock(wraps=webtransport_selection._webtransport_route_rows)
     monkeypatch.setattr(webtransport_selection, "_webtransport_route_rows", rows)
-    project = Mock(wraps=hot_context.project_scope)
-    monkeypatch.setattr(hot_context, "project_scope", project)
+    project = Mock(wraps=packed_dispatch.project_scope)
+    monkeypatch.setattr(packed_dispatch, "project_scope", project)
     invoke = PackedPlanExecutor.invoke
     channels = []
 
@@ -119,7 +119,7 @@ async def test_session_binding_and_terminal_work_are_once_per_session(monkeypatc
 
 @pytest.mark.asyncio
 async def test_decoded_stream_entry_keeps_request_and_validated_input(monkeypatch):
-    from tigrbl_runtime.executors.packed import input_extract
+    from tigrbl_kernel import program_link
 
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "benchmarks"))
     import tigrbl_execution_ladder as ladder
@@ -128,7 +128,7 @@ async def test_decoded_stream_entry_keeps_request_and_validated_input(monkeypatc
     hooks = app.tables["Probe"].hooks.create
     seen = []
     decoded = []
-    original = input_extract.prepare_decoded_request
+    original = program_link.prepare_decoded_request
 
     def observe(services, ctx, hot):
         ready = original(services, ctx, hot)
@@ -143,7 +143,7 @@ async def test_decoded_stream_entry_keeps_request_and_validated_input(monkeypatc
         assert ctx.payload["name"] == envelope["params"]["name"]
         seen.append(envelope["id"])
 
-    monkeypatch.setattr(input_extract, "prepare_decoded_request", observe)
+    monkeypatch.setattr(program_link, "prepare_decoded_request", observe)
     monkeypatch.setattr(hooks, "PRE_HANDLER", [*hooks.PRE_HANDLER, capture])
     await ladder.exchange(app, "wt_persistent", count=3)
     assert seen == [1, 2, 3]

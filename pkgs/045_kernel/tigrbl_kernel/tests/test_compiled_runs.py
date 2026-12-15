@@ -115,3 +115,76 @@ def test_compiled_matches_interpreter_with_dependency_and_mutation(custom):
 
 def test_large_run_falls_back_without_generating_code():
     assert compile_run((("input", 0, ()),) * 97, _enter, _check) is None
+
+
+@pytest.mark.parametrize("compiled", [True, False])
+def test_kernel_keeps_custom_interleaved_steps_in_place(compiled):
+    from tigrbl_kernel.operation_chain import bind_operation_chain
+
+    labels = ("INGRESS_PARSE", "PRE_HANDLER", "CUSTOM", "HANDLER", "POST_COMMIT", "EGRESS_SHAPE")
+
+    def step(name):
+        def run(ctx):
+            ctx.events.append(name)
+        return run
+
+    entries = tuple((name, None, ((step(name), False),)) for name in labels)
+    hot = SimpleNamespace(route_rpc_envelope=None, body_bytes=None)
+    runner = bind_operation_chain(
+        entries, entries, None, lambda *_: hot, None, 0, None,
+        Context, _check, None, trace_atoms=False, compile_runs=compiled,
+    )
+    ctx = Context()
+    asyncio.run(runner(ctx))
+    assert ctx.events == list(labels)
+
+
+def test_dead_writes_respect_effects_and_opaque_observers():
+    from dataclasses import replace
+    from tigrbl_atoms.effects import http_projection_effects
+    from tigrbl_kernel.atom_runs import prune_dead_writes
+
+    local = next(iter(http_projection_effects().values()))
+    effects = {
+        "seed": replace(local, reads=(), writes=("seed",)),
+        "copy": replace(local, reads=("seed",), writes=("output",)),
+        "replace": replace(local, reads=(), writes=("output",)),
+        "io": replace(local, performs_io=True),
+        "error": replace(local, may_raise=True),
+        "await": replace(local, may_suspend=True),
+        "order": replace(local, requires_ordering=True),
+    }
+    chain = ["seed", "copy"]
+    assert prune_dead_writes(chain, effects.get, ()) == []
+    assert prune_dead_writes(chain, effects.get, ("output",)) == chain
+    assert prune_dead_writes(chain + ["replace"], effects.get, ("output",)) == ["replace"]
+    assert prune_dead_writes(chain + ["hook"], effects.get, ()) == chain + ["hook"]
+    barriers = ["io", "error", "await", "order"]
+    assert prune_dead_writes(barriers, effects.get, ()) == barriers
+
+
+def test_empty_compiled_phase_never_enters_db_or_prepares_input():
+    async def prepare(ctx):
+        pytest.fail("empty phase tried to prepare input")
+
+    ctx = Context()
+    ctx.bag["db"] = object()
+    run = compile_run((("unused", 1, ()),), _enter, _check, prepare, dict.get)
+    invocation = SimpleNamespace(phase=None, owns_tx=True)
+    asyncio.run(run(ctx, invocation, {"unused": True}))
+    assert not ctx.events
+    assert invocation.phase is None
+
+
+def test_program_bindings_are_plan_local_and_include_linear_operations():
+    from tigrbl_kernel.packed_selectors import PackedSelectors
+
+    selectors = PackedSelectors()
+    op = SimpleNamespace(requires_db=False, tx_scope="none", program_hot_runner_id=1)
+    packed = SimpleNamespace(hot_op_plans=(op,))
+    binding = selectors.program(packed, 0)
+    assert not binding.needs_db
+    assert selectors.program(packed, 0) is binding
+    replacement = SimpleNamespace(hot_op_plans=(SimpleNamespace(requires_db=True),))
+    assert selectors.program(replacement, 0).needs_db
+    assert selectors.program(replacement, 0) is not binding

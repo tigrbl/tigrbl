@@ -1,6 +1,7 @@
 """Per-session state for compiled stream factories. I/O stays with the carrier."""
 
 from dataclasses import dataclass, field
+from functools import partial
 
 from tigrbl_framing import RecordReader
 
@@ -77,11 +78,22 @@ class StreamFactories:
         self.active[stream_id] = (item, self.plan.records[item.role].reader())
         self.states[stream_id] = StreamState()
 
-    def encode(self, stream_id, value):
+    def bind_encoder(self, stream_id):
+        """Select the record plan once, but account for live credit on every write."""
         state = self.states[stream_id]
+        plan = self.active[stream_id][1].plan
+
+        return partial(self._encode, state, plan)
+
+    def encode(self, stream_id, value):
+        return self._encode(
+            self.states[stream_id], self.active[stream_id][1].plan, value
+        )
+
+    @staticmethod
+    def _encode(state, plan, value):
         if state.paused or state.credit == 0:
             raise BlockingIOError("stream paused or out of credit")
-        plan = self.active[stream_id][1].plan
         if state.writer is None:
             state.writer = plan.new_framer()
         data = state.writer.frame(plan.encode_body(value))

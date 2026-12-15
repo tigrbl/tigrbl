@@ -241,10 +241,31 @@ class WebTransportLaneState:
     send_closed: bool = False
     chunks_received: int = 0
     chunks_sent: int = 0
-    rpc_reply: object | None = field(default=None, repr=False, compare=False)
-    rpc_projection: dict[str, object] | None = field(
+    stream_projection: tuple[str, dict[str, object]] | None = field(
         default=None, repr=False, compare=False
     )
+    output_template: dict[str, Any] | None = field(
+        default=None, repr=False, compare=False
+    )
+
+    def bind_output(self, session_id, stream_id, framing):
+        """Keep only transport fields. The sender copies this before adding data."""
+        template = self.output_template
+        if (
+            template is None
+            or template["session_id"] != session_id
+            or template["stream_id"] != stream_id
+            or template["framing"] != framing
+        ):
+            template = self.output_template = dict(
+                type="webtransport.stream.send",
+                session_id=session_id,
+                stream_id=stream_id,
+                stream_direction=self.stream_direction,
+                stream_initiator=self.stream_initiator,
+                framing=framing,
+            )
+        return template
 
 
 @dataclass(slots=True)
@@ -256,8 +277,10 @@ class WebTransportSessionState:
     streams: dict[str, WebTransportLaneState] = field(default_factory=dict)
     datagrams_seen: set[str] = field(default_factory=set)
     stream_id_provisioning: WebTransportStreamIdProvisioning = field(init=False)
+    _active_streams: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        self._active_streams = sum(not lane.closed for lane in self.streams.values())
         self.stream_id_provisioning = WebTransportStreamIdProvisioning(
             max_streams=self.max_streams
         )
@@ -394,6 +417,8 @@ class WebTransportSessionState:
     def close_stream(self, stream_id: str) -> None:
         state = self.streams.get(stream_id)
         if state is not None:
+            if not state.closed:
+                self._active_streams -= 1
             state.closed = True
             state.receive_closed = True
             state.send_closed = True
@@ -411,8 +436,7 @@ class WebTransportSessionState:
         lane = str(projection["lane"])
         lane_metadata = self._stream_lane_metadata(payload=payload, projection=projection)
         if state is None:
-            active_streams = sum(not item.closed for item in self.streams.values())
-            if active_streams >= self.stream_id_provisioning.max_streams:
+            if self._active_streams >= self.stream_id_provisioning.max_streams:
                 raise ValueError("WebTransport session max_streams exceeded")
             state = WebTransportLaneState(
                 lane=lane,
@@ -426,11 +450,22 @@ class WebTransportSessionState:
                 stream_id_width=lane_metadata["stream_id_width"],
             )
             self.streams[stream_id] = state
+            self._active_streams += 1
         elif state.lane != lane:
             raise ValueError("WebTransport stream_id lane metadata changed")
         elif not self._same_stream_metadata(state, lane_metadata):
             raise ValueError("WebTransport stream_id initiator metadata changed")
         self.advance_stream(state, event, channel, payload)
+
+    def advance_data_send(self, state: WebTransportLaneState) -> None:
+        """Account for a non-terminal chunk on an established bidi stream."""
+        if self.closed:
+            raise ValueError("WebTransport session is closed")
+        if state.closed:
+            raise ValueError("WebTransport stream is closed")
+        if state.send_closed:
+            raise ValueError("WebTransport stream direction closed")
+        state.chunks_sent += 1
 
     def advance_stream(
         self,
@@ -442,7 +477,8 @@ class WebTransportSessionState:
         """Apply a chunk or terminal event after lane identity has been checked."""
         if self.closed:
             raise ValueError("WebTransport session is closed")
-        if state.closed and event not in {
+        was_closed = state.closed
+        if was_closed and event not in {
             "webtransport.stream.close",
             "webtransport.stream.reset",
             "webtransport.stream.stop_sending",
@@ -457,10 +493,14 @@ class WebTransportSessionState:
             state.receive_closed = True
             state.send_closed = True
         elif channel == "receive":
+            if state.receive_closed:
+                raise ValueError("WebTransport stream direction closed")
             state.chunks_received += 1
             if "more" in payload and not bool(payload["more"]):
                 state.receive_closed = True
         elif channel == "send":
+            if state.send_closed:
+                raise ValueError("WebTransport stream direction closed")
             state.chunks_sent += 1
             if "more" in payload and not bool(payload["more"]):
                 state.send_closed = True
@@ -470,6 +510,8 @@ class WebTransportSessionState:
             state.closed = state.receive_closed
         elif state.stream_direction == "server_to_client":
             state.closed = state.send_closed
+        if state.closed and not was_closed:
+            self._active_streams -= 1
 
     def _apply_datagram_event(self, payload: dict[str, Any]) -> None:
         datagram_id = str(payload["datagram_id"])

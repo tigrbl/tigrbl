@@ -32,7 +32,14 @@ def test_runtime_gateway_executes_plans_and_delegates_egress():
 
     assert "kernel.kernel_plan(app)" in runtime_source
     assert "await _invoke(" in executor_source
-    assert "await responses.success(" in packed_source
+    kernel = PKGS_ROOT / "045_kernel" / "tigrbl_kernel" / "tigrbl_kernel"
+    dispatch_source = (kernel / "packed_dispatch.py").read_text()
+    assert "await dispatch(" in packed_source
+    for action in ("responses.success(", "responses.failure(", "resolve_ingress("):
+        assert action in dispatch_source
+        assert action not in packed_source
+    for module in ("packed_dispatch", "operation_chain", "program_link"):
+        assert "tigrbl_runtime" not in (kernel / f"{module}.py").read_text()
     assert "_send_transport_response" not in packed_source
     assert "dispatch_legacy_websocket" not in packed_source
     for name in ("_app", "_router", "tigrbl_app", "tigrbl_router"):

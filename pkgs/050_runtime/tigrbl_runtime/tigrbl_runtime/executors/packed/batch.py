@@ -2,15 +2,15 @@ from __future__ import annotations
 
 
 from functools import lru_cache
+from tigrbl_typing.status.utils import is_persistence_exception
+from tigrbl_typing.status import StatusDetailError, create_standardized_error
 
 from tigrbl_kernel.models import BatchOpPlan
-from tigrbl_atoms.atoms.ingress.scope_dispatch import direct_program, prepare_exact_scope
+from tigrbl_kernel.packed_dispatch import select_packed_ingress
 from ..ctx.hot import HotCtx
 from ._shared import (
     Any,
-    KernelPlan,
     Mapping,
-    PackedKernel,
     fields,
     is_dataclass,
 )
@@ -31,36 +31,7 @@ class _PackedBatchMixin:
         plan: Any,
         packed_plan: Any | None = None,
     ) -> bool:
-        if not isinstance(plan, KernelPlan) or not isinstance(
-            packed_plan, PackedKernel
-        ):
-            return False
-        if (
-            type(ctx) is dict
-            and getattr(env, "scope", None)
-            and not getattr(runtime, "trace_atoms", False)
-            and getattr(runtime, "trace_sink", None) is None
-            and prepare_exact_scope(self, env, ctx, plan, packed_plan, HotCtx)
-        ):
-            return True
-        selected = direct_program(
-            getattr(env, "scope", None) or {}, plan, packed_plan, self.selectors
-        )
-        if selected is None:
-            return False
-        program_id, _ = selected
-        if isinstance(ctx, Mapping):
-            temp = ctx.get("temp")
-            if not isinstance(temp, dict):
-                temp = {}
-                try:
-                    ctx["temp"] = temp
-                except Exception:
-                    temp = None
-            if isinstance(temp, dict):
-                temp["program_id"] = program_id
-        # Seed only when the selected program enters packed execution.
-        return True
+        return select_packed_ingress(self, runtime, env, ctx, plan, packed_plan, HotCtx)
 
     def _prepare_batch(self, ctx: Any, hot_op_plan: Any, env: Any) -> bool:
         policy = self._batch_policy_mapping(hot_op_plan)
@@ -173,15 +144,8 @@ class _PackedBatchMixin:
 
     @classmethod
     def _resolve_error_helpers(cls):
-        from tigrbl_typing.status import (
-            StatusDetailError,
-            create_standardized_error,
-        )
-
         return StatusDetailError, create_standardized_error
 
     @staticmethod
     def _is_persistence_exception(exc: BaseException) -> bool:
-        from tigrbl_typing.status.utils import is_persistence_exception
-
         return is_persistence_exception(exc)

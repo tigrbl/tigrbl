@@ -16,7 +16,15 @@ async def failure(
         # Stream errors must never emit an HTTP response on the carrier.
         raise RuntimeError("stream operation failed")
     payload = error_payload(ctx, status_code, detail, sanitize_detail=sanitize_detail)
-    send, _ = asgi.channel_senders()
+    send, emit = asgi.channel_senders()
+    hot = ctx.temp.get("hot_ctx")
+    if getattr(hot, "scope_type", None) == "webtransport" and payload is not None:
+        envelope = hot.route_rpc_envelope
+        ctx.temp.setdefault("egress", {})["channel_payload"] = (
+            None if isinstance(envelope, dict) and "id" not in envelope else payload
+        )
+        await emit(env, ctx)
+        return
     await send(
         env,
         200 if payload is not None else status_code,

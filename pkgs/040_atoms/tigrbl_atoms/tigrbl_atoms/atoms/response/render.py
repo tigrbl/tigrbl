@@ -36,8 +36,11 @@ def _run(obj: Optional[object], ctx: Any) -> Any:
 
     Render ``ctx.response.result`` into a concrete Response object.
     """
-    # An operation invoked from a decoded RPC envelope returns a value to
-    # its caller. The carrier owns the response representation.
+    # Decoded invocations return a value to their linked record writer,
+    # including when an HTTP request is present on the interpreted path.
+    temp = getattr(ctx, "temp", None)
+    if isinstance(temp, dict) and temp.get("application_frame") is not None:
+        return
     envelope = getattr(ctx, "get", lambda key: None)("jsonrpc")
     if isinstance(envelope, dict) and envelope.get("jsonrpc") == "2.0":
         return None

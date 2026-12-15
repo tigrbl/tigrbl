@@ -11,9 +11,9 @@ The runtime forwards ASGI inputs and executes the selected chain. The kernel sel
 ### Following a bound operation
 
 1. The kernel selects a binding from the scope. For a managed JSON-RPC session it resolves the method within the transport and mounted path using the compiled rpc_methods index. A method exposed only on HTTP is unavailable on that session.
-2. Transport atoms receive events. Record atoms deframe and deserialize the input. Protocol atoms validate the envelope. Partial records wait for more bytes without invoking the operation.
+2. Transport atoms receive events. Record atoms deframe and deserialize the input. The linked application frame validates the envelope. Partial records wait for more bytes without invoking the operation.
 3. The binding selects the compiled operation and its hooks directly. The carrier handles the session without running the model handler or calling the public router RPC API. Composition removes only matching catalog injections at shared boundaries. Explicit repeated hooks retain their order and count.
-4. A transaction-free handler can supply the operation result directly. Transactional create operations still run persistence. The operation shapes and masks its output. The protocol preserves staged operation errors and builds a reply when required, then record atoms serialize and frame it. POST_RESPONSE runs after finalization and before sending. A notification produces no reply.
+4. A transaction-free handler can supply the operation result directly. Transactional create operations still run persistence. The operation shapes and masks its output. The application frame wraps staged operation errors and results when a reply is required, then record atoms serialize and frame it. POST_RESPONSE runs after finalization and before sending. A notification produces no reply.
 5. The kernel continues receiving or terminates the session. Session cleanup and stream factory ownership live in tigrbl_kernel.session_lifecycle and tigrbl_kernel.stream_factory. WebTransport buffering lives in tigrbl_atoms.atoms.transport.webtransport_reader, with continuation in tigrbl_kernel.webtransport_session_plan.
 
 ### Framing layers and migration
@@ -63,7 +63,7 @@ success = result_response({"ok": True}, request_id=0)
 failure = error_response(-32601, "Method not found", request_id="b")
 ```
 
-The builders wrap the supplied ID and payload. Callers decide when to reply and which error to return. `error_response` omits data when given `None`. Use `error_envelope` with an existing error mapping to preserve explicit JSON null and extension fields.
+The builders wrap the supplied ID and payload. The linked invocation provider supplies the reply policy and maps dispatch failures to envelopes. `error_response` omits data when given `None`. Use `error_envelope` with an existing error mapping to preserve explicit JSON null and extension fields.
 
 ### Where JSON-RPC behavior runs
 
@@ -74,11 +74,90 @@ Paths below are relative to `tigrbl_atoms/atoms` for layer 040 and `tigrbl_kerne
 | Binding compilation | 045 `application_protocol.py`, `protocol_chains/http_unary.py` | Select the 2.0 preset, HTTP binding, WebSocket message boundary or WebTransport length-prefixed bidirectional control stream. |
 | HTTP ingress | 040 `transport/asgi/_asgi_jsonrpc.py`, `ingress/route.py`, `dispatch/binding_parse.py` | Resolve configured endpoints, select method and bind parameters. |
 | HTTP execution | 045 `ingress.py` and 040 `ingress/jsonrpc_batch.py` | Branch to unary or batch execution. Both HTTP batch entry points use the same child request loop. It carries item identity and collects nonempty responses. |
-| WebSocket invocation | 045 `protocol_chains/jsonrpc.py` and 040 `session/jsonrpc.py` | Resolve operation targets, correlate IDs, construct invocation context, run operations, translate errors, filter replies and collect batch results. |
+| WebSocket invocation | 045 `protocol_chains/messages.py` and 040 `session/invocation.py` | Resolve operation targets, correlate IDs, construct invocation context, run operations, translate errors, filter replies and collect batch results. |
 | WebTransport invocation | 045 `webtransport_selection.py` and 040 `session/control_records.py` | Select targets from the control record, retain the request ID and project replies onto the bound writer. |
 | HTTP egress | 040 `response/error_to_transport.py`, `egress/envelope_apply.py`, `egress/to_transport_response.py`, `egress/asgi_send.py` | Choose HTTP and RPC status, map errors, preserve existing envelopes and emit responses or stream notifications. |
 
-The preset and session behavior above remain in the kernel. A future change can extract method and parameter checks, notification decisions and error mapping into shared atoms while keeping scheduling and lifecycle in the kernel. Test each transport before changing policy. For example, the WebSocket payload path returns an invalid-params error before its final notification filter, and the decoded batch loop returns no reply for an empty list if it reaches that loop. Framing validation may reject the input earlier. These are separate decisions from envelope construction.
+### Linking an invocation frame
+
+A value provider can return a `StructuredFraming` with an optional
+`InvocationFraming`. The linked `RecordPlan.application` retains the provider.
+The same provider validates each decoded message and prepares the response before
+serialization. Plain records, containers and binary frames do not need an
+invocation contract.
+
+| Callback | Contract |
+|---|---|
+| `selector(value)` | Return a binding-local key or `None` for an invalid request. |
+| `payload(value)` | Return operation input. Raise `ValueError` for invalid parameters. |
+| `correlation(value)`, `expects_reply(value)` | Keep the correlation value independent of reply policy. An omitted JSON-RPC ID suppresses the reply. Explicit null and zero remain valid IDs. |
+| `batch(value)` | Return an iterable of items or `None` for a single message. |
+| `result(value, key)`, `error(error, key)` | Build success and staged-error frames. |
+| `failure(reason, value=None, *, data=None)` | Translate decode, invalid, unresolved, parameters and internal failures. |
+
+For WebSocket sessions, `bind_session_handler` accepts a linked `record`,
+a transport-local `selector_index` and a `text` flag. The JSON-RPC preset
+keeps the existing `rpc_methods` index. Explicit records default to `methods`.
+The kernel looks up the selector within the mounted path, binds the operation,
+and retains ownership of database cleanup, tracing and session lifetime.
+The compatibility HTTP JSON-RPC endpoint dispatches a child request for each
+batch item to preserve middleware and identity. The compatibility WebTransport
+control stream accepts length-prefixed records and legacy unframed messages.
+
+The compiler in `boundaries.py` only replaces a known sequence of built-in
+steps. Custom steps retain their declared ordering. The trusted atom catalog
+supplies optional lowering functions through `AtomCompilationSpec`. Tracing
+retains separate frame and header events. Catalog labels and request values
+never supply executable compiler source.
+
+### Mounting one operation on three carriers
+
+Declare `invocation_selector` alongside a `RecordSpec` to opt into dispatch by
+application frame. For example, given a registered `command` frame whose
+selector reads `action`, these bindings expose one operation as `echo`.
+
+```python
+from tigrbl import WebTransportBindingSpec, WsBindingSpec
+from tigrbl_core._spec import HttpRestBindingSpec, framing
+from tigrbl_core._spec.serialization import JsonCodecSpec
+
+whole = framing.RecordSpec(JsonCodecSpec(), framing.WholeMessageFramingSpec(),
+                           application_frame=command)
+stream = framing.RecordSpec(JsonCodecSpec(), framing.LengthPrefixedFramingSpec(),
+                            application_frame=command)
+bindings = (
+    HttpRestBindingSpec(proto="http.rest", methods=("POST",), path="/cmd",
+                        record=whole, invocation_selector="echo"),
+    WsBindingSpec(path="/ws", record=whole, invocation_selector="echo"),
+    WebTransportBindingSpec(path="/wt", profile="bidi_stream", record=stream,
+                            invocation_selector="echo"),
+)
+```
+
+Pass `bindings` to `OpSpec`. Each exact mount has a local selector table.
+Operations sharing it must declare distinct names and the same record and
+carrier settings. A selector cannot invoke an operation from another mount.
+The record plan supplies the decoder, invocation callbacks and writer. The
+shared dispatcher runs the selected operation for each item, preserves reply
+order and omits notifications. HTTP middleware runs once per request.
+
+HTTP takes a single bounded whole message and returns `application/octet-stream`,
+204 for no reply, 400 for malformed encoding or 413 for an oversized body.
+WebSocket and bidirectional WebTransport use record lifetime. WebTransport
+accepts fragmented and coalesced records. A malformed complete body invokes
+`failure("decode")`. Invalid stream boundaries still terminate the reader.
+Omitting `invocation_selector` on a socket or stream preserves raw record
+handling. Legacy JSON-RPC bindings retain their existing wire conventions.
+
+See `pkgs/210_tests/tigrbl_tests/benchmarks/invocation_frames.py` for the
+provider registration and a runnable app. With the MessagePack and CBOR
+providers installed, run that script with `--blocks 12 --items 50` to compare
+the same echo operation over all three carriers. Timings cover in-process
+ASGI execution with pre-encoded requests. Each block checks every reply byte.
+
+Run `python pkgs/210_tests/tigrbl_tests/benchmarks/frame_composition.py`
+to measure codec and record round trips. Run `tigrbl_execution_ladder.py --hooks`
+in the same directory for in-process ASGI timings. These measure different work.
 
 Choose StreamRecordFramingSpec for raw chunks in a RecordSpec and StreamFramingSpec for legacy HTTP streaming bindings.
 

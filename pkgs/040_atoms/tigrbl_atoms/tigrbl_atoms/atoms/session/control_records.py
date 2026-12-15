@@ -3,9 +3,21 @@
 import json
 from collections.abc import Mapping
 
-from tigrbl_protocols import result_response
 
 from ..framing import jsonrpc_records
+
+CONTROL_RECORD = jsonrpc_records.default_control_plan()
+CONTROL_FRAME = CONTROL_RECORD.application.invocation
+
+
+def session_writer(state, record, bind):
+    """Keep a session-local writer scoped to the linked record contract."""
+    if state is None:
+        return bind()
+    binding = state.get("_record_writer")
+    if binding is None or binding[0] is not record:
+        binding = state["_record_writer"] = (record, bind())
+    return binding[1]
 
 
 def control_reply(base, payload, *, ctx=None, state=None, writer=None):
@@ -19,11 +31,9 @@ def control_reply(base, payload, *, ctx=None, state=None, writer=None):
     if request_id is None and base.get("framing") != "jsonrpc":
         return None
     if writer is None:
-        writer = state.get("_rpc_writer") if state is not None else None
-        if writer is None:
-            writer = jsonrpc_records.bind_jsonrpc_writer()
-            if state is not None:
-                state["_rpc_writer"] = writer
+        writer = session_writer(
+            state, CONTROL_RECORD, jsonrpc_records.bind_jsonrpc_writer
+        )
     return "jsonrpc", encode_control_reply(payload, request_id, writer)
 
 
@@ -41,7 +51,7 @@ def encode_control_reply(payload, request_id, writer):
         isinstance(payload, Mapping) and payload.get("jsonrpc") == "2.0"
     ):
         # Keep the existing control wire order for byte-stable replies.
-        payload = result_response(payload, request_id, id_first=True)
+        payload = CONTROL_FRAME.result(payload, request_id, id_first=True)
     return writer(payload)
 
 
@@ -102,3 +112,22 @@ def project_control_record(event, stream_id, decoders, pending):
         projected["jsonrpc_complete"] = True
         projected["more"] = more is not False or index < len(records) - 1
         pending.append(projected)
+
+
+def control_envelope(message: Mapping) -> Mapping | None:
+    payload = message.get("data")
+    if isinstance(message, DecodedRecordEvent) and payload is message.body:
+        return message.envelope
+    if payload is None:
+        payload = message.get("bytes")
+    if isinstance(payload, (bytes, bytearray, memoryview)):
+        try:
+            payload = CONTROL_RECORD.codec.decode(bytes(payload))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return None
+    elif isinstance(payload, str):
+        try:
+            payload = CONTROL_RECORD.codec.decode(payload.encode())
+        except json.JSONDecodeError:
+            return None
+    return payload if isinstance(payload, Mapping) else None

@@ -76,6 +76,11 @@ class _PackedErrorEdgesMixin:
                 if isinstance(optional, FunctionType) and getattr(
                     optional, "_required_acquire", None
                 ) is acquire:
+                    # The provider registry is mutable. Only skip an optional
+                    # lookup when the owner can prove it is still empty.
+                    absent = getattr(acquire, "_can_omit_acquisition", None)
+                    if isinstance(absent, FunctionType) and absent(owner, model) is True:
+                        return None
                     return optional(router=owner, model=model, op_alias=op_alias)
                 session = acquire(router=owner, model=model, op_alias=op_alias)
                 if session is not None:

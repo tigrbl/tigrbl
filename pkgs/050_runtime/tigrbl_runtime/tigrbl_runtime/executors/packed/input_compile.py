@@ -1,56 +1,11 @@
 from __future__ import annotations
 
-from tigrbl_kernel.atom_runs import schedule_input
-from tigrbl_kernel.trace import instrument_atom
-
 from tigrbl_atoms.atoms.ingress.binding_inputs import invalid_input
 from . import _shared as shared
-from ._shared import Any, HotCtx, Mapping, PackedKernel, _Ctx, normalize_phase
+from ._shared import Any, HotCtx, Mapping, PackedKernel, _Ctx
 
 
 class _PackedInputCompileMixin:
-    def _schedule_compiled_input(
-        self,
-        packed: PackedKernel,
-        program_id: int,
-        hot_op_plan: Any | None,
-        compiled_steps: list[tuple[str, int, Any, Any, bool]],
-        validation_index: int | None,
-        trace_atoms: bool,
-    ) -> Any:
-        prepare_input = self._prepare_compiled_input
-        validate_input = self._compiled_validate_and_assemble
-        if trace_atoms:
-            prepare_input = instrument_atom(
-                None, prepare_input, label="fused:compiled_input_prepare",
-                context_index=0, fixed_phase="INGRESS_PARSE",
-            )
-            validate_input = instrument_atom(
-                None, validate_input, label="fused:compiled_validate_and_assemble",
-                context_index=0, fixed_phase="PRE_HANDLER",
-            )
-
-        async def parse_input(ctx: _Ctx) -> None:
-            hot = ctx.temp["hot_ctx"]
-            await prepare_input(ctx, hot, packed, program_id, hot_op_plan)
-            self._publish_route_payload(ctx, hot)
-
-        def validate_and_publish(ctx: _Ctx) -> None:
-            hot = ctx.temp["hot_ctx"]
-            if hot.compiled_input_ready:
-                plan = hot.input_plan or self._resolve_compiled_param_plan(
-                    ctx, packed, program_id, hot.param_shape_id
-                )
-                if not trace_atoms and type(ctx) is _Ctx:
-                    if validate_input(ctx, hot, plan, publish=True):
-                        return
-                else:
-                    validate_input(ctx, hot, plan)
-                self._publish_compiled_payload(ctx, hot)
-
-        schedule_input(compiled_steps, validation_index, parse_input, validate_and_publish, normalize_phase)
-        return parse_input
-
     @staticmethod
     def _compiled_schema_in(
         ctx: _Ctx,

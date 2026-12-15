@@ -78,6 +78,14 @@ class Runtime(RuntimeBase):
 
         plan = self.kernel.kernel_plan(app)
         packed_plan = getattr(plan, "packed", None)
+        entry = getattr(self, "_asgi_entry_point", None)
+        if (
+            isinstance(entry, KernelAsgiApp)
+            and entry.app is app
+            and not self.trace_atoms
+            and self.trace_sink is None
+        ):
+            entry.link_http(plan, self.executors.get(self.default_executor))
         app._runtime_compile_cache = (cache_key, plan, packed_plan)
         return plan, packed_plan
 

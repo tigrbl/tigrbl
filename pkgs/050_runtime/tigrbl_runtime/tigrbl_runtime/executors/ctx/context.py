@@ -122,7 +122,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     def _set_field_value(self, name: str, value: Any) -> None:
         if name == "temp":
             value = _HotTemp.from_mapping(
-                value if isinstance(value, ABCMapping) else {}
+                value if isinstance(value, (dict, ABCMapping)) else {}
             )
         if self._field_exists(name):
             object.__setattr__(self, name, value)
@@ -174,8 +174,10 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         return value
 
     def __getattr__(self, name: str) -> Any:
-        bag = object.__getattribute__(self, "bag")
-        value = bag.get(name, _LAZY_MISSING)
+        if name == "bag":
+            # Copy and pickle may probe an instance before slots are restored.
+            raise AttributeError(name)
+        value = self.bag.get(name, _LAZY_MISSING)
         if value is _LAZY_MISSING and name in {
             "payload",
             "path_params",
@@ -333,10 +335,11 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
         request: Optional[Request],
         db: Union[Session, AsyncSession, None],
         seed: Optional[MutableMapping[str, Any] | BaseCtx[Any, Any]] = None,
+        _owned_seed: bool = False,
     ) -> "_Ctx":
         if seed is None:
             ctx = cls()
-        elif isinstance(seed, _Ctx):
+        elif type(seed) is not dict and isinstance(seed, _Ctx):
             ctx = seed
         else:
             if isinstance(seed, BaseCtx):
@@ -345,12 +348,16 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
                 bag.update(
                     (k, v) for k, v in values.items() if k not in cls._FIELD_NAMES
                 )
+            elif _owned_seed and type(seed) is dict:
+                # The direct executor has already copied the caller's mapping.
+                values = bag = seed
             else:
                 values = bag = seed.copy() if type(seed) is dict else dict(seed)
             ctx = cls(
                 env=values.pop("env", None),
                 bag=bag,
-                temp=_HotTemp.from_mapping(values.pop("temp", None) or {}),
+                # BaseCtx initialization routes temp through _set_field_value once.
+                temp=values.pop("temp", None) or {},
                 error=values.pop("error", None),
                 current_phase=values.pop("current_phase", None),
                 error_phase=values.pop("error_phase", None),
@@ -373,7 +380,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
             ctx._raw_db = db
             if "db" not in ctx:
                 ctx.db = db
-        if not isinstance(getattr(ctx, "temp", None), dict):
+        if not isinstance(ctx.temp, dict):
             ctx.temp = {}
         return ctx
 

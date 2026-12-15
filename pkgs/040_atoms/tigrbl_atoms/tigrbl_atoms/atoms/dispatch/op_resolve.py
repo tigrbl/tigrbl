@@ -126,6 +126,22 @@ def _run(obj: object | None, ctx: Any) -> None:
     _publish(ctx, plan, dispatch, route, op_index)
 
 
+def publish_selected(ctx, index):
+    """Publish an already resolved operation unless an ingress hook rerouted it."""
+    temp = ctx.temp
+    hot = temp["hot_ctx"]
+    dispatch = temp.setdefault("dispatch", {})
+    route = temp.setdefault("route", {})
+    if (
+        index != temp.get("program_id")
+        or hot.program_id != index
+        or dispatch.get("binding_protocol") != hot.dispatch_binding_protocol
+        or dispatch.get("binding_selector") != hot.dispatch_binding_selector
+    ):
+        return _run(None, ctx)
+    _publish(ctx, ctx.kernel_plan, dispatch, route, index)
+
+
 def _publish(ctx, plan, dispatch, route, op_index):
     opmeta = getattr(plan, "opmeta", ())
     if not isinstance(opmeta, (list, tuple)) or op_index >= len(opmeta):

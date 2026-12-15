@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import InitVar, dataclass, field
 
 from tigrbl_codecs import Codec, link_codec
-from tigrbl_core._spec.framing import RecordSpec
+from tigrbl_core._spec.framing import RecordSpec, StructuredFraming
 from tigrbl_framing_base import ByteFramer, FramingPlan
 from .linker import link_application_framing, link_record_framing
 
@@ -17,10 +17,13 @@ class RecordPlan:
     encode_body: Callable = field(init=False, repr=False, compare=False)
     decode_body: Callable = field(init=False, repr=False, compare=False)
 
+    application: StructuredFraming | None = field(init=False, default=None, repr=False, compare=False)
     registry: InitVar[object] = None
     target: InitVar[str] = "python"
 
-    def __post_init__(self, registry, target):
+    on_decode_error: InitVar[Callable | None] = None
+
+    def __post_init__(self, registry, target, on_decode_error):
         encode, decode = self.codec.encode, self.codec.decode
         if self.spec.application_frame is None:
             encode_body, decode_body = encode, decode
@@ -28,6 +31,7 @@ class RecordPlan:
             envelope = link_application_framing(
                 self.spec.application_frame, registry=registry, target=target
             )
+            object.__setattr__(self, "application", envelope)
             caps = envelope.capabilities
             if (
                 caps.representation != "value"
@@ -48,6 +52,17 @@ class RecordPlan:
             def decode_body(data):
                 return validate(decode(data))
 
+        if on_decode_error is not None:
+            # A complete body can fail independently of the next record.
+            # Boundary errors still abort the reader.
+            unpack = decode_body
+
+            def decode_body(data):
+                try:
+                    return unpack(data)
+                except (ValueError, TypeError, KeyError) as exc:
+                    return on_decode_error(exc)
+
         object.__setattr__(self, "encode_body", encode_body)
         object.__setattr__(self, "decode_body", decode_body)
         object.__setattr__(
@@ -62,8 +77,8 @@ class RecordPlan:
         )
 
     @classmethod
-    def link(cls, spec, *, target="python", registry=None):
-        return cls(spec, link_codec(spec.codec, target=target), registry, target)
+    def link(cls, spec, *, target="python", registry=None, on_decode_error=None):
+        return cls(spec, link_codec(spec.codec, target=target), registry, target, on_decode_error)
 
     def new_framer(self):
         return self.framing.new_framer()

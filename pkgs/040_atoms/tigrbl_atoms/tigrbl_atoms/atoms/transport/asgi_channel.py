@@ -68,7 +68,16 @@ def _observe_webtransport_close(scope: dict[str, Any], send: Any) -> Any:
         if message.get("type") == "webtransport.close":
             webtransport_scope_state(scope)["closed"] = True
 
+    send_and_observe._tigrbl_data_send = (id(send_and_observe), send)
     return send_and_observe
+
+
+def webtransport_data_sender(send):
+    """Only bypass our own session-close observer for known stream data."""
+    binding = getattr(send, "_tigrbl_data_send", None) if type(send) is FunctionType else None
+    if type(binding) is tuple and len(binding) == 2 and binding[0] == id(send):
+        return binding[1]
+    return send
 
 
 def bind_asgi_ingress(
@@ -90,9 +99,9 @@ def bind_asgi_ingress(
         return send
 
     if request_bound and sink is None:
-        identity = prepare_transport_identity(scope, borrow=True)
+        identity = prepare_transport_identity(scope, borrow=True, scope_type=scope_type)
     else:
-        identity = prepare_transport_identity(scope)
+        identity = prepare_transport_identity(scope, scope_type=scope_type)
     if sink is not None:
         details = {**identity, "path": scope.get("path")}
         emit_trace(sink, "Scope opened", transport_name(scope_type), details)
@@ -144,7 +153,21 @@ def bind_asgi_ingress(
                 return
         await send(message)
 
+    if sink is None:
+        # Only our own wrapper may be elided. functools.wraps can copy attributes
+        # to middleware which still needs to receive every response.
+        send_with_correlation._buffered_http = (
+            id(send_with_correlation), send, (b"x-correlation-id", correlation_id)
+        )
     return send_with_correlation
+
+
+def buffered_http_sender(send):
+    binding = getattr(send, "_buffered_http", None) if type(send) is FunctionType else None
+    if type(binding) is tuple and len(binding) == 3 and binding[0] == id(send):
+        return binding[1], binding[2]
+    # A server binding, tracing wrapper or middleware already owns correlation.
+    return send, None
 
 
 def message_payload(message: Mapping[str, Any]) -> Any:
@@ -191,6 +214,7 @@ def session_payload_events(
 
 def webtransport_payload_event(
     *,
+    session=None,
     ctx=None,
     state=None,
     encode_record=None,
@@ -206,18 +230,28 @@ def webtransport_payload_event(
                 "stream; return None or emit an explicit server_to_client stream "
                 "or datagram"
             )
-        out: dict[str, Any] = {
-            "type": "webtransport.stream.send",
-            "session_id": session_id,
-            "stream_id": base.get("stream_id"),
-            "stream_direction": base.get("stream_direction", "bidi"),
-        }
-        if base.get("stream_initiator") is not None:
-            out["stream_initiator"] = base.get("stream_initiator")
-        elif out["stream_direction"] == "bidi":
-            out["stream_initiator"] = "client"
-        if base.get("framing") is not None:
-            out["framing"] = base.get("framing")
+        sid = base.get("stream_id")
+        lane = session.streams.get(str(sid)) if session is not None else None
+        if (
+            lane is not None
+            and base.get("framing") is not None
+            and base.get("stream_direction") == lane.stream_direction
+            and base.get("stream_initiator", "client") == lane.stream_initiator
+        ):
+            out = lane.bind_output(session_id, sid, base["framing"]).copy()
+        else:
+            out: dict[str, Any] = {
+                "type": "webtransport.stream.send",
+                "session_id": session_id,
+                "stream_id": base.get("stream_id"),
+                "stream_direction": base.get("stream_direction", "bidi"),
+            }
+            if base.get("stream_initiator") is not None:
+                out["stream_initiator"] = base.get("stream_initiator")
+            elif out["stream_direction"] == "bidi":
+                out["stream_initiator"] = "client"
+            if base.get("framing") is not None:
+                out["framing"] = base.get("framing")
         control = control_reply(base, payload, ctx=ctx, state=state, writer=encode_record)
         if control is not None:
             out["framing"], out["data"] = control

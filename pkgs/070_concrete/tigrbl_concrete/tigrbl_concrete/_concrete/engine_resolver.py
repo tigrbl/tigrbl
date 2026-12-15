@@ -488,6 +488,19 @@ def _acquire_optional(
     return db, _release
 
 
+def _can_omit_acquisition(owner, model):
+    """Only the native, unchanged, empty registry proves optional DB work absent."""
+    return (
+        owner._tigrbl_runtime_acquire_db is acquire
+        and getattr(owner, "_tigrbl_runtime_resolve_provider", None) is resolve_provider
+        and acquire._optional_acquire is _acquire_optional
+        and not callable(getattr(model, "__tigrbl_get_db__", None))
+        and _DEFAULT is None and _DEFAULT_NAME is None
+        and not (_OP or _OP_NAME or _TAB or _TAB_NAME or _ROUTER or _ROUTER_NAME)
+    )
+
+
+acquire._can_omit_acquisition = _can_omit_acquisition
 # The packed executor probes for a provider even on unscoped operations.
 acquire._optional_acquire = _acquire_optional
 _acquire_optional._required_acquire = acquire
