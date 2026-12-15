@@ -1,0 +1,50 @@
+# Incremental transfer measurements
+
+[All workloads and changes relative to the previous stage and original baseline](transfer-comparison.csv). Negative latency changes mean faster. Each row identifies both source revisions.
+
+Windows, CPython 3.13.14. The first baseline was captured before implementation at edbc70eb and ba5f699. It measured 152.22, 82.97 and 92.66 microseconds for HTTP, WS and WT, with a 14.47 ms HTTP/1.1 streamed MiB. The following comparison replays the same source baseline and all stages in clean checkouts with one fixed harness. Use the replay for consistent comparisons. Run scripts with both corresponding revisions on the Python import path.
+
+## Medians in microseconds
+
+| Stage | HTTP | WS | WT | H1 stream 1 MiB | H2 handler | H3 parser |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 | 122.94 | 103.37 | 117.92 | 15121.2 | 346.95 | 153.55 |
+| 1 | 117.75 | 90.94 | 130.48 | 16873.8 | 345.2 | 145.15 |
+| 2 | 126.68 | 107.58 | 136.55 | 15562.3 | 222.8 | 150.35 |
+| 3 | 133.98 | 96.54 | 101.1 | 12479.0 | 203.95 | 94.8 |
+| 4 | 89.82 | 75.8 | 93.94 | 13671.9 | 213.95 | 94.9 |
+| 5 | 92.32 | 76.45 | 95.93 | 2225.5 | 205.4 | 95.2 |
+| 6 | 88.53 | 82.31 | 92.08 | 2188.0 | 111.1 | 94.65 |
+| 7 | 95.88 | 81.06 | 127.02 | 2195.7 | 110.5 | 62.2 |
+| 8 | 89.21 | 78.84 | 96.2 | 2387.2 | 115.55 | 59.3 |
+| 9 | 97.29 | 80.97 | 97.79 | 2180.2 | 108.4 | 60.4 |
+| 9b | 91.51 | 77.62 | 102.89 | 3033.9 | 168.9 | 102.2 |
+| 10 | 98.67 | 83.42 | 116.98 | 2220.2 | 109.0 | 61.65 |
+| 10b | 94.98 | 75.86 | 94.18 | 3477.6 | 183.95 | 105.7 |
+| 10c | 93.21 | 93.12 | 117.22 | 2236.3 | 109.25 | 60.75 |
+
+0 is the original pair. 1 adds harnesses, 2 policy, 3 provider contracts, 4 HTTP binding, 5 H1 delivery, 6 H2 delivery, 7 H3 delivery, 8 persistent carriers, 9 S3 and 9b declared length enforcement. 10 exposes public operations, 10b separates carrier registrations and 10c handles trailers and explicit buffering.
+
+- transfer_controls.py output.json measures command JSON, 11 blocks of 80 invocations. The profile separately counts Python call events in tigrbl_ paths including coroutine resumes. Every replay stage measured 22401 / 18491 / 20569 events. These counts exclude server internals and cannot establish zero overhead. The original standalone WT run differed by two events.
+- byte_transfers.py output.json uses the existing buffered upload, whole download and StreamingResponse at 1 KiB and 1 MiB with ASGI and HTTP/1.1 loopback. Client work is included. The clearest improvement is the live multi-message response, which bypasses whole-entity processing. Single-body measurements fluctuate.
+- Tigrcorn benchmarks/measure_h2.py uses a capture writer for 32 KiB. Early delivery moved from 0 to 65 of 65 trials. measure_h3.py parses 32 KiB in 1024-byte fragments. The first fragment exposed 1019 payload bytes after stage 7, previously zero.
+- Sequential samples on a shared machine fluctuate substantially. Small differences and changes to workloads that do not exercise new features cannot be attributed to the code. In particular these controls do not measure S3 throughput.
+
+## New public API only
+
+incremental_bytes.py output.json uses a synthetic non-retaining ASGI peer, 64 KiB blocks and seven timed trials. First means first application input or outgoing payload. Timings include payload creation, validation and peer synchronization. Peak is a separate tracemalloc run including the peer. No socket, RSS or live storage is measured. Earlier stages lacked this combined API.
+
+| Carrier | Direction | MiB | Median µs | First µs | Peak Python bytes |
+|---|---|---:|---:|---:|---:|
+| http | upload | 1 | 280.1 | 134.0 | 156504 |
+| http | upload | 64 | 3544.2 | 157.5 | 160168 |
+| http | download | 1 | 211.9 | 152.3 | 158396 |
+| http | download | 64 | 3283.9 | 230.0 | 158244 |
+| websocket | upload | 1 | 302.4 | 105.0 | 295261 |
+| websocket | upload | 64 | 9721.4 | 153.5 | 299125 |
+| websocket | download | 1 | 218.5 | 117.8 | 294779 |
+| websocket | download | 64 | 5137.9 | 149.2 | 295035 |
+| webtransport | upload | 1 | 522.6 | 225.0 | 249631 |
+| webtransport | upload | 64 | 7501.5 | 181.1 | 252775 |
+| webtransport | download | 1 | 333.4 | 199.1 | 178400 |
+| webtransport | download | 64 | 3466.4 | 182.9 | 178352 |
