@@ -58,6 +58,40 @@ class EngineProvider(EngineProviderBase):
             object.__setattr__(self, "_maker", mk)
         return self._engine, self._maker  # type: ignore[return-value]
 
+    # The engine and its session factory share a lifetime and must be rebuilt
+    # together. The exporter only receives bytes, never a pool or connection.
+    __tgpkhot_startup__ = ("_restore_resources", ("_engine", "_maker"), "_snapshot_resources")
+
+    def _snapshot_resources(self) -> bytes:
+        if getattr(self, "_externally_supplied", False):
+            raise ValueError("externally supplied engine requires its owner's startup binding")
+        if not self.spec.memory or self.spec.async_:
+            raise ValueError("this provider requires an explicit resource transfer contract")
+        # Inspect an existing, idle single-connection pool. Acquiring a new
+        # connection here could silently snapshot a different empty database.
+        pool = self._engine.pool
+        record = vars(pool).get("connection")
+        driver = getattr(record, "driver_connection", None)
+        if driver is None or getattr(record, "in_use", True) or getattr(driver, "in_transaction", True):
+            raise ValueError("snapshot requires an idle, initialized single connection")
+        if not callable(getattr(driver, "serialize", None)) or not callable(getattr(driver, "deserialize", None)):
+            raise ValueError("driver has no reversible snapshot capability")
+        return driver.serialize()
+
+    def _restore_resources(self, payload: bytes) -> None:
+        engine, _ = self.ensure()
+        try:
+            handle = engine.raw_connection()
+            try:
+                handle.driver_connection.deserialize(payload)
+            finally:
+                handle.close()
+        except BaseException:
+            engine.dispose()
+            object.__setattr__(self, "_engine", None)
+            object.__setattr__(self, "_maker", None)
+            raise
+
     def _build_with_fallbacks(self) -> Tuple[Any, SessionFactory]:
         from tigrbl_core._spec.engine_spec import EngineSpec
         from tigrbl_core._spec.plugins import load_engine_plugins
@@ -132,6 +166,8 @@ class EngineProvider(EngineProviderBase):
         return mk()  # type: ignore[misc]
 
     def __post_init__(self) -> None:
+        if self._engine is not None or self._maker is not None:
+            object.__setattr__(self, "_externally_supplied", True)
         if self.spec.async_:
 
             async def _get_db() -> Any:

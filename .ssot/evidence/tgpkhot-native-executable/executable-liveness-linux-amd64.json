@@ -1,0 +1,313 @@
+{
+  "base_commit": "7ccde8378efaf7900c1d106dfee7acb7699eb2c6",
+  "blockers": {
+    "lowering": 24
+  },
+  "combined_artifact_emitted": false,
+  "control": {
+    "cache_entries": 837,
+    "conservative_bodies": 19765,
+    "execution_chain_bodies": 245,
+    "ordered_startup_slots": 147177,
+    "random_states": 1
+  },
+  "control_sha256": "3763d9bf1c191c707b26d048fa94cb16c14b2576aa4c7fe593fc5facb7efd5d8",
+  "current": {
+    "cache_entries": 837,
+    "conservative_bodies": 19765,
+    "execution_chain_bodies": 245,
+    "ordered_startup_slots": 147177,
+    "random_states": 1
+  },
+  "dispatch_issues": [],
+  "fixture_sha256": "461ab0cfd477f03a09316ca421460b13ff37411ac3236ec7b1bc56c3f3359150",
+  "functions_checked": 20010,
+  "inner_methods": [
+    "SocketRecord.create"
+  ],
+  "linux_tests": 180,
+  "liveness": {
+    "closed_mappings": 0,
+    "closed_sites": 0,
+    "omitted_entries": 0,
+    "retained_reasons": {
+      "external or untracked owner": 2,
+      "mutable or observable global": 4,
+      "shared storage": 596
+    }
+  },
+  "native_probe": {
+    "closed": {
+      "blockers": [],
+      "emitted": true,
+      "functions": 3,
+      "omitted": 1,
+      "results": [
+        6,
+        25
+      ],
+      "targets": {
+        "closed": 1,
+        "multiple_targets": [
+          {
+            "body": "__main__.make_entry.<locals>.closed",
+            "offset": 42,
+            "targets": [
+              "__main__.make_entry.<locals>.add",
+              "__main__.make_entry.<locals>.square"
+            ]
+          }
+        ],
+        "open": 0,
+        "open_reasons": {},
+        "partial_sets": 0
+      }
+    },
+    "escaped": {
+      "blockers": [
+        "__main__.make_entry.<locals>.unbounded: unlinked global 'eval'"
+      ],
+      "emitted": false,
+      "functions": 4,
+      "omitted": 0,
+      "results": [],
+      "targets": {
+        "closed": 1,
+        "multiple_targets": [],
+        "open": 2,
+        "open_reasons": {
+          "runtime value": 2
+        },
+        "partial_sets": 0
+      }
+    },
+    "mixed": {
+      "blockers": [
+        "__main__.make_entry.<locals>.unbounded: unlinked global 'eval'"
+      ],
+      "emitted": false,
+      "functions": 4,
+      "omitted": 0,
+      "results": [],
+      "targets": {
+        "closed": 1,
+        "multiple_targets": [],
+        "open": 1,
+        "open_reasons": {
+          "runtime value": 1
+        },
+        "partial_sets": 0
+      }
+    }
+  },
+  "operations": 30,
+  "previous_functions_checked": 20010,
+  "probe_source_sha256": "c9b801029bfd53c2be459c5190116dfe2c0ae1dd184df88c04f3106d6069b450",
+  "python": "3.13.18",
+  "remaining": [
+    {
+      "detail": "FullConstructor.find_python_module: unlinked global '__import__'",
+      "offset": 60,
+      "stage": "lowering"
+    },
+    {
+      "detail": "FullConstructor.find_python_name: unlinked global '__import__'",
+      "offset": 122,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.orm.instrumentation._generate_init: unlinked global 'exec'",
+      "offset": 204,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.util.langhelpers._exec_code_in_env: unlinked global 'exec'",
+      "offset": 2,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.util.typing.eval_expression: unlinked global 'eval'",
+      "offset": 230,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.util.typing.eval_expression: unlinked global 'eval'",
+      "offset": 202,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.util.preloaded._ModuleRegistry.import_prefix: unlinked global '__import__'",
+      "offset": 260,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.dialects._auto_fn: unlinked global '__import__'",
+      "offset": 194,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.util.langhelpers.attrsetter: unlinked global 'exec'",
+      "offset": 60,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.util.langhelpers.monkeypatch_proxied_specials: unlinked global 'exec'",
+      "offset": 606,
+      "stage": "lowering"
+    },
+    {
+      "detail": "typing_extensions.get_annotations: unlinked global 'eval'",
+      "offset": 1692,
+      "stage": "lowering"
+    },
+    {
+      "detail": "typing_extensions._eval_with_owner: unlinked global 'eval'",
+      "offset": 1216,
+      "stage": "lowering"
+    },
+    {
+      "detail": "loader: unlinked global '__import__'",
+      "offset": 2,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.engine.default.DefaultDialect.load_provisioning: unlinked global '__import__'",
+      "offset": 94,
+      "stage": "lowering"
+    },
+    {
+      "detail": "jinja2.environment.Environment._compile: unlinked global 'compile'",
+      "offset": 2,
+      "stage": "lowering"
+    },
+    {
+      "detail": "jinja2.utils.import_string: unlinked global '__import__'",
+      "offset": 112,
+      "stage": "lowering"
+    },
+    {
+      "detail": "jinja2.utils.import_string: unlinked global '__import__'",
+      "offset": 144,
+      "stage": "lowering"
+    },
+    {
+      "detail": "fake_traceback: unlinked global 'compile'",
+      "offset": 124,
+      "stage": "lowering"
+    },
+    {
+      "detail": "fake_traceback: unlinked global 'exec'",
+      "offset": 726,
+      "stage": "lowering"
+    },
+    {
+      "detail": "PluginLoader.register.<locals>.load: unlinked global '__import__'",
+      "offset": 4,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.orm.clsregistry._class_resolver.__call__: unlinked global 'eval'",
+      "offset": 4,
+      "stage": "lowering"
+    },
+    {
+      "detail": "sqlalchemy.sql.lambdas.AnalyzedFunction._rewrite_code_obj: unlinked global 'exec'",
+      "offset": 304,
+      "stage": "lowering"
+    },
+    {
+      "detail": "jinja2.environment.Template.from_code: unlinked global 'exec'",
+      "offset": 30,
+      "stage": "lowering"
+    },
+    {
+      "detail": "jinja2.loaders.ModuleLoader.load: unlinked global '__import__'",
+      "offset": 124,
+      "stage": "lowering"
+    }
+  ],
+  "report_sha256": "03bad3be29e30fe192a876fc4e1e09265c3d36b1ef79b9fea65cea63f76bd3f9",
+  "same_blocker_sites": true,
+  "scope": "Call target counts refer to emitted CALL, CALL_KW and CALL_FUNCTION_EX sites. A known callable can still consume unbounded source or an import name. Escape-sensitive removal requires all captured aliases to have supported uses.",
+  "served": false,
+  "sources": {
+    "pkgs/045_kernel/tigrbl_kernel/tests/test_behavior_analysis.py": "2ec920b564e1fd074db3955897db8d83b8fa91cb91d59173ce5df5bde9315585",
+    "pkgs/045_kernel/tigrbl_kernel/tests/test_executable_native.py": "04ba82bd514b7359c105a5d19114f720ad36b73e579edd45a6a081e8e7c1d71a",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/__init__.py": "ef4cce942eee05b1e07f191626131b086c75f3ed88c3ea84869ba0b5c1cd3f23",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/aliases.py": "989d2b6069741aec14680c945d70a0506eab4cddc174a07ec604b6dc96676048",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/analysis.py": "1c3e7604f7eaaa9eb4dde5b802226126b68c13168c1d896a0c0549e4e00261a8",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/artifact.py": "d1eef4a68f6bc0262a13803bfd3e19a0d566a2f41b6678ee96b33a90a9b40a3a",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/cache_state.py": "045e3414a25c738ee908fed49b3d91edb54698edfb2ba9c09eaa14ace98a23d3",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/code_units.py": "5073ed8e1f26fc321faebd6325ca2c63c419454fc23d70e3f7daeacabf033476",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/compiler.py": "2db3447cc601201eb2bd8264c413d903f4d49c7fa385888db56542007f13c83f",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/demand.py": "fbb10e951f56a065d758b8690f12d4dde31825fe49ee02e1df2548f0480e5eec",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/dispatch.py": "5ac5843b7d03490c63d3d80c1a36c674a5e2bd7edce6840231868a2de633171a",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/emit_c.py": "eb784faca6643b3f328968a9aeda34160aed617b2cb8239dba54667ca9ba6d54",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/escape.py": "fa946c4c8b0e33d30581186c36c7b27dd0c07015b33ecb4eb6d7ea1603acf9e1",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/flow.py": "6aa719dd1f3d8e5dbed760a654dd4e5149e6794a08a61964e4cd41b1f5098e79",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/graph.py": "6abb96193350c711eee8f6a8a34065dfaf85fd2b721975f1d1fe3d1a24ec3eef",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/heap.py": "e23b732b8ed952bbb33ade81afbe166db3fef53af2a62d36c028c4fa73052851",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/import_units.py": "d4d024d693b6c1a97f82f0aa5c7ba5678d8f82548ed9bf003c6089c5d72ca187",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/interpreter.py": "95a6fb868d2ee7501540c73e5e718a0d1b5304b343c7b478301aa5829cee7fec",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/ir.py": "17eeb80e25ceea144176e4e17b3be8e500e9d0cd8a5cfa8801469723c444a756",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/link.py": "771c67d08b3bfe11303174a600f4d62af9e3efbbacd4f2e57f509138eec4b7c8",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/liveness.py": "646c688a1001187a40abf6cf91a413cc498d58c154113280b3bbebd75e669e1f",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/lower.py": "328d25aefcd87516ec410fae49a3290e89624a1f49675aeb0407d7aadff48da7",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/namespace_linker.py": "e1dbd3602377ab283708aa6bc90d55bec1ed6b8e99f73a051c3c57317fc88b99",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/namespaces.py": "73b4045801eb92db4d223e675483a73cff288d1a51ebdf52aae5d34c66a37a0c",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/native_deps.py": "319e24d2cd6aa93d9d43b3a4a8c94465293c7f923dc4a570d92e7798d1a92f7d",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/native_diagnostics.py": "82c107617b41362665f466072bcd3694b80d2a53bd650c25db9ee931fb39d651",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/native_dispatch.py": "d2b989ac9537eea59adc225efb114f44d4159325c35918b5d88471db69f6d77f",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/optimize.py": "7e5bdf074f536540b00aa5bd67cb581a91f8da603e57816ec1b6fc9b240908ed",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/ownership.py": "3c13994fdd65546b7f8b72ef4f4e3b8ec58f271034cfb1ec8454eb8e754b8a20",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/reachability.py": "c2976845d673934739bf0fec5b98cefbb3bd6192a6e6acd75a89305c16242120",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/replay.py": "f97add56bf12105649afb7b7a44406ea30a4f0f1f988c6dfd5c4b3c184beb09a",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/report.py": "34c2dc70340f5ebb35f15b67141bcf9f8796a3f6f398d6613a4d2b3b9eaa7aff",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/resources.py": "b7735735d830ea8a4f19ebad2495f6b864d0d02b4a0add84f452c2164ad9bc15",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/source_audit.py": "bd70556a81a652e91507c54ab8b5d7a38e5d68f48243628be418834dda5f7381",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/specialize.py": "e6da5e2d80913e35afc6e419bc517b59845273228d79d6a5b89c92b4e291d5c9",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/startup.py": "0305788718adceb5470fe153d9dec72199ffc159058220bbd468daf3dc80d568",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/startup_order.py": "e1fa8e482790640d0d29169fb941e3bc81b9e666b4dcf88a3cc09a55e4d32cdb",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/targets.py": "0de9714a4343c69d17c5804c9ddda76f1bc631055203f950b9bcc373bd1c9ba5",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/values.py": "466270032a115abf30f4d95adbb787da85de04880f178285c8e44df523330b37",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/weak_owners.py": "906877b6f15a6bfb243543db0c36523fea38a8ec2fa405d22d40a40d01154cb4"
+  },
+  "target": "linux/amd64",
+  "target_sets": {
+    "closed": 14741,
+    "multiple_targets": [
+      {
+        "body": "sqlalchemy.util.langhelpers.duck_type_collection",
+        "offset": 242,
+        "targets": [
+          "builtins.isinstance",
+          "builtins.issubclass"
+        ]
+      },
+      {
+        "body": "sqlalchemy.util.langhelpers.duck_type_collection",
+        "offset": 290,
+        "targets": [
+          "builtins.isinstance",
+          "builtins.issubclass"
+        ]
+      },
+      {
+        "body": "sqlalchemy.util.langhelpers.duck_type_collection",
+        "offset": 338,
+        "targets": [
+          "builtins.isinstance",
+          "builtins.issubclass"
+        ]
+      }
+    ],
+    "open": 56215,
+    "open_reasons": {
+      "analysis budget": 271,
+      "runtime value": 53583,
+      "variadic call": 2361
+    },
+    "partial_sets": 8
+  },
+  "windows_tests": 103
+}

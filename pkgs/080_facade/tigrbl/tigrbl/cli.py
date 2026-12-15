@@ -10,6 +10,7 @@ import importlib.util
 import inspect
 import json
 import shutil
+import subprocess
 import sys
 import warnings
 from dataclasses import dataclass
@@ -698,6 +699,17 @@ def _build_parser() -> argparse.ArgumentParser:
     add_target(sp, required=True)
     add_server_flags(sp)
 
+    for command in ("discover", "analyze"):
+        sp = subparsers.add_parser(command, help="Inventory captured code or audit object linking without emission")
+        sp.add_argument("--app", required=True)
+        sp.add_argument("--report", required=True, type=Path)
+
+    sp = subparsers.add_parser("export", help="Compile a Linux/amd64 native app")
+    sp.add_argument("--app", required=True, help="App target as <module:attr> or <path.py:attr>")
+    sp.add_argument("--output", required=True, type=Path)
+    sp.add_argument("--discovery-report", type=Path, help="Write the callable inventory before native emission")
+    sp.add_argument("--resource", type=Path, action="append", default=[], help="Embed a file or directory")
+
     sp = subparsers.add_parser("capabilities", help="Show CLI/server/engine capabilities")
     add_target(sp, required=False)
     add_server_flags(sp)
@@ -867,6 +879,36 @@ def _handle_capabilities(args: argparse.Namespace) -> int:
     return 0
 
 
+def _native_export_verifier():
+    runner = importlib.util.find_spec("tgpkhot")
+    if runner is None or runner.origin is None:
+        return None
+    runner_origin = Path(runner.origin).resolve()
+    probe = """
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+import sys
+
+spec = spec_from_file_location("tgpkhot", sys.argv[1])
+package = module_from_spec(spec)
+sys.modules[spec.name] = package
+spec.loader.exec_module(package)
+from tgpkhot.loader import load_program
+load_program(Path(sys.argv[2]))
+"""
+
+    def verify(artifact):
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", "-c", probe, str(runner_origin), str(artifact)],
+            capture_output=True, text=True,
+        )
+        if result.returncode:
+            detail = result.stderr.strip().splitlines()
+            raise ValueError(f"isolated TGPKHOT load failed: {detail[-1] if detail else result.returncode}")
+
+    return verify
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
@@ -882,6 +924,34 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _handle_openrpc(args)
             case "doctor":
                 return _handle_doctor(args)
+            case "discover" | "analyze":
+                from tigrbl_kernel.executable.compiler import prepare
+                from tigrbl_kernel.executable.graph import capture_app
+                from tigrbl_kernel.executable.report import write_discovery_report
+
+                try:
+                    app = _load_target_object(args.app)
+                    kernel = app.runtime.kernel if isinstance(app, TigrblApp) else None
+                    graph = capture_app(kernel, app, max_nodes=None, include_native_state=True)
+                    write_discovery_report(prepare(graph), args.report, audit=args.command == "analyze")
+                except (ValueError, OSError) as exc:
+                    raise CLIError(f"Program analysis failed: {exc}") from exc
+                print(args.report)
+                return 0
+            case "export":
+                from tigrbl_kernel.executable.artifact import build_native_artifact
+
+                try:
+                    app = _load_target_object(args.app)
+                    kernel = app.runtime.kernel if isinstance(app, TigrblApp) else None
+                    executable = build_native_artifact(
+                        app, args.output, kernel=kernel, discovery_report=args.discovery_report,
+                        resources=args.resource, verify=_native_export_verifier(),
+                    )
+                except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+                    raise CLIError(f"Native export failed: {exc}") from exc
+                print(executable)
+                return 0
             case "capabilities":
                 return _handle_capabilities(args)
             case "migrations":

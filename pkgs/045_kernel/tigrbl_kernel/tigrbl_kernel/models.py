@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterator, Mapping, Tuple
+from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, Mapping, Tuple
 
 from tigrbl_atoms.types import PhaseTreeNode
 from tigrbl_core._spec.binding_spec import RestRequestJson
 from tigrbl_core._spec.operation_security import OperationSecurity
+
+if TYPE_CHECKING:
+    from tigrbl_core._spec.op_spec import OpSpec
 
 try:
     from tigrbl_typing.phases import MAINLINE_PHASES, ERROR_PHASES, phase_info
@@ -397,6 +400,8 @@ class KernelPlan:
     packed: PackedKernel | None = None
     rest_exact_request_json: Mapping[str, RestRequestJson] = field(default_factory=dict)
     rest_array_programs: frozenset[int] = frozenset()
+    source_specs: tuple[OpSpec, ...] = field(default=(), repr=False, compare=False)
+    source_opviews: tuple[OpView | None, ...] = field(default=(), repr=False, compare=False)
     _appspec_mapping: Dict[str, Dict[str, list[str]]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -413,6 +418,9 @@ class KernelPlan:
             self._operation_ids[key] = None if key in self._operation_ids else index
 
     session_entries: dict = field(default_factory=dict, repr=False, compare=False)
+    source_sessions: Mapping[tuple[str, str], tuple[Callable, Callable]] = field(
+        default_factory=dict, repr=False, compare=False
+    )
     _session_bindings: dict = field(
         default_factory=dict, init=False, repr=False, compare=False
     )

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 from typing import Any, Mapping
 
@@ -238,7 +238,13 @@ def _compose_operation(ingress, operation, egress):
     return merged
 
 
-def _compile_plan(self: Any, app: Any) -> KernelPlan:
+@dataclass(frozen=True, slots=True)
+class _SemanticCompilation:
+    plan: KernelPlan
+    rest_exact_route_to_program: Mapping[tuple[str, str], int]
+
+
+def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
     app = _canonicalize_app(app)
 
     from tigrbl_core._spec.binding_spec import (
@@ -257,6 +263,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
     opkey_to_meta: dict[OpKey, int] = {}
     phase_chains: dict[int, Mapping[str, list[StepFn]]] = {}
     opviews: list[OpView | None] = []
+    specs: list[OpSpec] = []
     rest_exact_route_to_program: dict[tuple[str, str], int] = {}
     rest_exact_request_json: dict[str, RestRequestJson] = {}
     rest_array_programs: set[int] = set()
@@ -268,6 +275,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
     actions: set[str] = set()
     for model in _compile_models(app):
         for sp in _opspecs(model):
+            specs.append(sp)
             meta_index = len(opmeta)
             target = (getattr(sp, "target", sp.alias) or sp.alias).lower()
             security = getattr(sp, "security", None)
@@ -503,11 +511,13 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
     from .protocol_chains import link_carrier
 
     session_entries = {}
+    source_sessions = {}
     for (proto, path), handler in getattr(app, "_tigrbl_session_entries", {}).items():
         bucket = route_data.get(proto, {})
         if path in bucket.get("exact", {}):
             raise ValueError(f"conflicting session and operation binding {proto} {path}")
         entry = link_carrier(handler)
+        source_sessions[proto, path] = entry, handler
         if "{" in path and "}" in path:
             pattern, _ = _compile_path_pattern(path)
             session_entries.setdefault((proto, None), []).append((pattern, entry))
@@ -516,10 +526,13 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
 
     semantic = KernelPlan(
         session_entries=session_entries,
+        source_sessions=source_sessions,
         proto_indices=route_data,
         rest_exact_request_json=rest_exact_request_json,
         rest_array_programs=frozenset(rest_array_programs),
         opmeta=tuple(opmeta),
+        source_specs=tuple(specs),
+        source_opviews=tuple(opviews),
         opkey_to_meta=opkey_to_meta,
         ingress_chain=ingress_chain,
         phase_chains=phase_chains,
@@ -528,11 +541,17 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
         mainline_phases=mainline_phases,
         error_phases=error_phases,
     )
+    return _SemanticCompilation(semantic, rest_exact_route_to_program)
+
+
+def _compile_plan(self: Any, app: Any) -> KernelPlan:
+    compiled = _compile_semantic_plan(self, app)
+    semantic = compiled.plan
     try:
         packed = self._pack_kernel_plan(
             semantic,
-            opviews=tuple(opviews),
-            rest_exact_route_to_program=rest_exact_route_to_program,
+            opviews=semantic.source_opviews,
+            rest_exact_route_to_program=compiled.rest_exact_route_to_program,
         )
     except TypeError:
         packed = self._pack_kernel_plan(semantic)
@@ -547,7 +566,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
         )
     )
     if packed is not None and has_phase_tree_metadata:
-        for program_id in range(len(opmeta)):
+        for program_id in range(len(semantic.opmeta)):
             offset = (
                 packed.program_phase_tree_offsets[program_id]
                 if program_id < len(packed.program_phase_tree_offsets)

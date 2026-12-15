@@ -1,0 +1,3069 @@
+{
+  "artifact_emitted": false,
+  "baseline_overlay": {
+    "demand.py": "0dec0b948b8b8e5966b3d1c1618daa02501f7c6a067296810ffc6098c6389b52",
+    "emit_c.py": "f233765aad2aec5aa77c5af552604f8c24dc82a52d8eae51f1f04f25cd233178",
+    "heap.py": "163ef5aa7c364b3b13d9968e8541958a0d8a9b8a18ac9eb5b78af7c87e0ae441",
+    "native_diagnostics.py": "7ea69a5956e29fea722686a45007bb2547a7cf86746360aa229e127e4f04e6f4"
+  },
+  "conservative_sites": 24,
+  "control": {
+    "blockers": {
+      "lowering": 24
+    },
+    "functions": 20010,
+    "metrics": {
+      "bounded_imports": 1,
+      "cache_entries": 837,
+      "captured_globals": 3,
+      "conservative_bodies": 20008,
+      "context_edges": 2533,
+      "context_revisits": 920,
+      "execution_chain_bodies": 2,
+      "execution_contexts": 20246,
+      "fused_imports": 600,
+      "global_mapping_stores": 6,
+      "linked_module_objects": 9,
+      "missing_imports": 41,
+      "module_escapes": 191,
+      "module_fields": 10723,
+      "module_globals": 17,
+      "module_slots": 213,
+      "native_module_initializers": 110,
+      "ordered_startup_slots": 147177,
+      "payload_bytes": 28578,
+      "populated_caches": 15,
+      "proven_branches": 70,
+      "random_states": 1,
+      "reachable_blocks": 151615,
+      "resolved_calls": 4729,
+      "resource_weak_relocations": 30,
+      "resource_weak_targets": 5,
+      "retained_callable_slots": 14449,
+      "shared_bytes": 16891,
+      "specialized_bodies": 1,
+      "specialized_calls": 73,
+      "stored_bytes": 15284,
+      "wildcard_imports": 44
+    },
+    "sha256": "fe2a82fce885bc6d07ed72abc9772b5a51c8256dd78fd10e9303d802b97693c2"
+  },
+  "current": {
+    "blockers": {
+      "lowering": 24
+    },
+    "functions": 20010,
+    "metrics": {
+      "allocation_sites": 26,
+      "bounded_imports": 1,
+      "cache_entries": 837,
+      "captured_globals": 3,
+      "conservative_bodies": 19765,
+      "context_edges": 2533,
+      "context_revisits": 920,
+      "execution_chain_bodies": 245,
+      "execution_contexts": 20246,
+      "fused_imports": 600,
+      "global_mapping_stores": 6,
+      "identity_edges": 390,
+      "linked_module_objects": 9,
+      "missing_imports": 41,
+      "module_escapes": 191,
+      "module_fields": 10723,
+      "module_globals": 17,
+      "module_slots": 213,
+      "native_module_initializers": 110,
+      "object_contexts": 269,
+      "object_visits": 409,
+      "object_writes": 17,
+      "ordered_startup_slots": 147177,
+      "payload_bytes": 28578,
+      "populated_caches": 15,
+      "proven_branches": 70,
+      "random_states": 1,
+      "reachable_blocks": 151615,
+      "resolved_calls": 4729,
+      "resource_weak_relocations": 30,
+      "resource_weak_targets": 5,
+      "retained_callable_slots": 14449,
+      "shared_bytes": 16891,
+      "specialized_bodies": 1,
+      "specialized_calls": 73,
+      "stored_bytes": 15284,
+      "wildcard_imports": 44
+    },
+    "sha256": "3763d9bf1c191c707b26d048fa94cb16c14b2576aa4c7fe593fc5facb7efd5d8"
+  },
+  "dispatch_issues": [],
+  "edges": [
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity._trace_identity",
+      "kind": "call",
+      "offset": 426,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.invocation_identity",
+      "kind": "call",
+      "offset": 80,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.invocation_identity",
+      "kind": "call",
+      "offset": 120,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.invocation_identity",
+      "kind": "call",
+      "offset": 146,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.invocation_identity",
+      "kind": "call",
+      "offset": 184,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.invocation_identity",
+      "kind": "call",
+      "offset": 222,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_atoms.protocol_scope.scope_type"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 486,
+      "target": "tigrbl_atoms.atoms.ingress.identity._legacy_transport_session"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 702,
+      "target": "tigrbl_atoms.atoms.ingress.identity._opaque"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 754,
+      "target": "tigrbl_atoms.atoms.ingress.identity._opaque"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 806,
+      "target": "tigrbl_atoms.atoms.ingress.identity._opaque"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 1196,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 1224,
+      "target": "tigrbl_atoms.atoms.ingress.identity._trusted_correlation"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 1258,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 1308,
+      "target": "tigrbl_atoms.atoms.ingress.identity._trace_identity"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 1368,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity",
+      "kind": "call",
+      "offset": 1406,
+      "target": "tigrbl_atoms.atoms.ingress.identity._uuid_hex"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.transport.asgi_channel.bind_asgi_ingress",
+      "kind": "call",
+      "offset": 82,
+      "target": "tigrbl_atoms.atoms.transport.asgi_channel._observe_webtransport_close"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.transport.asgi_channel.bind_asgi_ingress",
+      "kind": "call",
+      "offset": 280,
+      "target": "tigrbl_atoms.atoms.ingress.identity.prepare_transport_identity"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.transport.asgi_channel.bind_asgi_ingress",
+      "kind": "call",
+      "offset": 362,
+      "target": "tigrbl_typing.trace.transport_name"
+    },
+    {
+      "caller": "tigrbl_atoms.atoms.transport.asgi_channel.bind_asgi_ingress",
+      "kind": "call",
+      "offset": 372,
+      "target": "tigrbl_typing.trace.emit_trace"
+    },
+    {
+      "caller": "tigrbl_atoms.protocol_scope.project_asgi_scope",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_atoms.protocol_scope._cached_scope"
+    },
+    {
+      "caller": "tigrbl_atoms.protocol_scope.project_asgi_scope",
+      "kind": "call",
+      "offset": 46,
+      "target": "tigrbl_atoms.protocol_scope._read_scope_type"
+    },
+    {
+      "caller": "tigrbl_atoms.protocol_scope.project_asgi_scope",
+      "kind": "constructor",
+      "offset": 156,
+      "target": "tigrbl_atoms.protocol_scope.AsgiScope.__init__"
+    },
+    {
+      "caller": "tigrbl_atoms.protocol_scope.scope_type",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_atoms.protocol_scope._cached_scope"
+    },
+    {
+      "caller": "tigrbl_atoms.protocol_scope.scope_type",
+      "kind": "call",
+      "offset": 88,
+      "target": "tigrbl_atoms.protocol_scope.project_asgi_scope"
+    },
+    {
+      "caller": "tigrbl_atoms.types.PhaseTreeEdge.__init__",
+      "kind": "bound call",
+      "offset": 102,
+      "target": "tigrbl_atoms.types.PhaseTreeEdge.__post_init__"
+    },
+    {
+      "caller": "tigrbl_atoms.types.error_phase_for",
+      "kind": "call",
+      "offset": 40,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_atoms.types.select_error_edge",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_atoms.types.error_phase_for"
+    },
+    {
+      "caller": "tigrbl_atoms.types.select_error_edge",
+      "kind": "constructor",
+      "offset": 136,
+      "target": "tigrbl_atoms.types.PhaseTreeEdge.__init__"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App.__call__",
+      "kind": "property",
+      "offset": 8,
+      "target": "tigrbl_concrete._concrete._app.App.runtime"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App.__call__",
+      "kind": "bound call",
+      "offset": 52,
+      "target": "tigrbl_runtime.runtime.runtime.Runtime.dispatch_asgi"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._handle_http_prelude",
+      "kind": "call",
+      "offset": 98,
+      "target": "tigrbl_concrete._concrete._app._serve_mounted_app"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._handle_http_prelude",
+      "kind": "call",
+      "offset": 186,
+      "target": "tigrbl_concrete.system.static._serve_static"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._handle_lifespan",
+      "kind": "call",
+      "offset": 214,
+      "target": "tigrbl_concrete._concrete._router._default_lifespan_context"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._handle_lifespan",
+      "kind": "bound call",
+      "offset": 336,
+      "target": "tigrbl_concrete._concrete.tigrbl_app.TigrblApp.run_event_handlers"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._handle_lifespan",
+      "kind": "bound call",
+      "offset": 424,
+      "target": "tigrbl_concrete._concrete._app.App._run_boot_warmup"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._handle_lifespan",
+      "kind": "bound call",
+      "offset": 776,
+      "target": "tigrbl_concrete._concrete.tigrbl_app.TigrblApp.run_event_handlers"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._run_boot_warmup",
+      "kind": "property",
+      "offset": 124,
+      "target": "tigrbl_concrete._concrete._app.App.runtime"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App._run_boot_warmup",
+      "kind": "bound call",
+      "offset": 166,
+      "target": "tigrbl_runtime.runtime.runtime.Runtime.compile"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete.tigrbl_app.TigrblApp._tigrbl_security_dependencies",
+      "kind": "call",
+      "offset": 496,
+      "target": "tigrbl_concrete._mapping.router.include._security_dependencies"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete.tigrbl_app.TigrblApp._tigrbl_security_dependencies",
+      "kind": "call",
+      "offset": 574,
+      "target": "tigrbl_concrete._mapping.router.include._authentication_dependency"
+    },
+    {
+      "caller": "tigrbl_concrete._mapping.router.include._security_dependencies",
+      "kind": "call",
+      "offset": 16,
+      "target": "tigrbl_concrete._mapping.router.include._authentication_dependency"
+    },
+    {
+      "caller": "tigrbl_concrete.system.static._serve_static",
+      "kind": "call",
+      "offset": 410,
+      "target": "tigrbl_concrete.system.static._safe_join"
+    },
+    {
+      "caller": "tigrbl_concrete.system.static._serve_static",
+      "kind": "constructor",
+      "offset": 586,
+      "target": "tigrbl_concrete._concrete._file_response.FileResponse.__init__"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.http_spec.HttpRestBindingSpec.__init__",
+      "kind": "constructor",
+      "offset": 272,
+      "target": "tigrbl_core._spec.framing.application.binding.JsonFramingSpec.__init__"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.http_spec.HttpRestBindingSpec.__init__",
+      "kind": "bound call",
+      "offset": 354,
+      "target": "tigrbl_core._spec.bindings.http_spec.HttpRestBindingSpec.__post_init__"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.http_spec.HttpRestBindingSpec.__post_init__",
+      "kind": "call",
+      "offset": 112,
+      "target": "tigrbl_core._spec.bindings.profiles.validate_binding_profile_exchange"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.http_spec.HttpRestBindingSpec.__post_init__",
+      "kind": "call",
+      "offset": 172,
+      "target": "tigrbl_core._spec.bindings.profiles.validate_app_framing_for_binding"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.profiles.derive_session_metadata_for_framing",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.normalize_framing_spec"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.profiles.derive_websocket_subprotocol_for_framing",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.normalize_framing_spec"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.profiles.validate_app_framing_for_binding",
+      "kind": "call",
+      "offset": 146,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.normalize_framing_spec"
+    },
+    {
+      "caller": "tigrbl_core._spec.bindings.profiles.validate_binding_profile_exchange",
+      "kind": "call",
+      "offset": 116,
+      "target": "tigrbl_core._spec.bindings.exchange.normalize_exchange"
+    },
+    {
+      "caller": "tigrbl_core._spec.well_known_spec.well_known_op_alias",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_core._spec.well_known_spec.normalize_well_known_name"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver._collect_col_cfg",
+      "kind": "call",
+      "offset": 166,
+      "target": "tigrbl_core.config.resolver._extract_cfg"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver._deep_merge_dicts",
+      "kind": "call",
+      "offset": 196,
+      "target": "tigrbl_core.config.resolver._deep_merge_dicts"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver._extract_cfg",
+      "kind": "call",
+      "offset": 152,
+      "target": "tigrbl_core.config.resolver._coerce_map"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver._merge_layers",
+      "kind": "call",
+      "offset": 256,
+      "target": "tigrbl_core.config.resolver._deep_merge_dicts"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 48,
+      "target": "tigrbl_core.config.resolver._coerce_map"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 106,
+      "target": "tigrbl_core.config.resolver._extract_cfg"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 164,
+      "target": "tigrbl_core.config.resolver._extract_cfg"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 222,
+      "target": "tigrbl_core.config.resolver._extract_cfg"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 266,
+      "target": "tigrbl_core.config.resolver._collect_col_cfg"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 364,
+      "target": "tigrbl_core.config.resolver._extract_cfg"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 430,
+      "target": "tigrbl_core.config.resolver._coerce_map"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 460,
+      "target": "tigrbl_core.config.resolver._merge_layers"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "call",
+      "offset": 484,
+      "target": "tigrbl_core.config.resolver._normalize"
+    },
+    {
+      "caller": "tigrbl_core.config.resolver.resolve_cfg",
+      "kind": "constructor",
+      "offset": 500,
+      "target": "tigrbl_core.config.resolver.CfgView.__init__"
+    },
+    {
+      "caller": "tigrbl_core.schema.builder.helpers._input_filter_entries",
+      "kind": "call",
+      "offset": 206,
+      "target": "tigrbl_core.schema.builder.helpers._spec_python_type"
+    },
+    {
+      "caller": "tigrbl_core.schema.builder.helpers._input_selector_entries",
+      "kind": "call",
+      "offset": 232,
+      "target": "tigrbl_core.schema.builder.helpers._spec_python_type"
+    },
+    {
+      "caller": "tigrbl_core.schema.builder.helpers._normalize_py_type",
+      "kind": "call",
+      "offset": 158,
+      "target": "tigrbl_core.schema.builder.helpers._normalize_py_type"
+    },
+    {
+      "caller": "tigrbl_core.schema.builder.helpers._spec_python_type",
+      "kind": "call",
+      "offset": 86,
+      "target": "tigrbl_core.schema.builder.helpers._normalize_py_type"
+    },
+    {
+      "caller": "tigrbl_core.schema.builder.helpers._spec_python_type",
+      "kind": "call",
+      "offset": 152,
+      "target": "tigrbl_core.schema.builder.helpers._storage_python_type"
+    },
+    {
+      "caller": "tigrbl_core.schema.builder.helpers._storage_python_type",
+      "kind": "call",
+      "offset": 140,
+      "target": "tigrbl_core.schema.builder.helpers._normalize_py_type"
+    },
+    {
+      "caller": "tigrbl_kernel._build._batch_op_plan_from_policy",
+      "kind": "constructor",
+      "offset": 438,
+      "target": "tigrbl_kernel.models.BatchOpPlan.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel._build._batch_policy_for_meta",
+      "kind": "call",
+      "offset": 214,
+      "target": "tigrbl_kernel.utils._opspecs"
+    },
+    {
+      "caller": "tigrbl_kernel._build._batch_policy_for_meta",
+      "kind": "call",
+      "offset": 334,
+      "target": "tigrbl_kernel._build._batch_policy_for_op"
+    },
+    {
+      "caller": "tigrbl_kernel._build._batch_policy_for_meta",
+      "kind": "call",
+      "offset": 336,
+      "target": "tigrbl_kernel._build._batch_op_plan_from_policy"
+    },
+    {
+      "caller": "tigrbl_kernel._build._batch_policy_for_op",
+      "kind": "call",
+      "offset": 16,
+      "target": "tigrbl_core.config.resolver.resolve_cfg"
+    },
+    {
+      "caller": "tigrbl_kernel._build._batch_policy_for_op",
+      "kind": "bound call",
+      "offset": 38,
+      "target": "tigrbl_core.config.resolver.CfgView.as_dict"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build",
+      "kind": "bound call",
+      "offset": 26,
+      "target": "tigrbl_kernel._build._build_op"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_egress",
+      "kind": "call",
+      "offset": 184,
+      "target": "tigrbl_kernel._build._is_batch_domain_run"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_egress",
+      "kind": "call",
+      "offset": 524,
+      "target": "tigrbl_kernel.atoms._wrap_atom"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_egress",
+      "kind": "call",
+      "offset": 658,
+      "target": "tigrbl_kernel._build._prepend_phase_db_binding"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_ingress",
+      "kind": "call",
+      "offset": 184,
+      "target": "tigrbl_kernel._build._is_batch_domain_run"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_ingress",
+      "kind": "call",
+      "offset": 524,
+      "target": "tigrbl_kernel.atoms._wrap_atom"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_ingress",
+      "kind": "call",
+      "offset": 658,
+      "target": "tigrbl_kernel._build._prepend_phase_db_binding"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 90,
+      "target": "tigrbl_kernel._build._phase_stamp"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 190,
+      "target": "tigrbl_kernel.atoms._hook_phase_chains"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 310,
+      "target": "tigrbl_kernel.route_handlers.compile_route_handler"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 526,
+      "target": "tigrbl_kernel.utils._opspecs"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 622,
+      "target": "tigrbl_kernel.atoms._inject_dependency_atoms"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 806,
+      "target": "tigrbl_kernel.atoms._is_persistent"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 836,
+      "target": "tigrbl_kernel._build._batch_policy_for_op"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 910,
+      "target": "tigrbl_kernel.atoms._inject_atoms"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 928,
+      "target": "tigrbl_kernel.atoms._inject_dependency_atoms"
+    },
+    {
+      "caller": "tigrbl_kernel._build._build_op",
+      "kind": "call",
+      "offset": 1078,
+      "target": "tigrbl_kernel._build._prepend_phase_db_binding"
+    },
+    {
+      "caller": "tigrbl_kernel._build._compile_program_param_shape",
+      "kind": "call",
+      "offset": 552,
+      "target": "tigrbl_kernel._build._stable_name_hash64"
+    },
+    {
+      "caller": "tigrbl_kernel._build._compile_program_param_shape",
+      "kind": "call",
+      "offset": 630,
+      "target": "tigrbl_kernel._build._stable_name_hash64"
+    },
+    {
+      "caller": "tigrbl_kernel._build._compile_program_param_shape",
+      "kind": "call",
+      "offset": 750,
+      "target": "tigrbl_kernel._build._decoder_id_for_py_type"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 722,
+      "target": "tigrbl_kernel._build._program_binding_protos"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 744,
+      "target": "tigrbl_kernel._build._program_transport_kind_id"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 802,
+      "target": "tigrbl_kernel._build._program_path_param_names"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 872,
+      "target": "tigrbl_kernel._build._compile_program_param_shape"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 2146,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 2304,
+      "target": "tigrbl_kernel.utils._classify_step_lowering"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 2466,
+      "target": "tigrbl_kernel._build._structural_atom_signature"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 2494,
+      "target": "tigrbl_kernel._build._structural_atom_scope"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 2594,
+      "target": "tigrbl_kernel._build._structural_atom_opcode_key"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 3750,
+      "target": "tigrbl_kernel._build._batch_policy_for_meta"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 4254,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 4722,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 4994,
+      "target": "tigrbl_kernel._build._direct_operation"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 5100,
+      "target": "tigrbl_kernel._build._websocket_adapter"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 5738,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 9404,
+      "target": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 9426,
+      "target": "tigrbl_kernel.measure.load_packed_kernel_hot_sections"
+    },
+    {
+      "caller": "tigrbl_kernel._build._pack_kernel_plan",
+      "kind": "call",
+      "offset": 9484,
+      "target": "tigrbl_kernel.measure.measure_packed_kernel"
+    },
+    {
+      "caller": "tigrbl_kernel._build._phase_db_step",
+      "kind": "call",
+      "offset": 26,
+      "target": "tigrbl_kernel.atoms._wrap_atom"
+    },
+    {
+      "caller": "tigrbl_kernel._build._phase_stamp",
+      "kind": "call",
+      "offset": 274,
+      "target": "tigrbl_kernel.utils._opspecs"
+    },
+    {
+      "caller": "tigrbl_kernel._build._phase_stamp",
+      "kind": "bound call",
+      "offset": 508,
+      "target": "tigrbl_kernel.core.Kernel._atoms"
+    },
+    {
+      "caller": "tigrbl_kernel._build._plan_labels",
+      "kind": "bound call",
+      "offset": 46,
+      "target": "tigrbl_kernel._build._build"
+    },
+    {
+      "caller": "tigrbl_kernel._build._plan_labels",
+      "kind": "call",
+      "offset": 88,
+      "target": "tigrbl_kernel.utils._opspecs"
+    },
+    {
+      "caller": "tigrbl_kernel._build._plan_labels",
+      "kind": "call",
+      "offset": 314,
+      "target": "tigrbl_kernel.utils._label_step"
+    },
+    {
+      "caller": "tigrbl_kernel._build._prepend_phase_db_binding",
+      "kind": "call",
+      "offset": 168,
+      "target": "tigrbl_kernel._build._phase_db_step"
+    },
+    {
+      "caller": "tigrbl_kernel._build._structural_atom_opcode_key",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_kernel.utils._atom_name"
+    },
+    {
+      "caller": "tigrbl_kernel._build._structural_atom_opcode_key",
+      "kind": "call",
+      "offset": 136,
+      "target": "tigrbl_kernel.utils._label_step"
+    },
+    {
+      "caller": "tigrbl_kernel._build._structural_atom_scope",
+      "kind": "call",
+      "offset": 42,
+      "target": "tigrbl_kernel._build._step_has_route_binding"
+    },
+    {
+      "caller": "tigrbl_kernel._build._structural_atom_signature",
+      "kind": "call",
+      "offset": 54,
+      "target": "tigrbl_kernel.utils._label_step"
+    },
+    {
+      "caller": "tigrbl_kernel._build._structural_atom_signature",
+      "kind": "call",
+      "offset": 162,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel._build._structural_atom_signature",
+      "kind": "call",
+      "offset": 200,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel._build._structural_atom_signature",
+      "kind": "call",
+      "offset": 240,
+      "target": "tigrbl_kernel.utils._effect_descriptor_for_step"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_models",
+      "kind": "call",
+      "offset": 24,
+      "target": "tigrbl_kernel.utils._table_iter"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_models",
+      "kind": "call",
+      "offset": 54,
+      "target": "tigrbl_kernel._compile._well_known_path_model"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_opview_from_specs",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_kernel.opview_compiler.compile_opview_from_specs"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_plan",
+      "kind": "call",
+      "offset": 16,
+      "target": "tigrbl_kernel._compile._compile_semantic_plan"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_plan",
+      "kind": "bound call",
+      "offset": 122,
+      "target": "tigrbl_kernel._build._pack_kernel_plan"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_plan",
+      "kind": "bound call",
+      "offset": 556,
+      "target": "tigrbl_kernel._build._pack_kernel_plan"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_kernel.utils._canonicalize_app"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 74,
+      "target": "tigrbl_kernel.utils._route_payload_template"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "bound call",
+      "offset": 156,
+      "target": "tigrbl_kernel._build._build_ingress"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "bound call",
+      "offset": 190,
+      "target": "tigrbl_kernel._build._build_egress"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 220,
+      "target": "tigrbl_kernel.utils._phase_info_map"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 296,
+      "target": "tigrbl_kernel._compile._compile_models"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 326,
+      "target": "tigrbl_kernel.utils._opspecs"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "constructor",
+      "offset": 892,
+      "target": "tigrbl_kernel.models.OpMeta.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "bound call",
+      "offset": 974,
+      "target": "tigrbl_kernel.core.Kernel.get_specs"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "bound call",
+      "offset": 984,
+      "target": "tigrbl_kernel._compile._compile_opview_from_specs"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "bound call",
+      "offset": 1082,
+      "target": "tigrbl_concrete._concrete.tigrbl_app.TigrblApp._tigrbl_security_dependencies"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "bound call",
+      "offset": 1096,
+      "target": "tigrbl_kernel._build._build_op"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 1100,
+      "target": "tigrbl_kernel._compile._compose_operation"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "constructor",
+      "offset": 1416,
+      "target": "tigrbl_kernel.models.OpKey.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 1688,
+      "target": "tigrbl_kernel.utils._compile_path_pattern"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "constructor",
+      "offset": 2302,
+      "target": "tigrbl_kernel.models.OpKey.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 2736,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_kind"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 3184,
+      "target": "tigrbl_kernel._compile._route_metadata_for_binding"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "constructor",
+      "offset": 3824,
+      "target": "tigrbl_kernel.models.OpKey.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 3926,
+      "target": "tigrbl_kernel.utils._compile_path_pattern"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "call",
+      "offset": 4670,
+      "target": "tigrbl_kernel.utils._compile_path_pattern"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "constructor",
+      "offset": 4900,
+      "target": "tigrbl_kernel.models.KernelPlan.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compile_semantic_plan",
+      "kind": "constructor",
+      "offset": 4918,
+      "target": "tigrbl_kernel._compile._SemanticCompilation.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._compose_operation",
+      "kind": "call",
+      "offset": 322,
+      "target": "tigrbl_kernel.utils.deepmerge_phase_chains"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 40,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_kind"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 66,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_spec_name"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 196,
+      "target": "tigrbl_core._spec.bindings.profiles.derive_websocket_subprotocol_for_framing"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 332,
+      "target": "tigrbl_core._spec.bindings.profiles.derive_session_metadata_for_framing"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 556,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_kind"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 596,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_spec_name"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 866,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_kind"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 894,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_spec_name"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 1020,
+      "target": "tigrbl_core._spec.framing.binding_framing_spec.framing_spec_name"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._route_metadata_for_binding",
+      "kind": "call",
+      "offset": 1070,
+      "target": "tigrbl_core._spec.bindings.projection.protocol_metadata"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._well_known_path_model",
+      "kind": "call",
+      "offset": 28,
+      "target": "tigrbl_kernel._compile._pathspec_iter"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._well_known_path_model",
+      "kind": "call",
+      "offset": 146,
+      "target": "tigrbl_core._spec.well_known_spec.well_known_op_alias"
+    },
+    {
+      "caller": "tigrbl_kernel._compile._well_known_path_model",
+      "kind": "constructor",
+      "offset": 412,
+      "target": "tigrbl_core._spec.bindings.http_spec.HttpRestBindingSpec.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.__call__",
+      "kind": "call",
+      "offset": 130,
+      "target": "tigrbl_kernel.asgi_dispatch.dispatch_scope"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp._bind_session",
+      "kind": "bound call",
+      "offset": 330,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp._context_seed"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp._bind_session",
+      "kind": "bound call",
+      "offset": 740,
+      "target": "tigrbl_kernel.webtransport_session_plan.WebTransportSessionPlan.bind_receive"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.invoke",
+      "kind": "bound call",
+      "offset": 90,
+      "target": "tigrbl_kernel.core.Kernel.kernel_plan"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.invoke",
+      "kind": "bound call",
+      "offset": 124,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp._context_seed"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.invoke",
+      "kind": "call",
+      "offset": 196,
+      "target": "tigrbl_kernel.asgi_dispatch.execute_plan"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "call",
+      "offset": 362,
+      "target": "tigrbl_kernel.asgi_dispatch.select_asgi_ingress"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "call",
+      "offset": 808,
+      "target": "tigrbl_atoms.atoms.transport.asgi_channel.bind_asgi_ingress"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "bound call",
+      "offset": 902,
+      "target": "tigrbl_concrete._concrete._app.App._handle_lifespan"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "bound call",
+      "offset": 1014,
+      "target": "tigrbl_concrete._concrete._app.App._handle_http_prelude"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "constructor",
+      "offset": 1070,
+      "target": "tigrbl_typing.gw.raw.GwRawEnvelope.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "constructor",
+      "offset": 1142,
+      "target": "tigrbl_kernel.webtransport_session_plan.WebTransportSessionPlan.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "bound call",
+      "offset": 1174,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp._bind_session"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "bound call",
+      "offset": 1286,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.invoke"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.execute_plan",
+      "kind": "call",
+      "offset": 154,
+      "target": "tigrbl_kernel.asgi_dispatch.invoke_with_channel"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.invoke_with_channel",
+      "kind": "bound call",
+      "offset": 734,
+      "target": "tigrbl_runtime.executors.packed.batch._PackedBatchMixin.should_skip_channel_prelude"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.invoke_with_channel",
+      "kind": "bound call",
+      "offset": 1372,
+      "target": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._inject_atoms",
+      "kind": "call",
+      "offset": 582,
+      "target": "tigrbl_kernel.atoms._infer_domain_subject"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._inject_atoms",
+      "kind": "call",
+      "offset": 1246,
+      "target": "tigrbl_kernel.atoms._wrap_atom"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._inject_dependency_atoms",
+      "kind": "call",
+      "offset": 426,
+      "target": "tigrbl_kernel.atoms._label_dep_atom"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._inject_dependency_atoms",
+      "kind": "call",
+      "offset": 430,
+      "target": "tigrbl_kernel.atoms._make_dep_atom_step"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._inject_dependency_atoms",
+      "kind": "call",
+      "offset": 516,
+      "target": "tigrbl_kernel.atoms._make_dep_atom_step"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._inject_dependency_atoms",
+      "kind": "call",
+      "offset": 718,
+      "target": "tigrbl_kernel.atoms._label_dep_atom"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._inject_dependency_atoms",
+      "kind": "call",
+      "offset": 722,
+      "target": "tigrbl_kernel.atoms._make_dep_atom_step"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._make_dep_atom_step",
+      "kind": "call",
+      "offset": 180,
+      "target": "tigrbl_kernel.atoms._is_async_callable"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._make_label",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_kernel.atoms._infer_domain_subject"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._use_two_args_for",
+      "kind": "call",
+      "offset": 58,
+      "target": "tigrbl_kernel.atoms._use_two_args_for_uncached"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._wrap_atom",
+      "kind": "call",
+      "offset": 18,
+      "target": "tigrbl_kernel.atoms._use_two_args_for"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._wrap_atom",
+      "kind": "call",
+      "offset": 40,
+      "target": "tigrbl_kernel.atoms._preferred_direct_run"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._wrap_atom",
+      "kind": "call",
+      "offset": 62,
+      "target": "tigrbl_kernel.atoms._use_two_args_for"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._wrap_atom",
+      "kind": "call",
+      "offset": 172,
+      "target": "tigrbl_kernel.atoms._make_label"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._wrap_atom",
+      "kind": "call",
+      "offset": 196,
+      "target": "tigrbl_kernel.atoms._policy_atom_name"
+    },
+    {
+      "caller": "tigrbl_kernel.atoms._wrap_atom",
+      "kind": "call",
+      "offset": 426,
+      "target": "tigrbl_kernel.atoms._is_async_callable"
+    },
+    {
+      "caller": "tigrbl_kernel.cache._SpecsOnceCache.get",
+      "kind": "call",
+      "offset": 164,
+      "target": "tigrbl_core._spec.column_spec.mro_collect_columns"
+    },
+    {
+      "caller": "tigrbl_kernel.cache._SpecsOnceCache.prime",
+      "kind": "bound call",
+      "offset": 36,
+      "target": "tigrbl_kernel.cache._SpecsOnceCache.get"
+    },
+    {
+      "caller": "tigrbl_kernel.cache._WeakMaybeDict.get",
+      "kind": "bound call",
+      "offset": 26,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict._use_weak"
+    },
+    {
+      "caller": "tigrbl_kernel.cache._WeakMaybeDict.pop",
+      "kind": "bound call",
+      "offset": 26,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict._use_weak"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel._atoms",
+      "kind": "call",
+      "offset": 38,
+      "target": "tigrbl_kernel.atoms._discover_atoms"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 46,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.get"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 138,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.get"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "call",
+      "offset": 212,
+      "target": "tigrbl_kernel.utils._table_iter"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 220,
+      "target": "tigrbl_kernel.core.Kernel.prime_specs"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 276,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.pop"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 332,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.pop"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 388,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.pop"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 444,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.pop"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.ensure_primed",
+      "kind": "bound call",
+      "offset": 500,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.pop"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.get_opview",
+      "kind": "bound call",
+      "offset": 46,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.get"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.get_opview",
+      "kind": "bound call",
+      "offset": 168,
+      "target": "tigrbl_kernel.core.Kernel.ensure_primed"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.get_opview",
+      "kind": "bound call",
+      "offset": 326,
+      "target": "tigrbl_kernel.cache._SpecsOnceCache.get"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.get_opview",
+      "kind": "call",
+      "offset": 352,
+      "target": "tigrbl_kernel.utils._opspecs"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.get_opview",
+      "kind": "call",
+      "offset": 426,
+      "target": "tigrbl_kernel.opview_compiler.compile_opview_from_specs"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.get_opview",
+      "kind": "call",
+      "offset": 536,
+      "target": "tigrbl_kernel.opview_compiler.compile_opview_from_specs"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.get_specs",
+      "kind": "bound call",
+      "offset": 46,
+      "target": "tigrbl_kernel.cache._SpecsOnceCache.get"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.kernel_plan",
+      "kind": "bound call",
+      "offset": 26,
+      "target": "tigrbl_kernel.core.Kernel.ensure_primed"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.kernel_plan",
+      "kind": "bound call",
+      "offset": 80,
+      "target": "tigrbl_kernel.cache._WeakMaybeDict.get"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.kernel_plan",
+      "kind": "bound call",
+      "offset": 160,
+      "target": "tigrbl_kernel._compile._compile_plan"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.kernel_plan",
+      "kind": "call",
+      "offset": 214,
+      "target": "tigrbl_kernel.utils._table_iter"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.kernel_plan",
+      "kind": "call",
+      "offset": 294,
+      "target": "tigrbl_kernel.utils._opspecs"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.kernel_plan",
+      "kind": "bound call",
+      "offset": 354,
+      "target": "tigrbl_kernel._build._plan_labels"
+    },
+    {
+      "caller": "tigrbl_kernel.core.Kernel.prime_specs",
+      "kind": "bound call",
+      "offset": 46,
+      "target": "tigrbl_kernel.cache._SpecsOnceCache.prime"
+    },
+    {
+      "caller": "tigrbl_kernel.ingress.resolve_ingress",
+      "kind": "call",
+      "offset": 498,
+      "target": "tigrbl_atoms.atoms.ingress.identity.invocation_identity"
+    },
+    {
+      "caller": "tigrbl_kernel.ingress.resolve_ingress",
+      "kind": "call",
+      "offset": 1184,
+      "target": "tigrbl_kernel.ingress.select_program"
+    },
+    {
+      "caller": "tigrbl_kernel.ingress.resolve_ingress",
+      "kind": "bound call",
+      "offset": 1410,
+      "target": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._probe_ingress_for_program"
+    },
+    {
+      "caller": "tigrbl_kernel.ingress.resolve_ingress",
+      "kind": "call",
+      "offset": 1842,
+      "target": "tigrbl_kernel.asgi_dispatch.select_asgi_operation_miss"
+    },
+    {
+      "caller": "tigrbl_kernel.ingress.resolve_ingress",
+      "kind": "call",
+      "offset": 2390,
+      "target": "tigrbl_atoms.atoms.ingress.identity.invocation_identity"
+    },
+    {
+      "caller": "tigrbl_kernel.ingress.select_program",
+      "kind": "bound call",
+      "offset": 194,
+      "target": "tigrbl_runtime.executors.packed.request_select._PackedRequestSelectMixin._require_program_id_from_ctx"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._build_compact_image_parts",
+      "kind": "call",
+      "offset": 1884,
+      "target": "tigrbl_kernel.measure._segment_step_ids"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._build_compact_image_parts",
+      "kind": "call",
+      "offset": 1934,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._build_compact_image_parts",
+      "kind": "call",
+      "offset": 2066,
+      "target": "tigrbl_kernel.measure._phase_kind_id"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._build_compact_image_parts",
+      "kind": "call",
+      "offset": 4814,
+      "target": "tigrbl_kernel.measure._http_method_id"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._build_compact_image_parts",
+      "kind": "call",
+      "offset": 4852,
+      "target": "tigrbl_kernel.measure._stable_hash64"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._build_compact_image_parts",
+      "kind": "call",
+      "offset": 5146,
+      "target": "tigrbl_kernel.measure._http_method_id"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._http_method_id",
+      "kind": "call",
+      "offset": 136,
+      "target": "tigrbl_kernel.measure._stable_hash64"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._pack_unsigned_array",
+      "kind": "call",
+      "offset": 80,
+      "target": "tigrbl_kernel.measure._pack_u8"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._pack_unsigned_array",
+      "kind": "call",
+      "offset": 118,
+      "target": "tigrbl_kernel.measure._pack_u16"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._pack_unsigned_array",
+      "kind": "call",
+      "offset": 144,
+      "target": "tigrbl_kernel.measure._pack_u32"
+    },
+    {
+      "caller": "tigrbl_kernel.measure._phase_kind_id",
+      "kind": "call",
+      "offset": 24,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.build_packed_kernel_measurement_view",
+      "kind": "call",
+      "offset": 238,
+      "target": "tigrbl_kernel.measure._build_compact_image_parts"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.load_packed_kernel_hot_sections",
+      "kind": "constructor",
+      "offset": 1102,
+      "target": "tigrbl_kernel.models.PackedHotSectionDirectory.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 54,
+      "target": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 380,
+      "target": "tigrbl_kernel.measure.build_packed_kernel_measurement_view"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 438,
+      "target": "tigrbl_kernel.measure._build_compact_image_parts"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 476,
+      "target": "tigrbl_kernel.measure._pack_unsigned_array"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 508,
+      "target": "tigrbl_kernel.measure._pack_unsigned_array"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 540,
+      "target": "tigrbl_kernel.measure._pack_unsigned_array"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 572,
+      "target": "tigrbl_kernel.measure._pack_unsigned_array"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 604,
+      "target": "tigrbl_kernel.measure._pack_unsigned_array"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 636,
+      "target": "tigrbl_kernel.measure._pack_unsigned_array"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.measure_packed_kernel",
+      "kind": "call",
+      "offset": 668,
+      "target": "tigrbl_kernel.measure._pack_unsigned_array"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view",
+      "kind": "call",
+      "offset": 16,
+      "target": "tigrbl_kernel.measure._build_compact_image_parts"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view",
+      "kind": "call",
+      "offset": 2048,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view",
+      "kind": "call",
+      "offset": 2514,
+      "target": "tigrbl_kernel.measure._build_program_segment_template_parts"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view",
+      "kind": "call",
+      "offset": 5846,
+      "target": "tigrbl_kernel.measure._pack_u64"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view",
+      "kind": "call",
+      "offset": 5938,
+      "target": "tigrbl_kernel.measure._pack_u64"
+    },
+    {
+      "caller": "tigrbl_kernel.measure.serialize_packed_kernel_measurement_view",
+      "kind": "call",
+      "offset": 6264,
+      "target": "tigrbl_kernel.measure._pack_u64"
+    },
+    {
+      "caller": "tigrbl_kernel.models.KernelPlan.__init__",
+      "kind": "bound call",
+      "offset": 1056,
+      "target": "tigrbl_kernel.models.KernelPlan.__post_init__"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler._include_in_stored_schema",
+      "kind": "call",
+      "offset": 88,
+      "target": "tigrbl_kernel.opview_compiler._supports_stored_shape"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler._include_in_stored_schema",
+      "kind": "call",
+      "offset": 122,
+      "target": "tigrbl_kernel.opview_compiler._is_input_enabled"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler._include_in_stored_schema",
+      "kind": "call",
+      "offset": 154,
+      "target": "tigrbl_kernel.opview_compiler._is_paired_enabled"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler._stored_required",
+      "kind": "call",
+      "offset": 232,
+      "target": "tigrbl_kernel.opview_compiler._storage_has_server_default"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 612,
+      "target": "tigrbl_core.schema.builder.helpers._spec_python_type"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1156,
+      "target": "tigrbl_kernel.opview_compiler._storage_requires_input"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1506,
+      "target": "tigrbl_kernel.opview_compiler._include_in_stored_schema"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1572,
+      "target": "tigrbl_kernel.opview_compiler._is_input_enabled"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1594,
+      "target": "tigrbl_kernel.opview_compiler._is_paired_enabled"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1618,
+      "target": "tigrbl_kernel.opview_compiler._storage_has_server_default"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1712,
+      "target": "tigrbl_core.schema.builder.helpers._storage_python_type"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1736,
+      "target": "tigrbl_core.schema.builder.helpers._normalize_py_type"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 1832,
+      "target": "tigrbl_kernel.opview_compiler._storage_requires_input"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 2226,
+      "target": "tigrbl_kernel.opview_compiler._stored_required"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 2322,
+      "target": "tigrbl_core.schema.builder.helpers._input_filter_entries"
+    },
+    {
+      "caller": "tigrbl_kernel.opview_compiler.compile_opview_from_specs",
+      "kind": "call",
+      "offset": 2344,
+      "target": "tigrbl_core.schema.builder.helpers._input_selector_entries"
+    },
+    {
+      "caller": "tigrbl_kernel.packed_access.link_phase_steps",
+      "kind": "call",
+      "offset": 72,
+      "target": "tigrbl_kernel.packed_access._specialize_steps"
+    },
+    {
+      "caller": "tigrbl_kernel.route_handlers.compile_route_handler",
+      "kind": "call",
+      "offset": 232,
+      "target": "tigrbl_typing.protocols.is_dependency_like"
+    },
+    {
+      "caller": "tigrbl_kernel.route_handlers.compile_route_handler",
+      "kind": "constructor",
+      "offset": 288,
+      "target": "tigrbl_atoms.route_handler.HandlerArgument.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.route_handlers.compile_route_handler",
+      "kind": "constructor",
+      "offset": 362,
+      "target": "tigrbl_atoms.route_handler.HandlerArgument.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.route_handlers.compile_route_handler",
+      "kind": "constructor",
+      "offset": 434,
+      "target": "tigrbl_atoms.route_handler.HandlerArgument.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.route_handlers.compile_route_handler",
+      "kind": "constructor",
+      "offset": 568,
+      "target": "tigrbl_atoms.route_handler.HandlerArgument.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.route_handlers.compile_route_handler",
+      "kind": "constructor",
+      "offset": 594,
+      "target": "tigrbl_atoms.route_handler.HandlerArgument.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.route_handlers.compile_route_handler",
+      "kind": "constructor",
+      "offset": 680,
+      "target": "tigrbl_atoms.route_handler.RouteHandlerPlan.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.AtomTrace.__init__",
+      "kind": "call",
+      "offset": 18,
+      "target": "tigrbl_kernel.trace.AtomTrace.<lambda>"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.OperationTrace.finish",
+      "kind": "call",
+      "offset": 120,
+      "target": "tigrbl_kernel.trace._timing"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.OperationTrace.start",
+      "kind": "call",
+      "offset": 124,
+      "target": "tigrbl_kernel.trace._iso_now"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.Timeline.add",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_typing.trace.trace_fields"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.Timeline.add",
+      "kind": "call",
+      "offset": 166,
+      "target": "tigrbl_kernel.trace._iso_now"
+    },
+    {
+      "caller": "tigrbl_kernel.trace._iso_now",
+      "kind": "call",
+      "offset": 12,
+      "target": "tigrbl_core.trace_clock.trace_timestamp"
+    },
+    {
+      "caller": "tigrbl_kernel.trace._timing",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_kernel.trace._iso_now"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.emit_operation_trace",
+      "kind": "call",
+      "offset": 624,
+      "target": "tigrbl_typing.trace.trace_fields"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.emit_operation_trace",
+      "kind": "call",
+      "offset": 862,
+      "target": "tigrbl_typing.trace.atom_timing_fields"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.record_execution",
+      "kind": "call",
+      "offset": 18,
+      "target": "tigrbl_kernel.trace._ensure_temp"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.record_execution",
+      "kind": "call",
+      "offset": 120,
+      "target": "tigrbl_atoms.protocol_scope.scope_type"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.record_execution",
+      "kind": "call",
+      "offset": 142,
+      "target": "tigrbl_typing.trace.transport_name"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.record_execution",
+      "kind": "call",
+      "offset": 412,
+      "target": "tigrbl_kernel.trace.emit_operation_trace"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.record_execution",
+      "kind": "call",
+      "offset": 612,
+      "target": "tigrbl_kernel.trace.transaction_history"
+    },
+    {
+      "caller": "tigrbl_kernel.trace.record_execution",
+      "kind": "call",
+      "offset": 968,
+      "target": "tigrbl_kernel.trace.transaction_history"
+    },
+    {
+      "caller": "tigrbl_kernel.utils._classify_step_lowering",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_kernel.utils._atom_name"
+    },
+    {
+      "caller": "tigrbl_kernel.utils._effect_descriptor_for_step",
+      "kind": "call",
+      "offset": 14,
+      "target": "tigrbl_kernel.utils._atom_name"
+    },
+    {
+      "caller": "tigrbl_kernel.utils._label_step",
+      "kind": "call",
+      "offset": 304,
+      "target": "tigrbl_kernel.utils._atom_name"
+    },
+    {
+      "caller": "tigrbl_kernel.utils._label_step",
+      "kind": "call",
+      "offset": 432,
+      "target": "tigrbl_kernel.utils._label_callable"
+    },
+    {
+      "caller": "tigrbl_kernel.utils._phase_info_map",
+      "kind": "constructor",
+      "offset": 160,
+      "target": "tigrbl_kernel.models.CompiledPhase.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.webtransport_session_plan.WebTransportSessionPlan.__init__",
+      "kind": "constructor",
+      "offset": 232,
+      "target": "tigrbl_kernel.session_lifecycle.SessionTermination.__init__"
+    },
+    {
+      "caller": "tigrbl_kernel.webtransport_session_plan.WebTransportSessionPlan.bind_receive",
+      "kind": "call",
+      "offset": 56,
+      "target": "tigrbl_atoms.atoms.transport.asgi_channel.webtransport_scope_state"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.batch._PackedBatchMixin.should_skip_channel_prelude",
+      "kind": "call",
+      "offset": 166,
+      "target": "tigrbl_atoms.atoms.ingress.scope_dispatch.direct_program"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._prepare_error_edge",
+      "kind": "call",
+      "offset": 68,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._prepare_error_edge",
+      "kind": "call",
+      "offset": 170,
+      "target": "tigrbl_atoms.types.select_error_edge"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._prepare_error_edge",
+      "kind": "bound call",
+      "offset": 344,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_rollback_edge"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._prepare_error_edge",
+      "kind": "call",
+      "offset": 382,
+      "target": "tigrbl_atoms.types.error_phase_for"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._resolve_error_segments",
+      "kind": "call",
+      "offset": 1230,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._resolve_error_segments",
+      "kind": "bound call",
+      "offset": 1282,
+      "target": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._resolve_segments_for_program"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._resolve_error_segments",
+      "kind": "call",
+      "offset": 1886,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._resolve_error_segments",
+      "kind": "bound call",
+      "offset": 2062,
+      "target": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._resolve_segments_for_program"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_error_segments",
+      "kind": "bound call",
+      "offset": 154,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_segment"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_rollback_edge",
+      "kind": "bound call",
+      "offset": 86,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_error_segments"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_segment",
+      "kind": "call",
+      "offset": 54,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_segment",
+      "kind": "bound call",
+      "offset": 98,
+      "target": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_segment_runners"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_packed",
+      "kind": "call",
+      "offset": 424,
+      "target": "tigrbl_kernel.ingress.resolve_ingress"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_packed",
+      "kind": "bound call",
+      "offset": 602,
+      "target": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 178,
+      "target": "tigrbl_runtime.executors.packed.batch._PackedBatchMixin._prepare_batch"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 758,
+      "target": "tigrbl_kernel.trace.OperationTrace.start"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 1254,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._resolve_db_acquire"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "call",
+      "offset": 1514,
+      "target": "tigrbl_kernel.trace.transaction_history"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "call",
+      "offset": 1566,
+      "target": "tigrbl_kernel.trace.transaction_history"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 2006,
+      "target": "tigrbl_kernel.core.Kernel.get_opview"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 2120,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._resolve_error_segments"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "call",
+      "offset": 2144,
+      "target": "tigrbl_atoms.atoms.ingress.binding_inputs.validate_operation"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 2292,
+      "target": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_runner"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 2362,
+      "target": "tigrbl_kernel.trace.OperationTrace.finish"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 3032,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._prepare_error_edge"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 3096,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_error_segments"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 3154,
+      "target": "tigrbl_kernel.trace.OperationTrace.finish"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 3678,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._prepare_error_edge"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 3742,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_error_segments"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "bound call",
+      "offset": 3800,
+      "target": "tigrbl_kernel.trace.OperationTrace.finish"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected",
+      "kind": "call",
+      "offset": 3896,
+      "target": "tigrbl_runtime.executors.packed.batch._PackedBatchMixin._is_persistence_exception"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "bound call",
+      "offset": 1102,
+      "target": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_selected"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "bound call",
+      "offset": 1156,
+      "target": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_packed"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "constructor",
+      "offset": 1300,
+      "target": "tigrbl_kernel.trace.OperationTrace.__init__"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "constructor",
+      "offset": 1366,
+      "target": "tigrbl_kernel.trace.AtomTrace.__init__"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "call",
+      "offset": 1400,
+      "target": "tigrbl_kernel.trace.operation_trace_scope"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "bound call",
+      "offset": 1440,
+      "target": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin._execute_packed"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "bound call",
+      "offset": 1512,
+      "target": "tigrbl_kernel.trace.OperationTrace.finish"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "call",
+      "offset": 1566,
+      "target": "tigrbl_kernel.trace.record_execution"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "bound call",
+      "offset": 1682,
+      "target": "tigrbl_kernel.trace.OperationTrace.finish"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke",
+      "kind": "call",
+      "offset": 1736,
+      "target": "tigrbl_kernel.trace.record_execution"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._resolve_segments_for_program",
+      "kind": "call",
+      "offset": 760,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._resolve_segments_for_program",
+      "kind": "call",
+      "offset": 1290,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.input_compile._PackedInputCompileMixin._schedule_compiled_input",
+      "kind": "call",
+      "offset": 102,
+      "target": "tigrbl_kernel.trace.instrument_atom"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.input_compile._PackedInputCompileMixin._schedule_compiled_input",
+      "kind": "call",
+      "offset": 128,
+      "target": "tigrbl_kernel.trace.instrument_atom"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.input_compile._PackedInputCompileMixin._schedule_compiled_input",
+      "kind": "call",
+      "offset": 252,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.request_select._PackedRequestSelectMixin._require_program_id_from_ctx",
+      "kind": "call",
+      "offset": 448,
+      "target": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._coerce_int"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.request_select._PackedRequestSelectMixin._require_program_id_from_ctx",
+      "kind": "call",
+      "offset": 552,
+      "target": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._coerce_int"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "bound call",
+      "offset": 358,
+      "target": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._resolve_segments_for_program"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "bound call",
+      "offset": 434,
+      "target": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_segment_step_ids"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "call",
+      "offset": 1186,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "call",
+      "offset": 1488,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "call",
+      "offset": 1740,
+      "target": "tigrbl_kernel.trace.instrument_atom"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "bound call",
+      "offset": 1778,
+      "target": "tigrbl_runtime.executors.packed.input_compile._PackedInputCompileMixin._schedule_compiled_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "call",
+      "offset": 1830,
+      "target": "tigrbl_kernel.packed_access.link_phase_steps"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "call",
+      "offset": 1884,
+      "target": "tigrbl_kernel.packed_access.index_operation_phases"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner",
+      "kind": "bound call",
+      "offset": 1936,
+      "target": "tigrbl_runtime.executors.packed.input_extract._PackedInputExtractMixin._link_decoded_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_runner",
+      "kind": "bound call",
+      "offset": 180,
+      "target": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_compiled_param_runner"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_runner",
+      "kind": "bound call",
+      "offset": 330,
+      "target": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_program_linear_direct_runner"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_runner",
+      "kind": "bound call",
+      "offset": 396,
+      "target": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_segment_runners"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.runner_resolve._PackedRunnerResolveMixin._resolve_program_runner",
+      "kind": "bound call",
+      "offset": 562,
+      "target": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._resolve_segments_for_program"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._probe_ingress_for_program",
+      "kind": "bound call",
+      "offset": 648,
+      "target": "tigrbl_runtime.executors.packed.error_edges._PackedErrorEdgesMixin._run_segment"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._probe_ingress_for_program",
+      "kind": "bound call",
+      "offset": 784,
+      "target": "tigrbl_runtime.executors.packed.request_select._PackedRequestSelectMixin._require_program_id_from_ctx"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_program_linear_direct_runner",
+      "kind": "bound call",
+      "offset": 260,
+      "target": "tigrbl_runtime.executors.packed.hot_context._PackedHotContextMixin._resolve_segments_for_program"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_program_linear_direct_runner",
+      "kind": "bound call",
+      "offset": 332,
+      "target": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_segment_step_ids"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_program_linear_direct_runner",
+      "kind": "call",
+      "offset": 632,
+      "target": "tigrbl_typing.phases.canonicalize_phase_input"
+    },
+    {
+      "caller": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_segment_runners",
+      "kind": "bound call",
+      "offset": 122,
+      "target": "tigrbl_runtime.executors.packed.segments._PackedSegmentsMixin._resolve_segment_step_ids"
+    },
+    {
+      "caller": "tigrbl_runtime.runtime.runtime.Runtime.compile",
+      "kind": "bound call",
+      "offset": 344,
+      "target": "tigrbl_kernel.core.Kernel.kernel_plan"
+    },
+    {
+      "caller": "tigrbl_runtime.runtime.runtime.Runtime.dispatch_asgi",
+      "kind": "callable object",
+      "offset": 32,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.__call__"
+    },
+    {
+      "caller": "tigrbl_typing.trace.emit_trace",
+      "kind": "call",
+      "offset": 30,
+      "target": "tigrbl_typing.trace.trace_fields"
+    },
+    {
+      "caller": "tigrbl_typing.trace.emit_trace",
+      "kind": "bound call",
+      "offset": 38,
+      "target": "tigrbl_kernel.trace.Timeline.add"
+    }
+  ],
+  "fixture_sha256": "461ab0cfd477f03a09316ca421460b13ff37411ac3236ec7b1bc56c3f3359150",
+  "inner_methods": [
+    "SocketRecord.create"
+  ],
+  "interpretation": "Captured receiver and call candidates are not an exhaustive proof. Control uses prior emitter, heap, demand and diagnostics on the same integrated master. No unproven callable was dropped.",
+  "linux_tests": 161,
+  "master": "7ccde8378efaf7900c1d106dfee7acb7699eb2c6",
+  "operations": 30,
+  "python": "3.13.18",
+  "remaining": [
+    {
+      "detail": "FullConstructor.find_python_module: unlinked global '__import__'",
+      "offset": 60,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/yaml/constructor.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "name"
+          }
+        ],
+        "line": 531,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "FullConstructor.find_python_name: unlinked global '__import__'",
+      "offset": 122,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/yaml/constructor.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST",
+            "name": "module_name"
+          }
+        ],
+        "line": 551,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "sqlalchemy.orm.instrumentation._generate_init: unlinked global 'exec'",
+      "offset": 204,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/orm/instrumentation.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "func_text"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "env"
+          }
+        ],
+        "line": 744,
+        "name": "exec"
+      }
+    },
+    {
+      "detail": "sqlalchemy.util.langhelpers._exec_code_in_env: unlinked global 'exec'",
+      "offset": 2,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/util/langhelpers.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "code"
+          },
+          {
+            "kind": "parameter",
+            "name": "env"
+          }
+        ],
+        "line": 316,
+        "name": "exec"
+      }
+    },
+    {
+      "detail": "sqlalchemy.util.typing.eval_expression: unlinked global 'eval'",
+      "offset": 230,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/util/typing.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "expression"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "base_globals"
+          },
+          {
+            "kind": "parameter",
+            "name": "locals_"
+          }
+        ],
+        "line": 276,
+        "name": "eval"
+      }
+    },
+    {
+      "detail": "sqlalchemy.util.typing.eval_expression: unlinked global 'eval'",
+      "offset": 202,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/util/typing.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "expression"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "cls_namespace"
+          },
+          {
+            "kind": "parameter",
+            "name": "locals_"
+          }
+        ],
+        "line": 274,
+        "name": "eval"
+      }
+    },
+    {
+      "detail": "sqlalchemy.util.preloaded._ModuleRegistry.import_prefix: unlinked global '__import__'",
+      "offset": 260,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/util/preloaded.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST",
+            "name": "module"
+          },
+          {
+            "kind": "LOAD_GLOBAL",
+            "name": "globals"
+          }
+        ],
+        "line": 139,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "sqlalchemy.dialects._auto_fn: unlinked global '__import__'",
+      "offset": 194,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/dialects/__init__.py",
+        "inputs": [
+          {
+            "constant_type": "str"
+          },
+          {
+            "kind": "LOAD_FAST",
+            "name": "dialect"
+          },
+          {
+            "operation": "CONVERT_VALUE"
+          },
+          {
+            "operation": "FORMAT_SIMPLE"
+          },
+          {
+            "operation": "BUILD_STRING"
+          }
+        ],
+        "line": 48,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "sqlalchemy.util.langhelpers.attrsetter: unlinked global 'exec'",
+      "offset": 60,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/util/langhelpers.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "code"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "env"
+          }
+        ],
+        "line": 1944,
+        "name": "exec"
+      }
+    },
+    {
+      "detail": "sqlalchemy.util.langhelpers.monkeypatch_proxied_specials: unlinked global 'exec'",
+      "offset": 606,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/util/langhelpers.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "py"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "env"
+          }
+        ],
+        "line": 950,
+        "name": "exec"
+      }
+    },
+    {
+      "detail": "typing_extensions.get_annotations: unlinked global 'eval'",
+      "offset": 1692,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/typing_extensions.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "value"
+          },
+          {
+            "kind": "parameter",
+            "name": "globals"
+          },
+          {
+            "kind": "parameter",
+            "name": "locals"
+          }
+        ],
+        "line": 4034,
+        "name": "eval"
+      }
+    },
+    {
+      "detail": "typing_extensions._eval_with_owner: unlinked global 'eval'",
+      "offset": 1216,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/typing_extensions.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "code"
+          },
+          {
+            "kind": "parameter",
+            "name": "globals"
+          },
+          {
+            "kind": "parameter",
+            "name": "locals"
+          }
+        ],
+        "line": 4116,
+        "name": "eval"
+      }
+    },
+    {
+      "detail": "loader: unlinked global '__import__'",
+      "offset": 2,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/dialects/mysql/mariadb.py",
+        "inputs": [
+          {
+            "constant_type": "str"
+          },
+          {
+            "kind": "parameter",
+            "name": "driver"
+          },
+          {
+            "operation": "BINARY_OP"
+          }
+        ],
+        "line": 54,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "sqlalchemy.engine.default.DefaultDialect.load_provisioning: unlinked global '__import__'",
+      "offset": 94,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/engine/default.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST",
+            "name": "package"
+          },
+          {
+            "constant_type": "str"
+          },
+          {
+            "operation": "BINARY_OP"
+          }
+        ],
+        "line": 510,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "jinja2.environment.Environment._compile: unlinked global 'compile'",
+      "offset": 2,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/jinja2/environment.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "source"
+          },
+          {
+            "kind": "parameter",
+            "name": "filename"
+          },
+          {
+            "constant_type": "str"
+          }
+        ],
+        "line": 709,
+        "name": "compile"
+      }
+    },
+    {
+      "detail": "jinja2.utils.import_string: unlinked global '__import__'",
+      "offset": 112,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/jinja2/utils.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "import_name"
+          }
+        ],
+        "line": 157,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "jinja2.utils.import_string: unlinked global '__import__'",
+      "offset": 144,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/jinja2/utils.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST",
+            "name": "module"
+          },
+          {
+            "constant_type": "NoneType"
+          },
+          {
+            "constant_type": "NoneType"
+          },
+          {
+            "kind": "LOAD_FAST",
+            "name": "obj"
+          },
+          {
+            "operation": "BUILD_LIST"
+          }
+        ],
+        "line": 158,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "fake_traceback: unlinked global 'compile'",
+      "offset": 124,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/jinja2/debug.py",
+        "inputs": [
+          {
+            "constant_type": "str"
+          },
+          {
+            "kind": "parameter",
+            "name": "lineno"
+          },
+          {
+            "constant_type": "int"
+          },
+          {
+            "operation": "BINARY_OP"
+          },
+          {
+            "operation": "BINARY_OP"
+          },
+          {
+            "constant_type": "str"
+          },
+          {
+            "operation": "BINARY_OP"
+          },
+          {
+            "kind": "parameter",
+            "name": "filename"
+          },
+          {
+            "constant_type": "str"
+          }
+        ],
+        "line": 105,
+        "name": "compile"
+      }
+    },
+    {
+      "detail": "fake_traceback: unlinked global 'exec'",
+      "offset": 726,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/jinja2/debug.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "code"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "globals"
+          },
+          {
+            "kind": "LOAD_FAST",
+            "name": "locals"
+          }
+        ],
+        "line": 145,
+        "name": "exec"
+      }
+    },
+    {
+      "detail": "PluginLoader.register.<locals>.load: unlinked global '__import__'",
+      "offset": 4,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/util/langhelpers.py",
+        "inputs": [
+          {
+            "kind": "LOAD_DEREF",
+            "name": "modulepath"
+          }
+        ],
+        "line": 356,
+        "name": "__import__"
+      }
+    },
+    {
+      "detail": "sqlalchemy.orm.clsregistry._class_resolver.__call__: unlinked global 'eval'",
+      "offset": 4,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/orm/clsregistry.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "self"
+          },
+          {
+            "kind": "LOAD_ATTR",
+            "name": "arg"
+          },
+          {
+            "kind": "LOAD_GLOBAL",
+            "name": "globals"
+          }
+        ],
+        "line": 533,
+        "name": "eval"
+      }
+    },
+    {
+      "detail": "sqlalchemy.sql.lambdas.AnalyzedFunction._rewrite_code_obj: unlinked global 'exec'",
+      "offset": 304,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/sqlalchemy/sql/lambdas.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "code"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "vars_"
+          },
+          {
+            "kind": "LOAD_FAST",
+            "name": "vars_"
+          }
+        ],
+        "line": 1264,
+        "name": "exec"
+      }
+    },
+    {
+      "detail": "jinja2.environment.Template.from_code: unlinked global 'exec'",
+      "offset": 30,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/jinja2/environment.py",
+        "inputs": [
+          {
+            "kind": "parameter",
+            "name": "code"
+          },
+          {
+            "kind": "LOAD_FAST_LOAD_FAST",
+            "name": "namespace"
+          }
+        ],
+        "line": 1228,
+        "name": "exec"
+      }
+    },
+    {
+      "detail": "jinja2.loaders.ModuleLoader.load: unlinked global '__import__'",
+      "offset": 124,
+      "site": {
+        "file": "/opt/tigrbl-venv/lib/python3.13/site-packages/jinja2/loaders.py",
+        "inputs": [
+          {
+            "kind": "LOAD_FAST",
+            "name": "module"
+          },
+          {
+            "constant_type": "NoneType"
+          },
+          {
+            "constant_type": "NoneType"
+          },
+          {
+            "constant_type": "str"
+          },
+          {
+            "operation": "BUILD_LIST"
+          }
+        ],
+        "line": 680,
+        "name": "__import__"
+      }
+    }
+  ],
+  "same_lowering_sites": true,
+  "selected_edges": [
+    {
+      "caller": "tigrbl_concrete._concrete._app.App.__call__",
+      "kind": "property",
+      "offset": 8,
+      "target": "tigrbl_concrete._concrete._app.App.runtime"
+    },
+    {
+      "caller": "tigrbl_concrete._concrete._app.App.__call__",
+      "kind": "bound call",
+      "offset": 52,
+      "target": "tigrbl_runtime.runtime.runtime.Runtime.dispatch_asgi"
+    },
+    {
+      "caller": "tigrbl_runtime.runtime.runtime.Runtime.dispatch_asgi",
+      "kind": "callable object",
+      "offset": 32,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.__call__"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.__call__",
+      "kind": "call",
+      "offset": 130,
+      "target": "tigrbl_kernel.asgi_dispatch.dispatch_scope"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "bound call",
+      "offset": 1174,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp._bind_session"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.dispatch_scope",
+      "kind": "bound call",
+      "offset": 1286,
+      "target": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.invoke"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.KernelAsgiApp.invoke",
+      "kind": "call",
+      "offset": 196,
+      "target": "tigrbl_kernel.asgi_dispatch.execute_plan"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.execute_plan",
+      "kind": "call",
+      "offset": 154,
+      "target": "tigrbl_kernel.asgi_dispatch.invoke_with_channel"
+    },
+    {
+      "caller": "tigrbl_kernel.asgi_dispatch.invoke_with_channel",
+      "kind": "bound call",
+      "offset": 1372,
+      "target": "tigrbl_runtime.executors.packed.execute._PackedExecuteMixin.invoke"
+    }
+  ],
+  "served": false,
+  "source": {
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/__init__.py": "ef4cce942eee05b1e07f191626131b086c75f3ed88c3ea84869ba0b5c1cd3f23",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/aliases.py": "989d2b6069741aec14680c945d70a0506eab4cddc174a07ec604b6dc96676048",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/analysis.py": "1c3e7604f7eaaa9eb4dde5b802226126b68c13168c1d896a0c0549e4e00261a8",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/artifact.py": "d1eef4a68f6bc0262a13803bfd3e19a0d566a2f41b6678ee96b33a90a9b40a3a",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/cache_state.py": "045e3414a25c738ee908fed49b3d91edb54698edfb2ba9c09eaa14ace98a23d3",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/code_units.py": "5073ed8e1f26fc321faebd6325ca2c63c419454fc23d70e3f7daeacabf033476",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/compiler.py": "2db3447cc601201eb2bd8264c413d903f4d49c7fa385888db56542007f13c83f",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/demand.py": "5ea84d13950d955e8a35381de15600cdc43de0758830582bafe6564581c58749",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/dispatch.py": "5ac5843b7d03490c63d3d80c1a36c674a5e2bd7edce6840231868a2de633171a",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/emit_c.py": "f7f71cb09e3895f243996345beaa0bc652da1b025e393aae944efdb479b41f20",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/flow.py": "6aa719dd1f3d8e5dbed760a654dd4e5149e6794a08a61964e4cd41b1f5098e79",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/graph.py": "6abb96193350c711eee8f6a8a34065dfaf85fd2b721975f1d1fe3d1a24ec3eef",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/heap.py": "e23b732b8ed952bbb33ade81afbe166db3fef53af2a62d36c028c4fa73052851",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/import_units.py": "d4d024d693b6c1a97f82f0aa5c7ba5678d8f82548ed9bf003c6089c5d72ca187",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/interpreter.py": "eb399d6a578d4db33b4badc938be3a81af06a41a5b50ee71597488ee69d001be",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/ir.py": "17eeb80e25ceea144176e4e17b3be8e500e9d0cd8a5cfa8801469723c444a756",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/link.py": "771c67d08b3bfe11303174a600f4d62af9e3efbbacd4f2e57f509138eec4b7c8",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/lower.py": "328d25aefcd87516ec410fae49a3290e89624a1f49675aeb0407d7aadff48da7",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/namespace_linker.py": "e1dbd3602377ab283708aa6bc90d55bec1ed6b8e99f73a051c3c57317fc88b99",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/namespaces.py": "73b4045801eb92db4d223e675483a73cff288d1a51ebdf52aae5d34c66a37a0c",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/native_deps.py": "319e24d2cd6aa93d9d43b3a4a8c94465293c7f923dc4a570d92e7798d1a92f7d",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/native_diagnostics.py": "f0916d8a561f4fad61caac2b7a3859777e4a4b0cf139376766501e74bbeaa09f",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/native_dispatch.py": "d2b989ac9537eea59adc225efb114f44d4159325c35918b5d88471db69f6d77f",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/optimize.py": "7e5bdf074f536540b00aa5bd67cb581a91f8da603e57816ec1b6fc9b240908ed",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/ownership.py": "0be74981dd81bad02676b34d96fdc0c0981acfcbe2a62945785917dd84b6d85b",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/reachability.py": "20f119dbe8d2a604014d71e01b13ad086a338ee3e5bfe16475a2df34c9b2f88c",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/replay.py": "f97add56bf12105649afb7b7a44406ea30a4f0f1f988c6dfd5c4b3c184beb09a",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/report.py": "34c2dc70340f5ebb35f15b67141bcf9f8796a3f6f398d6613a4d2b3b9eaa7aff",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/resources.py": "b7735735d830ea8a4f19ebad2495f6b864d0d02b4a0add84f452c2164ad9bc15",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/source_audit.py": "bd70556a81a652e91507c54ab8b5d7a38e5d68f48243628be418834dda5f7381",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/specialize.py": "e6da5e2d80913e35afc6e419bc517b59845273228d79d6a5b89c92b4e291d5c9",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/startup.py": "380688d1929093a870159250db2360846f8e4a724443b7f6d208966feb5cc597",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/startup_order.py": "e1fa8e482790640d0d29169fb941e3bc81b9e666b4dcf88a3cc09a55e4d32cdb",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/values.py": "466270032a115abf30f4d95adbb787da85de04880f178285c8e44df523330b37",
+    "pkgs/045_kernel/tigrbl_kernel/tigrbl_kernel/executable/weak_owners.py": "906877b6f15a6bfb243543db0c36523fea38a8ec2fa405d22d40a40d01154cb4"
+  },
+  "target": "linux/amd64",
+  "windows_tests": 86
+}

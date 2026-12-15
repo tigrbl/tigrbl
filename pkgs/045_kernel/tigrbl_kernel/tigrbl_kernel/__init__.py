@@ -54,6 +54,13 @@ def build_kernel_plan(app: Any):
     return _kernel().kernel_plan(app)
 
 
+def capture_executable_graph(app: Any, *, max_nodes: int | None = None):
+    """Capture built dispatch, callables and live references before backend packing."""
+    from .executable.graph import capture_app
+
+    return capture_app(_kernel(), app, max_nodes=max_nodes)
+
+
 def build_packed_kernel(app: Any):
     return _kernel().kernel_plan(app).packed
 
@@ -78,6 +85,7 @@ __all__ = [
     "build_kernel_plan",
     "build_packed_kernel",
     "build_packed_kernel_measurement_view",
+    "capture_executable_graph",
     "get_cached_specs",
     "build_phase_chains",
     "load_packed_kernel_hot_block",

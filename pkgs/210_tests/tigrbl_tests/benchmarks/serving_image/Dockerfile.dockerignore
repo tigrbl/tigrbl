@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!NOTICE
+!pkgs/
+!pkgs/**
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/*.pyc
+**/.uv-cache/

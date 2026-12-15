@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, ClassVar, Mapping, Optional, Sequence
 
@@ -18,10 +19,10 @@ from ._build import (
     _compile_bootstrap_plan,
     _plan_labels,
 )
-from ._compile import _compile_opview_from_specs, _compile_plan
+from ._compile import _compile_opview_from_specs, _compile_plan, _compile_semantic_plan
 from .atoms import _DiscoveredAtom, _discover_atoms
 from .cache import _SpecsOnceCache, _WeakMaybeDict
-from .models import KernelPlan, OpView
+from .models import KernelPlan, OpView, PackedKernel
 from .opview_compiler import compile_opview_from_specs
 from .types import DEFAULT_PHASE_ORDER as _DEFAULT_PHASE_ORDER
 from .utils import (
@@ -59,6 +60,7 @@ class Kernel:
         self._phase_chains = _WeakMaybeDict()
         self._phase_chains_by_id: dict[int, dict[str, tuple[Any, Any]]] = {}
         self._kernel_plans = _WeakMaybeDict()
+        self._replayed_direct_chains = _WeakMaybeDict()
         self._kernelz_payload = _WeakMaybeDict()
         self._primed = _WeakMaybeDict()
         self._lock = threading.Lock()
@@ -88,6 +90,7 @@ class Kernel:
                 return
             self.prime_specs(_table_iter(app))
             self._kernel_plans.pop(app, None)
+            self._replayed_direct_chains.pop(app, None)
             self._kernelz_payload.pop(app, None)
             self._opviews.pop(app, None)
             self._phase_chains.pop(app, None)
@@ -147,6 +150,47 @@ class Kernel:
 
         return compiled
 
+    def _semantic_executable_plan(self, app: Any) -> KernelPlan:
+        self.ensure_primed(app)
+        existing = self._kernel_plans.get(app)
+        if isinstance(existing, KernelPlan):
+            return replace(existing, packed=None, phase_trees={})
+        return _compile_semantic_plan(self, app).plan
+
+    def install_replayed_plan(
+        self, app: Any, plan: KernelPlan, labels: dict[str, dict[str, list[str]]],
+        *, direct_chains=None,
+    ) -> None:
+        """Install an already-bound plan and prime the runtime's view cache."""
+        if not isinstance(plan.packed, PackedKernel):
+            raise ValueError("Replay requires a complete packed kernel plan")
+        if len(plan.opmeta) != len(plan.source_opviews):
+            raise ValueError("Saved operation views do not match saved operations")
+        self.ensure_primed(app)
+        opviews = {
+            (meta.model, meta.alias): view
+            for meta, view in zip(plan.opmeta, plan.source_opviews)
+            if view is not None
+        }
+        with self._lock:
+            self._opviews[app] = opviews
+            self._kernelz_payload[app] = labels
+            self._kernel_plans[app] = plan
+            if direct_chains is None:
+                self._replayed_direct_chains.pop(app, None)
+            else:
+                self._replayed_direct_chains[app] = direct_chains
+
+    def replayed_operation(self, app: Any, model: type, alias: str):
+        """Return the saved operation-only lifecycle for nested or direct calls."""
+        direct = self._replayed_direct_chains.get(app)
+        if direct is None:
+            return None
+        key = (model, alias)
+        if key not in direct:
+            raise LookupError(f"No saved direct operation for {model.__name__}.{alias}")
+        return self._opviews[app].get(key), direct[key]
+
     def kernelz_payload(self, app: Any) -> dict[str, dict[str, list[str]]]:
         self.kernel_plan(app)
         payload = self._kernelz_payload.get(app)
@@ -158,6 +202,7 @@ class Kernel:
         with self._lock:
             if app is None:
                 self._kernel_plans = _WeakMaybeDict()
+                self._replayed_direct_chains = _WeakMaybeDict()
                 self._kernelz_payload = _WeakMaybeDict()
                 self._opviews = _WeakMaybeDict()
                 self._phase_chains = _WeakMaybeDict()
@@ -165,6 +210,7 @@ class Kernel:
                 self._primed = _WeakMaybeDict()
             else:
                 self._kernel_plans.pop(app, None)
+                self._replayed_direct_chains.pop(app, None)
                 self._kernelz_payload.pop(app, None)
                 self._opviews.pop(app, None)
                 self._phase_chains.pop(app, None)
