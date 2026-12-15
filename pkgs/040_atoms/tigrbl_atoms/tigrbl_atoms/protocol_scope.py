@@ -19,6 +19,7 @@ class AsgiScope:
 
 
 _SCOPE_PROJECTION = "_tigrbl_asgi_scope"
+_PROJECTIONS = {kind.value: AsgiScope(kind) for kind in AsgiScopeKind}
 
 
 def _read_scope_type(scope: Mapping[str, Any]) -> Any:
@@ -31,10 +32,17 @@ def _cached_scope(scope: Mapping[str, Any]) -> AsgiScope | None:
 
 
 def project_asgi_scope(scope: Mapping[str, Any]) -> AsgiScope:
-    projection = _cached_scope(scope)
-    if projection is not None:
-        return projection
-    raw_type = _read_scope_type(scope)
+    if type(scope) is dict and _SCOPE_PROJECTION not in scope:
+        raw_type = _read_scope_type(scope)
+        if type(raw_type) is str and raw_type in _PROJECTIONS:
+            projection = _PROJECTIONS[raw_type]
+            scope[_SCOPE_PROJECTION] = projection
+            return projection
+    else:
+        projection = _cached_scope(scope)
+        if projection is not None:
+            return projection
+        raw_type = _read_scope_type(scope)
     if not isinstance(raw_type, str):
         raise ValueError("ASGI scope type is required")
     try:

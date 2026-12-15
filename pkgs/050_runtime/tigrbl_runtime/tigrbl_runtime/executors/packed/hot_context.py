@@ -59,7 +59,7 @@ class _PackedHotContextMixin:
             bag["in_data"] = payload.copy()
             bag["data"] = payload.copy()
             return
-        if not isinstance(payload, Mapping):
+        if payload is None or not isinstance(payload, Mapping):
             return
         ctx["payload"] = dict(payload)
         ctx["in_data"] = dict(payload)

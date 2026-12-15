@@ -2,6 +2,8 @@ from __future__ import annotations
 
 
 from functools import lru_cache
+from tigrbl_typing.status.utils import is_persistence_exception
+from tigrbl_typing.status import StatusDetailError, create_standardized_error
 
 from tigrbl_kernel.models import BatchOpPlan
 from tigrbl_kernel.packed_dispatch import select_packed_ingress
@@ -142,15 +144,8 @@ class _PackedBatchMixin:
 
     @classmethod
     def _resolve_error_helpers(cls):
-        from tigrbl_typing.status import (
-            StatusDetailError,
-            create_standardized_error,
-        )
-
         return StatusDetailError, create_standardized_error
 
     @staticmethod
     def _is_persistence_exception(exc: BaseException) -> bool:
-        from tigrbl_typing.status.utils import is_persistence_exception
-
         return is_persistence_exception(exc)

@@ -3,6 +3,7 @@ from __future__ import annotations
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
 from typing import Any
+from tigrbl_atoms.atoms.egress import asgi_send
 
 from tigrbl_atoms.atoms.transport.asgi_channel import (
     complete_channel_state as _complete_channel_state,
@@ -18,9 +19,7 @@ from ._asgi_send import send_transport_via_channel
 
 
 def channel_senders():
-    from tigrbl_atoms.atoms.egress.asgi_send import _send_json
-
-    return _send_json, send_transport_via_channel
+    return asgi_send._send_json, send_transport_via_channel
 
 
 async def complete_channel(

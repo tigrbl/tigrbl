@@ -171,11 +171,11 @@ def prime_exact_channel_program(
     if hot.scope_type == "webtransport":
         route_protocol = "webtransport"
         route_selector = hot.path
-    if isinstance(proto_to_id, Mapping):
+    if type(proto_to_id) is dict or isinstance(proto_to_id, Mapping):
         proto_id = services._coerce_int(proto_to_id.get(route_protocol))
         if proto_id is not None:
             hot.proto_id = proto_id
-    if isinstance(selector_to_id, Mapping):
+    if type(selector_to_id) is dict or isinstance(selector_to_id, Mapping):
         selector_id = services._coerce_int(selector_to_id.get(route_selector))
         if selector_id is not None:
             hot.selector_id = selector_id
@@ -340,11 +340,11 @@ def prime_exact_route_program(
 
     proto_to_id = getattr(packed, "proto_to_id", None)
     selector_to_id = getattr(packed, "selector_to_id", None)
-    if isinstance(proto_to_id, Mapping):
+    if type(proto_to_id) is dict or isinstance(proto_to_id, Mapping):
         proto_id = services._coerce_int(proto_to_id.get(hot.protocol))
         if proto_id is not None:
             hot.proto_id = proto_id
-    if isinstance(selector_to_id, Mapping):
+    if type(selector_to_id) is dict or isinstance(selector_to_id, Mapping):
         selector_id = services._coerce_int(selector_to_id.get(hot.selector))
         if selector_id is not None:
             hot.selector_id = selector_id

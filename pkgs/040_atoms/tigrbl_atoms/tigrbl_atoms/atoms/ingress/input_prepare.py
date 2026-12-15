@@ -39,11 +39,18 @@ def _run(obj: object | None, ctx: Any) -> None:
                     parsed = json.loads(raw_bytes)
                 except Exception:
                     parsed = None
+                else:
+                    if parsed is None and isinstance(hot, dict):
+                        # Distinguish a valid JSON null from malformed input.
+                        hot["json_null_body"] = raw_bytes
                 if isinstance(hot, dict):
                     hot["parsed_json"] = parsed
                     hot["parsed_json_loaded"] = True
             if parsed is not None:
                 ingress["body_json"] = parsed
+            if parsed is not None or (
+                isinstance(hot, dict) and hot.get("json_null_body") is raw_bytes
+            ):
                 request = getattr(ctx, "request", None)
                 if request is not None:
                     if hasattr(request, "_json_cache"):
