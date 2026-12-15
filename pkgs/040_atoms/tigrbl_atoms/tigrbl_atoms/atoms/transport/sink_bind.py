@@ -25,6 +25,23 @@ def _run(obj: object | None, ctx: Any) -> None:
     transport["correlation_id"] = identity.get("correlation_id") or getattr(ctx, "correlation_id", None)
 
     raw = getattr(ctx, "raw", None)
+    _bind_channel(ctx, temp, raw, identity)
+
+
+def bind_fields(ctx, fields, temp):
+    identity = dict.get(temp, "identity") or {}
+    transport = temp.setdefault("transport", {})
+    transport["sink"] = fields.get("transport_sink")
+    transport["sink_index"] = fields.get("transport_sink_index")
+    transport["sink_family"] = fields.get("transport_sink_family")
+    transport["identity"] = dict(identity)
+    transport["correlation_id"] = identity.get("correlation_id") or fields.get(
+        "correlation_id"
+    )
+    _bind_channel(ctx, temp, fields.get("raw"), identity)
+
+
+def _bind_channel(ctx, temp, raw, identity):
     scope = getattr(raw, "scope", None) if raw is not None else None
     send = getattr(raw, "send", None) if raw is not None else None
     if not isinstance(scope, dict) or not callable(send):

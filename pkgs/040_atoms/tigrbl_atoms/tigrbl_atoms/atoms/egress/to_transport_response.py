@@ -18,7 +18,7 @@ UNMATCHED_RUNTIME_DETAIL = "No runtime operation matched request."
 def project_handler_result(ctx: Any, result: Any) -> None:
     temp = _ensure_temp(ctx)
     egress = temp.setdefault("egress", {})
-    if is_response_like(result):
+    if type(result) is not dict and is_response_like(result):
         # Keep the response object for canonical raw headers and streaming.
         transport = {
             "status_code": int(result.status_code or 200),

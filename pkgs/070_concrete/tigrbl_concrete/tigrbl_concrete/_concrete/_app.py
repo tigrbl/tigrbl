@@ -39,6 +39,9 @@ class App(AppBase):
     def _collect_mro_spec(cls) -> AppSpec:
         return cls.collect()
 
+    # Fallback ingress runs before a route declaration has been selected.
+    _http_request_factory = staticmethod(Request.from_scope)
+
     TITLE = "Tigrbl"
     VERSION = "0.1.0"
     LIFESPAN = None
@@ -443,10 +446,11 @@ class App(AppBase):
     ) -> bool:
         path = scope.get("path")
         if isinstance(path, str):
-            mounted = _serve_mounted_app(self, scope, receive, send)
-            if mounted is not None:
-                await mounted
-                return True
+            if getattr(self, "_mounted_apps", None):
+                mounted = _serve_mounted_app(self, scope, receive, send)
+                if mounted is not None:
+                    await mounted
+                    return True
             static_response = (
                 _serve_static(self, Request.from_scope(scope, app=self))
                 if getattr(self, "_static_mounts", None)

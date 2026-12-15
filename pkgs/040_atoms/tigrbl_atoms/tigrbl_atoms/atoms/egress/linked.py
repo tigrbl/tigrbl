@@ -1,5 +1,7 @@
 """Link adjacent builtins without crossing user steps or phase boundaries."""
 
+from tigrbl_typing.gw.raw import GwRawEnvelope
+
 from .._temp import _response_payload
 from . import (
     result_normalize,
@@ -17,6 +19,75 @@ SHAPE = (
     headers_apply._run,
 )
 FINALIZE = (http_finalize._run, to_transport_response._run)
+
+
+def _plain_http(fields, temp):
+    """Exclude gateway overrides, non-HTTP frames and alternate RPC mounts."""
+    raw = fields.get("raw")
+    if (
+        type(raw) is not GwRawEnvelope
+        or raw.kind != "asgi3"
+        or fields.get("gw_raw") is not None
+    ):
+        return False
+    hot = dict.get(temp, "hot_ctx")
+    if (
+        getattr(hot, "scope_type", None) != "http"
+        or getattr(hot, "application_frame", None) is not None
+    ):
+        return False
+    route = temp.get("route")
+    if not isinstance(route, dict) or route.get("rpc_envelope") is not None:
+        return False
+    prefix = getattr(fields.get("app"), "jsonrpc_prefix", None)
+    path = raw.scope.get("path")
+    return not (
+        isinstance(prefix, str)
+        and isinstance(path, str)
+        and path.rstrip("/") == prefix.rstrip("/")
+    )
+
+
+def shape_fields(ctx, fields, temp):
+    out = temp.get("egress")
+    if (
+        not isinstance(out, dict)
+        or type(result := dict.get(out, "result")) is not dict
+        or dict.get(temp, "rpc_error") is not None
+        or "wire_payload" in out
+        or fields.get("response_payload") is not None
+        or dict.get(temp, "response_payload") is not None
+        or fields.get("response_headers") is not None
+        or dict.get(out, "headers") is not None
+        or dict.get(out, "envelope") is not None
+        or dict.get(out, "response_kind") is not None
+        or not _plain_http(fields, temp)
+    ):
+        return shape(ctx)
+    out["wire_payload"] = out["enveloped"] = result
+    out["headers"] = fields["response_headers"] = {"content-type": "application/json"}
+    return True
+
+
+def finalize_fields(ctx, fields, temp, plain=False):
+    out = temp.get("egress")
+    if (
+        not isinstance(out, dict)
+        or type(body := dict.get(out, "enveloped")) is not dict
+        or type(headers := dict.get(out, "headers")) is not dict
+        or type(status := dict.get(out, "status_code", fields.get("status_code"))) is not int
+        or not status
+        or out.get("transport_response") is not None
+        or (not plain and not _plain_http(fields, temp))
+    ):
+        return finalize(ctx)
+    out["status_code"] = fields["status_code"] = status
+    # Preserve the namespace write-through to HotCtx and isolate mutable headers.
+    out["transport_response"] = fields["transport_response"] = {
+        "status_code": status,
+        "headers": headers.copy(),
+        "body": body,
+    }
 
 
 def shape(ctx):

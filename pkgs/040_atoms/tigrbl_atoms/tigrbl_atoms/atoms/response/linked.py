@@ -69,6 +69,12 @@ def bind_guard(fn, call):
     return call
 
 
+async def publish_fields(ctx, fields, temp):
+    # Avoid materializing a lazy request unless a response actually needs it.
+    if fields.get("response") is not None or ctx.error is not None:
+        await publish(ctx)
+
+
 async def publish(ctx):
     # Without a request the first three atoms cannot render a response.
     if (

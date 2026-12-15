@@ -143,3 +143,145 @@ async def test_persistence_helpers_follow_return_value(async_result):
     await _maybe_delete(db, 123)
     await _maybe_rollback(db)
     assert calls == [(), (123,), ()]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "plain",
+        "headers",
+        "payload",
+        "envelope",
+        "existing",
+        "rpc",
+        "prefix",
+        "error",
+        "empty",
+    ],
+)
+async def test_native_response_bindings_match_reference_atoms(variant):
+    from tigrbl_atoms.atoms.egress import linked
+    from tigrbl_atoms.transport_kinds import TRANSPORT_KIND_REST
+    from tigrbl_kernel.atom_runs import compile_run
+    from tigrbl_typing.gw.raw import GwRawEnvelope
+
+    def fresh():
+        ctx = _Ctx()
+        path = "/rpc/" if variant == "prefix" else "/items"
+        scope = {"type": "http", "path": path}
+        ctx.app = SimpleNamespace(jsonrpc_prefix="/rpc")
+        ctx.raw = GwRawEnvelope("asgi3", scope, None, None)
+        ctx.temp["hot_ctx"] = HotCtx(scope_type="http", raw_scope=scope)
+        ctx.status_code = 201
+        ctx.result = {} if variant == "empty" else {"ok": True}
+        ctx.temp["egress"] = {"result": ctx.result}
+        if variant == "headers":
+            ctx.response_headers = {"X-Value": 7}
+        elif variant == "payload":
+            ctx.temp["response_payload"] = {"override": 1}
+        elif variant == "envelope":
+            ctx.temp["egress"]["envelope"] = {"meta": 2}
+        elif variant == "existing":
+            ctx.temp["egress"]["transport_response"] = {
+                "status_code": 409,
+                "body": b"conflict",
+            }
+        elif variant == "rpc":
+            ctx.temp["hot_ctx"].route_rpc_envelope = {"jsonrpc": "2.0", "id": 0}
+        elif variant == "error":
+            ctx.temp["rpc_error"] = {"code": -32602, "message": "Invalid params"}
+        return ctx
+
+    expected, actual = fresh(), fresh()
+    for step in (*linked.SHAPE, *linked.FINALIZE):
+        step(None, expected)
+    runner = compile_run(
+        (
+            ("EGRESS_SHAPE", None, ((linked.shape, False),)),
+            ("EGRESS_FINALIZE", None, ((linked.finalize, False),)),
+        ),
+        None,
+        None,
+        native_fields=True,
+        transport_kind=TRANSPORT_KIND_REST,
+    )
+    await runner(actual)
+    assert actual.temp["egress"] == expected.temp["egress"]
+    assert (
+        actual.temp["hot_ctx"].egress_transport_response
+        == expected.temp["hot_ctx"].egress_transport_response
+    )
+    assert actual.response_headers == expected.response_headers
+    assert actual.status_code == expected.status_code
+    assert actual.transport_response == expected.transport_response
+    if variant == "plain":
+        assert actual.transport_response["headers"] is not actual.response_headers
+        assert (
+            actual.transport_response
+            is actual.temp["hot_ctx"].egress_transport_response
+        )
+
+
+@pytest.mark.asyncio
+async def test_native_bindings_reload_after_hooks_and_between_invocations(monkeypatch):
+    from functools import partial
+    from tigrbl_atoms.atoms.transport import sink_bind
+    from tigrbl_atoms.atoms.response import linked as response
+    from tigrbl_kernel.atom_runs import compile_run
+
+    async def replace(ctx):
+        ctx.bag = {"transport_sink_index": ctx.bag["next"]}
+        ctx.temp = {
+            "identity": {"correlation_id": str(ctx.bag["transport_sink_index"])}
+        }
+
+    sink = partial(sink_bind._run, None)
+    runner = compile_run(
+        (
+            ("INGRESS_PARSE", None, ((sink, False), (replace, True), (sink, False))),
+            ("POST_COMMIT", None, ((response.publish, True),)),
+        ),
+        None,
+        None,
+        native_fields=True,
+    )
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("native execution performed dynamic context access")
+
+    monkeypatch.setattr(_Ctx, "__getattr__", unexpected)
+    for index in (0, 7):
+        ctx = _Ctx(bag={"next": index, "transport_sink_index": -1})
+        original = ctx.temp
+        await runner(ctx)
+        assert original["transport"]["sink_index"] == -1
+        assert ctx.temp["transport"]["sink_index"] == index
+        assert ctx.temp["transport"]["correlation_id"] == str(index)
+
+
+def test_direct_context_bindings_require_exact_catalog_calls():
+    from functools import partial
+    from tigrbl_atoms.atoms.egress import linked
+    from tigrbl_atoms.atoms.response import linked as response
+    from tigrbl_atoms.atoms.transport import sink_bind
+    from tigrbl_atoms.effects import context_binding
+    from tigrbl_atoms.transport_kinds import TRANSPORT_KIND_JSONRPC, TRANSPORT_KIND_REST
+
+    def wrapped(ctx):
+        return linked.shape(ctx)
+
+    assert context_binding(wrapped, False, TRANSPORT_KIND_REST) is None
+    assert context_binding(linked.shape, False, TRANSPORT_KIND_JSONRPC) is None
+    assert context_binding(linked.finalize, False, None) is None
+    assert context_binding(linked.shape, True, TRANSPORT_KIND_REST) is None
+    assert context_binding(response.publish, False, TRANSPORT_KIND_REST) is None
+    dependency = partial(sink_bind._run, object())
+    assert context_binding(dependency, False, TRANSPORT_KIND_REST) is None
+    assert (
+        context_binding(linked.shape, False, TRANSPORT_KIND_REST) is linked.shape_fields
+    )
+    assert (
+        context_binding(linked.finalize, False, TRANSPORT_KIND_REST)
+        is linked.finalize_fields
+    )

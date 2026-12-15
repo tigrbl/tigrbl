@@ -419,7 +419,7 @@ def upsert_route_opspec(
     model.opspecs = updated_ops
     if route is not None and handler_step is None:
         handler_step = RouteHandlerDeclaration(
-            route.handler, _route_request, route.status_code,
+            route.handler, _route_request, route.status_code, Request.from_linked_scope,
         )
 
     if handler_step is None:
@@ -621,6 +621,24 @@ def add_route(
                 handler=route.endpoint,
             )
         )
+        # Preserve route policies on the operation so the kernel emits the
+        # SECURITY and DEPENDENCIES steps before considering any fusion.
+        if route.security_dependencies or route.dependencies:
+            route_spec = replace(
+                route_spec,
+                secdeps=tuple(route_spec.secdeps or ())
+                + tuple(
+                    dep
+                    for dep in route.security_dependencies or ()
+                    if dep not in (route_spec.secdeps or ())
+                ),
+                deps=tuple(route_spec.deps or ())
+                + tuple(
+                    dep
+                    for dep in route.dependencies or ()
+                    if dep not in (route_spec.deps or ())
+                ),
+            )
         upsert_route_opspec(
             owner,
             route_spec,

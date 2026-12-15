@@ -15,6 +15,21 @@ from ._shared import (
 
 
 class _PackedRunnerResolveMixin:
+    @staticmethod
+    def can_omit_http_db(owner, model):
+        """Recheck the live provider on each invocation, even for a cached plan."""
+        acquire = getattr(owner, "_tigrbl_runtime_acquire_db", None)
+        guard = getattr(acquire, "_can_omit_acquisition", None)
+        return callable(guard) and guard(owner, model) is True
+
+    def link_http_operation(self, packed, program_id):
+        # A template can use the same linked atom sequence after matching.
+        # Keep its ordinary runner for fallback and other carriers.
+        return link_program(
+            self, packed, program_id, packed.hot_op_plans[program_id],
+            _Ctx, HotCtx, _check_sync_result, None, http_only=True,
+        )
+
     def link_operation(self, packed, program_id):
         """Use the cached program for decoded invocations when it supports entry by phase."""
         if packed is None or not 0 <= program_id < len(packed.hot_op_plans):

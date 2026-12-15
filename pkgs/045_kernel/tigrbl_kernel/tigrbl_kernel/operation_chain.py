@@ -42,11 +42,19 @@ def bind_operation_chain(
     boundary_steps=(),
 ):
     """Bind once per program. Never capture a request, session or invocation."""
+    if compile_runs and not trace_atoms:
+        phases = tuple(row for row in phases if row[2])
+        decoded_entries = tuple(row for row in decoded_entries if row[2])
     by_phase, operation, transient = index_operation_phases(phases)
     post = tuple(by_phase.get("POST_COMMIT", ()))
     interpret = bind_interpreter(
         context_type, trace_atoms, prepare_decoded, enter_compiled_phase, check_sync, _g
     )
+
+    # Bind only the context layout declared by this exact executor. Custom
+    # subclasses can override extension access and retain the generic path.
+    native_fields = vars(context_type).get("_extension_fields_in_bag", False)
+    transport_kind = getattr(hot_op_plan, "transport_kind_id", None)
 
     def link(entries, *, selected=False):
         if not entries:
@@ -59,6 +67,8 @@ def bind_operation_chain(
                 check_sync,
                 prepare_decoded if selected else None,
                 _g if selected else None,
+                native_fields=native_fields,
+                transport_kind=transport_kind,
             )
 
         async def execute(ctx, invocation=None, chains=None):

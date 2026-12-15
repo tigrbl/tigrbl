@@ -24,6 +24,7 @@ from .packed_access import (
     link_phase_steps,
 )
 from .trace import instrument_atom
+from .route_handlers import _HANDLER_OUTCOME
 
 
 async def prepare_binding_input(
@@ -105,6 +106,8 @@ def link_program(
     hot_type,
     check_sync,
     normalize_response,
+    *,
+    http_only=False,
 ):
     if hot_op_plan is not None:
         ordered = tuple(getattr(hot_op_plan, "ordered_segment_ids", ()) or ())
@@ -172,6 +175,7 @@ def link_program(
         return atom_name in skip_names
 
     boundary_steps = []
+    route_plans = []
 
     def _append_compiled_step(
         phase_name: str,
@@ -181,6 +185,9 @@ def link_program(
     ) -> None:
         if bool(getattr(step, "__tigrbl_skip_in_compiled_param", False)):
             return
+        route = getattr(step, "_tigrbl_route_handler_plan", None)
+        if route is not None:
+            route_plans.append(route)
         direct_run = getattr(step, "__tigrbl_direct_run", None)
         if phase_name.startswith(("INGRESS_", "EGRESS_")):
             boundary_steps.append(
@@ -237,7 +244,9 @@ def link_program(
             async def user_step(ctx):
                 await _run_chain(ctx, chain, phase=phase_name)
 
-            compiled_steps.append((phase_name, _DIRECT_INVOKE_STEP, user_step, None, True))
+            compiled_steps.append(
+                (phase_name, _DIRECT_INVOKE_STEP, user_step, None, True)
+            )
             return
         compiled_steps.append(
             (
@@ -303,10 +312,31 @@ def link_program(
         compiled_steps,
         validation_index,
         trace_atoms,
+        route_plans[0] if len(route_plans) == 1 else None,
     )
 
+    if http_only:
+        if (
+            trace_atoms
+            or not getattr(services.runtime, "compile_atom_runs", True)
+            or len(route_plans) != 1
+            or hot_op_plan is None
+        ):
+            return None
+        return _bind_unary_http(
+            compiled_steps,
+            parse_input,
+            route_plans[0],
+            hot_op_plan,
+            services.can_omit_http_db,
+        )
+
     phases = tuple(
-        link_phase_steps(compiled_steps, None if trace_atoms else hot_op_plan)
+        link_phase_steps(
+            compiled_steps,
+            None if trace_atoms else hot_op_plan,
+            parse_input=parse_input,
+        )
     )
 
     prepare_decoded, decoded_entries = _link_decoded_input(
@@ -346,6 +376,7 @@ def _schedule_compiled_input(
     compiled_steps: list[tuple[str, int, Any, Any, bool]],
     validation_index: int | None,
     trace_atoms: bool,
+    route=None,
 ) -> Any:
     prepare_input = services._prepare_compiled_input
     validate_input = services._compiled_validate_and_assemble
@@ -365,8 +396,23 @@ def _schedule_compiled_input(
             fixed_phase="PRE_HANDLER",
         )
 
+    factory = None
+    if route is not None and any(arg.source == "request" for arg in route.arguments):
+        factory = route.declaration.request_factory
+
     async def parse_input(ctx: Any) -> None:
+        if type(ctx) is context_type and _HANDLER_OUTCOME in ctx.bag:
+            return
         hot = ctx.temp["hot_ctx"]
+        if (
+            factory is not None
+            and hot.scope_type == "http"
+            and isinstance(hot.raw_scope, dict)
+            and getattr(ctx, "request", None) is None
+        ):
+            ctx.request = factory(hot.raw_scope.copy(), app=getattr(ctx, "app", None))
+            if hot.body_bytes is not None:
+                ctx.request.body = hot.body_bytes
         await prepare_input(ctx, hot, packed, program_id, hot_op_plan)
         services._publish_route_payload(ctx, hot)
 
@@ -383,11 +429,156 @@ def _schedule_compiled_input(
                 validate_input(ctx, hot, plan)
             services._publish_compiled_payload(ctx, hot)
 
+    # No descriptors can publish compiled input for a shapeless route.
+    validate = validate_and_publish
+    if (
+        route is not None
+        and not trace_atoms
+        and getattr(hot_op_plan, "param_shape_id", 0) == -1
+    ):
+        validate = None
     schedule_input(
         compiled_steps,
         validation_index,
         parse_input,
-        validate_and_publish,
+        validate,
         normalize_phase,
     )
     return parse_input
+
+
+def _bind_unary_http(steps, parse_input, route, op, can_omit_db):
+    """Lower only the closed, unobserved sequence of canonical route atoms."""
+    from tigrbl_atoms.atoms.dispatch import op_resolve
+    from tigrbl_atoms.atoms.egress import asgi_send, linked as egress
+    from tigrbl_atoms.effects import http_projection_effects
+    from .atom_runs import prune_dead_writes
+    from tigrbl_atoms.atoms.sys import handler_custom
+    from tigrbl_atoms.atoms.wire import plain_output
+    from tigrbl_atoms.route_handler import bind_http_handler
+
+    from .route_handlers import bind_http_context
+
+    declaration = route.declaration
+    status = declaration.status_code or op_resolve._default_status(op.alias, op.target)
+    handler = bind_http_handler(route, bind_http_context(route, op, status))
+    view = getattr(op, "opview", None)
+    if (
+        handler is None
+        or op.target != "custom"
+        or op.param_shape_id != -1
+        or op.model is not route.model
+        or op.alias != route.alias
+        or getattr(getattr(op, "batch", None), "enabled", True)
+        or not plain_output.eligible(view)
+        or getattr(view, "to_stored_transforms", True)
+        or getattr(getattr(view, "schema_in", None), "fields", True)
+        or getattr(view.schema_in, "by_field", True)
+        or asgi_send.bind_unary_sender(op.model, op.alias) is None
+    ):
+        return None
+
+    # The private input adapter reads the carrier and path slots directly.
+    # Drop only scratch projections. An opaque call keeps all earlier writes.
+    catalog = http_projection_effects()
+    expected = (
+        ("INGRESS_PARSE", parse_input),
+        ("INGRESS_DISPATCH", op_resolve._run),
+        ("HANDLER", route),
+        ("HANDLER", handler_custom.INSTANCE),
+        *(("POST_COMMIT", fn) for fn in plain_output.ROUTE_STEPS + response.STEPS),
+        *(("EGRESS_SHAPE", fn) for fn in egress.SHAPE),
+        *(("EGRESS_FINALIZE", fn) for fn in egress.FINALIZE),
+        ("EGRESS_FINALIZE", asgi_send._run),
+    )
+    from tigrbl_core._spec.atom_effects import AtomEffects
+
+    # These operations use the lowered slots. They must execute even when
+    # their output is unused. Anything outside the catalog is a barrier.
+    mandatory = AtomEffects(reads=("carrier", "binding", "result"), writes=())
+
+    def canonical(step):
+        phase, kind, fn, _, _ = step
+        if kind == _DIRECT_INVOKE_STEP:
+            if fn is parse_input:
+                return parse_input
+            if getattr(fn, "_tigrbl_route_handler_plan", None) is route:
+                return route
+        if kind == _DIRECT_INVOKE_RUN_WITH_NONE:
+            if (
+                getattr(fn, "__self__", None) is handler_custom.INSTANCE
+                and getattr(fn, "__func__", None)
+                is handler_custom.AtomImpl.__tigrbl_hot_run__
+            ):
+                return handler_custom.INSTANCE
+            return fn
+        return None
+
+    def effect(step):
+        phase, kind, fn, _, suspend = step
+        if kind == _DIRECT_INVOKE_RUN_WITH_NONE and not suspend:
+            for (anchor, atom), local in catalog.items():
+                if anchor == phase and atom is fn:
+                    return local
+        call = canonical(step)
+        if any(phase == anchor and call is target for anchor, target in expected):
+            return mandatory
+        return None
+
+    steps = prune_dead_writes(steps, effect, ("result",))
+    if len(steps) != len(expected) or any(
+        step[0] != phase or canonical(step) is not target
+        for step, (phase, target) in zip(steps, expected)
+    ):
+        return None
+
+    ops = op.model.ops.all
+    schema = view.schema_out
+
+    implicit = next(
+        (arg.name for arg in route.arguments if arg.source == "implicit_request"), None
+    )
+
+    async def unary_http(env, fields, params, completion):
+        app = fields["app"]
+        path = env.scope["path"].rstrip("/") or "/"
+        mounts = getattr(app, "_jsonrpc_endpoint_mounts", None)
+        prefix = getattr(app, "jsonrpc_prefix", None)
+        if (
+            not can_omit_db(app, op.model)
+            or (isinstance(prefix, str) and path == prefix.rstrip("/"))
+            or (
+                mounts
+                and (
+                    path in mounts
+                    or env.scope["path"] in mounts
+                    or path + "/" in mounts
+                )
+            )
+            or env.scope.get("path_params")
+            or (implicit and (not params or implicit not in params))
+        ):
+            return False
+        try:
+            result = await handler(env, fields, params)
+            if (
+                type(result) is dict
+                and op.model.ops.all is ops
+                and view.schema_out is schema
+                and not (
+                    schema.fields
+                    or schema.by_field
+                    or schema.expose
+                    or view.refresh_hints
+                    or view.paired_index
+                )
+            ):
+                await asgi_send.emit_json_object(env, result, status, completion)
+                return True
+            fields[_HANDLER_OUTCOME] = (result, None)
+        except Exception as exc:
+            # Resume at the handler boundary for the existing error policy.
+            fields[_HANDLER_OUTCOME] = (None, exc)
+        return False
+
+    return unary_http
