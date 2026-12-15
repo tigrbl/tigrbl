@@ -79,3 +79,28 @@ These are synthetic ASGI transfer measurements with 64 KiB chunks. They include 
 - The 12 handler-managed transfer cases use the alternating process protocol above. All retained the same Tigrbl call counts at both sizes. In the final run the median changes ranged from −6.3% to +3.6%. An earlier pass ranged from −19.3% to +5.0%. The data do not establish a handler speedup.
 - [Engine benchmark](engine_transfers.py) exercises a real S3 session with an in-process SDK double and a 1 MiB HTTP object in 64 KiB chunks. [Raw paired samples](engine-samples.csv) use two warm processes. For each case, send each worker one warmup block of ten requests, then alternate the first worker for 40 blocks of ten, sending `next` after each case. Start both revisions with this script and `--worker` against their respective imports. The old worker uses the previous private session API and skips buffered cases. Empty cells indicate unsupported workloads. Running without arguments reports a standalone median and a separate main-thread Python profile including library calls and coroutine resumes. These counts use a broader filter than the handler controls.
 - Incremental upload measured 827.6 to 944.8 µs and download 1923.1 to 2031.8 µs. The lifecycle added about 366 and 323 profile events respectively. Six additional whole-process runs per revision showed substantial variability, particularly for GET. Buffered upload and download measured 902.3 and 490.6 µs. This measures local ASGI dispatch, transaction work, copying and SDK thread handoff. It excludes network and remote storage latency. Multipart publication and rollback are covered by tests separately.
+
+
+## Follow-up from ab2f6128 to 04e44075
+
+[Stage deltas](transfer-optimization-stages.csv) include changes relative to the preceding retained implementation and the starting revision. [Repeated measurements and carrier probes](transfer-optimization-replays.csv) include the individual runs. Values are medians in microseconds. Calls count Python profile call events, including coroutine resumptions, in a separate sample. Native calls and other worker threads are excluded.
+
+The table reports the median of three run medians per revision. Runs alternated order in pairs on Windows CPython 3.13.14. The replay used fresh processes and loaded the changed Python modules from the indicated revisions. Runs labelled final_0 use the original engine path and final_12 use the final implementation. Command cases use invocation_frames with 13 samples of 80 invocations. The 1 MiB cases use engine_transfers.py with 16 input blocks of 64 KiB, ten warmups and 100 timed samples. They exercise ASGI, an S3 session and an in-process synchronous client double. They exclude sockets and remote S3 latency.
+
+| Workload | Start µs | Final µs | Start calls | Final calls |
+|---|---:|---:|---:|---:|
+| HTTP command | 85.2 | 86.0 | 357.01 | 357.01 |
+| Persistent WS command | 73.9 | 71.6 | 311.43 | 311.43 |
+| Persistent WT command | 87.2 | 92.4 | 366.64 | 366.64 |
+| Incremental upload | 977.8 | 814.5 | 1528 | 1204 |
+| Incremental download | 2563.9 | 1439.5 | 4441 | 3321 |
+| Buffered upload | 905.9 | 785.7 | 1511 | 1187 |
+| Buffered download | 463.4 | 408.0 | 1436 | 1112 |
+
+Timing varied between processes. Incremental download ranged from 1704 to 3616 µs at baseline and 1395 to 1531 µs after. The original single-pass results show smaller gains and some buffered regressions. Command call counts remained stable. The batch preparation experiment (again_9 and again_10) saved no calls after preserving single policy access, so the final branch keeps the shared path. Its retained stage repeats the preceding measurements. The S3 stage was replayed with that shortcut removed.
+
+The resolver prebinds the operation key and checks current registrations. Each transaction still has its own session, identity, completion and cleanup. Synchronous SDK calls use executor futures with context propagation. Opening and the first read share one worker submission, as do EOF and normal close. Data remains pull-driven. The client double and the buffered APIs can still copy payloads.
+
+### Carrier probes
+
+[Tigrcorn #81](https://github.com/tigrbl/tigrcorn/pull/81) provides the server changes. Live rows use HTTP/1.1 or persistent WS with 1 MiB and include the local client. H2c sizes are in the carrier name. HTTP buffered rows use plain body/response routes. WS uses framed data with a receipt, and the buffered upload handler joins received chunks. WS download uses the same chunks in both modes. These transport controls omit storage. The TLS H3 and persistent WT rows use local protocol clients and smaller payloads. No FastAPI WT adapter was measured. The separate verify3 run measured only two single-transfer 1 MiB H3 downloads per mode after the handshake fix, before the buffered server optimization. It is a completion check with substantial packet processing cost.
