@@ -324,6 +324,15 @@ def _inject_dependency_atoms(
         )
 
 
+_ROW_ONLY_MODULES = frozenset(
+    f"tigrbl_atoms.atoms.{name}"
+    for name in (
+        "resolve.assemble", "resolve.paired_gen", "storage.to_stored",
+        "emit.paired_pre", "emit.paired_post", "refresh.demand",
+    )
+)
+
+
 def _inject_atoms(
     chains: Dict[str, List[StepFn]],
     atoms: Iterable[_DiscoveredAtom],
@@ -331,6 +340,7 @@ def _inject_atoms(
     persistent: bool,
     target: str | None = None,
     bound_transfer: bool = False,
+    provider_transfer: bool = False,
     batch_policy: Mapping[str, Any] | None = None,
 ) -> None:
     atoms = tuple(atoms)
@@ -376,6 +386,8 @@ def _inject_atoms(
         else:
             continue
 
+        if provider_transfer and getattr(run, "__module__", None) in _ROW_ONLY_MODULES:
+            continue
         domain, _subject = _infer_domain_subject(run)
         batch_enabled = bool(
             isinstance(batch_policy, AbcMapping)
