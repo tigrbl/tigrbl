@@ -567,7 +567,7 @@ layer = "060_ops"
 order = 0
 path = "pkgs/060_ops/tigrbl_ops_realtime"
 ecosystem = "pypi"
-dependencies = ["tigrbl_typing"]
+dependencies = ["tigrbl_core", "tigrbl_typing"]
 
 [[packages]]
 id = "tigrbl_ops_control"

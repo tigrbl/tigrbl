@@ -48,3 +48,11 @@ incremental_bytes.py output.json uses a synthetic non-retaining ASGI peer, 64 Ki
 | webtransport | upload | 64 | 7501.5 | 181.1 | 252775 |
 | webtransport | download | 1 | 333.4 | 199.1 | 178400 |
 | webtransport | download | 64 | 3466.4 | 182.9 | 178352 |
+
+## Reconciliation with compiled HTTP context
+
+[Four-way comparison](compiled-transfer-comparison.csv) uses a fixed Tigrcorn 3166248 and the same harness across the common Tigrbl base edbc70eb, compiled context c1833178, transfer branch e84d0123 and merge 5b111369. This isolates Tigrbl changes from server changes. Delta columns compare the merge to each named revision. Negative values mean lower latency.
+
+All ten context projection cases matched c1833178 in calls per request. The three command controls also matched c1833178 in profiled Tigrbl events per 80 operations. Compared with e84d0123, the merge removes 320 HTTP events and adds 76 each for WS and WT. The latter differences were already present on c1833178. The two profilers count different scopes. Sequential timing samples vary and do not establish latency parity.
+
+The merged public API passed all twelve synthetic ASGI transfer workloads at 1 and 64 MiB. Fixed and templated HTTP uploads each constructed one reader, while ordinary POST constructed none.
