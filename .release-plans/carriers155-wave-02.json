@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-kernel"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-kernel",
+      "version": "0.4.11",
+      "path": "pkgs/045_kernel/tigrbl_kernel/pyproject.toml",
+      "old_version": "0.4.11"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-kernel",
+      "version": "0.4.11",
+      "path": "pkgs/045_kernel/tigrbl_kernel/pyproject.toml",
+      "old_version": "0.4.11"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-kernel==0.4.11",
+      "name": "tigrbl-kernel",
+      "version": "0.4.11",
+      "path": "pkgs/045_kernel/tigrbl_kernel/pyproject.toml",
+      "old_version": "0.4.11"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "aa1bdd63db38267406bb956daf7db5ff42226697",
+    "source_tree_sha256": "09f117b829a397abc571eca249ac3bf3ca7641a481b0b48269423972318adbe3"
+  }
+}
