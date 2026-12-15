@@ -431,9 +431,10 @@ async def _send_response_like(env: Any, resp: Any) -> None:
         ):
             return
     if body_iterator is not None:
-        await env.send(
-            {"type": "http.response.start", "status": status, "headers": headers}
-        )
+        start = {"type": "http.response.start", "status": status, "headers": headers}
+        if getattr(resp, "buffer_response", False):
+            start["tigr.http.response.buffer"] = True
+        await env.send(start)
         stream = HttpBodyStream(env.send)
         try:
             async for chunk in body_iterator:
@@ -670,13 +671,10 @@ async def _run(obj: object | None, ctx: Any) -> None:
             egress["response_sent"] = True
             return
     if body_iterator is not None:
-        await send(
-            {
-                "type": "http.response.start",
-                "status": int(resp.status_code),
-                "headers": headers,
-            }
-        )
+        start = {"type": "http.response.start", "status": int(resp.status_code), "headers": headers}
+        if getattr(resp, "buffer_response", False):
+            start["tigr.http.response.buffer"] = True
+        await send(start)
         stream = HttpBodyStream(send)
         async for chunk in body_iterator:
             await stream.send(_coerce_body_bytes(chunk))

@@ -97,12 +97,22 @@ def http_handler(direction, handler, policy):
     else:
 
         class Download(StreamingResponse):
+            buffer_response = policy.mode == "buffered"
+
             @property
             def body_iterator(self):
                 return self._content
 
-        async def endpoint(ctx):
-            return Download(read_transfer(handler(ctx), policy))
+        if Download.buffer_response:
+            from .._concrete._response import Response
+
+            async def endpoint(ctx):
+                if "tigr.http.response.buffer" not in ctx.raw.scope.get("extensions", {}):
+                    return Response(status_code=501, content=b"Response buffering unavailable")
+                return Download(read_transfer(handler(ctx), policy))
+        else:
+            async def endpoint(ctx):
+                return Download(read_transfer(handler(ctx), policy))
 
     endpoint.__name__ = handler.__name__
     endpoint.__tigrbl_transfer__ = policy
@@ -117,8 +127,8 @@ def transfer_route(
     policy = transfer or TransferSpec()
     if not carriers or set(carriers) - {"http", "ws", "webtransport"}:
         raise ValueError("expected HTTP, WS or WebTransport carriers")
-    if policy.mode != "incremental":
-        raise ValueError("use ordinary request routes for buffered operations")
+    if policy.mode == "buffered" and (direction != "download" or set(carriers) != {"http"}):
+        raise ValueError("response buffering requires an HTTP-only download")
     persistent = set(carriers) - {"http"}
     if persistent and method and "http" not in carriers:
         raise ValueError("method applies only to HTTP")

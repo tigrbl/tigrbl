@@ -56,6 +56,6 @@ WebTransport uses one client-initiated bidirectional stream per operation. Send 
 
 ## Deployment and verification
 
-The HTTP adapter uses standard ASGI body events. Progressive delivery also requires the server and any proxy to avoid collecting the full body. Tigrcorn PR 80 enables progressive multi-message delivery. Provide required headers before sending bytes. Opt into collection for computed entity metadata by setting tigrcorn.buffer_response on the response start event in Tigrcorn. Declared trailer responses still use collection.
+The HTTP adapter uses standard ASGI body events. Progressive delivery also requires the server and any proxy to avoid collecting the full body. Tigrcorn PR 80 enables progressive multi-message delivery. Provide required headers before sending bytes. For computed entity metadata, use an HTTP-only download with transfer=TransferSpec(mode="buffered"). Tigrbl checks for "tigr.http.response.buffer" in scope extensions once before opening the producer. If unavailable it returns HTTP 501. Otherwise it requests collection on http.response.start and continues yielding bounded chunks to the server. Server limits and spooling govern whole-response storage. This option applies to app and router downloads. Table storage operations continue using incremental provider bindings. Declared trailer responses still use collection.
 
 See [measurements](../pkgs/210_tests/tigrbl_tests/benchmarks/TRANSFER_RESULTS.md) for workload definitions and limitations.

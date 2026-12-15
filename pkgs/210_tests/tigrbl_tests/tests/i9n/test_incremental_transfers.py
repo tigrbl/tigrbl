@@ -253,3 +253,44 @@ async def test_compiled_http_transfer_owns_receive_once(monkeypatch, path):
     assert not readers
     assert b"9" in await request(app, path.replace("{key}", "x"), "POST")
     assert len(readers) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("buffered, supported", [(True, True), (True, False), (False, True), (False, False)])
+async def test_http_response_buffer(buffered, supported):
+    app = TigrblApp()
+    sent = []
+    key = "tigr.http.response.buffer"
+    policy = TransferSpec(mode="buffered" if buffered else "incremental")
+
+    @app.download("/export", transfer=policy)
+    async def export(ctx):
+        yield b"first"
+        yield b"last"
+
+    async def receive():
+        return dict(type="http.request", body=b"", more_body=False)
+
+    async def send(message):
+        sent.append(message)
+
+    await app(dict(type="http", method="GET", path="/export", scheme="http",
+                   headers=[], query_string=b"", state={}, http_version="1.1",
+                   extensions={key: {}} if supported else {}), receive, send)
+    if buffered and not supported:
+        assert sent[0]["status"] == 501, sent
+        assert key not in sent[0]
+        return
+    assert sent[0]["status"] == 200, sent
+    assert sent[0].get(key) is (True if buffered else None)
+    assert all(key not in event for event in sent[1:])
+    assert b"".join(event["body"] for event in sent[1:]) == b"firstlast"
+
+
+def test_buffering_is_http_download_only():
+    app = TigrblApp()
+    policy = TransferSpec(mode="buffered")
+    with pytest.raises(ValueError, match="HTTP-only"):
+        app.upload("/upload", transfer=policy)
+    with pytest.raises(ValueError, match="HTTP-only"):
+        app.download("/download", carriers=("http", "ws"), transfer=policy)

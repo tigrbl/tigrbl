@@ -56,3 +56,7 @@ incremental_bytes.py output.json uses a synthetic non-retaining ASGI peer, 64 Ki
 All ten context projection cases matched c1833178 in calls per request. The three command controls also matched c1833178 in profiled Tigrbl events per 80 operations. Compared with e84d0123, the merge removes 320 HTTP events and adds 76 each for WS and WT. The latter differences were already present on c1833178. The two profilers count different scopes. Sequential timing samples vary and do not establish latency parity.
 
 The merged public API passed all twelve synthetic ASGI transfer workloads at 1 and 64 MiB. Fixed and templated HTTP uploads each constructed one reader, while ordinary POST constructed none.
+
+## Optional response buffering
+
+The same control harness compared Tigrbl e8391c26 and Tigrcorn 3166248 to their combined extension changes. Profiled Tigrbl events per 80 commands remained 22081 HTTP, 18567 WS and 20645 WT. Medians in microseconds moved from 95.12 to 130.00 HTTP, 104.53 to 111.75 WS and 121.86 to 101.18 WT. The 1 MiB loopback incremental response moved from 3277.1 to 3156.8 microseconds. This single sequential comparison measures the defaults and includes timing variation. It cannot establish latency parity or attribute the increases to either branch. All twelve synthetic transfer cases completed on both revisions.
