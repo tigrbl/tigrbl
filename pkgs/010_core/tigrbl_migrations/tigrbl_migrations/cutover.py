@@ -70,5 +70,5 @@ def activate_group(
         if not verify(connection):
             raise MigrationError("backfill verification failed")
         for backfill in backfills:
-            backfill._store(connection).activate(active)
+            backfill._store(connection).mark_active(active)
         return receipts

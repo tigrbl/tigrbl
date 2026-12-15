@@ -118,7 +118,7 @@ class SQLBackfillStore:
             (self.job_id, key),
         )
 
-    def activate(self, generation):
+    def mark_active(self, generation):
         _execute(
             self.connection,
             "UPDATE tigrbl_backfills SET phase = ?, generation = ? WHERE job_id = ?",
