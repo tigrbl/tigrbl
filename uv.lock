@@ -5110,7 +5110,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-atoms"
-version = "0.4.10"
+version = "0.4.11"
 source = { editable = "pkgs/040_atoms/tigrbl_atoms" }
 dependencies = [
     { name = "jinja2" },
@@ -6763,7 +6763,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-kernel"
-version = "0.4.10"
+version = "0.4.11"
 source = { editable = "pkgs/045_kernel/tigrbl_kernel" }
 dependencies = [
     { name = "tigrbl-atoms" },
@@ -7225,7 +7225,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-tests"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/210_tests/tigrbl_tests" }
 dependencies = [
     { name = "asyncpg" },
