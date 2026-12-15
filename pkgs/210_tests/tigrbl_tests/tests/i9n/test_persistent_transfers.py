@@ -2,15 +2,18 @@ import asyncio
 from struct import pack
 
 import pytest
-from tigrbl import TigrblApp
-from tigrbl_concrete._decorators.transfer import persistent_transfer
+from tigrbl import TigrblApp, ops
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("carrier", ["ws", "webtransport"])
 @pytest.mark.parametrize("direction", ["upload", "download"])
 @pytest.mark.parametrize("combined", [False, True])
-async def test_persistent_transfer(carrier, direction, combined):
+@pytest.mark.parametrize("router", [False, True])
+async def test_persistent_transfer(carrier, direction, combined, router):
+    from tigrbl import TigrblRouter
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+
     seen = []
 
     async def upload(ctx):
@@ -22,17 +25,31 @@ async def test_persistent_transfer(carrier, direction, combined):
         yield b"abc"
         yield b"def"
 
-    app = TigrblApp()
     path = "/file"
     if combined:
         carriers = ("http", "ws", "webtransport")
-        app.upload("/upload", carriers=carriers)(upload)
-        app.download("/download", carriers=carriers)(download)
+        declarations = (
+            ops.upload(path="/upload", carriers=carriers, handler=upload),
+            ops.download(path="/download", carriers=carriers, handler=download),
+        )
         path = "/" + direction
     else:
-        getattr(app, direction)(path, carriers=(carrier,))(
-            upload if direction == "upload" else download
+        declarations = (
+            getattr(ops, direction)(
+                path=path,
+                carriers=(carrier,),
+                handler=upload if direction == "upload" else download,
+            ),
         )
+    if router:
+        app = TigrblApp()
+        app.include_router(TigrblRouter(ops=declarations))
+    else:
+        app = TigrblApp(ops=declarations)
+    assert any(
+        op.target == direction and binding.path == path and binding.proto == carrier
+        for op, binding in bound_operations(app)
+    )
     gate = asyncio.Event()
     sent = []
     scope = dict(
@@ -110,7 +127,7 @@ async def test_slow_upload_does_not_block_other_ws_upload():
             order.append(chunk)
         return {"stored": True}
 
-    op = persistent_transfer("/files", "upload", upload, carriers=("ws",))
+    op = ops.upload(path="/files", handler=upload, carriers=("ws",))
     app = TigrblApp(ops=(op,))
 
     async def events():

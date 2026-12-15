@@ -566,7 +566,9 @@ def add_route(
         existing_specs = tuple(
             getattr(existing_ops, "by_alias", {}).get(alias, ()) or ()
         )
-        existing = existing_specs[0] if existing_specs else None
+        existing = getattr(route.endpoint, "__tigrbl_transfer_op__", None)
+        if existing is None and existing_specs:
+            existing = existing_specs[0]
         tags = tuple(route.tags or ())
         if isinstance(route.tigrbl_binding, HttpRestBindingSpec):
             bindings = (

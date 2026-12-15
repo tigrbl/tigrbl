@@ -1,19 +1,18 @@
 import pytest
-from tigrbl import Response, TigrblApp
+from tigrbl import Response, TigrblApp, ops
 from tigrbl_core._spec import TransferSpec
 
 
 @pytest.mark.asyncio
 async def test_upload_executes_before_eof():
     seen = []
-    app = TigrblApp()
 
     async def upload(ctx):
         async for chunk in ctx.stream:
             seen.append(chunk)
         return Response(content=b"ok", media_type="application/octet-stream")
 
-    app.upload("/upload")(upload)
+    app = TigrblApp(ops=(ops.upload(path="/upload", handler=upload),))
     events = iter((b"first", b"last"))
     sent = []
 
@@ -105,29 +104,45 @@ async def request(app, path, method):
 async def test_public_surface(router):
     from tigrbl import TigrblRouter
 
-    app = TigrblApp()
-    owner = TigrblRouter() if router else app
     data = {}
 
-    @owner.upload("/files/{key}", carriers=("http", "ws", "webtransport"))
     async def store(ctx):
         data[ctx.path_params["key"]] = [part async for part in ctx.stream]
         return {"stored": True}
 
-    @owner.download("/files/{key}")
     async def fetch(ctx):
         for chunk in data[ctx.path_params["key"]]:
             yield chunk
 
+    declarations = (
+        ops.upload(
+            path="/files/{key}", carriers=("http", "ws", "webtransport"), handler=store
+        ),
+        ops.download(path="/files/{key}", handler=fetch),
+    )
     if router:
-        app.include_router(owner)
+        app = TigrblApp()
+        app.include_router(TigrblRouter(ops=declarations))
+    else:
+        app = TigrblApp(ops=declarations)
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+
+    assert {
+        (op.target, binding.proto)
+        for op, binding in bound_operations(app)
+        if op.transfer
+    } == {
+        ("upload", "http.rest"),
+        ("upload", "ws"),
+        ("upload", "webtransport"),
+        ("download", "http.rest"),
+    }
     assert b"stored" in await request(app, "/files/x", "POST")
     assert await request(app, "/files/x", "GET") == b"firstlast"
 
 
 @pytest.mark.asyncio
 async def test_table_transfer():
-    from tigrbl import ops
     from tigrbl.factories.engine import mem
     from tigrbl.orm.mixins import GUIDPk
     from tigrbl.orm.tables import TableBase
@@ -153,6 +168,10 @@ async def test_table_transfer():
     app = TigrblApp(engine=mem(async_=False))
     app.include_table(Artifact)
     app.initialize()
+    assert {(op.target, op.exchange) for op in Artifact.ops.all if op.transfer} == {
+        ("upload", "client_stream"),
+        ("download", "server_stream"),
+    }
     path = "/artifact/9c994310-8a44-48b8-ad77-b8d93f9e994c/content"
     assert b"stored" in await request(app, path, "POST")
     assert await request(app, path, "GET") == b"firstlast"
@@ -162,7 +181,7 @@ async def test_table_transfer():
 async def test_provider_backed_table():
     from io import BytesIO
 
-    from tigrbl import EngineSpec, TransferSpec, ops
+    from tigrbl import EngineSpec
     from tigrbl.factories.engine import mem
     from tigrbl.orm.mixins import GUIDPk
     from tigrbl.orm.tables import TableBase
@@ -204,21 +223,32 @@ async def test_provider_backed_table():
     assert b"size" in await request(app, path, "POST")
     assert await request(app, path, "GET") == b"firstlast"
 
+    direct = TigrblApp(
+        ops=(
+            ops.upload(path="/objects/{key}", storage=storage),
+            ops.download(path="/objects/{key}", storage=storage),
+        )
+    )
+    assert b"size" in await request(direct, "/objects/test", "POST")
+    assert await request(direct, "/objects/test", "GET") == b"firstlast"
+
 
 def test_binary_openapi():
     from tigrbl_concrete.system.docs.openapi.schema import openapi
 
-    app = TigrblApp()
-
-    @app.upload("/docs-files")
     async def save_bytes(ctx):
         async for chunk in ctx.stream:
             pass
 
-    @app.download("/docs-files")
     async def load_bytes(ctx):
         yield b"bytes"
 
+    app = TigrblApp(
+        ops=(
+            ops.upload(path="/docs-files", handler=save_bytes),
+            ops.download(path="/docs-files", handler=load_bytes),
+        )
+    )
     spec = openapi(app)["paths"]["/docs-files"]
     assert "application/octet-stream" in spec["post"]["requestBody"]["content"]
     assert "application/octet-stream" in spec["get"]["responses"]["200"]["content"]
@@ -238,16 +268,16 @@ async def test_compiled_http_transfer_owns_receive_once(monkeypatch, path):
         return reader
 
     monkeypatch.setattr(http_bytes, "HttpBytes", track)
-    app = TigrblApp()
+
+    async def store(ctx):
+        assert ctx.stream is readers[0]
+        return {"size": sum([len(part) async for part in ctx.stream])}
+
+    app = TigrblApp(ops=(ops.upload(path=path, handler=store),))
 
     @app.post("/ordinary")
     async def ordinary():
         return {"ok": True}
-
-    @app.upload(path)
-    async def store(ctx):
-        assert ctx.stream is readers[0]
-        return {"size": sum([len(part) async for part in ctx.stream])}
 
     assert b"ok" in await request(app, "/ordinary", "POST")
     assert not readers
@@ -256,14 +286,14 @@ async def test_compiled_http_transfer_owns_receive_once(monkeypatch, path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("buffered, supported", [(True, True), (True, False), (False, True), (False, False)])
+@pytest.mark.parametrize(
+    "buffered, supported", [(True, True), (True, False), (False, True), (False, False)]
+)
 async def test_http_response_buffer(buffered, supported):
-    app = TigrblApp()
     sent = []
     key = "tigr.http.response.buffer"
     policy = TransferSpec(mode="buffered" if buffered else "incremental")
 
-    @app.download("/export", transfer=policy)
     async def export(ctx):
         yield b"first"
         yield b"last"
@@ -274,9 +304,24 @@ async def test_http_response_buffer(buffered, supported):
     async def send(message):
         sent.append(message)
 
-    await app(dict(type="http", method="GET", path="/export", scheme="http",
-                   headers=[], query_string=b"", state={}, http_version="1.1",
-                   extensions={key: {}} if supported else {}), receive, send)
+    app = TigrblApp(
+        ops=(ops.download(path="/export", handler=export, transfer=policy),)
+    )
+    await app(
+        dict(
+            type="http",
+            method="GET",
+            path="/export",
+            scheme="http",
+            headers=[],
+            query_string=b"",
+            state={},
+            http_version="1.1",
+            extensions={key: {}} if supported else {},
+        ),
+        receive,
+        send,
+    )
     if buffered and not supported:
         assert sent[0]["status"] == 501, sent
         assert key not in sent[0]
@@ -288,9 +333,37 @@ async def test_http_response_buffer(buffered, supported):
 
 
 def test_buffering_is_http_download_only():
-    app = TigrblApp()
     policy = TransferSpec(mode="buffered")
     with pytest.raises(ValueError, match="HTTP-only"):
-        app.upload("/upload", transfer=policy)
+        ops.upload(path="/upload", handler=bytes, transfer=policy)
     with pytest.raises(ValueError, match="HTTP-only"):
-        app.download("/download", carriers=("http", "ws"), transfer=policy)
+        ops.download(
+            path="/download", handler=bytes, carriers=("http", "ws"), transfer=policy
+        )
+
+
+@pytest.mark.asyncio
+async def test_mounted_transfer_preserves_alias_and_target():
+    from tigrbl import TigrblRouter
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+
+    async def fetch(ctx):
+        yield ctx.path_params["key"].encode()
+
+    op = ops.download(alias="export_file", path="/files/{key}", handler=fetch)
+    app = TigrblApp()
+    app.include_router(TigrblRouter(ops=(op,)), prefix="/v1")
+    assert await request(app, "/v1/files/a", "GET") == b"a"
+    assert [
+        (spec.alias, spec.target, binding.path)
+        for spec, binding in bound_operations(app)
+        if spec.transfer
+    ] == [("export_file", "download", "/v1/files/{key}")]
+
+
+def test_unmounted_transfer_requires_path():
+    async def store(ctx):
+        pass
+
+    with pytest.raises(ValueError, match="path or explicit bindings"):
+        TigrblApp(ops=(ops.upload(handler=store),))

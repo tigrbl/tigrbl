@@ -549,13 +549,21 @@ def _build_core_handler(model: type, spec: OpSpec, core_callable: Any):
 
 
 def _materialize_handlers(model: type, specs: Tuple[OpSpec, ...]) -> Tuple[OpSpec, ...]:
-    if any("transfer_storage" in spec.extra for spec in specs):
-        from .._decorators.transfer import provider_handler, http_handler
-        specs = tuple(
-            replace(spec,handler=http_handler(spec.target, provider_handler(
-                spec.extra["transfer_storage"],model.__tablename__,spec.target,spec.transfer),spec.transfer))
-            if "transfer_storage" in spec.extra else spec for spec in specs
-        )
+    if any(getattr(spec, "transfer", None) is not None for spec in specs):
+        from .transfers import http_handler, provider_handler
+
+        def adapt(spec):
+            if getattr(spec, "transfer", None) is None or spec.target not in ("upload", "download"):
+                return spec
+            handler = spec.handler
+            if "transfer_storage" in spec.extra:
+                handler = provider_handler(
+                    spec.extra["transfer_storage"], model.__tablename__, spec.target, spec.transfer
+                )
+            endpoint = http_handler(spec.target, handler, spec.transfer)
+            return replace(spec, handler=endpoint, core=endpoint, core_raw=endpoint)
+
+        specs = tuple(adapt(spec) for spec in specs)
     specs = _normalize_bindings(model, tuple(specs))
     _ensure_model_namespaces(model)
     all_specs, by_key, by_alias = _index_specs(specs)

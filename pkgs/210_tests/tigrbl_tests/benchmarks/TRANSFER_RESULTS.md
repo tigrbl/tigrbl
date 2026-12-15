@@ -60,3 +60,13 @@ The merged public API passed all twelve synthetic ASGI transfer workloads at 1 a
 ## Optional response buffering
 
 The same control harness compared Tigrbl e8391c26 and Tigrcorn 3166248 to their combined extension changes. Profiled Tigrbl events per 80 commands remained 22081 HTTP, 18567 WS and 20645 WT. Medians in microseconds moved from 95.12 to 130.00 HTTP, 104.53 to 111.75 WS and 121.86 to 101.18 WT. The 1 MiB loopback incremental response moved from 3277.1 to 3156.8 microseconds. This single sequential comparison measures the defaults and includes timing variation. It cannot establish latency parity or attribute the increases to either branch. All twelve synthetic transfer cases completed on both revisions.
+
+## Canonical upload and download operations
+
+Compared the previous PR head be09adb2 with the canonical declaration changes on Windows CPython 3.13.14, holding Tigrcorn at b598b69. Apps and routers now use ops.upload and ops.download in the same operations sequence as other built-ins. The transfer adapter is selected when the operation is mounted. The synthetic peer, byte checks and timing boundaries were shared.
+
+- [Alternating trials](canonical-transfer-paired.csv) use two warm Python processes on the same machine, one per checkout. Each process runs one warmup block per workload. Twenty rounds shuffle the twelve cases with seed 157 and alternate which revision runs first. Each block contains five exchanges, for 100 timed samples per revision per case. The columns show medians in microseconds. Negative changes are faster. All 64 MiB changes were between -0.2% and +3.2%. The largest slowdown was the 1 MiB WT upload at +4.5%. The largest improvement was the 1 MiB HTTP upload at -8.4%.
+- [Three full runs per revision](canonical-transfer-comparison.csv) include the existing byte and invocation controls. Runs used old/new, new/old and old/new order. Each summary is the median of three run medians. These separate runs varied more widely. For example the 64 MiB WS download measured +24.45% here and +0.7% in alternating trials. No latency equivalence is claimed.
+- Python profile events were counted in a separate exchange per case, using the same filename filter on both revisions. HTTP uploads removed nine events and downloads removed thirteen, independent of size. Persistent WS and WT events were unchanged. The three ordinary invocation controls also retained their counts per 80 commands. Counts include coroutine resumes. They exclude native work and server code.
+
+These are synthetic ASGI transfer measurements with 64 KiB chunks. They include generating and checking data. They do not establish network or storage performance.

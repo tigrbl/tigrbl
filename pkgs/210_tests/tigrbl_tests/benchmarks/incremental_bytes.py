@@ -9,7 +9,7 @@ import tracemalloc
 from pathlib import Path
 from statistics import median
 from struct import pack
-from tigrbl import TigrblApp
+from tigrbl import TigrblApp, ops
 
 BLOCK = 65536
 
@@ -117,21 +117,24 @@ def check(stats, chunk):
 
 
 async def run():
-    app = TigrblApp()
     stats = {}
     carriers = ("http", "ws", "webtransport")
 
-    @app.upload("/upload", carriers=carriers)
     async def ingest(ctx):
         async for part in ctx.stream:
             check(stats, part)
         return {"ok": True}
 
-    @app.download("/download", carriers=carriers)
     async def export(ctx):
         for i in range(stats["count"]):
             yield bytes([i % 256]) * BLOCK
 
+    app = TigrblApp(
+        ops=(
+            ops.upload(path="/upload", carriers=carriers, handler=ingest),
+            ops.download(path="/download", carriers=carriers, handler=export),
+        )
+    )
     rows = []
     for carrier in ("http", "websocket", "webtransport"):
         for direction in ("upload", "download"):
@@ -142,6 +145,18 @@ async def run():
 
                 await trial()
                 samples = [await trial() for _ in range(7)]
+                calls = 0
+
+                def profile(frame, event, arg):
+                    nonlocal calls
+                    if event == "call" and "tigrbl_" in frame.f_code.co_filename:
+                        calls += 1
+
+                sys.setprofile(profile)
+                try:
+                    await trial()
+                finally:
+                    sys.setprofile(None)
                 gc.collect()
                 tracemalloc.start()
                 try:
@@ -156,6 +171,7 @@ async def run():
                     median_us=median(t[0] for t in samples),
                     first_us=median(t[1] for t in samples),
                     peak_python_bytes=peak,
+                    calls=calls,
                 )
                 print(row, flush=True)
                 rows.append(row)

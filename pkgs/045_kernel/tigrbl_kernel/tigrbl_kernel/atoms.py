@@ -330,6 +330,7 @@ def _inject_atoms(
     *,
     persistent: bool,
     target: str | None = None,
+    bound_transfer: bool = False,
     batch_policy: Mapping[str, Any] | None = None,
 ) -> None:
     atoms = tuple(atoms)
@@ -339,7 +340,7 @@ def _inject_atoms(
         and _infer_domain_subject(run) == ("sys", f"handler_{target}")
         for anchor, run in atoms
     )
-    bound_custom_handler = any(
+    bound_custom_handler = bound_transfer or any(
         getattr(step, "__tigrbl_bound_custom_handler__", False)
         for step in chains.get("HANDLER", ())
     )

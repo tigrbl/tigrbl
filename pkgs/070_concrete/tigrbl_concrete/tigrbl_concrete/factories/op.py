@@ -13,6 +13,7 @@ from tigrbl_core._spec.op_spec import Arity, PersistPolicy, TargetOp, TxScope
 from tigrbl_core._spec.operation_security import OperationSecurity
 from tigrbl_core._spec.response_spec import ResponseSpec
 from tigrbl_core._spec.schema_spec import SchemaArg
+from tigrbl_core._spec.transfer_spec import TransferSpec
 
 
 def makeOp(
@@ -48,6 +49,8 @@ def makeOp(
     deps: Sequence[StepFn | str] = (),
     security_deps: Sequence[StepFn | str] = (),
     security: OperationSecurity | None = None,
+    transfer: TransferSpec | None = None,
+    requires_db: bool | None = None,
     engine_requirements: Sequence[EngineOpRequirement] = (),
 ) -> Op:
     """Make one explicit, typed concrete operation descriptor."""
@@ -58,7 +61,9 @@ def makeOp(
         if value is not None and not callable(value):
             raise TypeError(f"operation {name} must be callable")
 
-    resolved_core = core if core is not None else handler
+    # Transfer adapters own the declared handler. Do not install the producer
+    # a second time as a standalone persistence core.
+    resolved_core = core if core is not None or transfer is not None else handler
     resolved_core_raw = core_raw if core_raw is not None else resolved_core
     return Op(
         alias=alias,
@@ -92,6 +97,8 @@ def makeOp(
         deps=tuple(deps),
         security_deps=tuple(security_deps),
         security=security,
+        transfer=transfer,
+        requires_db=requires_db,
         engine_requirements=tuple(engine_requirements),
     )
 

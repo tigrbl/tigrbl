@@ -5,8 +5,9 @@ from tigrbl_core._spec.op_spec import TargetOp, builtin_op_arity
 from ._concrete._op import Op
 
 
-def _make_builtin_op(target: TargetOp, alias: str) -> Op:
-    return Op.make(alias=alias, target=target, arity=builtin_op_arity(target))
+def _make_builtin_op(target: TargetOp, alias: str, **options) -> Op:
+    options.setdefault("arity", builtin_op_arity(target))
+    return Op.make(alias=alias, target=target, **options)
 
 
 # OLTP
@@ -93,20 +94,61 @@ def tail(*, alias: str = "tail") -> Op:
     return _make_builtin_op("tail", alias)
 
 
-def upload(*, alias: str = "upload", transfer=None, **options) -> Op:
-    if transfer is not None or options:
-        from ._decorators.transfer import transfer_op
-        from tigrbl_core._spec import TransferSpec
-        return transfer_op("upload", alias, transfer=transfer or TransferSpec(), **options)
-    return _make_builtin_op("upload", alias)
+def upload(*, alias: str = "upload", **options) -> Op:
+    return _make_builtin_op("upload", alias, **_transfer_options("upload", **options))
 
 
-def download(*, alias: str = "download", transfer=None, **options) -> Op:
-    if transfer is not None or options:
-        from ._decorators.transfer import transfer_op
-        from tigrbl_core._spec import TransferSpec
-        return transfer_op("download", alias, transfer=transfer or TransferSpec(), **options)
-    return _make_builtin_op("download", alias)
+def download(*, alias: str = "download", **options) -> Op:
+    return _make_builtin_op(
+        "download", alias, **_transfer_options("download", **options)
+    )
+
+
+def _transfer_options(
+    target,
+    *,
+    path=None,
+    carriers=None,
+    method=None,
+    handler=None,
+    storage=None,
+    transfer=None,
+    bindings=(),
+    **options,
+):
+    if not bindings and all(
+        value is None for value in (path, handler, storage, transfer, carriers, method)
+    ):
+        return options
+    from tigrbl_core._spec import TransferSpec
+    from ._mapping.transfers import transfer_bindings
+
+    policy = transfer or TransferSpec()
+    if (storage is None) == (handler is None):
+        raise ValueError("provide one transfer handler or storage engine")
+    if bindings and (path or carriers or method):
+        raise ValueError("use bindings or a transfer path")
+    if path is not None:
+        bindings = transfer_bindings(target, path, carriers, method, policy)
+    elif carriers is not None or method is not None:
+        raise ValueError("carriers and method require a transfer path")
+    if policy.mode == "buffered" and (
+        target != "download"
+        or storage is not None
+        or any(b.proto not in ("http.rest", "https.rest") for b in bindings)
+    ):
+        raise ValueError("response buffering requires an HTTP-only download handler")
+    if storage is not None:
+        options["extra"] = {**options.get("extra", {}), "transfer_storage": storage}
+    if not bindings:
+        options.setdefault("arity", "member")
+        options.setdefault("path_suffix", "/content")
+    options.setdefault("expose_routes", not bindings)
+    options.setdefault("expose_rpc", False)
+    options.setdefault("persist", "skip")
+    options.setdefault("tx_scope", "none")
+    options.setdefault("requires_db", False)
+    return dict(options, handler=handler, transfer=policy, bindings=bindings)
 
 
 def append_chunk(*, alias: str = "append_chunk") -> Op:

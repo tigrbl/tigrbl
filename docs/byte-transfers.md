@@ -1,32 +1,34 @@
 # Incremental byte operations
 
-Register the same decorators on a TigrblApp or a TigrblRouter. Each transfer runs one operation. Consume the upload through EOF before returning a receipt. Yield bytes from an async generator for downloads. The example counts input and generates sample output without retaining either body.
+Declare ops.upload and ops.download in the operations sequence of a TigrblApp or TigrblRouter. Tables use the same factories in __tigrbl_ops__. Each transfer runs one operation. Consume the upload through EOF before returning a receipt. Yield bytes from an async generator for downloads. The example counts input and generates sample output without retaining either body.
 
 ```python
-from tigrbl import TigrblApp, TigrblRouter, TransferSpec
+from tigrbl import TigrblApp, TigrblRouter, TransferSpec, ops
 
-app = TigrblApp()
-router = TigrblRouter()
 carriers = ("http", "ws", "webtransport")
 limits = TransferSpec(chunk_size=65536, max_buffer_bytes=262144,
                       max_transfer_bytes=256 * 1024 * 1024)
 
-@app.upload("/ingest", carriers=carriers, transfer=limits)
 async def ingest(ctx):
     total = 0
     async for chunk in ctx.stream:
         total += len(chunk)
     return {"size": total}
 
-@router.download("/export", transfer=limits)
 async def export(ctx):
     for _ in range(16):
         yield bytes(65536)
 
+app = TigrblApp(ops=(
+    ops.upload(path="/ingest", handler=ingest, carriers=carriers, transfer=limits),
+))
+router = TigrblRouter(ops=(
+    ops.download(path="/export", handler=export, transfer=limits),
+))
 app.include_router(router)
 ```
 
-HTTP is the default. Upload uses POST and download uses GET. Set method to override. HTTP can share a path across methods. Use distinct paths for persistent operations and unique handler names. Register persistent carriers on the app or router. The compiler installs a separate binding per carrier. Each transfer uses the existing operation chain. There is no per-chunk route lookup. The default transfer policy has no total size cap. Set explicit limits for untrusted inputs and configure the server's own request limits.
+HTTP is the default. Upload uses POST and download uses GET. Set method to override. HTTP can share a path across methods. Use distinct paths for persistent operations and unique operation aliases when declaring multiple uploads or downloads. Register persistent carriers on the app or router. The compiler installs a separate binding per carrier. Each transfer uses the existing operation chain. There is no per-chunk route lookup. The default transfer policy has no total size cap. Set explicit limits for untrusted inputs and configure the server's own request limits.
 
 ## Table member content
 
@@ -56,6 +58,6 @@ WebTransport uses one client-initiated bidirectional stream per operation. Send 
 
 ## Deployment and verification
 
-The HTTP adapter uses standard ASGI body events. Progressive delivery also requires the server and any proxy to avoid collecting the full body. Tigrcorn PR 80 enables progressive multi-message delivery. Provide required headers before sending bytes. For computed entity metadata, use an HTTP-only download with transfer=TransferSpec(mode="buffered"). Tigrbl checks for "tigr.http.response.buffer" in scope extensions once before opening the producer. If unavailable it returns HTTP 501. Otherwise it requests collection on http.response.start and continues yielding bounded chunks to the server. Server limits and spooling govern whole-response storage. This option applies to app and router downloads. Table storage operations continue using incremental provider bindings. Declared trailer responses still use collection.
+The HTTP adapter uses standard ASGI body events. Progressive delivery also requires the server and any proxy to avoid collecting the full body. Tigrcorn PR 80 enables progressive multi-message delivery. Provide required headers before sending bytes. For computed entity metadata, use an HTTP-only download with transfer=TransferSpec(mode="buffered"). Tigrbl checks for "tigr.http.response.buffer" in scope extensions once before opening the producer. If unavailable it returns HTTP 501. Otherwise it requests collection on http.response.start and continues yielding bounded chunks to the server. Server limits and spooling govern whole-response storage. This option applies to HTTP download handlers. Table storage operations continue using incremental provider bindings. Declared trailer responses still use collection.
 
 See [measurements](../pkgs/210_tests/tigrbl_tests/benchmarks/TRANSFER_RESULTS.md) for workload definitions and limitations.
