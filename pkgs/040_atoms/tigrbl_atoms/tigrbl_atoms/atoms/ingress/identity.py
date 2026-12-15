@@ -47,13 +47,17 @@ def _uuid_hex():
     return data.hex()
 
 
-def _fresh_http_identity():
-    # One entropy request, three independent UUIDv4 fields and one span.
-    raw = bytearray(urandom(56))
-    for offset in (0, 16, 32):
+def _uuid_fields_and_span(count):
+    """One entropy request for independent UUIDv4 fields and a final span."""
+    raw = bytearray(urandom(16 * count + 8))
+    for offset in range(0, 16 * count, 16):
         raw[offset + 6] = (raw[offset + 6] & 15) | 64
         raw[offset + 8] = (raw[offset + 8] & 63) | 128
-    text = raw.hex()
+    return raw.hex()
+
+
+def _fresh_http_identity():
+    text = _uuid_fields_and_span(3)
     return {"request_id": text[:32], "correlation_id": text[32:64],
             "trace_id": text[64:96], "span_id": text[96:]}
 
@@ -221,10 +225,24 @@ def webtransport_lane_identity(scope, message, carrier):
     return identity
 
 
-def invocation_identity(carrier, *, websocket=False, rpc_envelope=None):
+def invocation_identity(carrier, *, websocket=False, rpc_envelope=None, new_attempt=False):
     identity = dict(carrier)
+    if new_attempt:
+        identity.pop("attempt_id", None)
     if rpc_envelope is not None and "id" in rpc_envelope:
         identity["rpc_id"] = rpc_envelope["id"]
+    if "invocation_id" not in identity and "attempt_id" not in identity and "trace_id" in identity:
+        # Two independent UUIDs, two more for a socket message, then a child span.
+        text = _uuid_fields_and_span(4 if websocket else 2)
+        identity["invocation_id"] = text[:32]
+        identity["attempt_id"] = text[32:64]
+        if websocket:
+            identity["request_id"] = text[64:96]
+            identity["correlation_id"] = text[96:128]
+        if "span_id" in identity:
+            identity["parent_span_id"] = identity["span_id"]
+        identity["span_id"] = text[-16:]
+        return identity
     if "invocation_id" not in identity:
         identity["invocation_id"] = _uuid_hex()
     if websocket:

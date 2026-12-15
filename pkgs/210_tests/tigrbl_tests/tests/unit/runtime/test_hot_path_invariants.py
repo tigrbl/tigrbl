@@ -119,6 +119,31 @@ async def test_event_metadata_reused_only_for_current_lane(monkeypatch):
     assert selected[0] is not selected[1]
 
 
+@pytest.mark.parametrize("websocket, size", [(False, 40), (True, 72)])
+def test_fresh_invocation_uses_one_entropy_request(monkeypatch, websocket, size):
+    from uuid import UUID
+    from tigrbl_atoms.atoms.ingress import identity
+
+    calls = []
+
+    def entropy(length):
+        calls.append(length)
+        return bytes(range(length))
+
+    monkeypatch.setattr(identity, "urandom", entropy)
+    source = {"trace_id": "trace", "span_id": "parent"}
+    result = identity.invocation_identity(source, websocket=websocket)
+    assert calls == [size]
+    assert result["parent_span_id"] == "parent"
+    assert result["span_id"] == bytes(range(size - 8, size)).hex()
+    fields = ["invocation_id", "attempt_id"]
+    if websocket:
+        fields.extend(["correlation_id", "request_id"])
+    assert all(UUID(hex=result[key]).version == 4 for key in fields)
+    assert len({result[key] for key in fields}) == len(fields)
+    assert source == {"trace_id": "trace", "span_id": "parent"}
+
+
 def test_invocation_reuses_assigned_ids_without_allocating(monkeypatch):
     carrier = {"transport_session_id": "session"}
     first = identity.invocation_identity(carrier)
