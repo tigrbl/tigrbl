@@ -223,14 +223,14 @@ async def test_provider_backed_table():
     assert b"size" in await request(app, path, "POST")
     assert await request(app, path, "GET") == b"firstlast"
 
-    direct = TigrblApp(
+    app = TigrblApp(
         ops=(
             ops.upload(path="/objects/{key}", engine=storage),
             ops.download(path="/objects/{key}", engine=storage),
         )
     )
-    assert b"size" in await request(direct, "/objects/test", "POST")
-    assert await request(direct, "/objects/test", "GET") == b"firstlast"
+    assert b"size" in await request(app, "/objects/test", "POST")
+    assert await request(app, "/objects/test", "GET") == b"firstlast"
 
 
 def test_binary_openapi():
@@ -431,6 +431,6 @@ async def test_transfer_lifecycle(mode, named, monkeypatch):
     limit = TransferSpec(
         mode=mode, chunk_size=4, max_buffer_bytes=8, max_transfer_bytes=8
     )
-    limited = TigrblApp(ops=(ops.upload(path="/files/{key}", transfer=limit, **opts),))
-    await request(limited, "/files/y", "POST", expected=400)
+    app = TigrblApp(ops=(ops.upload(path="/files/{key}", transfer=limit, **opts),))
+    await request(app, "/files/y", "POST", expected=400)
     assert events == ["begin", "rollback", "close"]
