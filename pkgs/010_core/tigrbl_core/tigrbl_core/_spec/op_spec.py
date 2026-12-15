@@ -117,12 +117,12 @@ class OpSpec(SerdeMixin):
     """
     Single source of truth for an operation.
 
-    ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ `target` = canonical verb ("create"ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦,"custom")
-    ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ `arity`  = REST shape ("member"|"collection")
+    • `target` = canonical verb ("create"…,"custom")
+    • `arity`  = REST shape ("member"|"collection")
 
     Serialization mode is inferred **only** from schema presence:
-      - if model.schemas.<alias>.out exists ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ serialize
-      - otherwise ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ raw pass-through
+      - if model.schemas.<alias>.out exists → serialize
+      - otherwise → raw pass-through
 
     Optional engine binding:
       - `engine` allows per-op routing (DSN string or structured mapping).
