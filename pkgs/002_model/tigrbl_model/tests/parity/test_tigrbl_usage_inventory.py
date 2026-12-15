@@ -20,7 +20,7 @@ CERTIFIED_IMPORTS = {
 CERTIFIED_PYDANTIC_CORE_IMPORTS = {"PydanticUndefined"}
 
 LTAP_CONTRACTS = "060_ops/tigrbl_ops_ltap/tigrbl_ops_ltap/contracts.py"
-LTAP_RESOURCES = "060_ops/tigrbl_ops_ltap/tigrbl_ops_ltap/resources.py"
+LTAP_RESOURCES = "070_concrete/tigrbl_concrete/tigrbl_concrete/_concrete/_ltap.py"
 ICEBERG_PROVIDER = "090_engines/tigrbl_engine_iceberg/src/tigrbl_engine_iceberg/provider.py"
 
 # These runtime dependencies remain on Pydantic and outside the parity matrix.

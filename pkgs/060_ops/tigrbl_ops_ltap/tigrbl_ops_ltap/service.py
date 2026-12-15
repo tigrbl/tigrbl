@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from asyncio import to_thread
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -10,21 +9,16 @@ from threading import Lock
 from time import monotonic
 
 from tigrbl_core._spec.engine_op_capabilities import require_engine_operation
-from tigrbl_typing.status.exceptions import HTTPException
 
 from .contracts import (
+    READ_CHANGES,
     REQUIREMENTS,
     AccessScope,
+    InvalidScope,
     Provider,
-    ReadBudgetExceeded,
     RowList,
-    RowLookup,
-    RowPage,
-    RowResult,
-    SnapshotList,
-    SnapshotLookup,
+    SelectorConflict,
     SnapshotMissing,
-    SnapshotPage,
     ViewUnavailable,
 )
 
@@ -38,6 +32,7 @@ class Continuation:
     identity: str
     pin: str
     after: tuple | int | str
+    change_range: tuple[str, str, str] | None = None
 
 
 class CursorStore:
@@ -75,6 +70,8 @@ class CursorStore:
 
 
 class LtapService:
+    """Resolve table capabilities, caller scope and pinned continuations."""
+
     def __init__(
         self,
         tables: Mapping[str, Provider],
@@ -91,18 +88,19 @@ class LtapService:
                 item.capability_id: require_engine_operation(bindings, item)
                 for item in REQUIREMENTS
             }
+            if any(binding.capability.satisfies(READ_CHANGES) for binding in bindings):
+                self._handlers[table][READ_CHANGES.capability_id] = (
+                    require_engine_operation(bindings, READ_CHANGES)
+                )
+
+    def supports_changes(self, table: str) -> bool:
+        return READ_CHANGES.capability_id in self._handlers[table]
 
     def require_table(self, table: str) -> None:
         if table not in self._handlers:
             raise ValueError("LTAP resource requires a configured table provider")
 
-    async def execute(self, requirement, request, ctx, *, table: str | None = None):
-        if table is None:
-            table = request.table_id
-        action = requirement.capability_id
-        principal = ctx.get("auth_context")
-        if principal is None:
-            raise HTTPException(status_code=401, detail="Authentication required")
+    async def resolve(self, principal, action, table, request):
         scope = self._scope(principal, action, table, request)
         if isawaitable(scope):
             scope = await scope
@@ -111,46 +109,17 @@ class LtapService:
             or not scope.tenant
             or not scope.principal
         ):
-            raise HTTPException(status_code=403, detail="Operation forbidden")
+            raise InvalidScope
+        handler = self._handlers.get(table, {}).get(action)
+        if handler is None:
+            raise SnapshotMissing
+        return handler, scope
 
-        try:
-            handler = self._handlers.get(table, {}).get(action)
-            if handler is None:
-                raise SnapshotMissing
-            if isinstance(request, SnapshotLookup):
-                return await to_thread(handler, request.snapshot_id)
-            if isinstance(request, RowLookup):
-                pinned = await to_thread(
-                    handler, request.as_of_snapshot, scope, request.item_id
-                )
-                if not pinned.rows:
-                    raise SnapshotMissing
-                return RowResult(snapshot_id=pinned.snapshot_id, item=pinned.rows[0][1])
+    @property
+    def cursors(self):
+        return self._cursors
 
-            cursor = self._continuation(request, table, action, scope)
-            if isinstance(request, SnapshotList):
-                return await self._history(
-                    handler, request, table, action, scope, cursor
-                )
-            return await self._rows(handler, request, table, action, scope, cursor)
-        except SnapshotMissing as exc:
-            if getattr(request, "cursor", None):
-                raise HTTPException(
-                    status_code=409, detail="Continuation unavailable"
-                ) from exc
-            raise HTTPException(
-                status_code=404, detail="LTAP resource unavailable"
-            ) from exc
-        except ViewUnavailable as exc:
-            raise HTTPException(
-                status_code=409, detail="Continuation unavailable"
-            ) from exc
-        except ReadBudgetExceeded as exc:
-            raise HTTPException(
-                status_code=503, detail="LTAP read budget exceeded"
-            ) from exc
-
-    def _continuation(self, request, table, action, scope):
+    def continuation(self, request, table, action, scope):
         if request.cursor is None:
             return None
         cursor = self._cursors.get(request.cursor)
@@ -162,64 +131,5 @@ class LtapService:
             None,
             cursor.pin,
         ):
-            raise HTTPException(
-                status_code=400, detail="Selector conflicts with continuation"
-            )
+            raise SelectorConflict
         return cursor
-
-    async def _history(self, handler, request, table, action, scope, cursor):
-        view = await to_thread(handler, cursor.pin if cursor else None)
-        if cursor and cursor.identity != view.table_identity:
-            raise ViewUnavailable
-        key = lambda snapshot: (snapshot.committed_at, snapshot.snapshot_id)
-        ordered = sorted(view.items, key=key, reverse=True)
-        if cursor:
-            ordered = [item for item in ordered if key(item) < cursor.after]
-        items = ordered[: request.page_size]
-        token = None
-        if len(ordered) > request.page_size:
-            token = self._cursors.issue(
-                Continuation(
-                    action,
-                    table,
-                    scope,
-                    request.page_size,
-                    view.table_identity,
-                    view.revision,
-                    key(items[-1]),
-                )
-            )
-        return SnapshotPage(items=items, cursor=token)
-
-    async def _rows(self, handler, request, table, action, scope, cursor):
-        pin = cursor.pin if cursor else request.as_of_snapshot
-        view = await to_thread(
-            handler,
-            pin,
-            scope,
-            cursor.after if cursor else None,
-            request.page_size + 1,
-            cursor.identity if cursor else None,
-        )
-        if cursor and (cursor.identity, cursor.pin) != (
-            view.table_identity,
-            view.snapshot_id,
-        ):
-            raise ViewUnavailable
-        items = view.rows[: request.page_size]
-        token = None
-        if len(view.rows) > request.page_size:
-            token = self._cursors.issue(
-                Continuation(
-                    action,
-                    table,
-                    scope,
-                    request.page_size,
-                    view.table_identity,
-                    view.snapshot_id,
-                    items[-1][0],
-                )
-            )
-        return RowPage(
-            snapshot_id=view.snapshot_id, items=[row for _, row in items], cursor=token
-        )

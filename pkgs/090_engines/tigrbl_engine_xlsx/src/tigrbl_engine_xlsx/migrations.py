@@ -1,13 +1,12 @@
 """Versioned XLSX publication for application tables in a local catalog."""
 
 import io
+import re
 from functools import partial
 from itertools import chain
-import re
 
 from openpyxl import Workbook
-
-from tigrbl_migrations.artifact import (
+from tigrbl_engine_sqlite.artifact import (
     ArtifactMigrationProvider,
     publication_path,
     table_rows,

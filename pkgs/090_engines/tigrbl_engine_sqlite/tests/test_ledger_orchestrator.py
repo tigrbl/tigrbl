@@ -3,19 +3,19 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
+from tigrbl_concrete.engine.sql_ledger import SQLMigrationLedger as MigrationLedger
+from tigrbl_concrete.engine.sql_ledger import _execute
 from tigrbl_migrations import (
     DatabaseObject,
     DeploymentLock,
     Migration,
     MigrationError,
     MigrationKind,
-    MigrationLedger,
     MigrationOrchestrator,
     OwnershipError,
     StorageComposition,
     StorageManifest,
 )
-from tigrbl_migrations.ledger import _execute
 
 
 def storage() -> StorageManifest:
@@ -89,7 +89,8 @@ def test_fresh_apply_records_head_and_ownership(connection) -> None:
 
 
 def test_failed_apply_preserves_original_error_without_releasing_lock(
-    monkeypatch, connection,
+    monkeypatch,
+    connection,
 ) -> None:
 
     def failed_upgrade(_connection) -> None:

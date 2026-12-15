@@ -41,6 +41,7 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
+    "tigrbl-migrations>=0.4.9",
     "orjson",
     "pydantic>=2.0",
     "sqlalchemy",
@@ -48,6 +49,7 @@ dependencies = [
     "tigrbl-base>=0.4.9",
     "tigrbl-core>=0.4.11",
     "tigrbl-framing>=0.4.3",
+    "tigrbl-ops-ltap>=0.4.9",
     "tigrbl-ops-olap>=0.4.9",
     "tigrbl-ops-oltp>=0.4.10",
     "tigrbl-ops-realtime>=0.4.9",
@@ -66,10 +68,12 @@ Repository = "https://github.com/tigrbl/tigrbl/tree/master/pkgs/070_concrete/tig
 Issues = "https://github.com/tigrbl/tigrbl/issues"
 
 [tool.uv.sources]
+tigrbl-migrations = { workspace = true }
 "tigrbl-atoms" = { workspace = true }
 "tigrbl-base" = { workspace = true }
 "tigrbl-core" = { workspace = true }
 "tigrbl-framing" = { workspace = true }
+"tigrbl-ops-ltap" = { workspace = true }
 "tigrbl-ops-olap" = { workspace = true }
 "tigrbl-ops-oltp" = { workspace = true }
 "tigrbl-ops-realtime" = { workspace = true }

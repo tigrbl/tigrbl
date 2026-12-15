@@ -5,18 +5,16 @@ from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.expressions import EqualTo
 from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField, StringType
-from tigrbl import TigrblApp
+from tigrbl import LtapTable, SnapshotTable, TigrblApp
 from tigrbl_core._spec import EngineSpec
 from tigrbl_core._spec.engine_op_capabilities import require_engine_operation
 from tigrbl_engine_iceberg import IcebergReadProvider, plugin
 from tigrbl_ops_ltap import (
     AccessScope,
     LtapService,
-    LtapTable,
     RegisteredTableProvider,
-    TableSnapshot,
 )
-from tigrbl_ops_ltap.contracts import GET_SNAPSHOT, SnapshotMissing
+from tigrbl_ops_ltap.contracts import GET_SNAPSHOT, READ_CHANGES, SnapshotMissing
 
 
 @pytest.fixture
@@ -93,10 +91,138 @@ def test_registered_table_binds_without_catalog_io(lake, monkeypatch):
     assert openings == ["demo"]
 
 
+def test_read_changes_is_omitted_without_a_matching_offer(lake, monkeypatch):
+    _, provider = lake
+    bindings = tuple(
+        binding
+        for binding in provider.operation_bindings()
+        if not binding.capability.satisfies(READ_CHANGES)
+    )
+    monkeypatch.setattr(provider, "operation_bindings", lambda: bindings)
+    service = LtapService({"orders": provider}, lambda *args: None)
+    table = LtapTable.bind(
+        service, table_id="orders", name="Order", path="/orders", expose_changes=True
+    )
+    assert {op.alias for op in table.TABLE_PROFILE.ops} == {"read", "list"}
+
+
+@pytest.mark.asyncio
+async def test_append_only_change_range_over_both_transports(lake, monkeypatch):
+    writer, provider = lake
+    append(writer, [1], ["allowed"])
+    start = str(writer.current_snapshot().snapshot_id)
+    append(writer, [4, 2, 99], ["allowed", "allowed", "other"])
+    middle = str(writer.current_snapshot().snapshot_id)
+    append(writer, [3], ["allowed"])
+    end = str(writer.current_snapshot().snapshot_id)
+    scopes = {"allowed": True, "calls": 0}
+    load = provider._load
+
+    def counted_load():
+        scopes["calls"] += 1
+        return load()
+
+    def scope(principal, action, table, request):
+        if scopes["allowed"] and action == "ltap.read_changes":
+            return AccessScope(
+                "allowed", principal["id"], ("id",), (("tenant", "allowed"),)
+            )
+        return None
+
+    monkeypatch.setattr(provider, "_load", counted_load)
+    service = LtapService({"orders": provider}, scope)
+    default = LtapTable.bind(service, table_id="orders", name="Order", path="/orders")
+    assert {op.alias for op in default.TABLE_PROFILE.ops} == {"read", "list"}
+    app = TigrblApp()
+    app.include_table(
+        LtapTable.bind(
+            service,
+            table_id="orders",
+            name="Order",
+            path="/orders",
+            expose_changes=True,
+        )
+    )
+    app.set_auth(authn=lambda request: {"id": "alice"}, authorize=lambda *args: True)
+    app.mount_jsonrpc()
+    path = "/orders/_ops/read_changes"
+    query = {
+        "from_snapshot": start,
+        "to_snapshot": end,
+        "mode": "append_only",
+        "page_size": 1,
+    }
+    assert "post" in app.openapi()["paths"][path]
+    assert "Order.read_changes" in {entry["name"] for entry in app.openrpc()["methods"]}
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+
+        async def rpc(params):
+            response = await client.post(
+                "/rpc",
+                json={"id": 1, "method": "Order.read_changes", "params": params},
+            )
+            return response.json()
+
+        first = await client.post(path, json=query)
+        assert first.status_code == 200, first.text
+        assert first.json()["items"] == [
+            {"snapshot_id": middle, "operation": "insert", "item": {"id": 2}}
+        ]
+        continuation = {**query, "cursor": first.json()["cursor"]}
+        assert continuation["cursor"]
+        writer.delete(EqualTo("id", 2))
+        new_head = str(writer.current_snapshot().snapshot_id)
+        second = (await rpc(continuation))["result"]
+        assert second["items"] == [
+            {"snapshot_id": middle, "operation": "insert", "item": {"id": 4}}
+        ]
+        third = (await rpc({**continuation, "cursor": second["cursor"]}))["result"]
+        assert third["items"] == [
+            {"snapshot_id": end, "operation": "insert", "item": {"id": 3}}
+        ]
+        assert third["cursor"] is None
+        assert (await client.post(path, json={**query, "from_snapshot": end})).json()[
+            "items"
+        ] == []
+        assert (
+            await client.post(path, json={**query, "to_snapshot": "0"})
+        ).status_code == 404
+        assert (
+            await client.post(
+                path, json={**query, "from_snapshot": end, "to_snapshot": start}
+            )
+        ).status_code == 409
+        assert (
+            await client.post(path, json={**query, "to_snapshot": new_head})
+        ).status_code == 422
+        assert (
+            await client.post(path, json={**query, "mode": "net"})
+        ).status_code == 422
+        assert (
+            await client.post(path, json={**continuation, "from_snapshot": middle})
+        ).status_code == 409
+        assert (
+            await client.post(path, json={**continuation, "mode": "net"})
+        ).status_code == 409
+        scopes["allowed"] = False
+        calls = scopes["calls"]
+        assert (await client.post(path, json=continuation)).status_code == 403
+        assert "error" in await rpc(continuation)
+        assert scopes["calls"] == calls
+        scopes["allowed"] = True
+        writer.maintenance.expire_snapshots().by_id(int(middle)).commit()
+        assert (await client.post(path, json=query)).status_code == 409
+        assert "error" in await rpc(continuation)
+
+
 @pytest.mark.asyncio
 async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
     writer, provider = lake
     append(writer, [3, 99], ["allowed", "other"])
+    initial = str(writer.current_snapshot().snapshot_id)
     append(writer, [1, 4], ["allowed", "allowed"])
     pinned = str(writer.current_snapshot().snapshot_id)
     original_ids = {str(snapshot.snapshot_id) for snapshot in writer.snapshots()}
@@ -122,7 +248,10 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         LtapTable.bind(service, table_id="orders", name="Order", path="/orders"),
         prefix="",
     )
-    app.include_table(TableSnapshot.bind(service), prefix="")
+    snapshots = SnapshotTable.bind(service)
+    assert snapshots.__name__ == "SnapshotTable"
+    assert snapshots.TABLE_PROFILE.kind == "ltap.snapshottable"
+    app.include_table(snapshots, prefix="")
     app.set_auth(
         authn=lambda request: {"id": state["principal"]},
         authorize=lambda request, model, alias, payload, user: state["allow"],
@@ -141,8 +270,8 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
     assert {
         "Order.read",
         "Order.list",
-        "TableSnapshot.read",
-        "TableSnapshot.list",
+        "SnapshotTable.read",
+        "SnapshotTable.list",
     } <= methods
 
     async with AsyncClient(
@@ -164,7 +293,7 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
 
         root = "/tables/orders/snapshots"
         assert (await client.get(root)).status_code == 403
-        assert "error" in await rpc("TableSnapshot.list", table_id="orders")
+        assert "error" in await rpc("SnapshotTable.list", table_id="orders")
         assert state["loads"] == 0
         state["allow"] = True
 
@@ -179,13 +308,22 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         append(writer, [2], ["allowed"])
         writer.delete(EqualTo("id", 3))
         second_history = await rpc(
-            "TableSnapshot.list",
+            "SnapshotTable.list",
             table_id="orders",
             page_size=1,
             cursor=first_history["cursor"],
         )
         histories = first_history["items"] + second_history["result"]["items"]
+        assert len(histories) == 2
         assert {item["snapshot_id"] for item in histories} == original_ids
+        assert all(
+            set(item) == {"snapshot_id", "committed_at", "parent_snapshot_id"}
+            for item in histories
+        )
+        parents = {item["snapshot_id"]: item["parent_snapshot_id"] for item in histories}
+        assert parents == {initial: None, pinned: initial}
+        historical = await rpc("Order.list", as_of_snapshot=initial)
+        assert historical["result"]["items"] == [{"id": 3}]
         assert second_history["result"]["cursor"] is None
 
         token = first_data["result"]["cursor"]
@@ -215,14 +353,14 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         exact = await client.get(f"{root}/{pinned}")
         assert (
             exact.json()
-            == (await rpc("TableSnapshot.read", table_id="orders", snapshot_id=pinned))[
+            == (await rpc("SnapshotTable.read", table_id="orders", snapshot_id=pinned))[
                 "result"
             ]
         )
         head = await client.get(root + "/_ops/current")
         assert (
             head.json()
-            == (await rpc("TableSnapshot.read", table_id="orders"))["result"]
+            == (await rpc("SnapshotTable.read", table_id="orders"))["result"]
         )
         assert head.json()["snapshot_id"] != pinned
         assert (
@@ -232,7 +370,7 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         assert "error" in await rpc("Order.list", page_size=0)
         assert (await client.get(f"{root}/0")).status_code == 404
         assert "error" in await rpc(
-            "TableSnapshot.read", table_id="orders", snapshot_id="0"
+            "SnapshotTable.read", table_id="orders", snapshot_id="0"
         )
         state["allow"] = False
         loads = state["loads"]

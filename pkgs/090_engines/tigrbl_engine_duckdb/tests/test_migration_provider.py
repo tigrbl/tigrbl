@@ -2,11 +2,11 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
 import pytest
+from tigrbl_concrete.engine.sql_testing import assert_transactional_migration_lifecycle
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_duckdb.duck_builder import duckdb_engine
 from tigrbl_engine_duckdb.plugin import register
 from tigrbl_migrations import MigrationError
-from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
 def test_reference_migration_lifecycle(tmp_path):

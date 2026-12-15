@@ -62,7 +62,23 @@ experimental integrations do not imply production support for every transport.
 - `OwnershipError`: Database object ownership is missing, duplicated, or invalid.
 - `LedgerError`: The persistent migration ledger is inconsistent.
 - `LockError`: A migration execution lock cannot be acquired or released safely.
-- `MigrationLedger`: declared in tigrbl_migrations/ledger.py
+- `MigrationLedger` defines the logical revision, ownership, execution and lock operations.
+
+Each provider declares `capabilities` matching its registration. The executor
+checks the requested direction, durable ledger and writer lock before opening
+a writer. Atomic providers also guarantee transactional DDL and rollback.
+A `forward_only` provider must explicitly disable those guarantees. Every
+upgrade in that mode requires `--acknowledge-forward-only`, even for a
+revision with a downgrade callback. A pending execution blocks new upgrades
+until an operator reconciles the actual database state with the ledger.
+The executor never infers that DDL was undone from an unchanged ledger.
+
+An engine supplies `MigrationProvider.transaction()`, `ledger(connection)` and
+`inspect_ledger()`. Read-only inspection returns no ledger for an empty store.
+The engine owns storage layout, DDL, parameter binding and transaction isolation.
+Providers that support backfills also implement `BackfillProvider` for checkpoints
+and cutover receipts. The orchestrator uses these contracts without selecting a
+backend. Snapshot read operations are independent of migration support.
 
 ### Non-Goals
 
@@ -241,7 +257,7 @@ Run `python -m pytest docs/readme/test_examples.py` from the `tigrbl-migrations`
 
 - [tests/test_composition.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_migrations/tests/test_composition.py)
 - [tests/test_graph.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_migrations/tests/test_graph.py)
-- [tests/test_ledger_orchestrator.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_migrations/tests/test_ledger_orchestrator.py)
+- [tests/test_provider_contract.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_migrations/tests/test_provider_contract.py)
 - [tests/test_manifests.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_migrations/tests/test_manifests.py)
 - [tests/test_protocol_version.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/010_core/tigrbl_migrations/tests/test_protocol_version.py)
 
@@ -366,6 +382,18 @@ Changes to `tigrbl-migrations` follow the maintainer review process of [tigrbl/t
 `tigrbl-migrations` follows the versioned [package-guide-v1 outline](https://github.com/groupsum/readme-standards/blob/master/docs/outline.md). All fixed headings, hierarchy, order, separators, and package-specific branding are checked by CI; reviewers assess the accuracy and usefulness of authored claims.
 
 ### Lifecycle and Migration
+
+`MigrationLedger` is now a protocol. Replace direct ledger construction with
+`provider.ledger(connection)` inside a provider transaction. Custom providers
+must declare `capabilities` and implement `inspect_ledger()` and `ledger(connection)` in addition to
+`transaction()`. Engines using the shared SQL implementation can inherit
+`tigrbl_concrete.engine.sql_provider.SQLMigrationProvider` and implement their
+native transaction and read-only inspection contexts.
+
+The file-backed provider moved to `tigrbl_engine_sqlite.SQLiteMigrationProvider`.
+The SQL lifecycle test helper moved to
+`tigrbl_concrete.engine.sql_testing.assert_transactional_migration_lifecycle`.
+Upgrade the provider packages and the migration runner together.
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 

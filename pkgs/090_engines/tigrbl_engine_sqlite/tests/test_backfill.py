@@ -1,14 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Event
 
-from dataclasses import replace
-
 import pytest
-
+from tigrbl_engine_sqlite import SQLiteMigrationProvider
 from tigrbl_migrations import (
     Backfill,
     MigrationError,
-    SQLiteMigrationProvider,
     activate,
     activate_group,
 )

@@ -3,20 +3,17 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from pydantic import BaseModel, ValidationError
-from tigrbl_core._spec import (
-    HttpJsonRpcBindingSpec,
-    HttpRestBindingSpec,
-    OpSpec,
-    TableProfileSpec,
-)
-from tigrbl_core._spec.operation_security import OperationSecurity
-from tigrbl_typing.status.exceptions import HTTPException
-
-from .contracts import (
+from tigrbl_atoms.atoms.sys.handler_ltap import execute
+from tigrbl_core._spec.ltap import ltap_operation, ltap_profile
+from tigrbl_ops_ltap import LtapService, ops
+from tigrbl_ops_ltap.contracts import (
     GET_SNAPSHOT,
     LIST_AT_SNAPSHOT,
     LIST_SNAPSHOTS,
     READ_AT_SNAPSHOT,
+    READ_CHANGES,
+    ChangeList,
+    ChangePage,
     RowList,
     RowLookup,
     RowPage,
@@ -26,7 +23,15 @@ from .contracts import (
     SnapshotLookup,
     SnapshotPage,
 )
-from .service import LtapService
+from tigrbl_typing.status.exceptions import HTTPException
+
+_OPERATIONS = {
+    GET_SNAPSHOT.capability_id: ops.get_snapshot,
+    READ_AT_SNAPSHOT.capability_id: ops.read_at_snapshot,
+    LIST_AT_SNAPSHOT.capability_id: ops.list_at_snapshot,
+    LIST_SNAPSHOTS.capability_id: ops.list_snapshots,
+    READ_CHANGES.capability_id: ops.read_changes,
+}
 
 
 def operation_input(schema: type[BaseModel], ctx):
@@ -60,45 +65,50 @@ def operation_input(schema: type[BaseModel], ctx):
 
 
 def _operation(
-    service, name, namespace, alias, requirement, paths, request, result, table
+    service,
+    name,
+    namespace,
+    alias,
+    requirement,
+    paths,
+    request,
+    result,
+    table,
+    *,
+    method="GET",
 ):
+    operation = _OPERATIONS[requirement.capability_id]
+
     async def handle(ctx):
         payload = operation_input(request, ctx)
-        response = await service.execute(requirement, payload, ctx, table=table)
+        response = await execute(
+            operation, service, requirement, payload, ctx.get("auth_context"), table
+        )
         return response.model_dump(mode="json")
 
-    bindings = tuple(HttpRestBindingSpec("http.rest", ("GET",), path) for path in paths)
-    return OpSpec(
-        alias=alias,
-        target="custom",
-        handler=handle,
-        arity="collection",
-        tx_scope="none",
-        persist="skip",
-        request_model=request,
-        response_model=result,
-        security=OperationSecurity(f"{namespace}.{name.lower()}.{alias}", "ltap_table"),
-        engine_requirements=(requirement,),
-        bindings=(*bindings, HttpJsonRpcBindingSpec("http.jsonrpc", f"{name}.{alias}")),
+    return ltap_operation(
+        handle,
+        name,
+        namespace,
+        alias,
+        requirement,
+        paths,
+        request,
+        result,
+        method=method,
     )
 
 
 def _resource(base, name, namespace, ops):
-    profile = TableProfileSpec(
-        kind=f"{namespace}.{base.__name__.lower()}",
-        namespace=namespace,
-        custom=True,
-        role="concrete",
-        docs_exposure="declared",
-        runtime_exposure="declared",
-        ops=ops,
-    )
+    profile = ltap_profile(base.__name__.lower(), namespace, ops)
     return type(
         name, (base,), {"TABLE_PROFILE": profile, "__module__": base.__module__}
     )
 
 
 class LtapTable:
+    """Read source rows at a selected snapshot."""
+
     @classmethod
     def bind(
         cls,
@@ -108,6 +118,7 @@ class LtapTable:
         name: str,
         path: str,
         namespace="ltap",
+        expose_changes: bool = False,
     ):
         service.require_table(table_id)
         operations = (
@@ -134,12 +145,29 @@ class LtapTable:
                 table_id,
             ),
         )
+        if expose_changes and service.supports_changes(table_id):
+            operations += (
+                _operation(
+                    service,
+                    name,
+                    namespace,
+                    "read_changes",
+                    READ_CHANGES,
+                    (path + "/_ops/read_changes",),
+                    ChangeList,
+                    ChangePage,
+                    table_id,
+                    method="POST",
+                ),
+            )
         return _resource(cls, name, namespace, operations)
 
 
-class TableSnapshot:
+class SnapshotTable:
+    """One metadata record per snapshot of the selected source table."""
+
     @classmethod
-    def bind(cls, service: LtapService, *, name="TableSnapshot", namespace="ltap"):
+    def bind(cls, service: LtapService, *, name="SnapshotTable", namespace="ltap"):
         root = "/tables/{table_id}/snapshots"
         operations = (
             _operation(
