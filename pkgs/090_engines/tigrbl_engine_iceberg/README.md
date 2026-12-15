@@ -266,7 +266,7 @@ This README is the package-local distribution entry point. See the
 
 ### Related Packages
 
-`tigrbl-ops-ltap` owns resources, paging, and provider contracts.
+`tigrbl-ops-ltap` owns operations, paging, and provider contracts. `tigrbl_concrete` owns the table resources.
 
 ### Project Links
 

@@ -54,6 +54,7 @@ dependencies = [
     "tigrbl-framing>=0.4.3",
     "tigrbl-codecs>=0.4.2",
     "tigrbl-ops-oltp>=0.4.10",
+    "tigrbl-ops-ltap>=0.4.9",
     "tigrbl-ops-olap>=0.4.9",
     "tigrbl-ops-realtime>=0.4.9",
     "tigrbl-ops-webtransport>=0.4.10",
@@ -79,6 +80,7 @@ Issues = "https://github.com/tigrbl/tigrbl/issues"
 "tigrbl-codecs" = { workspace = true }
 "tigrbl-kernel" = { workspace = true }
 "tigrbl-ops-oltp" = { workspace = true }
+"tigrbl-ops-ltap" = { workspace = true }
 "tigrbl-ops-olap" = { workspace = true }
 "tigrbl-ops-realtime" = { workspace = true }
 "tigrbl-ops-webtransport" = { workspace = true }

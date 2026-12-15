@@ -15,6 +15,8 @@ _COMPAT_ALIASES = {
 }
 
 _COLUMN_EXPORTS = {
+    "LtapTable": "tigrbl_concrete._concrete",
+    "SnapshotTable": "tigrbl_concrete._concrete",
     'Column': 'tigrbl_concrete._concrete',
     'acol': 'tigrbl_concrete.factories.column',
     'makeColumn': 'tigrbl_concrete.factories.column',

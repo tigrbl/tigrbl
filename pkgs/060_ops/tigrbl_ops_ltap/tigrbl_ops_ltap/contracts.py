@@ -5,11 +5,17 @@ from datetime import datetime
 from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
-from tigrbl_core._spec.engine_op_capabilities import (
-    EngineOpBinding,
-    EngineOpRequirement,
-)
+from tigrbl_core._spec import ltap
+from tigrbl_core._spec.engine_op_capabilities import EngineOpBinding
 from tigrbl_core._spec.engine_spec import EngineSpec
+
+# Preserve the original provider imports while core owns the requirements.
+GET_SNAPSHOT = ltap.GET_SNAPSHOT
+LIST_AT_SNAPSHOT = ltap.LIST_AT_SNAPSHOT
+LIST_SNAPSHOTS = ltap.LIST_SNAPSHOTS
+READ_AT_SNAPSHOT = ltap.READ_AT_SNAPSHOT
+READ_CHANGES = ltap.READ_CHANGES
+REQUIREMENTS = ltap.REQUIREMENTS
 
 Key = int | str
 Selector = Annotated[str, Field(min_length=1, max_length=128)]
@@ -129,23 +135,6 @@ class RegisteredTableProvider:
         return self.engine.operation_bindings(table=self.table)
 
 
-LIST_SNAPSHOTS = EngineOpRequirement(
-    "ltap.list_snapshots", "1.0.0", ("immutable_history",)
-)
-GET_SNAPSHOT = EngineOpRequirement("ltap.get_snapshot", "1.0.0")
-READ_AT_SNAPSHOT = EngineOpRequirement(
-    "ltap.read_at_snapshot", "1.0.0", ("row_policy",)
-)
-LIST_AT_SNAPSHOT = EngineOpRequirement(
-    "ltap.list_at_snapshot", "1.0.0", ("stable_key_order", "row_policy")
-)
-REQUIREMENTS = (LIST_SNAPSHOTS, GET_SNAPSHOT, READ_AT_SNAPSHOT, LIST_AT_SNAPSHOT)
-
-READ_CHANGES = EngineOpRequirement(
-    "ltap.read_changes", "1.0.0", ("append_only", "pinned_range", "row_policy")
-)
-
-
 class SnapshotMissing(Exception):
     """The requested snapshot, table or row is unavailable."""
 
@@ -160,3 +149,11 @@ class ReadBudgetExceeded(Exception):
 
 class UnsupportedChangeRange(Exception):
     """The range cannot be represented in the selected change mode."""
+
+
+class SelectorConflict(Exception):
+    """A selector disagrees with the pinned continuation."""
+
+
+class InvalidScope(Exception):
+    """The policy did not issue a usable access scope."""

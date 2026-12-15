@@ -5,16 +5,14 @@ from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.expressions import EqualTo
 from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField, StringType
-from tigrbl import TigrblApp
+from tigrbl import LtapTable, SnapshotTable, TigrblApp
 from tigrbl_core._spec import EngineSpec
 from tigrbl_core._spec.engine_op_capabilities import require_engine_operation
 from tigrbl_engine_iceberg import IcebergReadProvider, plugin
 from tigrbl_ops_ltap import (
     AccessScope,
     LtapService,
-    LtapTable,
     RegisteredTableProvider,
-    TableSnapshot,
 )
 from tigrbl_ops_ltap.contracts import GET_SNAPSHOT, READ_CHANGES, SnapshotMissing
 
@@ -224,6 +222,7 @@ async def test_append_only_change_range_over_both_transports(lake, monkeypatch):
 async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
     writer, provider = lake
     append(writer, [3, 99], ["allowed", "other"])
+    initial = str(writer.current_snapshot().snapshot_id)
     append(writer, [1, 4], ["allowed", "allowed"])
     pinned = str(writer.current_snapshot().snapshot_id)
     original_ids = {str(snapshot.snapshot_id) for snapshot in writer.snapshots()}
@@ -249,7 +248,10 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
         LtapTable.bind(service, table_id="orders", name="Order", path="/orders"),
         prefix="",
     )
-    app.include_table(TableSnapshot.bind(service), prefix="")
+    snapshots = SnapshotTable.bind(service)
+    assert snapshots.__name__ == "TableSnapshot"
+    assert snapshots.TABLE_PROFILE.kind == "ltap.tablesnapshot"
+    app.include_table(snapshots, prefix="")
     app.set_auth(
         authn=lambda request: {"id": state["principal"]},
         authorize=lambda request, model, alias, payload, user: state["allow"],
@@ -312,7 +314,16 @@ async def test_transport_parity_and_pinned_pagination(lake, monkeypatch):
             cursor=first_history["cursor"],
         )
         histories = first_history["items"] + second_history["result"]["items"]
+        assert len(histories) == 2
         assert {item["snapshot_id"] for item in histories} == original_ids
+        assert all(
+            set(item) == {"snapshot_id", "committed_at", "parent_snapshot_id"}
+            for item in histories
+        )
+        parents = {item["snapshot_id"]: item["parent_snapshot_id"] for item in histories}
+        assert parents == {initial: None, pinned: initial}
+        historical = await rpc("Order.list", as_of_snapshot=initial)
+        assert historical["result"]["items"] == [{"id": 3}]
         assert second_history["result"]["cursor"] is None
 
         token = first_data["result"]["cursor"]
