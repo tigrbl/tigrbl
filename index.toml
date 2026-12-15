@@ -541,7 +541,7 @@ layer = "060_ops"
 order = 0
 path = "pkgs/060_ops/tigrbl_ops_ltap"
 ecosystem = "pypi"
-dependencies = ["tigrbl_core", "tigrbl_typing"]
+dependencies = ["tigrbl_core"]
 
 [[packages]]
 id = "tigrbl_ops_olap"
@@ -603,7 +603,7 @@ layer = "070_concrete"
 order = 0
 path = "pkgs/070_concrete/tigrbl_concrete"
 ecosystem = "pypi"
-dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_core", "tigrbl_framing", "tigrbl_migrations", "tigrbl_ops_olap", "tigrbl_ops_oltp", "tigrbl_ops_realtime", "tigrbl_ops_webtransport", "tigrbl_runtime", "tigrbl_typing"]
+dependencies = ["tigrbl_atoms", "tigrbl_base", "tigrbl_core", "tigrbl_framing", "tigrbl_migrations", "tigrbl_ops_ltap", "tigrbl_ops_olap", "tigrbl_ops_oltp", "tigrbl_ops_realtime", "tigrbl_ops_webtransport", "tigrbl_runtime", "tigrbl_typing"]
 
 [[packages]]
 id = "tigrbl"

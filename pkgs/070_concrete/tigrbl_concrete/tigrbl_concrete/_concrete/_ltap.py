@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel, ValidationError
 from tigrbl_atoms.atoms.sys.handler_ltap import execute
 from tigrbl_core._spec.ltap import ltap_operation, ltap_profile
-from tigrbl_ops_ltap import LtapService
+from tigrbl_ops_ltap import LtapService, ops
 from tigrbl_ops_ltap.contracts import (
     GET_SNAPSHOT,
     LIST_AT_SNAPSHOT,
@@ -24,6 +24,14 @@ from tigrbl_ops_ltap.contracts import (
     SnapshotPage,
 )
 from tigrbl_typing.status.exceptions import HTTPException
+
+_OPERATIONS = {
+    GET_SNAPSHOT.capability_id: ops.get_snapshot,
+    READ_AT_SNAPSHOT.capability_id: ops.read_at_snapshot,
+    LIST_AT_SNAPSHOT.capability_id: ops.list_at_snapshot,
+    LIST_SNAPSHOTS.capability_id: ops.list_snapshots,
+    READ_CHANGES.capability_id: ops.read_changes,
+}
 
 
 def operation_input(schema: type[BaseModel], ctx):
@@ -69,10 +77,12 @@ def _operation(
     *,
     method="GET",
 ):
+    operation = _OPERATIONS[requirement.capability_id]
+
     async def handle(ctx):
         payload = operation_input(request, ctx)
         response = await execute(
-            service, requirement, payload, ctx.get("auth_context"), table
+            operation, service, requirement, payload, ctx.get("auth_context"), table
         )
         return response.model_dump(mode="json")
 

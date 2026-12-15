@@ -67,3 +67,27 @@ def ltap_profile(
         runtime_exposure="declared",
         ops=ops,
     )
+
+
+class SnapshotMissing(Exception):
+    """The requested snapshot, table or row is unavailable."""
+
+
+class ViewUnavailable(Exception):
+    """The provider cannot honor a pinned continuation."""
+
+
+class ReadBudgetExceeded(Exception):
+    """A bounded read could not finish."""
+
+
+class UnsupportedChangeRange(Exception):
+    """The range cannot be represented in the selected change mode."""
+
+
+class SelectorConflict(Exception):
+    """A selector disagrees with the pinned continuation."""
+
+
+class InvalidScope(Exception):
+    """The policy did not issue a usable access scope."""

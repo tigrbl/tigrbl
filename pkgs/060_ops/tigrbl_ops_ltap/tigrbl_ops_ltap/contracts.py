@@ -135,25 +135,9 @@ class RegisteredTableProvider:
         return self.engine.operation_bindings(table=self.table)
 
 
-class SnapshotMissing(Exception):
-    """The requested snapshot, table or row is unavailable."""
-
-
-class ViewUnavailable(Exception):
-    """The provider cannot honor a pinned continuation."""
-
-
-class ReadBudgetExceeded(Exception):
-    """A bounded read could not finish."""
-
-
-class UnsupportedChangeRange(Exception):
-    """The range cannot be represented in the selected change mode."""
-
-
-class SelectorConflict(Exception):
-    """A selector disagrees with the pinned continuation."""
-
-
-class InvalidScope(Exception):
-    """The policy did not issue a usable access scope."""
+SnapshotMissing = ltap.SnapshotMissing
+ViewUnavailable = ltap.ViewUnavailable
+ReadBudgetExceeded = ltap.ReadBudgetExceeded
+UnsupportedChangeRange = ltap.UnsupportedChangeRange
+SelectorConflict = ltap.SelectorConflict
+InvalidScope = ltap.InvalidScope
