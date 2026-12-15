@@ -173,8 +173,25 @@ def bind_phase_db(ctx: Any) -> Any:
     return ctx
 
 
+def phase_binder(phase: str):
+    """Bind policy once while keeping session selection local to each entry."""
+    caps = phase_db_capabilities(phase)
+
+    def bind(ctx):
+        raw = getattr(ctx, "_raw_db", None)
+        ctx.db = None if raw is None else PhaseDb(
+            raw, phase=phase, caps=caps, owns_tx=bool(getattr(ctx, "owns_tx", False))
+        )
+        return ctx
+
+    return bind
+
+
 def run(ctx: Any) -> Any:
     return bind_phase_db(ctx)
+
+
+run.__tigrbl_bind_phase__ = phase_binder
 
 
 __all__ = ["DbCapabilities", "PhaseDb", "bind_phase_db", "phase_db_capabilities", "run"]

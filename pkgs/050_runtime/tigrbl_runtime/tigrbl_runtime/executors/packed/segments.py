@@ -279,6 +279,10 @@ class _PackedSegmentsMixin:
                 step = step_table[step_id]
                 direct_run = getattr(step, "__tigrbl_direct_run", None)
                 if callable(direct_run):
+                    # One packed step can be shared across distinct phases.
+                    bind_phase = getattr(direct_run, "__tigrbl_bind_phase__", None)
+                    if bind_phase is not None:
+                        direct_run = bind_phase(phase_name)
                     direct_dep = getattr(step, "__tigrbl_direct_dep", None)
                     has_direct_dep = bool(
                         getattr(step, "__tigrbl_has_direct_dep", False)
