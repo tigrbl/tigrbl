@@ -20,6 +20,9 @@ STEPS = (
 )
 
 
+ROUTE_STEPS = STEPS[2:]
+
+
 def eligible(view):
     schema = getattr(view, "schema_out", None)
     return (
@@ -32,10 +35,10 @@ def eligible(view):
     )
 
 
-def bind(view):
+def bind(view, *, route=False):
     from ..storage.to_stored import PLAIN_DEFAULTS
 
-    refresh = demand.bind_empty_refresh()
+    refresh = None if route else demand.bind_empty_refresh()
     schema = view.schema_out
     projection = {
         "fields": schema.fields,
@@ -58,6 +61,9 @@ def bind(view):
         if not pending:
             buf = temp.get("emit_aliases")
             extras = temp.get("response_extras")
+            # A route has no storage prelude to initialize these buffers.
+            if route and buf is None and extras is None:
+                pending = True
         if (
             (
                 type(result) is not dict
@@ -84,10 +90,14 @@ def bind(view):
                 or extras
             ))
         ):
-            for step in STEPS:
+            for step in (ROUTE_STEPS if route else STEPS):
                 step(None, ctx)
             return
-        refresh(ctx, temp)
+        if refresh is not None:
+            refresh(ctx, temp)
+        if route and "emit_aliases" not in temp:
+            temp["emit_aliases"] = {"pre": [], "post": [], "read": []}
+            temp["response_extras"] = {}
         temp["schema_out"] = projection.copy()
         temp.pop("out_values", None)
         temp.pop("out_missing", None)

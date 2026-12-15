@@ -82,7 +82,7 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
     if program_id >= 0 and hot.scope_type in {"websocket", "webtransport"}:
         temp["program_id"] = program_id
         return program_id
-    wt_selection = temp.get("webtransport_selection")
+    wt_selection = dict.get(temp, "webtransport_selection")
     disposition = getattr(wt_selection, "disposition", None)
     if program_id < 0 and hot.scope_type == "http" and getattr(plan, "has_transfer_templates", False):
         # Generic probing reads the body before resolving path parameters.
@@ -149,8 +149,13 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
         return
 
     temp["program_id"] = program_id
+    publish_invocation_identity(temp, hot, ctx)
+    return program_id
+
+
+def publish_invocation_identity(temp, hot, ctx):
     # Route selection already projects lane and invocation identity on receives.
-    current_identity = temp.get("identity")
+    current_identity = dict.get(temp, "identity")
     if current_identity and (
         "invocation_id" not in current_identity or "attempt_id" not in current_identity
     ):
@@ -161,5 +166,3 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
             )
         ):
             temp["identity"] = invocation_identity(current_identity)
-
-    return program_id

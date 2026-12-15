@@ -103,7 +103,7 @@ def create_tigrbl_rest_transport_app(_: Path) -> TigrblApp:
     app = TigrblApp(title="Tigrbl REST Transport Benchmark")
 
     async def create_item(request: TigrblRequest) -> dict[str, Any]:
-        payload = _json_loads_body(request.body)
+        payload = await request.json()
         return {"id": payload.get("id", 0), "name": str(payload["name"])}
 
     app.add_route("/items", create_item, methods=["POST"])

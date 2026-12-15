@@ -7,6 +7,13 @@ from os import urandom
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
 
+def _has_traceparent(headers):
+    for key, _ in headers:
+        if key.lower() == b"traceparent":
+            return True
+    return False
+
+
 def _bound_request(scope, state, metadata):
     """Read reusable facts only when the live v1 mapping still agrees."""
     connection = getattr(metadata, "connection", None)
@@ -22,9 +29,7 @@ def _bound_request(scope, state, metadata):
         if not isinstance(stream, str) or not re.fullmatch(r"0|[1-9][0-9]*", stream):
             return None
         result["http_stream_id"] = stream
-    if state.get("tigrbl_trusted_correlation") is True or any(
-        key.lower() == b"traceparent" for key, _ in scope.get("headers", ())
-    ):
+    if state.get("tigrbl_trusted_correlation") is True or _has_traceparent(scope.get("headers", ())):
         result["correlation_id"] = _trusted_correlation(scope) or _uuid_hex()
         result.update(_trace_identity(scope))
     else:
@@ -127,30 +132,33 @@ def prepare_transport_identity(scope, *, borrow=False, scope_type=None):
     if scope_type not in {"http", "websocket", "webtransport"}:
         return {}
     state = scope.setdefault("state", {})
-    if not isinstance(state, dict):
+    if type(state) is not dict and not isinstance(state, dict):
         state = {}
         scope["state"] = state
-    existing = state.get("_tigrbl_transport_identity")
-    if isinstance(existing, dict):
-        return existing.copy()
+    if type(state) is not dict or state:
+        existing = state.get("_tigrbl_transport_identity")
+        if isinstance(existing, dict):
+            return existing.copy()
 
     extensions = scope.get("extensions")
-    if type(extensions) is not dict and not isinstance(extensions, Mapping):
+    if extensions is None or (
+        type(extensions) is not dict and not isinstance(extensions, Mapping)
+    ):
         extensions = {}
     if "tigr.transport_identity" in extensions:
         metadata = extensions["tigr.transport_identity"]
     else:
         normalized = scope.get("ext")
-        metadata = normalized.get("transport_identity") if isinstance(normalized, Mapping) else None
-    if scope_type == "http" and isinstance(metadata, dict) and type(metadata) is not dict:
+        metadata = normalized.get("transport_identity") if normalized is not None and isinstance(normalized, Mapping) else None
+    if scope_type == "http" and metadata is not None and type(metadata) is not dict and isinstance(metadata, dict):
         identity = _bound_request(scope, state, metadata)
         if identity is not None:
             state["_tigrbl_transport_identity"] = identity if borrow else identity.copy()
             return identity
     if (scope_type == "http" and metadata is None
-            and state.get("tigrbl_trusted_correlation") is not True
-            and type(scope.get("headers", ())) in (list, tuple)
-            and not any(key.lower() == b"traceparent" for key, _ in scope.get("headers", ()))):
+            and ((type(state) is dict and not state) or state.get("tigrbl_trusted_correlation") is not True)
+            and type(headers := scope.get("headers", ())) in (list, tuple)
+            and not _has_traceparent(headers)):
         identity = _fresh_http_identity()
         state["_tigrbl_transport_identity"] = identity if borrow else identity.copy()
         return identity

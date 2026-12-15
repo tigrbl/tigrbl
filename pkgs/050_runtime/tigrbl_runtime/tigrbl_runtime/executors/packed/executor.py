@@ -43,6 +43,7 @@ class PackedPlanExecutor(
     """Executes packed kernel plans via kernel-attached packed execution hooks."""
 
     name: ClassVar[str] = "packed"
+    supports_linked_http = True
     _resident_batch_scheduler: ClassVar[Any | None] = None
     _PHASE_EXECUTION_ORDER: ClassVar[tuple[str, ...]] = PHASE_SEQUENCE
 

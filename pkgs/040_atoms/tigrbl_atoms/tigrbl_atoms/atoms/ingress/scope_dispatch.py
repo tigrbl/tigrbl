@@ -2,6 +2,8 @@
 
 from collections.abc import Mapping
 from types import SimpleNamespace
+from . import route as ingress_route
+from ..transport.asgi import _asgi_scope
 from tigrbl_atoms.packed_inputs import coerce_header_pairs
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
 
@@ -37,7 +39,7 @@ def project_scope(env, factory, *, scope_type=None):
     scope = getattr(env, "scope", None)
     if scope is None:
         scope = {}
-    scope_dict = scope if isinstance(scope, Mapping) else {}
+    scope_dict = scope if type(scope) is dict or isinstance(scope, Mapping) else {}
     method = str(scope_dict.get("method") or "").upper()
     path = str(scope_dict.get("path") or "")
     if scope_type is None:
@@ -46,7 +48,11 @@ def project_scope(env, factory, *, scope_type=None):
     protocol, selector, is_channel = _binding_selector(scope_type, scheme, method, path)
     path_params = scope_dict.get("path_params")
     if not isinstance(path_params, dict):
-        path_params = dict(path_params) if isinstance(path_params, Mapping) else None
+        path_params = (
+            dict(path_params)
+            if path_params is not None and isinstance(path_params, Mapping)
+            else None
+        )
     raw_query_string = scope_dict.get("query_string", b"")
 
     return factory(
@@ -90,9 +96,6 @@ def direct_program(scope, plan, packed, selectors):
 
 def prepare_exact_scope(services, env, ctx, plan, packed, factory):
     """Project a clean RPC mount once, keeping REST precedence and hook views."""
-    from .route import resolve_jsonrpc_endpoint_for_path
-    from ..transport.asgi._asgi_scope import build_asgi_channel
-
     scope = env.scope
     if scope.get("method") != "POST" or projected_scope_type(scope) != "http":
         return False
@@ -103,7 +106,7 @@ def prepare_exact_scope(services, env, ctx, plan, packed, factory):
     if not path or services.selectors.exact_route(packed, "POST", path) >= 0:
         return False
     hot = project_scope(env, factory, scope_type="http")
-    endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
+    endpoint = ingress_route.resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     methods = (
         services.selectors.jsonrpc_routes(plan).get(endpoint) if endpoint else None
     )
@@ -129,7 +132,7 @@ def prepare_exact_scope(services, env, ctx, plan, packed, factory):
     snapshot = scope.copy()
     snapshot["headers"] = tuple(scope.get("headers") or ())
     def make_channel(send=hot.raw_send, receive=hot.raw_receive):
-        return build_asgi_channel(SimpleNamespace(scope=snapshot, send=send, receive=receive))
+        return _asgi_scope.build_asgi_channel(SimpleNamespace(scope=snapshot, send=send, receive=receive))
 
     hot.channel_factory = make_channel
     return True

@@ -339,7 +339,7 @@ class _Ctx(BaseCtx[Any, Any], MutableMapping[str, Any]):
     ) -> "_Ctx":
         if seed is None:
             ctx = cls()
-        elif isinstance(seed, _Ctx):
+        elif type(seed) is not dict and isinstance(seed, _Ctx):
             ctx = seed
         else:
             if isinstance(seed, BaseCtx):

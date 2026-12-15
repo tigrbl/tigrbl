@@ -17,7 +17,8 @@ from tigrbl_atoms.atoms.ingress.scope_dispatch import (
 from tigrbl_atoms.atoms.transport.asgi import responses
 from tigrbl_typing.gw import GwRawEnvelope
 
-from .ingress import resolve_ingress
+from .ingress import resolve_ingress, publish_invocation_identity
+from tigrbl_atoms.atoms.ingress import route
 from .models import KernelPlan, PackedKernel
 from .packed_access import BoundOperation
 from .trace import (
@@ -96,7 +97,7 @@ async def execute_packed(
         program_id = await resolve_ingress(services, ctx, env, plan, packed, hot)
     if program_id is None:
         return
-    bound = temp.get("_bound_operation")
+    bound = dict.get(temp, "_bound_operation")
 
     if (
         execution is not None
@@ -123,19 +124,12 @@ async def execute_selected(
     """One operation boundary for preselected and freshly routed requests."""
     StatusDetailError, create_standardized_error = services._resolve_error_helpers()
     temp = ctx.temp
-    hot_op_plan = (
-        packed.hot_op_plans[program_id]
-        if program_id < len(getattr(packed, "hot_op_plans", ()))
-        else None
-    )
+    binding = services.selectors.program(packed, program_id)
+    hot_op_plan = binding.operation
     batch_enabled = services._prepare_batch(ctx, hot_op_plan, env)
-    direct_session = callable(getattr(hot_op_plan, "direct_session_runner", None))
-    direct = (
-        getattr(hot_op_plan, "direct_operation", None)
-        if execution is None
-        and not getattr(getattr(services, "runtime", None), "trace_atoms", False)
-        else None
-    )
+    direct_session = binding.session
+    tracing = execution is not None or getattr(services.runtime, "trace_atoms", False)
+    direct = None if tracing else binding.direct
 
     if program_id >= len(plan.opmeta):
         await responses.unmatched(env)
@@ -163,15 +157,8 @@ async def execute_selected(
     acquire_db = None
     if (
         not direct_session
-        and (direct is None or getattr(direct, "__tigrbl_requires_acquire__", False))
-        and (
-            batch_enabled
-            or getattr(hot_op_plan, "requires_db", None) is not False
-            or getattr(hot_op_plan, "tx_scope", None) != "none"
-            or getattr(hot_op_plan, "db_acquire_hint", None) == "model_get_db"
-            or getattr(direct, "__tigrbl_requires_acquire__", False)
-        )
-        and not temp.get("_long_lived")
+        and (binding.direct_db if direct is not None else batch_enabled or binding.needs_db)
+        and not dict.get(temp, "_long_lived")
         and getattr(ctx, "_raw_db", None) is None
     ):
         try:
@@ -231,9 +218,12 @@ async def execute_selected(
                 else:
                     await bound.execute(ctx, hot)
             else:
-                await services._resolve_program_runner(packed, program_id, hot_op_plan)(
-                    ctx
-                )
+                runner = binding.runner
+                if runner is None or tracing:
+                    runner = services._resolve_program_runner(packed, program_id, hot_op_plan)
+                    if not tracing:
+                        binding.runner = runner
+                await runner(ctx)
         except StatusDetailError as exc:
             if temp.get("session_failure") is exc:
                 raise
@@ -339,12 +329,33 @@ async def execute_selected(
                 pass
 
 
-async def dispatch(services, runtime, env, base_ctx, plan, packed_plan):
+async def dispatch(
+    services, runtime, env, base_ctx, plan, packed_plan, *, fresh_http=None
+):
     sink = getattr(runtime, "trace_sink", None)
     if sink is None:
         temp = base_ctx.temp
-        bound = temp.get("_bound_operation")
-        hot = temp.get("hot_ctx")
+        # The projected native channel carries no user selection or overrides.
+        # Frame mounts must run their protocol-specific prelude before selection.
+        if fresh_http is not None and not getattr(runtime, "trace_atoms", False):
+            hot = fresh_http
+            if (hot.method, hot.path) in packed_plan.rest_exact_route_to_program and (
+                hot.method != "POST"
+                or not route.resolve_frame_endpoint(services, base_ctx, hot)
+            ):
+                index = route.prime_exact_route_program(
+                    services, base_ctx, env, packed_plan, hot
+                )
+                if index >= 0:
+                    base_ctx.plan = plan
+                    base_ctx.kernel_plan = plan
+                    publish_invocation_identity(temp, hot, base_ctx)
+                    await services._execute_selected(
+                        env, base_ctx, plan, packed_plan, None, hot, index, None
+                    )
+                    return base_ctx.get("result")
+        bound = dict.get(temp, "_bound_operation")
+        hot = dict.get(temp, "hot_ctx")
         if (
             isinstance(bound, BoundOperation)
             and bound.packed is packed_plan
@@ -352,7 +363,7 @@ async def dispatch(services, runtime, env, base_ctx, plan, packed_plan):
             and hot is not None
             and bound.index == hot.program_id
             and bound.index >= 0
-            and temp.get("program_id") == bound.index
+            and dict.get(temp, "program_id") == bound.index
         ):
             base_ctx.plan = plan
             if base_ctx.bag.get("kernel_plan") is not plan:
@@ -434,7 +445,7 @@ def ensure_hot_context(services, ctx, env, hot_type):
     if not isinstance(temp, dict):
         ctx.temp = {}
         temp = ctx.temp
-    hot = temp.get("hot_ctx")
+    hot = dict.get(temp, "hot_ctx")
     if isinstance(hot, hot_type):
         return hot
 

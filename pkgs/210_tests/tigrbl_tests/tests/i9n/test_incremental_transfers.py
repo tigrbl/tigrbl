@@ -222,3 +222,34 @@ def test_binary_openapi():
     spec = openapi(app)["paths"]["/docs-files"]
     assert "application/octet-stream" in spec["post"]["requestBody"]["content"]
     assert "application/octet-stream" in spec["get"]["responses"]["200"]["content"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/fixed", "/items/{key}"])
+async def test_compiled_http_transfer_owns_receive_once(monkeypatch, path):
+    from tigrbl_atoms.atoms.transport import http_bytes
+
+    readers = []
+    original = http_bytes.HttpBytes
+
+    def track(*args, **kwargs):
+        reader = original(*args, **kwargs)
+        readers.append(reader)
+        return reader
+
+    monkeypatch.setattr(http_bytes, "HttpBytes", track)
+    app = TigrblApp()
+
+    @app.post("/ordinary")
+    async def ordinary():
+        return {"ok": True}
+
+    @app.upload(path)
+    async def store(ctx):
+        assert ctx.stream is readers[0]
+        return {"size": sum([len(part) async for part in ctx.stream])}
+
+    assert b"ok" in await request(app, "/ordinary", "POST")
+    assert not readers
+    assert b"9" in await request(app, path.replace("{key}", "x"), "POST")
+    assert len(readers) == 1
