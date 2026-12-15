@@ -1,14 +1,18 @@
 """One in-flight S3 request per transfer. SDK methods are synchronous."""
 
 import asyncio
+from contextvars import copy_context
+from functools import partial
 
 PART_SIZE = 5 * 1024 * 1024
 
 
 async def _sdk(call, *args, **kwargs):
-    # A cancelled to_thread call still owns the SDK body. Join before closing
-    # or aborting, including creation of the multipart upload ID.
-    task = asyncio.create_task(asyncio.to_thread(call, *args, **kwargs))
+    # A cancelled worker still owns the SDK body. Join before closing or
+    # aborting. Keep context propagation without scheduling another task.
+    if kwargs:
+        call = partial(call, **kwargs)
+    task = asyncio.get_running_loop().run_in_executor(None, copy_context().run, call, *args)
     try:
         return await asyncio.shield(task)
     except asyncio.CancelledError:
@@ -91,15 +95,21 @@ class MultipartWriter:
 
 async def read_object(engine, key, chunk_size):
     fields = dict(Bucket=engine.bucket, Key=engine.object_key(key))
-    response = {}
+    body = None
 
-    def open_body():
-        response.update(engine.client.get_object(**fields))
+    def read_chunk():
+        nonlocal body
+        if body is None:
+            body = engine.client.get_object(**fields)["Body"]
+        chunk = body.read(chunk_size)
+        if not chunk:
+            finished, body = body, None
+            finished.close()
+        return chunk
 
     try:
-        await _sdk(open_body)
-        while chunk := await _sdk(response["Body"].read, chunk_size):
+        while chunk := await _sdk(read_chunk):
             yield chunk
     finally:
-        if "Body" in response:
-            await _sdk(response["Body"].close)
+        if body is not None:
+            await _sdk(body.close)
