@@ -144,7 +144,21 @@ def bind_asgi_ingress(
                 return
         await send(message)
 
+    if sink is None:
+        # Only our own wrapper may be elided. functools.wraps can copy attributes
+        # to middleware which still needs to receive every response.
+        send_with_correlation._buffered_http = (
+            id(send_with_correlation), send, (b"x-correlation-id", correlation_id)
+        )
     return send_with_correlation
+
+
+def buffered_http_sender(send):
+    binding = getattr(send, "_buffered_http", None) if type(send) is FunctionType else None
+    if type(binding) is tuple and len(binding) == 3 and binding[0] == id(send):
+        return binding[1], binding[2]
+    # A server binding, tracing wrapper or middleware already owns correlation.
+    return send, None
 
 
 def message_payload(message: Mapping[str, Any]) -> Any:

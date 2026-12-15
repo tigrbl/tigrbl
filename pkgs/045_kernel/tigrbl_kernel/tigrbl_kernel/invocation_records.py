@@ -6,6 +6,7 @@ from functools import partial
 
 from tigrbl_framing import RecordPlan
 from tigrbl_atoms._request import Request
+from tigrbl_atoms.atoms.transport.asgi_channel import buffered_http_sender
 from tigrbl_atoms.atoms.ingress.identity import invocation_identity
 from tigrbl_atoms.atoms.egress.asgi_send import finalize_transport_response
 from tigrbl_core._spec.framing import WholeMessageFramingSpec
@@ -215,7 +216,7 @@ def _bind_http(plan, method):
 
         return status, value
 
-    async def respond(env, status, reply):
+    async def respond(scope, send, correlation, completion, status, reply):
         code = 204 if status == 200 and reply is None else status
         try:
             data = write(reply) if reply is not None else b""
@@ -231,17 +232,26 @@ def _bind_http(plan, method):
             ]
         else:
             headers, data = finalize_transport_response(
-                env.scope, code, [content_type], data
+                scope, code, [content_type], data
             )
-        await env.send(
-            {"type": "http.response.start", "status": code, "headers": headers}
-        )
-        await env.send({"type": "http.response.body", "body": data, "more_body": False})
+        if correlation is not None:
+            headers.append(correlation)
+        try:
+            await send({"type": "http.response.start", "status": code, "headers": headers})
+            if completion is not None:
+                completion.status = code
+            await send({"type": "http.response.body", "body": data, "more_body": False})
+        except BaseException:
+            if completion is not None:
+                completion.failed = True
+            raise
+        if completion is not None:
+            completion.body_sent = completion.emitted = True
 
     return receive, respond
 
 
-async def http_record(env, ctx, row, impl):
+async def http_record(env, ctx, row, impl, completion):
     receive, respond = row["http"]
     result = await receive(env, ctx)
     if result is None:
@@ -254,4 +264,6 @@ async def http_record(env, ctx, row, impl):
     ctx["bind_operation"] = getattr(
         getattr(impl, "selectors", None), "bound_operation", None
     )
-    await dispatch(ctx, row, "HTTP", partial(respond, env, status), value=value)
+    send, correlation = buffered_http_sender(env.send)
+    deliver = partial(respond, env.scope, send, correlation, completion, status)
+    await dispatch(ctx, row, "HTTP", deliver, value=value)

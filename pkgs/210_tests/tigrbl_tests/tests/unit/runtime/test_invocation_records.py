@@ -478,6 +478,57 @@ async def test_wt_fragmented_commands_keep_one_projection_and_resolver(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("failure", [None, "http.response.start", "http.response.body"])
+@pytest.mark.parametrize("server_binding", [True, False])
+async def test_buffered_completion_and_correlation(mounted, failure, server_binding):
+    from tigrbl_atoms.atoms.transport.completion_fence import defer_http_completion
+
+    bench, op, _, seen = mounted
+    app = TigrblApp(ops=(op,))
+    bound = []
+    completions = []
+
+    async def completed(result):
+        completions.append(result)
+
+    async def exchange(scope, receive, send):
+        defer_http_completion(scope, completed)
+
+        async def output(message):
+            if message["type"] == failure:
+                raise OSError("send failed")
+            if message["type"] == "http.response.start":
+                if bound:
+                    assert all(k != b"x-correlation-id" for k, _ in message["headers"])
+                    message["headers"].append((b"x-correlation-id", bound[0]))
+            await send(message)
+
+        def bind(value):
+            if server_binding:
+                bound.append(value)
+            return server_binding
+
+        output.bind_tigr_correlation = bind
+        await app(scope, receive, output)
+
+    plan = RecordPlan.link(op.bindings[0].record)
+    wire = plan.encode(dict(action="echo", input={}, tag=0))
+    if failure:
+        with pytest.raises(OSError, match="send failed"):
+            await bench.exchange(exchange, "http", [wire])
+    else:
+        sent = await bench.exchange(exchange, "http", [wire])
+        correlations = [v for k, v in sent[0]["headers"] if k == b"x-correlation-id"]
+        assert correlations == [seen[0][1]["correlation_id"].encode("ascii")]
+    assert bool(bound) == server_binding
+    assert len(completions) == 1
+    result = completions[0]
+    assert result.status == (None if failure == "http.response.start" else 200)
+    assert result.failed == bool(failure)
+    assert result.body_sent == result.emitted == (failure is None)
+
+
+@pytest.mark.asyncio
 async def test_http_mount_keeps_head_body_and_headers_isolated(mounted):
     from unittest.mock import AsyncMock
 
