@@ -457,6 +457,16 @@ class WebTransportSessionState:
             raise ValueError("WebTransport stream_id initiator metadata changed")
         self.advance_stream(state, event, channel, payload)
 
+    def advance_data_send(self, state: WebTransportLaneState) -> None:
+        """Account for a non-terminal chunk on an established bidi stream."""
+        if self.closed:
+            raise ValueError("WebTransport session is closed")
+        if state.closed:
+            raise ValueError("WebTransport stream is closed")
+        if state.send_closed:
+            raise ValueError("WebTransport stream direction closed")
+        state.chunks_sent += 1
+
     def advance_stream(
         self,
         state: WebTransportLaneState,

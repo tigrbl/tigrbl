@@ -196,14 +196,21 @@ async def invoke_with_channel(impl, services, *, env, ctx, plan, packed_plan):
         temp = ctx.get("temp")
         if isinstance(temp, dict) and identity:
             temp["identity"] = identity
+    if kind == "http" and getattr(plan, "has_http_invocations", False):
+        from .invocation_records import http_mount, http_record
+        from tigrbl_atoms.atoms.transport.completion_fence import HttpCompletion
+
+        mount = http_mount(plan, scope)
+        if mount is not None:
+            if batch_item is not None:
+                return await http_record(env, ctx, mount, impl, None)
+            completion = HttpCompletion()
+            try:
+                return await http_record(env, ctx, mount, impl, completion)
+            finally:
+                await asgi.complete_channel(env, ctx, http_completion=completion)
     with observe_http_completion(env, kind=kind) as http_completion:
         try:
-            if kind == "http" and getattr(plan, "has_http_invocations", False):
-                from .invocation_records import http_mount, http_record
-
-                mount = http_mount(plan, scope)
-                if mount is not None:
-                    return await http_record(env, ctx, mount, impl)
             skip_channel_prelude = bool(
                 impl.should_skip_channel_prelude(
                     runtime=services,

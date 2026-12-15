@@ -81,7 +81,7 @@ def operation(handler, whole, stream, name="echo"):
     )
 
 
-async def exchange(app, carrier, wires, *, gate_replies=True):
+async def exchange(app, carrier, wires, *, gate_replies=True, gate_times=None):
     sent = []
     if carrier == "http":
         # A request body reader need not resume after the final chunk.
@@ -134,7 +134,12 @@ async def exchange(app, carrier, wires, *, gate_replies=True):
     async def send(message):
         sent.append(message)
         if message.get("data"):
-            gate.set()
+            if gate_times is None:
+                gate.set()
+            else:
+                started = perf_counter_ns()
+                gate.set()
+                gate_times["gate"] += perf_counter_ns() - started
 
     if carrier == "wt":
         sc = scope()

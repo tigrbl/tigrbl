@@ -48,14 +48,16 @@ def session_context(
     else:
         context["frame_value"] = payload
     if message_identity is not None:
-        identity = dict(message_identity)
+        identity = (
+            dict(message_identity)
+            if item_index is None
+            else invocation_identity(message_identity, new_attempt=True)
+        )
         if reply_required is None:
             reply_required = frame.expects_reply(payload)
         if reply_required:
             identity["rpc_id" if frame is JSONRPC else "frame_id"] = request_id
         if item_index is not None:
-            identity.pop("attempt_id", None)
-            identity = invocation_identity(identity)
             identity["rpc_item_index" if frame is JSONRPC else "item_index"] = (
                 item_index
             )

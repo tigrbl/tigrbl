@@ -68,7 +68,16 @@ def _observe_webtransport_close(scope: dict[str, Any], send: Any) -> Any:
         if message.get("type") == "webtransport.close":
             webtransport_scope_state(scope)["closed"] = True
 
+    send_and_observe._tigrbl_data_send = (id(send_and_observe), send)
     return send_and_observe
+
+
+def webtransport_data_sender(send):
+    """Only bypass our own session-close observer for known stream data."""
+    binding = getattr(send, "_tigrbl_data_send", None) if type(send) is FunctionType else None
+    if type(binding) is tuple and len(binding) == 2 and binding[0] == id(send):
+        return binding[1]
+    return send
 
 
 def bind_asgi_ingress(
@@ -144,7 +153,21 @@ def bind_asgi_ingress(
                 return
         await send(message)
 
+    if sink is None:
+        # Only our own wrapper may be elided. functools.wraps can copy attributes
+        # to middleware which still needs to receive every response.
+        send_with_correlation._buffered_http = (
+            id(send_with_correlation), send, (b"x-correlation-id", correlation_id)
+        )
     return send_with_correlation
+
+
+def buffered_http_sender(send):
+    binding = getattr(send, "_buffered_http", None) if type(send) is FunctionType else None
+    if type(binding) is tuple and len(binding) == 3 and binding[0] == id(send):
+        return binding[1], binding[2]
+    # A server binding, tracing wrapper or middleware already owns correlation.
+    return send, None
 
 
 def message_payload(message: Mapping[str, Any]) -> Any:

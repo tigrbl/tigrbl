@@ -119,6 +119,39 @@ async def test_event_metadata_reused_only_for_current_lane(monkeypatch):
     assert selected[0] is not selected[1]
 
 
+@pytest.mark.parametrize("websocket, size", [(False, 40), (True, 72)])
+@pytest.mark.parametrize("inherited_trace", [False, True])
+def test_fresh_invocation_uses_one_entropy_request(monkeypatch, websocket, size, inherited_trace):
+    from uuid import UUID
+    from tigrbl_atoms.atoms.ingress import identity
+
+    calls = []
+
+    def entropy(length):
+        calls.append(length)
+        return bytes(range(length))
+
+    monkeypatch.setattr(identity, "urandom", entropy)
+    source = {"trace_id": "trace", "span_id": "parent"} if inherited_trace else {}
+    if not inherited_trace:
+        size += 16
+    result = identity.invocation_identity(source, websocket=websocket)
+    assert calls == [size]
+    if inherited_trace:
+        assert result["parent_span_id"] == "parent"
+        assert result["trace_id"] == "trace"
+    else:
+        assert "parent_span_id" not in result
+        assert UUID(hex=result["trace_id"]).version == 4
+    assert result["span_id"] == bytes(range(size - 8, size)).hex()
+    fields = ["invocation_id", "attempt_id"]
+    if websocket:
+        fields.extend(["correlation_id", "request_id"])
+    assert all(UUID(hex=result[key]).version == 4 for key in fields)
+    assert len({result[key] for key in fields}) == len(fields)
+    assert source == ({"trace_id": "trace", "span_id": "parent"} if inherited_trace else {})
+
+
 def test_invocation_reuses_assigned_ids_without_allocating(monkeypatch):
     carrier = {"transport_session_id": "session"}
     first = identity.invocation_identity(carrier)
