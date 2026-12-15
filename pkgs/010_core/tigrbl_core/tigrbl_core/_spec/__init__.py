@@ -9,6 +9,7 @@ from importlib import import_module
 from typing import Any
 
 _EXPORTS = {
+    "TransferSpec": "transfer_spec",
     "AtomEffects": "atom_effects",
     "AtomSpec": "atom_spec",
     "AtomCompilationSpec": "atom_spec",

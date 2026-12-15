@@ -24,6 +24,7 @@ from .._spec.hook_spec import HookSpec as OpHook
 from .serde import SerdeMixin
 from .hook_types import StepFn
 from .op_utils import _maybe_await, _normalize_persist, _unwrap
+from .transfer_spec import TransferSpec
 from .operation_security import OperationSecurity
 from .engine_op_capabilities import EngineOpRequirement
 
@@ -116,12 +117,12 @@ class OpSpec(SerdeMixin):
     """
     Single source of truth for an operation.
 
-    • `target` = canonical verb ("create"…,"custom")
-    • `arity`  = REST shape ("member"|"collection")
+    ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ `target` = canonical verb ("create"ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦,"custom")
+    ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢ `arity`  = REST shape ("member"|"collection")
 
     Serialization mode is inferred **only** from schema presence:
-      - if model.schemas.<alias>.out exists → serialize
-      - otherwise → raw pass-through
+      - if model.schemas.<alias>.out exists ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ serialize
+      - otherwise ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ raw pass-through
 
     Optional engine binding:
       - `engine` allows per-op routing (DSN string or structured mapping).
@@ -179,8 +180,17 @@ class OpSpec(SerdeMixin):
     # False opts the entire operation (including its hooks) out of implicit DB
     # acquisition. None preserves provider resolution for undeclared needs.
     requires_db: bool | None = None
+    transfer: TransferSpec | None = None
 
     def __post_init__(self) -> None:
+        if self.transfer is not None:
+            if self.target not in ("upload", "download", "custom"):
+                raise ValueError("transfer requires upload, download or custom handler")
+            if self.transfer.mode == "incremental" and self.target != "custom":
+                exchange = "client_stream" if self.target == "upload" else "server_stream"
+                if self.exchange not in ("request_response", exchange):
+                    raise ValueError("transfer direction mismatch")
+                object.__setattr__(self, "exchange", exchange)
         if self.security_deps and not self.secdeps:
             object.__setattr__(self, "secdeps", self.security_deps)
         elif self.secdeps and not self.security_deps:
@@ -188,7 +198,7 @@ class OpSpec(SerdeMixin):
 
     @staticmethod
     def apply_alias(verb: str, alias_map: Mapping[str, str]) -> str:
-        """Resolve canonical verb → alias (falls back to verb)."""
+        """Resolve canonical verb ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ alias (falls back to verb)."""
 
         return alias_map.get(verb, verb)
 
