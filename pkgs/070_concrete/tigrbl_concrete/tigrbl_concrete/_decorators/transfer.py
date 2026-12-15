@@ -140,14 +140,14 @@ def transfer_route(
                 tigrbl_tx_scope="none",
                 **kwargs,
             )
-        if persistent:
+        for carrier in sorted(persistent):
             op = persistent_transfer(
                 path,
                 direction,
                 handler,
-                carriers=persistent,
+                carriers=(carrier,),
                 policy=policy,
-                alias=handler.__name__ + "_streams",
+                alias=handler.__name__ + "_" + carrier,
             )
             owner.ops = (*owner.ops, op)
             if hasattr(owner, "_lower_declared_app_ops"):

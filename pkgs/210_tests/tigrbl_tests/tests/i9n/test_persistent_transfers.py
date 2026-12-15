@@ -9,7 +9,8 @@ from tigrbl_concrete._decorators.transfer import persistent_transfer
 @pytest.mark.asyncio
 @pytest.mark.parametrize("carrier", ["ws", "webtransport"])
 @pytest.mark.parametrize("direction", ["upload", "download"])
-async def test_persistent_transfer(carrier, direction):
+@pytest.mark.parametrize("combined", [False, True])
+async def test_persistent_transfer(carrier, direction, combined):
     seen = []
 
     async def upload(ctx):
@@ -22,14 +23,21 @@ async def test_persistent_transfer(carrier, direction):
         yield b"def"
 
     app = TigrblApp()
-    getattr(app, direction)("/file", carriers=(carrier,))(
-        upload if direction == "upload" else download
-    )
+    path = "/file"
+    if combined:
+        carriers = ("http", "ws", "webtransport")
+        app.upload("/upload", carriers=carriers)(upload)
+        app.download("/download", carriers=carriers)(download)
+        path = "/" + direction
+    else:
+        getattr(app, direction)(path, carriers=(carrier,))(
+            upload if direction == "upload" else download
+        )
     gate = asyncio.Event()
     sent = []
     scope = dict(
         type="websocket" if carrier == "ws" else carrier,
-        path="/file",
+        path=path,
         scheme=carrier,
         headers=[],
         query_string=b"",
