@@ -1,6 +1,7 @@
 """Discover PostgreSQL migration capabilities for the storage engine."""
 
 from sqlalchemy.engine import make_url
+
 from ._migration_provider import PostgresMigrationProvider as PostgresMigrationProvider
 from .engine import _postgres_url
 
@@ -25,13 +26,7 @@ def capabilities(*, spec):
         url = None
     if url is None:
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True,
-        downgrade=True,
-        rollback_on_failure=True,
-        transactional_ddl=True,
-        transaction_mode="native",
-    )
+    return MigrationCapabilities.atomic("native")
 
 
 def provider(*, spec):

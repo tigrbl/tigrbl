@@ -104,3 +104,11 @@ The resolver prebinds the operation key and checks current registrations. Each t
 ### Carrier probes
 
 [Tigrcorn #81](https://github.com/tigrbl/tigrcorn/pull/81) provides the server changes. Live rows use HTTP/1.1 or persistent WS with 1 MiB and include the local client. H2c sizes are in the carrier name. HTTP buffered rows use plain body/response routes. WS uses framed data with a receipt, and the buffered upload handler joins received chunks. WS download uses the same chunks in both modes. These transport controls omit storage. The TLS H3 and persistent WT rows use local protocol clients and smaller payloads. No FastAPI WT adapter was measured. The separate verify3 run measured only two single-transfer 1 MiB H3 downloads per mode after the handshake fix, before the buffered server optimization. It is a completion check with substantial packet processing cost.
+
+### Integration evidence
+
+After merging master b98d2e5b into the PR worktree, both registered integration suites passed as part of 320 focused tests on Windows with CPython 3.13.14. The HTTP suite covers incremental execution before EOF, aborts, limits, provider-backed tables and canonical routes. The persistent suite exercises WS and WT byte operations. Run from pkgs/210_tests/tigrbl_tests with the workspace packages installed.
+
+```sh
+python -m pytest tests/i9n/test_incremental_transfers.py tests/i9n/test_persistent_transfers.py
+```

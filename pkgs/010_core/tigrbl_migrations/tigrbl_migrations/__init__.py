@@ -1,17 +1,36 @@
 """Public component schema migration contracts."""
 
 from .backfill import Backfill
-from .cutover import CutoverReceipt, activate, activate_group, read_cutover_receipts
 from .composition import StorageComposition
+from .cutover import CutoverReceipt, activate, activate_group, read_cutover_receipts
 from .discovery import discover_components, discover_manifest, discover_migrations
-from .errors import ExecutionError, GraphError, LedgerError, LockError, ManifestError, MigrationError, OwnershipError
+from .errors import (
+    ExecutionError,
+    GraphError,
+    LedgerError,
+    LockError,
+    ManifestError,
+    MigrationError,
+    OwnershipError,
+)
 from .execution import MigrationExecutor
 from .ledger import MigrationLedger
 from .locks import DeploymentLock, LockedComponent
-from .manifests import ComponentManifest, DatabaseObject, SchemaRequirement, StorageManifest
-from .migration import Migration, MigrationGraph, MigrationKind, MigrationPlan, build_plan
+from .manifests import (
+    ComponentManifest,
+    DatabaseObject,
+    SchemaRequirement,
+    StorageManifest,
+)
+from .migration import (
+    Migration,
+    MigrationGraph,
+    MigrationKind,
+    MigrationPlan,
+    build_plan,
+)
 from .orchestrator import MigrationOrchestrator
-from .provider import MigrationProvider, SQLiteMigrationProvider
+from .provider import BackfillProvider, BackfillStore, MigrationProvider
 from .version import MANIFEST_VERSION
 
 __all__ = [
@@ -33,12 +52,13 @@ __all__ = [
     "MigrationGraph",
     "MigrationKind",
     "MigrationLedger",
+    "BackfillProvider",
+    "BackfillStore",
     "MigrationOrchestrator",
     "MigrationPlan",
     "MigrationProvider",
     "OwnershipError",
     "SchemaRequirement",
-    "SQLiteMigrationProvider",
     "StorageComposition",
     "StorageManifest",
     "activate",

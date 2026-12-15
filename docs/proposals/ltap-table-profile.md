@@ -391,11 +391,11 @@ POST /orders/_ops/aggregate
 POST /orders/_ops/group_by
 ```
 
-### TableSnapshot Resource
+### SnapshotTable Resource
 
 Example control-plane path: `/tables/{table_id}/snapshots`.
 
-`TableSnapshot` represents snapshot metadata, not a copied data table. It may be
+`SnapshotTable` represents snapshot metadata, not a copied data table. It may be
 materialized in Tigrbl, read through from an engine/catalog, or maintained as a
 hybrid cache over backend snapshot truth.
 
@@ -432,7 +432,7 @@ POST /tables/{table_id}/snapshots/_ops/expire
 ```
 
 The metadata query bindings reuse existing public query names. The LTAP
-package's `list_snapshots` and `get_snapshot` back `TableSnapshot.list` and
+package's `list_snapshots` and `get_snapshot` back `SnapshotTable.list` and
 `.read`.
 The engine or catalog supplies the metadata fields available for filtering,
 aggregation, and grouping.
@@ -453,10 +453,10 @@ semantics explicit.
 The initial snapshot implementation focuses on four operations.
 
 ```text
-TableSnapshot.list
-TableSnapshot.read
-TableSnapshot.rollback
-TableSnapshot.expire
+SnapshotTable.list
+SnapshotTable.read
+SnapshotTable.rollback
+SnapshotTable.expire
 ```
 
 Data tables get:
@@ -472,7 +472,7 @@ analyze_stats
 engine/runtime recovery or progress marker. A snapshot is a logical table
 version or control-plane resource representing that version.
 
-### Catalog-backed TableSnapshot example
+### Catalog-backed SnapshotTable example
 
 On current `master`, canonical targets select the ORM execution path even
 with an explicit handler and `persist="skip"`. A catalog-only `list` with
@@ -527,7 +527,7 @@ def snapshot_profile(catalog):
         )
 
     return TableProfileSpec(
-        kind="example.table_snapshot",
+        kind="example.snapshot_table",
         custom=True,
         namespace="example",
         docs_exposure="declared",
@@ -541,11 +541,11 @@ def snapshot_profile(catalog):
     )
 
 
-class TableSnapshot:
+class SnapshotTable:
     TABLE_PROFILE = snapshot_profile(catalog)
 
 
-app.include_table(TableSnapshot, prefix="")
+app.include_table(SnapshotTable, prefix="")
 ```
 
 The package implementation adds typed request and response schemas, operation

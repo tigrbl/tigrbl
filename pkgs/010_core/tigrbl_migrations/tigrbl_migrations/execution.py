@@ -1,15 +1,14 @@
-"""Shared transactional execution and reconciliation of failed executions."""
+"""Execute migrations according to the provider’s declared recovery guarantees."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from uuid import uuid4
 
 from .composition import StorageComposition
-from .errors import ExecutionError, LedgerError
-from .ledger import MigrationLedger, _execute, _rows
+from .errors import ExecutionError, LedgerError, MigrationError
+from .ledger import MigrationLedger
 from .migration import Migration, MigrationPlan
 from .orchestrator import MigrationOrchestrator
 from .provider import MigrationProvider
@@ -22,30 +21,53 @@ class MigrationExecutor:
     migrations: tuple[Migration, ...]
     artifact_versions: Mapping[str, str]
 
-    def _runner(self, connection) -> MigrationOrchestrator:
+    def _require_execution(self, direction: str) -> bool:
+        """Validate before opening a writer. Return whether DDL can commit independently."""
+        caps = getattr(self.provider, "capabilities", None)
+        for guarantee in ("durable_ledger", "execution_lock", direction):
+            if getattr(caps, guarantee, False) is not True:
+                raise MigrationError(
+                    f"migration provider does not guarantee {guarantee}"
+                )
+        mode = getattr(caps, "transaction_mode", None)
+        transactional = getattr(caps, "transactional_ddl", None)
+        rollback = getattr(caps, "rollback_on_failure", None)
+        if mode == "forward_only":
+            if (
+                direction != "upgrade"
+                or rollback is not False
+                or transactional is not False
+            ):
+                raise MigrationError(
+                    "forward-only providers cannot downgrade or roll back DDL"
+                )
+            return True
+        if (
+            mode not in ("native", "versioned")
+            or transactional is not True
+            or rollback is not True
+        ):
+            raise MigrationError(
+                "provider must declare atomic or forward-only execution"
+            )
+        return False
+
+    def _runner(self, ledger: MigrationLedger) -> MigrationOrchestrator:
         return MigrationOrchestrator(
             self.composition,
             self.migrations,
-            MigrationLedger(connection),
+            ledger,
             self.artifact_versions,
         )
 
     def status(self) -> dict:
-        with self.provider.inspect() as (connection, tables):
-            revisions = []
-            incomplete = []
-            if "tigrbl_schema_migrations" in tables:
-                revisions = sorted(
-                    self._runner(connection).ledger.applied_revisions(bootstrap=False)
-                )
-            if "tigrbl_migration_executions" in tables:
-                incomplete = _rows(
-                    _execute(
-                        connection,
-                        "SELECT execution_id, direction FROM tigrbl_migration_executions "
-                        "WHERE outcome = 'pending' ORDER BY execution_id",
-                    )
-                )
+        with self.provider.inspect_ledger() as ledger:
+            revisions = (
+                sorted(ledger.applied_revisions(bootstrap=False))
+                if ledger is not None
+                else []
+            )
+            incomplete = ledger.pending_executions() if ledger is not None else []
             return {
                 "applied_revisions": revisions,
                 "incomplete_executions": [
@@ -55,18 +77,18 @@ class MigrationExecutor:
             }
 
     def preview(self, target: StorageComposition | None = None) -> MigrationPlan:
-        with self.provider.inspect() as (connection, tables):
-            runner = self._runner(connection)
-            if "tigrbl_schema_migrations" not in tables:
+        with self.provider.inspect_ledger() as ledger:
+            if ledger is None:
                 if target is not None:
                     raise LedgerError("no installed revisions to downgrade")
                 from .migration import build_plan
 
                 return build_plan(
-                    runner.graph(),
+                    self.composition.graph(self.migrations),
                     applied=(),
                     declared_heads=self.composition.declared_heads,
                 )
+            runner = self._runner(ledger)
             if target is None:
                 return runner.plan(bootstrap=False)
             return runner.plan_downgrade(target, bootstrap=False)
@@ -85,28 +107,30 @@ class MigrationExecutor:
         *,
         acknowledge_forward_only: bool = False,
     ) -> tuple[str, MigrationPlan]:
-        execution_id = str(uuid4())
         direction = "upgrade" if target is None else "downgrade"
+        forward_only = self._require_execution(direction)
+        if forward_only and not acknowledge_forward_only:
+            raise MigrationError(
+                "nontransactional DDL requires forward-only acknowledgement"
+            )
+        execution_id = str(uuid4())
         try:
             with self.provider.transaction() as connection:
-                ledger = self._runner(connection).ledger
+                ledger = self.provider.ledger(connection)
                 ledger.bootstrap()
-                before = ledger.snapshot()
-                _execute(
-                    connection,
-                    "INSERT INTO tigrbl_migration_executions "
-                    "(execution_id, direction, initial_state, outcome) VALUES (?, ?, ?, ?)",
-                    (execution_id, direction, json.dumps(before), "pending"),
-                )
-            with self.provider.transaction() as connection:
-                runner = self._runner(connection)
-                [(outcome,)] = _rows(
-                    _execute(
-                        connection,
-                        "SELECT outcome FROM tigrbl_migration_executions WHERE execution_id = ?",
-                        (execution_id,),
+                if forward_only and (pending := ledger.pending_executions()):
+                    execution_id = pending[0][0]
+                    raise LedgerError(
+                        f"unresolved forward-only execution {execution_id} requires manual reconciliation"
                     )
-                )
+                before = ledger.snapshot()
+                ledger.begin_execution(execution_id, direction, before)
+            with self.provider.transaction() as connection:
+                runner = self._runner(self.provider.ledger(connection))
+                recorded = runner.ledger.execution(execution_id)
+                if recorded is None:
+                    raise LedgerError("unknown migration execution")
+                _, outcome = recorded
                 if outcome != "pending":
                     raise LedgerError("migration execution was already resolved")
                 if target is not None and runner.ledger.snapshot() != before:
@@ -118,39 +142,28 @@ class MigrationExecutor:
                     )
                 else:
                     plan = runner.downgrade(target, execution_id=execution_id)
-                _execute(
-                    connection,
-                    "UPDATE tigrbl_migration_executions SET outcome = ? WHERE execution_id = ?",
-                    ("committed", execution_id),
-                )
+                runner.ledger.complete_execution(execution_id, "committed")
         except Exception as error:
-            raise ExecutionError(execution_id, direction) from error
+            raise ExecutionError(
+                execution_id, direction, manual_review=forward_only
+            ) from error
         return execution_id, plan
 
     def rollback(self, execution_id: str) -> str:
         """Verify an aborted transaction or report an already committed execution."""
+        self._require_execution("rollback_on_failure")
         with self.provider.transaction() as connection:
-            ledger = self._runner(connection).ledger
+            ledger = self.provider.ledger(connection)
             ledger.bootstrap()
-            rows = _rows(
-                _execute(
-                    connection,
-                    "SELECT initial_state, outcome FROM tigrbl_migration_executions WHERE execution_id = ?",
-                    (execution_id,),
-                )
-            )
-            if not rows:
+            recorded = ledger.execution(execution_id)
+            if recorded is None:
                 raise LedgerError("unknown migration execution")
-            initial_state, outcome = rows[0]
+            initial_state, outcome = recorded
             if outcome in {"committed", "rolled_back"}:
                 return str(outcome)
-            if ledger.snapshot() != json.loads(initial_state):
+            if ledger.snapshot() != initial_state:
                 raise LedgerError(
                     "schema ledger or ownership changed after execution intent"
                 )
-            _execute(
-                connection,
-                "UPDATE tigrbl_migration_executions SET outcome = ? WHERE execution_id = ?",
-                ("rolled_back", execution_id),
-            )
+            ledger.complete_execution(execution_id, "rolled_back")
             return "rolled_back"

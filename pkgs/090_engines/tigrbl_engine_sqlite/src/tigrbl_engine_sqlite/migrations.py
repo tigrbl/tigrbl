@@ -2,7 +2,8 @@
 
 from sqlalchemy.engine import make_url
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
-from tigrbl_migrations import SQLiteMigrationProvider
+
+from ._migration_provider import SQLiteMigrationProvider
 
 
 def _database(spec):
@@ -21,10 +22,7 @@ def _database(spec):
 def capabilities(*, spec):
     if not _database(spec):
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True, downgrade=True, rollback_on_failure=True,
-        transactional_ddl=True, transaction_mode="native",
-    )
+    return MigrationCapabilities.atomic("native")
 
 
 def provider(*, spec):

@@ -1,6 +1,7 @@
 from dataclasses import replace
 
 import pytest
+from tigrbl_concrete.engine.sql_testing import assert_transactional_migration_lifecycle
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_rom.plugin import build_rom, register
 from tigrbl_migrations import (
@@ -11,7 +12,6 @@ from tigrbl_migrations import (
     StorageComposition,
     StorageManifest,
 )
-from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
 def test_versioned_rom_uses_shared_lifecycle(tmp_path):

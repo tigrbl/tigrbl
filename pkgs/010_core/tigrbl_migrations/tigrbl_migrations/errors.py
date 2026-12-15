@@ -28,6 +28,11 @@ class LockError(MigrationError):
 class ExecutionError(MigrationError):
     """A transactional execution failed or its commit outcome is uncertain."""
 
-    def __init__(self, execution_id: str, direction: str) -> None:
+    def __init__(
+        self, execution_id: str, direction: str, *, manual_review: bool = False
+    ) -> None:
         self.execution_id = execution_id
-        super().__init__(f"{direction} execution {execution_id} failed")
+        message = f"{direction} execution {execution_id} failed"
+        if manual_review:
+            message += ". DDL may have committed. Check status and reconcile pending executions manually."
+        super().__init__(message)

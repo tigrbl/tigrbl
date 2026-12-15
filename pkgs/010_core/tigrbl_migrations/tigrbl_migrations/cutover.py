@@ -8,8 +8,7 @@ from typing import Any
 
 from .backfill import Backfill
 from .errors import MigrationError
-from .ledger import _execute, _rows
-from .provider import MigrationProvider
+from .provider import BackfillProvider
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,25 +22,16 @@ class CutoverReceipt:
 
 
 def read_cutover_receipts(
-    provider: MigrationProvider, job_ids: tuple[str, ...]
+    provider: BackfillProvider, job_ids: tuple[str, ...]
 ) -> tuple[CutoverReceipt, ...]:
     """Read durable receipts without arming capture or importing projectors."""
-    with provider.inspect() as (connection, tables):
-        if "tigrbl_backfills" not in tables:
-            raise MigrationError("cutover ledger is absent")
-        receipts = []
-        for job_id in job_ids:
-            rows = _rows(
-                _execute(
-                    connection,
-                    "SELECT generation FROM tigrbl_backfills WHERE job_id = ? AND phase = 'active'",
-                    (job_id,),
-                )
-            )
-            if not rows:
-                raise MigrationError(f"cutover job is not active: {job_id}")
-            receipts.append(CutoverReceipt(job_id, rows[0][0]))
-        return tuple(receipts)
+    active = provider.active_generations(job_ids)
+    receipts = []
+    for job_id in job_ids:
+        if job_id not in active:
+            raise MigrationError(f"cutover job is not active: {job_id}")
+        receipts.append(CutoverReceipt(job_id, active[job_id]))
+    return tuple(receipts)
 
 
 def activate(
@@ -75,21 +65,10 @@ def activate_group(
         ):
             raise MigrationError("backfill generation is not eligible for cutover")
         for backfill in backfills:
-            pending = _rows(
-                _execute(
-                    connection,
-                    "SELECT row_key FROM tigrbl_backfill_changes WHERE job_id = ? AND pending = 1 LIMIT 1",
-                    (backfill.job_id,),
-                )
-            )
-            if pending:
+            if backfill._store(connection).pending(1):
                 raise MigrationError("backfill changes remain to be replayed")
         if not verify(connection):
             raise MigrationError("backfill verification failed")
         for backfill in backfills:
-            _execute(
-                connection,
-                "UPDATE tigrbl_backfills SET phase = ?, generation = ? WHERE job_id = ?",
-                ("active", active, backfill.job_id),
-            )
+            backfill._store(connection).mark_active(active)
         return receipts

@@ -1,7 +1,7 @@
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
 
-from .migrations import provider
 from .engine import CsvEngine, csv_capabilities, csv_engine
+from .migrations import provider
 from .session import CsvSession
 
 
@@ -19,13 +19,7 @@ class _Registration:
             configured = False
         if not configured:
             return MigrationCapabilities()
-        return MigrationCapabilities(
-            upgrade=True,
-            downgrade=True,
-            rollback_on_failure=True,
-            transactional_ddl=True,
-            transaction_mode="versioned",
-        )
+        return MigrationCapabilities.atomic("versioned")
 
     def migration_provider(self, *, spec):
         publication = provider(spec.mapping or {})

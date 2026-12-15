@@ -322,6 +322,15 @@ Changes to `tigrbl_engine_mariadb` follow the maintainer review process of [tigr
 
 ### Lifecycle and Migration
 
+For a synchronous MariaDB database, set `migration_mode="forward_only"`
+on the `mariadb` mapping and acknowledge forward-only execution on upgrade.
+Use a dedicated PyMySQL connection to one writer server with durable InnoDB
+metadata tables. The database advisory lock belongs to the writer connection.
+Permanent DDL can commit even when the callback fails. Downgrades, automatic
+rollback and automatic retry after an interrupted migration are disabled.
+Inspect the pending execution, actual schema, data and ledger before manual
+reconciliation. The default configuration and the MySQL alias remain disabled.
+
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 
 ---
