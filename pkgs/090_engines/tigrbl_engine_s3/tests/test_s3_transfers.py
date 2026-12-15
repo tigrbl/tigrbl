@@ -101,3 +101,62 @@ async def test_failed_multipart_commit_aborts_on_rollback():
     await db.rollback()
     assert client.aborted
     assert not hasattr(client, "data")
+
+
+@pytest.mark.asyncio
+async def test_first_read_cancellation_waits_for_worker_before_close():
+    import asyncio
+    import threading
+
+    started = asyncio.Event()
+    resume = threading.Event()
+    loop = asyncio.get_running_loop()
+    events = []
+
+    class Body:
+        def read(self, size):
+            loop.call_soon_threadsafe(started.set)
+            assert resume.wait(timeout=5)
+            events.append("read")
+            return b"x"
+
+        def close(self):
+            events.append("close")
+
+    client = Client()
+    client.get_object = lambda **params: {"Body": Body()}
+    _, factory = s3_engine(mapping={"client": client, "bucket": "test"})
+    db = factory()
+    source = db.open_reader("x")
+    request = asyncio.create_task(anext(source))
+    try:
+        await asyncio.wait_for(started.wait(), timeout=5)
+        request.cancel()
+        await asyncio.sleep(0)
+        assert not events
+    finally:
+        resume.set()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+    assert events == ["read", "close"]
+    await db.close()
+
+
+@pytest.mark.asyncio
+async def test_session_identity_format_and_independent_event_snapshots():
+    from uuid import UUID, RFC_4122
+
+    _, factory = s3_engine(mapping={"client": Client(), "bucket": "test"})
+    db = factory()
+    await db.begin()
+    transaction = db.transaction_id
+    await db.flush()
+    await db.commit()
+    ids = {db.engine_session_id, transaction, db.flush_events()[0]["flush_id"]}
+    assert len(ids) == 3
+    for value in ids:
+        parsed = UUID(value)
+        assert parsed.hex == value and parsed.version == 4 and parsed.variant == RFC_4122
+    db.transaction_events()[0].clear()
+    assert db.transaction_events()[0]["transaction_id"] == transaction
+    await db.close()

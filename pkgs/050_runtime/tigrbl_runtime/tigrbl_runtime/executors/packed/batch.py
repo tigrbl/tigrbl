@@ -9,7 +9,6 @@ from tigrbl_kernel.models import BatchOpPlan
 from tigrbl_kernel.packed_dispatch import select_packed_ingress
 from ..ctx.hot import HotCtx
 from ._shared import (
-    _Ctx,
     Any,
     Mapping,
     fields,
@@ -38,11 +37,7 @@ class _PackedBatchMixin:
         policy = self._batch_policy_mapping(hot_op_plan)
         if not policy:
             return False
-        if type(ctx) is _Ctx:
-            ctx.batch_policy = policy
-            ctx.temp["batch_policy"] = policy
-        else:
-            self._seed_batch_policy_from_hot_plan(ctx, hot_op_plan, batch_policy=policy)
+        self._seed_batch_policy_from_hot_plan(ctx, hot_op_plan, batch_policy=policy)
         if not policy.get("enabled"):
             return False
         self._seed_batch_scheduler(ctx, hot_op_plan, env, batch_policy=policy)
