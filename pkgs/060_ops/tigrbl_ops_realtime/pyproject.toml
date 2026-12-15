@@ -39,7 +39,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 requires-python = ">=3.11,<3.16"
-dependencies = ["tigrbl-typing>=0.4.9"]
+dependencies = ["tigrbl-typing>=0.4.9", "tigrbl-core>=0.4.10"]
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 license-files = ["LICENSE", "NOTICE"]
 
@@ -110,6 +110,7 @@ url = "https://github.com/tigrbl/tigrbl/blob/master/tools/readme/POLICY.md"
 label = "source and CI"
 url = "https://github.com/tigrbl/tigrbl/actions/workflows/readme-standards.yml"
 [tool.uv.sources]
+"tigrbl-core" = { workspace = true }
 "tigrbl-typing" = { workspace = true }
 
 [dependency-groups]

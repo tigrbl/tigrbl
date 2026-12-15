@@ -256,6 +256,32 @@ class RecordStream(StreamInbox, BoundStream):
         self.factories.release(self.stream_id)
 
 
+
+class RawByteStream(RecordStream):
+    """Transport fragments have no independent identity or record prefix."""
+    def __init__(self, env, ctx, event, factories, capacity, policy):
+        super().__init__(env, ctx, event, factories, capacity)
+        self.policy = policy
+        self.buffered = self.bytes_received = 0
+        self.feed = self._raw_chunks
+
+    def _raw_chunks(self, data, *, final):
+        if not data:
+            return ()
+        self.bytes_received += len(data)
+        self.buffered += len(data)
+        if self.buffered > self.policy.max_buffer_bytes:
+            raise BufferError("transfer buffer full")
+        if self.policy.max_transfer_bytes is not None and self.bytes_received > self.policy.max_transfer_bytes:
+            raise ValueError("transfer too large")
+        return (bytes(data),)
+
+    async def __anext__(self):
+        item = await super().__anext__()
+        self.buffered -= len(item)
+        return item
+
+
 def record_context(ctx):
     """Split coalesced records without replaying the transport event or hooks."""
     temp = ctx["temp"]

@@ -240,6 +240,12 @@ def openapi(
             surface["binding"] = (
                 binding_surface(binding) if binding is not None else None
             )
+            if getattr(getattr(route, "handler", None), "__tigrbl_transfer__", None) or getattr(surface_spec, "transfer", None):
+                binary = {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}}
+                if exchange == "client_stream":
+                    op["requestBody"] = {"required": True, "content": binary}
+                elif exchange == "server_stream":
+                    op["responses"].setdefault("200", {"description": "Byte stream"})["content"] = binary
             op["x-tigrbl-surface"] = surface
 
             path_item[method.lower()] = op

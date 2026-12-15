@@ -416,6 +416,20 @@ def _schedule_compiled_input(
         await prepare_input(ctx, hot, packed, program_id, hot_op_plan)
         services._publish_route_payload(ctx, hot)
 
+    transfer = getattr(hot_op_plan, "transfer", None)
+    if transfer is not None:
+        from tigrbl_atoms.atoms.transport.http_bytes import HttpBytes
+
+        async def parse_input(ctx: Any) -> None:
+            hot = ctx.temp["hot_ctx"]
+            if hot.scope_type == "http":
+                # The compiled transfer owns receive. Reuse generic path/header
+                # preparation with an empty body, including dependency hooks.
+                ctx["stream"] = HttpBytes(hot.raw_receive, transfer)
+                hot.body_bytes = b""
+            await prepare_input(ctx, hot, packed, program_id, hot_op_plan)
+            services._publish_route_payload(ctx, hot)
+
     def validate_and_publish(ctx: Any) -> None:
         hot = ctx.temp["hot_ctx"]
         if hot.compiled_input_ready:

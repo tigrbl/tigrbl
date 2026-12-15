@@ -4,12 +4,23 @@ import asyncio
 import inspect
 from collections import deque
 from time import perf_counter_ns
-from uuid import uuid4
+from os import urandom
 from dataclasses import fields
 from typing import Any, Callable, List
 
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 from tigrbl_core.trace_clock import trace_timestamp
+
+
+_SESSION_FIELDS = fields(EngineSessionSpec)
+
+
+def _identity_hex() -> str:
+    """UUIDv4 hex without constructing a UUID object or pooling identities."""
+    random_bits = int.from_bytes(urandom(16), "big")
+    # Set the version nibble and RFC variant while keeping 122 random bits.
+    value = (random_bits & ~(0xF << 76 | 0b11 << 62)) | (4 << 76 | 0b10 << 62)
+    return f"{value:032x}"
 
 
 class EngineSessionBase(EngineSessionSpec):
@@ -22,14 +33,14 @@ class EngineSessionBase(EngineSessionSpec):
         super().__init__(
             **{
                 field.name: getattr(resolved, field.name)
-                for field in fields(EngineSessionSpec)
+                for field in _SESSION_FIELDS
             }
         )
         self._spec: EngineSessionSpec = self
         self._open = False
         self._dirty = False
         self._pending: List[asyncio.Task] = []
-        self.engine_session_id = uuid4().hex
+        self.engine_session_id = _identity_hex()
         self.transaction_id: str | None = None
         self._observes_provider_begin = False
         self._transaction_start: tuple[int, str] | None = None
@@ -37,14 +48,14 @@ class EngineSessionBase(EngineSessionSpec):
         self._flush_events: deque[dict[str, str | float]] = deque(maxlen=256)
 
     def transaction_events(self) -> tuple[dict[str, str | float], ...]:
-        return tuple(dict(event) for event in self._transaction_events)
+        return tuple(map(dict, self._transaction_events))
 
     def flush_events(self) -> tuple[dict[str, str | float], ...]:
-        return tuple(dict(event) for event in self._flush_events)
+        return tuple(map(dict, self._flush_events))
 
     def _begin_transaction_identity(self) -> None:
         if self.transaction_id is None:
-            self.transaction_id = uuid4().hex
+            self.transaction_id = _identity_hex()
             self._transaction_start = (perf_counter_ns(), trace_timestamp())
             self._record_transaction_event("begin")
 
@@ -79,7 +90,7 @@ class EngineSessionBase(EngineSessionSpec):
 
     def apply_spec(self, spec: EngineSessionSpec | None) -> None:
         resolved = spec or EngineSessionSpec()
-        for field in fields(EngineSessionSpec):
+        for field in _SESSION_FIELDS:
             object.__setattr__(self, field.name, getattr(resolved, field.name))
         self._spec = self
 
@@ -159,7 +170,7 @@ class EngineSessionBase(EngineSessionSpec):
             outcome = "ok"
         finally:
             event: dict[str, str | float] = {
-                "flush_id": uuid4().hex,
+                "flush_id": _identity_hex(),
                 "engine_session_id": self.engine_session_id,
                 "outcome": outcome,
                 "source_started_at": started_at,

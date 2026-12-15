@@ -24,6 +24,7 @@ from .._spec.hook_spec import HookSpec as OpHook
 from .serde import SerdeMixin
 from .hook_types import StepFn
 from .op_utils import _maybe_await, _normalize_persist, _unwrap
+from .transfer_spec import TransferSpec
 from .operation_security import OperationSecurity
 from .engine_op_capabilities import EngineOpRequirement
 
@@ -179,8 +180,17 @@ class OpSpec(SerdeMixin):
     # False opts the entire operation (including its hooks) out of implicit DB
     # acquisition. None preserves provider resolution for undeclared needs.
     requires_db: bool | None = None
+    transfer: TransferSpec | None = None
 
     def __post_init__(self) -> None:
+        if self.transfer is not None:
+            if self.target not in ("upload", "download", "custom"):
+                raise ValueError("transfer requires upload, download or custom handler")
+            if self.transfer.mode == "incremental" and self.target != "custom":
+                exchange = "client_stream" if self.target == "upload" else "server_stream"
+                if self.exchange not in ("request_response", exchange):
+                    raise ValueError("transfer direction mismatch")
+                object.__setattr__(self, "exchange", exchange)
         if self.security_deps and not self.secdeps:
             object.__setattr__(self, "secdeps", self.security_deps)
         elif self.secdeps and not self.security_deps:
@@ -188,7 +198,7 @@ class OpSpec(SerdeMixin):
 
     @staticmethod
     def apply_alias(verb: str, alias_map: Mapping[str, str]) -> str:
-        """Resolve canonical verb → alias (falls back to verb)."""
+        """Resolve canonical verb ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ alias (falls back to verb)."""
 
         return alias_map.get(verb, verb)
 
@@ -578,6 +588,10 @@ def _mro_collect_decorated_ops(table: type) -> List["OpSpec"]:
 
             resolved_alias = op_spec.alias or op_spec.target or name
             wrapped_core = _wrap_ctx_core(table, func)
+            engine = getattr(op_spec, "engine", None)
+            engine_name = getattr(op_spec, "engine_name", None)
+            if engine is None and engine_name is None:
+                engine = getattr(func, "__tigrbl_engine_ctx__", None)
             out.append(
                 OpSpec(
                     table=table,
@@ -601,7 +615,9 @@ def _mro_collect_decorated_ops(table: type) -> List["OpSpec"]:
                     tx_scope=getattr(op_spec, "tx_scope", "inherit"),
                     requires_db=getattr(op_spec, "requires_db", None),
                     subevents=tuple(getattr(op_spec, "subevents", ()) or ()),
-                    engine=getattr(op_spec, "engine", None),
+                    engine=engine,
+                    engine_name=engine_name,
+                    engine_requirements=getattr(op_spec, "engine_requirements", ()),
                     response=getattr(op_spec, "response", None),
                     returns=getattr(op_spec, "returns", None),
                     core=getattr(op_spec, "core", None) or wrapped_core,

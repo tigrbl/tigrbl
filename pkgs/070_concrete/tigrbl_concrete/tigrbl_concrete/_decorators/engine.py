@@ -83,6 +83,9 @@ def engine_ctx(ctx: Optional[EngineCfg] = None, **kw: Any):
     spec = _normalize(ctx, **kw)
 
     def _decorate(obj: Any):
+        if isinstance(obj, (classmethod, staticmethod)):
+            _decorate(obj.__func__)
+            return obj
         # Op-level: functions or methods
         if inspect.isfunction(obj) or inspect.ismethod(obj):
             # New attribute name for clarity

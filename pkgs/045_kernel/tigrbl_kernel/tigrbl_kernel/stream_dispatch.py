@@ -9,6 +9,7 @@ from tigrbl_atoms.atoms.transport.asgi._asgi_send import _send_webtransport_payl
 from tigrbl_atoms.atoms.transport.asgi_channel import STREAM_TERMINATION_EVENTS
 from tigrbl_atoms.atoms.transport.record_stream import (
     RecordStream,
+    RawByteStream,
     StreamInbox,
     bind_stream_chunk,
     record_context,
@@ -148,9 +149,15 @@ async def dispatch_streams(env, routes, receive, execute):
             now = monotonic()
             factories.reserve(sid, role, str(sid), initiator="client", now=now)
             factories.attach(sid, sid, now=now)
-            stream = streams[sid] = RecordStream(
-                env, ctx, event, factories, row["capacity"]
-            )
+            policy = row.get("transfer")
+            if policy is None:
+                stream = streams[sid] = RecordStream(
+                    env, ctx, event, factories, row["capacity"]
+                )
+            else:
+                stream = streams[sid] = RawByteStream(
+                    env, ctx, event, factories, row["capacity"], policy
+                )
             if exclusive:
                 stream.pull = pull
             if owner:

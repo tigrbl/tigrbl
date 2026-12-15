@@ -285,6 +285,13 @@ def _build_op(
             self._atoms() or (),
             persistent=persistent,
             target=target,
+            bound_transfer=getattr(sp, "transfer", None) is not None and bool(chains.get("HANDLER")),
+            provider_transfer=(
+                target in ("upload", "download")
+                and getattr(sp, "transfer", None) is not None
+                and sp.transfer.requirement(target) in (getattr(sp, "engine_requirements", ()) or ())
+                and bool(chains.get("HANDLER"))
+            ),
             batch_policy=batch_policy,
         )
     except Exception:
@@ -732,7 +739,9 @@ def _direct_endpoint(steps, *, composed=False):
     op = getattr(endpoint, "__tigrbl_declared_op__", None)
     if op is not None and (
         op.persist != "skip"
-        or op.target != "custom"
+        or (op.target != "custom" and not (
+            op.target in ("upload", "download") and op.transfer is not None
+        ))
         or op.returns != "raw"
         or any(
             (
@@ -1394,6 +1403,7 @@ def _pack_kernel_plan(
                 fusible_sync_segment_ids=tuple(fusible_sync_segment_ids),
                 nonfusible_segment_ids=tuple(nonfusible_segment_ids),
                 tx_scope=getattr(meta, "tx_scope", "inherit"),
+                transfer=getattr(meta, "transfer", None),
                 requires_db=getattr(meta, "requires_db", None),
                 db_acquire_hint=(
                     "model_get_db"

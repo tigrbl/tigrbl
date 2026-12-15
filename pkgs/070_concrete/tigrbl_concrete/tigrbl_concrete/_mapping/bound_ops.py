@@ -41,8 +41,17 @@ def install_bound_op(owner, op, binding, handler, endpoint):
     upsert_route_opspec(owner, op, handler_step=step)
 
 
+def _bound_specs(owner, ops):
+    for op in ops:
+        if getattr(op, "transfer", None) is not None and op.target in ("upload", "download"):
+            from .transfers import bind_transfer_ops
+            yield from bind_transfer_ops(owner, op)
+        else:
+            yield op
+
+
 def lower_declared_ops(owner, ops, *, prefix=""):
-    for op in mounted_ops(ops, prefix=prefix):
+    for op in _bound_specs(owner, mounted_ops(ops, prefix=prefix)):
         handler = getattr(op, "handler", None)
         if handler is None:
             continue

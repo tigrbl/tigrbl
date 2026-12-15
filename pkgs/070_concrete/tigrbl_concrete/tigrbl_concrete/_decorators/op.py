@@ -29,6 +29,7 @@ from tigrbl_core._spec.op_utils import (
     _unwrap as _core_unwrap,
 )
 from tigrbl_core._spec.operation_security import OperationSecurity
+from tigrbl_core._spec.engine_spec import EngineCfg
 from tigrbl_core._spec.engine_op_capabilities import EngineOpRequirement
 from tigrbl_core._spec.schema_spec import SchemaArg
 
@@ -172,6 +173,8 @@ def op_ctx(
     status_code: Optional[int] = None,
     security_deps: Sequence[Any] | None = None,
     security: OperationSecurity | None = None,
+    engine: EngineCfg | None = None,
+    engine_name: str | None = None,
     engine_requirements: Sequence[EngineOpRequirement] = (),
 ):
     """Declare a ctx-only operation whose body is `(cls, ctx)`."""
@@ -206,7 +209,11 @@ def op_ctx(
         else:
             resolved_alias = "custom"
 
+        if engine is not None and engine_name is not None:
+            raise ValueError("choose either engine or engine_name")
         spec = OpSpec(
+            engine=engine if engine is not None or engine_name is not None else getattr(f, "__tigrbl_engine_ctx__", None),
+            engine_name=engine_name,
             alias=resolved_alias,
             target=resolved_target,
             arity=inferred_arity,
@@ -374,10 +381,8 @@ def _merge_registered_bound_spec(
         request_model=registered.request_model or existing.request_model,
         response_model=registered.response_model or existing.response_model,
         response=registered.response or existing.response,
-        engine=registered.engine if registered.engine is not None else existing.engine,
-        engine_name=registered.engine_name
-        if registered.engine_name is not None
-        else existing.engine_name,
+        engine=existing.engine if registered.engine is None and registered.engine_name is None else registered.engine,
+        engine_name=existing.engine_name if registered.engine is None and registered.engine_name is None else registered.engine_name,
         arity=registered.arity if arity_was_explicit else existing.arity,
         persist=registered.persist if persist_was_explicit else existing.persist,
         expose_routes=registered.expose_routes

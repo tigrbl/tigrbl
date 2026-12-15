@@ -84,6 +84,39 @@ async def resolve_ingress(services, ctx, env, plan, packed, hot):
         return program_id
     wt_selection = dict.get(temp, "webtransport_selection")
     disposition = getattr(wt_selection, "disposition", None)
+    if program_id < 0 and hot.scope_type == "http" and getattr(plan, "has_transfer_templates", False):
+        # Generic probing reads the body before resolving path parameters.
+        # Select the same first matching template without a second dispatch.
+        for proto, bucket in plan.proto_indices.items():
+            if not proto.endswith(".rest"):
+                continue
+            for row in bucket["templated"]:
+                if row["method"] != hot.method:
+                    continue
+                match = row["pattern"].match(hot.path)
+                if match is None:
+                    continue
+                index = row["meta_index"]
+                policy = plan.opmeta[index].transfer
+                if policy is not None:
+                    from tigrbl_atoms.atoms.transport.http_bytes import HttpBytes
+                    from tigrbl_atoms.transport_kinds import TRANSPORT_KIND_REST
+                    ctx["stream"] = HttpBytes(hot.raw_receive, policy)
+                    hot.body_bytes = b""
+                    temp.setdefault("hot", {})["body_bytes"] = b""
+                    hot.path_params = hot.route_path_params = ctx["path_params"] = match.groupdict()
+                    hot.program_id = hot.route_program_id = hot.route_opmeta_index = index
+                    hot.route_protocol = hot.dispatch_binding_protocol = proto
+                    hot.route_selector = hot.dispatch_binding_selector = row["selector"]
+                    hot.transport_kind_id = TRANSPORT_KIND_REST
+                    ctx.method, ctx.path = hot.method, hot.path
+                    temp["program_id"] = index
+                    program_id = index
+                break
+            else:
+                continue
+            break
+
     if program_id < 0 and disposition != "lifecycle":
         StatusDetailError, _ = services._resolve_error_helpers()
         try:

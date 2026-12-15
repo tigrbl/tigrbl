@@ -7009,6 +7009,7 @@ name = "tigrbl-ops-realtime"
 version = "0.4.9"
 source = { editable = "pkgs/060_ops/tigrbl_ops_realtime" }
 dependencies = [
+    { name = "tigrbl-core" },
     { name = "tigrbl-typing" },
 ]
 
@@ -7021,7 +7022,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl-typing", editable = "pkgs/000_typing/tigrbl_typing" }]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-typing", editable = "pkgs/000_typing/tigrbl_typing" },
+]
 
 [package.metadata.requires-dev]
 dev = [

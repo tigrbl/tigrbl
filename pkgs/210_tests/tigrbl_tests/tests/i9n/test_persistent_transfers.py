@@ -1,0 +1,206 @@
+import asyncio
+from struct import pack
+
+import pytest
+from tigrbl import TigrblApp, ops
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["ws", "webtransport"])
+@pytest.mark.parametrize("direction", ["upload", "download"])
+@pytest.mark.parametrize("combined", [False, True])
+@pytest.mark.parametrize("router", [False, True])
+@pytest.mark.parametrize("managed", ["incremental", "buffered", None])
+async def test_persistent_transfer(carrier, direction, combined, router, managed):
+    from tigrbl import TigrblRouter
+    from tigrbl_concrete._mapping.bound_ops import bound_operations
+
+    seen = []
+
+    async def upload(ctx):
+        async for chunk in ctx.stream:
+            seen.append(chunk)
+        return {"size": sum(map(len, seen))}
+
+    async def download(ctx):
+        yield b"abc"
+        yield b"def"
+
+    path = "/file"
+    if combined:
+        carriers = ("http", "ws", "webtransport")
+        declarations = (
+            ops.upload(path="/upload", carriers=carriers, handler=upload),
+            ops.download(path="/download", carriers=carriers, handler=download),
+        )
+        path = "/" + direction
+    else:
+        declarations = (
+            getattr(ops, direction)(
+                path=path,
+                carriers=(carrier,),
+                handler=upload if direction == "upload" else download,
+            ),
+        )
+    if managed:
+        from io import BytesIO
+        from tigrbl import EngineSpec
+        from tigrbl_core._spec import TransferSpec
+        from tigrbl_engine_s3 import register
+
+        class Client:
+            def put_object(self, Key, Body, **kwargs):
+                assert Key == "test"
+                seen.extend((Body[:3], Body[3:]))
+
+            def get_object(self, Key, **kwargs):
+                assert Key == "test"
+                return {"Body": BytesIO(b"abcdef")}
+
+            def unexpected(self, **kwargs):
+                raise AssertionError("unexpected multipart")
+
+            create_multipart_upload = upload_part = complete_multipart_upload = (
+                abort_multipart_upload
+            ) = unexpected
+
+        register()
+        engine = EngineSpec(kind="s3", mapping={"client": Client(), "bucket": "test"})
+        declarations = (
+            getattr(ops, direction)(
+                path=path + "/{key}",
+                carriers=carriers if combined else (carrier,),
+                engine=engine,
+                transfer=TransferSpec(mode=managed),
+            ),
+        )
+        path += "/{key}"
+    if router:
+        app = TigrblApp()
+        app.include_router(TigrblRouter(ops=declarations))
+    else:
+        app = TigrblApp(ops=declarations)
+    assert any(
+        op.target == direction and binding.path == path and binding.proto == carrier
+        for op, binding in bound_operations(app)
+    )
+    gate = asyncio.Event()
+    sent = []
+    scope = dict(
+        type="websocket" if carrier == "ws" else carrier,
+        path=path.replace("{key}", "test"),
+        scheme=carrier,
+        headers=[],
+        query_string=b"",
+        state={},
+        http_version="3",
+        subprotocols=["tigrbl.bytes.v1"],
+    )
+    chunks = [b"abc", b"def"] if direction == "upload" else []
+
+    async def events():
+        if carrier == "ws":
+            yield dict(type="websocket.connect")
+            for kind, body in [(0, b""), *((1, v) for v in chunks), (2, b"")]:
+                yield dict(type="websocket.receive", bytes=pack("!IB", 1, kind) + body)
+            await gate.wait()
+            yield dict(type="websocket.disconnect", code=1000)
+        else:
+            yield dict(type="webtransport.connect", session_id="s")
+            for chunk in [*chunks, b""]:
+                yield dict(
+                    type="webtransport.stream.receive",
+                    session_id="s",
+                    stream_id=4,
+                    stream_direction="bidi",
+                    data=chunk,
+                    more=bool(chunk),
+                )
+            await gate.wait()
+            yield dict(type="webtransport.disconnect", session_id="s", code=0)
+
+    if carrier == "webtransport":
+        scope["ext"] = {
+            "transport": {"binding": "webtransport", "alpn": "h3", "secure": True},
+            "webtransport": {"supports_bidi_streams": True},
+        }
+
+    async def send(message):
+        if (
+            managed
+            and direction == "upload"
+            and message["type"] in ("websocket.send", "webtransport.stream.send")
+        ):
+            if message.get("data") or message.get("bytes", b"")[4:5] == b"\x01":
+                assert seen == chunks
+        sent.append(message)
+        if message["type"] == "websocket.send" and message["bytes"][4] in (2, 5):
+            gate.set()
+        if message["type"] == "webtransport.stream.send" and not message.get("more"):
+            gate.set()
+
+    await asyncio.wait_for(app(scope, events().__anext__, send), 2)
+    assert seen == chunks, sent
+    data = (
+        b"".join(
+            m["bytes"][5:]
+            for m in sent
+            if m["type"] == "websocket.send" and m["bytes"][4] == 1
+        )
+        if carrier == "ws"
+        else b"".join(
+            m["data"] for m in sent if m["type"] == "webtransport.stream.send"
+        )
+    )
+    assert data == (b'{"size": 6}' if direction == "upload" else b"abcdef"), sent
+
+
+@pytest.mark.asyncio
+async def test_slow_upload_does_not_block_other_ws_upload():
+    release = asyncio.Event()
+    finished = asyncio.Event()
+    order = []
+
+    async def upload(ctx):
+        async for chunk in ctx.stream:
+            if chunk == b"a":
+                await release.wait()
+            order.append(chunk)
+        return {"stored": True}
+
+    op = ops.upload(path="/files", handler=upload, carriers=("ws",))
+    app = TigrblApp(ops=(op,))
+
+    async def events():
+        yield dict(type="websocket.connect")
+        for key, data in ((1, b"a"), (2, b"b")):
+            for kind, body in [(0, b""), (1, data), (2, b"")]:
+                yield dict(
+                    type="websocket.receive", bytes=pack("!IB", key, kind) + body
+                )
+        await finished.wait()
+        yield dict(type="websocket.disconnect", code=1000)
+
+    async def send(event):
+        if event.get("bytes") == pack("!IB", 2, 2):
+            release.set()
+        if event.get("bytes") == pack("!IB", 1, 2):
+            finished.set()
+
+    await asyncio.wait_for(
+        app(
+            dict(
+                type="websocket",
+                scheme="ws",
+                path="/files",
+                headers=[],
+                query_string=b"",
+                state={},
+                subprotocols=["tigrbl.bytes.v1"],
+            ),
+            events().__anext__,
+            send,
+        ),
+        2,
+    )
+    assert order == [b"b", b"a"]

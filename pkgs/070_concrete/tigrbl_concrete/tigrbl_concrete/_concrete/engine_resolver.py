@@ -253,6 +253,13 @@ def register_table_engine_name(model: Any, name: str | None) -> None:
         _TAB_NAME[model] = name
 
 
+def register_declared_engine(model, op):
+    if getattr(op, "engine_name", None) is not None:
+        register_op_engine_name(model, op.alias, op.engine_name)
+    elif getattr(op, "engine", None) is not None:
+        register_op(model, op.alias, op.engine)
+
+
 def register_op(model: Any, alias: str, ctx: EngineCfg | None) -> None:
     """
     Register an op-level Provider for (model, alias).
@@ -265,6 +272,7 @@ def register_op(model: Any, alias: str, ctx: EngineCfg | None) -> None:
         logger.debug("register_op: no provider; skipping registration")
         return
     with _LOCK:
+        _OP_NAME.pop((model, alias), None)
         _OP[(model, alias)] = prov
         logger.debug(
             "register_op: registered provider for model %r alias %s", model, alias
@@ -276,6 +284,7 @@ def register_op_engine_name(model: Any, alias: str, name: str | None) -> None:
         return
     with _LOCK:
         _provider_by_name(name)
+        _OP.pop((model, alias), None)
         _OP_NAME[(model, alias)] = name
 
 
@@ -402,12 +411,24 @@ def acquire(
 
 def _acquire_optional(
     *,
+    inline_release: bool = False,
+    operation_key: tuple[Any, str] | None = None,
     router: Any = None,
     model: Any = None,
     op_alias: str | None = None,
     engine_name: str | None = None,
     require_ready: bool = False,
-) -> tuple[SessionT, Callable[[], asyncio.Task[Any] | None]] | None:
+) -> tuple[SessionT, Callable[[], Any] | None] | None:
+    # The packed executor can bind the highest precedence key. Check the
+    # mutable registry under the same lock and create a fresh session outside.
+    if operation_key is not None and inline_release and engine_name is None and not require_ready:
+        with _LOCK:
+            name = _OP_NAME.get(operation_key)
+            provider = _OP.get(operation_key) if name is None else _provider_by_name(name)
+        if provider is not None:
+            db = provider.session()
+            return db, getattr(db, "close", None)
+
     logger.debug(
         "acquire called with router=%r model=%r op_alias=%r", router, model, op_alias
     )
@@ -458,6 +479,8 @@ def _acquire_optional(
     if require_ready:
         _require_ready(p)
     db: SessionT = p.session()
+    if inline_release:
+        return db, getattr(db, "close", None)
     logger.debug("acquire: session %r acquired from provider %r", db, p)
 
     def _release() -> asyncio.Task[Any] | None:
@@ -504,6 +527,7 @@ acquire._can_omit_acquisition = _can_omit_acquisition
 # The packed executor probes for a provider even on unscoped operations.
 acquire._optional_acquire = _acquire_optional
 _acquire_optional._required_acquire = acquire
+_acquire_optional._inline_release = True
 
 
 def iter_providers() -> list[Provider]:

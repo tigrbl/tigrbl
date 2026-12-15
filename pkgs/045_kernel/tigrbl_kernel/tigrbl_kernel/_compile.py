@@ -280,8 +280,10 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
             opmeta.append(OpMeta(
                 model=model, alias=sp.alias, target=target, security=security,
                 tx_scope=str(getattr(sp, "tx_scope", None) or "inherit"),
+                transfer=getattr(sp, "transfer", None),
                 requires_db=(True if getattr(sp, "engine_requirements", None)
                              or getattr(sp, "engine", None) is not None
+                             or getattr(sp, "engine_name", None) is not None
                              else getattr(sp, "requires_db", None)),
             ))
             try:
@@ -460,11 +462,19 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                         if mount and not owns:
                             raise ValueError("invocation requires a record handler")
                         if owns:
-                            if binding.lifetime != "record" and sp.persist != "skip":
+                            if (
+                                binding.lifetime != "record"
+                                and sp.persist != "skip"
+                                and not (binding.lifetime == "stream" and getattr(sp, "transfer", None) is not None)
+                            ):
                                 raise ValueError(
                                     "long-lived handlers require persist='skip'"
                                 )
                             route_metadata.update(link_socket_records(binding, plan=mount["plan"] if mount else None))
+                            if getattr(sp, "transfer", None) is not None:
+                                if binding.lifetime != "stream" or binding.framing.kind != "bytes":
+                                    raise ValueError("expected a WS byte stream")
+                                route_metadata["transfer"] = sp.transfer
                             if mount and len(route_metadata["socket_records"]) > 1:
                                 raise ValueError("conflicting invocation subprotocol records")
                     if binding.proto == "webtransport" and getattr(
@@ -472,7 +482,11 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                     ):
                         from tigrbl_framing import RecordPlan
 
-                        if binding.lifetime != "record" and sp.persist != "skip":
+                        if (
+                            binding.lifetime != "record"
+                            and sp.persist != "skip"
+                            and not (binding.lifetime == "stream" and getattr(sp, "transfer", None) is not None)
+                        ):
                             raise ValueError(
                                 "long-lived handlers require persist='skip'"
                             )
@@ -481,6 +495,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             factory=binding.stream_factory,
                             record_plan=mount["plan"] if mount else RecordPlan.link(binding.record),
                             capacity=binding.queue_capacity,
+                            transfer=getattr(sp, "transfer", None),
                             exclusive=binding.exclusive_receive,
                         )
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (

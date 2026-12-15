@@ -6,6 +6,21 @@ class _Registration:
     def build(self, *, mapping, spec, dsn):
         return s3_engine(mapping=mapping, spec=spec, dsn=dsn)
 
+    def operation_bindings(self, *, spec, table):
+        from tigrbl_core._spec.engine_op_capabilities import EngineOpBinding, EngineOpCapability
+
+        client = (spec.mapping or {}).get("client")
+        def supports(*methods):
+            return client is None or all(callable(getattr(client, m, None)) for m in methods)
+
+        if supports("get_object"):
+            yield EngineOpBinding(EngineOpCapability("blob.read", "1.0.0"), S3Session.read_blob)
+            yield EngineOpBinding(EngineOpCapability("blob.read_stream", "1.0.0", ("bounded_memory",)), S3Session.open_reader)
+        if supports("put_object"):
+            yield EngineOpBinding(EngineOpCapability("blob.write", "1.0.0"), S3Session.put_object)
+        if supports("put_object", "create_multipart_upload", "upload_part", "complete_multipart_upload", "abort_multipart_upload"):
+            yield EngineOpBinding(EngineOpCapability("blob.write_stream", "1.0.0", ("bounded_memory", "abortable")), S3Session.open_writer)
+
     def capabilities(self, *, spec=None, mapping=None):
         return s3_capabilities()
 

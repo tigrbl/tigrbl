@@ -324,12 +324,23 @@ def _inject_dependency_atoms(
         )
 
 
+_ROW_ONLY_MODULES = frozenset(
+    f"tigrbl_atoms.atoms.{name}"
+    for name in (
+        "resolve.assemble", "resolve.paired_gen", "storage.to_stored",
+        "emit.paired_pre", "emit.paired_post", "refresh.demand",
+    )
+)
+
+
 def _inject_atoms(
     chains: Dict[str, List[StepFn]],
     atoms: Iterable[_DiscoveredAtom],
     *,
     persistent: bool,
     target: str | None = None,
+    bound_transfer: bool = False,
+    provider_transfer: bool = False,
     batch_policy: Mapping[str, Any] | None = None,
 ) -> None:
     atoms = tuple(atoms)
@@ -339,7 +350,7 @@ def _inject_atoms(
         and _infer_domain_subject(run) == ("sys", f"handler_{target}")
         for anchor, run in atoms
     )
-    bound_custom_handler = any(
+    bound_custom_handler = bound_transfer or any(
         getattr(step, "__tigrbl_bound_custom_handler__", False)
         for step in chains.get("HANDLER", ())
     )
@@ -375,6 +386,8 @@ def _inject_atoms(
         else:
             continue
 
+        if provider_transfer and getattr(run, "__module__", None) in _ROW_ONLY_MODULES:
+            continue
         domain, _subject = _infer_domain_subject(run)
         batch_enabled = bool(
             isinstance(batch_policy, AbcMapping)
@@ -397,7 +410,7 @@ def _inject_atoms(
             handler_target = _subject.removeprefix("handler_")
             if handler_target == "persistence" and dedicated_persistence:
                 continue
-            if handler_target == "custom" and bound_custom_handler:
+            if handler_target in {"custom", "upload", "download"} and bound_custom_handler:
                 continue  # The model already wired this operation into HANDLER.
             if handler_target != "persistence" and target and handler_target != target:
                 continue

@@ -6,6 +6,7 @@ from tigrbl_base._base import EngineSessionBase
 from tigrbl_core._spec.engine_session_spec import EngineSessionSpec
 
 from .engine import S3Engine
+from .transfers import MultipartWriter, _sdk
 
 
 def _as_bytes(data: bytes | bytearray | memoryview) -> bytes:
@@ -19,14 +20,52 @@ class S3Session(EngineSessionBase):
         super().__init__(spec)
         self.engine = engine
         self._closed = False
+        self._writers: list[MultipartWriter] = []
         self._puts: dict[str, bytes] = {}
         self._deletes: set[str] = set()
+
+    def open_writer(self, key: str):
+        self._require_write()
+        writer = MultipartWriter(self.engine, key, transactional=self.in_transaction())
+        if writer.transactional:
+            self._writers.append(writer)
+        return writer
+
+    def open_reader(self, key: str, *, chunk_size: int = 65536):
+        from .transfers import read_object
+
+        self._require_open_session()
+        if type(chunk_size) is not int or chunk_size < 1:
+            raise ValueError("expected a positive chunk size")
+        if self._puts or self._deletes or self._writers:
+            raise RuntimeError("streaming reads require a clean session")
+        return read_object(self.engine, key, chunk_size)
 
     def put_object(self, key: str, data: bytes | bytearray | memoryview) -> str:
         self._require_write()
         physical_key = self.engine.object_key(key)
         self._put_key(physical_key, _as_bytes(data))
         return key
+
+    def read_blob(self, key: str, *, max_bytes: int | None = None):
+        if max_bytes is None:
+            return self.get_object(key)
+        self._require_open_session()
+        physical = self.engine.object_key(key)
+        if physical in self._puts or physical in self._deletes:
+            return self._get_key(physical)
+
+        def read():
+            result = self.engine.client.get_object(Bucket=self.engine.bucket, Key=physical)
+            body = result["Body"]
+            if isinstance(body, bytes):
+                return body
+            try:
+                return body.read(max_bytes + 1)
+            finally:
+                body.close()
+
+        return _sdk(read)
 
     def get_object(self, key: str) -> bytes:
         return self._get_key(self.engine.object_key(key))
@@ -85,20 +124,26 @@ class S3Session(EngineSessionBase):
         self._require_open_session()
 
     async def _tx_commit_impl(self) -> None:
+        if any(not writer.sealed or writer.closed for writer in self._writers):
+            raise RuntimeError("incomplete multipart transaction")
+        for writer in self._writers:
+            await writer.publish()
+        self._writers.clear()
         for key, data in self._puts.items():
-            self.engine.put_key(key, data)
+            await _sdk(self.engine.put_key, key, data)
         for key in self._deletes:
             self.engine.delete_key(key)
         self._puts.clear()
         self._deletes.clear()
 
     async def _tx_rollback_impl(self) -> None:
+        while self._writers:
+            await self._writers.pop().abort()
         self._puts.clear()
         self._deletes.clear()
 
     async def _close_impl(self) -> None:
-        self._puts.clear()
-        self._deletes.clear()
+        await self._tx_rollback_impl()
         self._closed = True
 
     def _put_key(self, key: str, data: bytes) -> None:
