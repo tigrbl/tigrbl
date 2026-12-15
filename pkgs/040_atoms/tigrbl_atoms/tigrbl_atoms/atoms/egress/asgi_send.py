@@ -434,8 +434,13 @@ async def _send_response_like(env: Any, resp: Any) -> None:
             {"type": "http.response.start", "status": status, "headers": headers}
         )
         stream = HttpBodyStream(env.send)
-        async for chunk in body_iterator:
-            await stream.send(_coerce_body_bytes(chunk))
+        try:
+            async for chunk in body_iterator:
+                await stream.send(_coerce_body_bytes(chunk))
+        finally:
+            close = getattr(body_iterator, "aclose", None)
+            if close is not None:
+                await close()
         await stream.finish()
         return
 

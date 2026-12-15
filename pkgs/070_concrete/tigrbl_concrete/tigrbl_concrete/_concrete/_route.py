@@ -602,6 +602,7 @@ def add_route(
                 response_model=route.response_model
                 or getattr(existing, "response_model", None),
                 handler=route.endpoint,
+                transfer=getattr(route.endpoint, "__tigrbl_transfer__", None),
             )
             if existing is not None
             else OpSpec(
@@ -619,6 +620,7 @@ def add_route(
                 exchange=route_exchange,
                 tx_scope=str(route.tigrbl_tx_scope or "inherit"),
                 handler=route.endpoint,
+                transfer=getattr(route.endpoint, "__tigrbl_transfer__", None),
             )
         )
         upsert_route_opspec(

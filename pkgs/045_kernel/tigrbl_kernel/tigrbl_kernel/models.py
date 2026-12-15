@@ -85,6 +85,7 @@ class OpMeta:
     security: OperationSecurity | None = None
     tx_scope: str = "inherit"
     requires_db: bool | None = None
+    transfer: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,6 +154,7 @@ class HotOpPlan:
     direct_operation: Any = None
     tx_scope: str = "inherit"
     requires_db: bool | None = None
+    transfer: Any = None
 
 
 @dataclass(frozen=True, slots=True)

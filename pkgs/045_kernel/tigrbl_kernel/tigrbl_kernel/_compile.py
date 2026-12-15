@@ -280,6 +280,7 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
             opmeta.append(OpMeta(
                 model=model, alias=sp.alias, target=target, security=security,
                 tx_scope=str(getattr(sp, "tx_scope", None) or "inherit"),
+                transfer=getattr(sp, "transfer", None),
                 requires_db=(True if getattr(sp, "engine_requirements", None)
                              or getattr(sp, "engine", None) is not None
                              else getattr(sp, "requires_db", None)),
