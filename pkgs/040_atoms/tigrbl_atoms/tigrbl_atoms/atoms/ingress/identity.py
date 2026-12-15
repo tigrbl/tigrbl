@@ -47,10 +47,18 @@ def _uuid_hex():
     return data.hex()
 
 
+_UUID_OFFSETS = {
+    2: (0, 16),
+    3: (0, 16, 32),
+    4: (0, 16, 32, 48),
+    5: (0, 16, 32, 48, 64),
+}
+
+
 def _uuid_fields_and_span(count):
     """One entropy request for independent UUIDv4 fields and a final span."""
     raw = bytearray(urandom(16 * count + 8))
-    for offset in range(0, 16 * count, 16):
+    for offset in _UUID_OFFSETS[count]:
         raw[offset + 6] = (raw[offset + 6] & 15) | 64
         raw[offset + 8] = (raw[offset + 8] & 63) | 128
     return raw.hex()
@@ -226,14 +234,17 @@ def webtransport_lane_identity(scope, message, carrier):
 
 
 def invocation_identity(carrier, *, websocket=False, rpc_envelope=None, new_attempt=False):
-    identity = dict(carrier)
+    identity = carrier.copy() if type(carrier) is dict else dict(carrier)
     if new_attempt:
         identity.pop("attempt_id", None)
     if rpc_envelope is not None and "id" in rpc_envelope:
         identity["rpc_id"] = rpc_envelope["id"]
-    if "invocation_id" not in identity and "attempt_id" not in identity and "trace_id" in identity:
-        # Two independent UUIDs, two more for a socket message, then a child span.
-        text = _uuid_fields_and_span(4 if websocket else 2)
+    if "invocation_id" not in identity and "attempt_id" not in identity:
+        # A fresh session may need a trace UUID immediately before the span.
+        needs_trace = "trace_id" not in identity
+        text = _uuid_fields_and_span((4 if websocket else 2) + needs_trace)
+        if needs_trace:
+            identity["trace_id"] = text[-48:-16]
         identity["invocation_id"] = text[:32]
         identity["attempt_id"] = text[32:64]
         if websocket:
