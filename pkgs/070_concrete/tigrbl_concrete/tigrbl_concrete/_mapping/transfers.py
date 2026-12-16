@@ -163,16 +163,18 @@ def provider_handler(op, model, table=None, owner=None):
             limit = min(limit, policy.max_transfer_bytes)
         if op.target == "upload":
 
+            from io import BytesIO
+
             async def store(ctx):
-                data = bytearray()
+                data = BytesIO()
                 async for chunk in ctx.stream:
-                    if len(data) + len(chunk) > limit:
+                    if data.tell() + len(chunk) > limit:
                         raise ValueError("upload exceeds buffer limit")
-                    data.extend(chunk)
-                result = bound(ctx._raw_db, key(ctx), bytes(data))
+                    data.write(chunk)
+                result = bound(ctx._raw_db, key(ctx), data.getvalue())
                 if isawaitable(result):
                     await result
-                return {"size": len(data)}
+                return {"size": data.tell()}
 
             return store
 
