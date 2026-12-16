@@ -300,14 +300,27 @@ async def h3test(app, kind, mode, size):
     peer = ("127.0.0.1", port)
 
     async def recv():
-        data, _ = await loop.sock_recvfrom(sock, 65535)
-        for e in client.receive_datagram(data):
+        while True:
+            delay = (
+                client.next_runtime_deadline()
+                if client.handshake_driver.complete
+                else None
+            )
+            try:
+                async with asyncio.timeout(delay):
+                    data, _ = await loop.sock_recvfrom(sock, 65535)
+            except TimeoutError:
+                for dg in client.take_pending_datagrams():
+                    sock.sendto(dg, peer)
+                continue
+            break
+        events = client.receive_datagram(data)
+        if client.handshake_driver.complete:
+            # Flush scheduled ACKs, MAX_DATA and MAX_STREAM_DATA exactly once.
+            for dg in client.take_pending_datagrams():
+                sock.sendto(dg, peer)
+        for e in events:
             if e.kind == "stream":
-                ack = client._build_ack_frame("application")
-                if ack:
-                    sock.sendto(
-                        client.send_frames([ack], packet_space="application"), peer
-                    )
                 st = core.receive_stream_data(e.stream_id, e.data, fin=e.fin)
                 if st and st.ready:
                     return st
@@ -334,7 +347,7 @@ async def h3test(app, kind, mode, size):
                     ]
                 )
                 sock.sendto(client.send_stream_data(i, head, fin=True), peer)
-                async with asyncio.timeout(1):
+                async with asyncio.timeout(8):
                     while True:
                         st = await recv()
                         if st:
@@ -352,10 +365,11 @@ async def h3test(app, kind, mode, size):
 
 async def main():
     global payload, parts
-    for mode in ("buffered", "incremental"):
-        await live("Tigrcorn", "Tigrbl", mode)
-    await et.main(observer=bench)
-    payload = payload[:32768]
+    if not options.h3_only:
+        for mode in ("buffered", "incremental"):
+            await live("Tigrcorn", "Tigrbl", mode)
+        await et.main(observer=bench)
+    payload = payload[: options.h3_kib * 1024]
     parts = [payload[i : i + 1024] for i in range(0, len(payload), 1024)]
     await h3test(make("incremental"), "Tigrbl", "incremental", len(payload))
 
@@ -372,6 +386,8 @@ if __name__ == "__main__":
         "--provided", action="store_true", help="Use provided-only HTTP/1.1 validators"
     )
     parser.add_argument("--chunk-kib", type=int, choices=[64, 256], default=64)
+    parser.add_argument("--h3-only", action="store_true")
+    parser.add_argument("--h3-kib", type=int, choices=[32, 1024], default=32)
     options = parser.parse_args()
     logging.disable(logging.WARNING)
     chunk_size = options.chunk_kib * 1024
