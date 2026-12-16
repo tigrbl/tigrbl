@@ -160,3 +160,32 @@ async def test_session_identity_format_and_independent_event_snapshots():
     db.transaction_events()[0].clear()
     assert db.transaction_events()[0]["transaction_id"] == transaction
     await db.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("budget,reads", [(4, 2), (8, 3), (16, 5), (64, 5)])
+async def test_reader_batches_only_after_first_chunk_and_within_budget(budget, reads):
+    client = Client()
+    client.data = bytes(range(64))
+    _, factory = s3_engine(mapping={"client": client, "bucket": "test"})
+    db = factory()
+    source = db.open_reader("x", chunk_size=4, max_buffer_bytes=budget)
+    assert await anext(source) == client.data[:4]
+    assert client.body.tell() == 4
+    assert await anext(source) == client.data[4:8]
+    assert client.body.tell() == reads * 4
+    await source.aclose()
+    assert client.body.closed
+    await db.close()
+
+
+@pytest.mark.asyncio
+async def test_reader_preserves_partial_tail_and_closes_at_eof():
+    client = Client()
+    client.data = bytes(range(43))
+    _, factory = s3_engine(mapping={"client": client, "bucket": "test"})
+    db = factory()
+    source = db.open_reader("x", chunk_size=4, max_buffer_bytes=16)
+    assert b"".join([part async for part in source]) == client.data
+    assert client.body.closed
+    await db.close()
