@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 from struct import Struct
+
 from tigrbl_core._spec.framing import (
-    ApplicationFramingSpec,
     ApplicationFrameCapabilities,
+    ApplicationFramingSpec,
     StructuredFraming,
 )
 

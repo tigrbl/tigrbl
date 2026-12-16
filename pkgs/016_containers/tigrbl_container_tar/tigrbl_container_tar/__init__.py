@@ -8,6 +8,7 @@ CAPABILITIES = ContainerCapabilities(KIND)
 
 def link(spec):
     import tarfile
+    from contextlib import ExitStack
     from io import BytesIO
 
     class TarSession(FileSession):
@@ -15,8 +16,12 @@ def link(spec):
 
         def __init__(self, encode):
             super().__init__(spec, encode)
-            if encode:
-                self.archive = tarfile.open(fileobj=self.data, mode="w")
+            with ExitStack() as stack:
+                if encode:
+                    self.archive = stack.enter_context(
+                        tarfile.open(fileobj=self.data, mode="w")
+                    )
+                self.resources = stack.pop_all()
 
         def add(self, value):
             if self.count >= 4096:
@@ -27,7 +32,13 @@ def link(spec):
             self.count += 1
 
         def seal(self):
-            self.archive.close()
+            self.resources.close()
+
+        def abort(self):
+            try:
+                self.resources.close()
+            finally:
+                super().abort()
 
         def read(self):
             with tarfile.open(fileobj=self.data, mode="r:") as archive:

@@ -1,8 +1,8 @@
 from collections import deque
-from typing import Generic, TypeVar
-from tigrbl_buffer_base import BufferCapabilities
 from time import monotonic_ns
-from tigrbl_buffer_base import Entry, Cursor
+from typing import Generic, TypeVar
+
+from tigrbl_buffer_base import BufferCapabilities, Cursor, Entry
 
 T = TypeVar("T")
 CAPABILITIES = BufferCapabilities(

@@ -2,17 +2,18 @@
 
 from importlib import import_module
 from types import MappingProxyType
+
 from tigrbl_container_webm import WEBM_CLUSTER, WEBM_HEADER, WebMParts, webm_checkpoint
 from tigrbl_container_zip import ZipEntries
 
 __all__ = [
+    "PROVIDERS",
     "WEBM_CLUSTER",
     "WEBM_HEADER",
     "WebMParts",
-    "webm_checkpoint",
     "ZipEntries",
-    "PROVIDERS",
     "link_container",
+    "webm_checkpoint",
 ]
 PROVIDERS = MappingProxyType(
     {

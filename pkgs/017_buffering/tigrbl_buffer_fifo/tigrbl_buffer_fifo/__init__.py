@@ -1,5 +1,6 @@
 from collections import deque
 from typing import Generic, TypeVar
+
 from tigrbl_buffer_base import BufferCapabilities
 
 T = TypeVar("T")

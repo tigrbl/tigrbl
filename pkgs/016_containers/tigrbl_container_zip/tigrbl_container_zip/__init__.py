@@ -1,8 +1,9 @@
 """Bounded zip provider."""
 
-from tigrbl_container_base import ContainerCapabilities
 from io import BytesIO
 from zipfile import ZIP_STORED, ZipFile
+
+from tigrbl_container_base import ContainerCapabilities
 
 KIND = "zip"
 CAPABILITIES = ContainerCapabilities(KIND)

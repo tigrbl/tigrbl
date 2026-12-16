@@ -1,20 +1,21 @@
 """Buffer providers. Each link creates an independent storage factory."""
 
 from types import MappingProxyType
-import tigrbl_buffer_ring
+
 import tigrbl_buffer_fifo
+import tigrbl_buffer_ring
 from tigrbl_buffer_base import BufferCapabilities, Cursor, Entry
-from tigrbl_buffer_ring import RingBuffer
 from tigrbl_buffer_fifo import BoundedFIFO
+from tigrbl_buffer_ring import RingBuffer
 
 PROVIDERS = MappingProxyType({"ring": tigrbl_buffer_ring, "fifo": tigrbl_buffer_fifo})
 __all__ = [
+    "PROVIDERS",
+    "BoundedFIFO",
     "BufferCapabilities",
     "Cursor",
     "Entry",
     "RingBuffer",
-    "BoundedFIFO",
-    "PROVIDERS",
     "link_buffer",
 ]
 
