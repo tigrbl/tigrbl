@@ -253,3 +253,52 @@ async def test_ws_credit_replenishment_is_bounded_and_progresses(capacity):
                  query_string=b"", state={}, subprotocols=["tigrbl.bytes.v1"])
     await asyncio.wait_for(app(scope, events().__anext__, send), 3)
     assert b"".join(received) == bytes(range(40))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("negotiated", [True, False])
+async def test_buffered_ws_download_borrows_only_negotiated_payloads(negotiated):
+    from io import BytesIO
+    from tigrbl import EngineSpec
+    from tigrbl_core._spec import TransferSpec
+    from tigrbl_engine_s3 import register
+
+    content = b"a" * 4096 + b"b" * 4096
+
+    class Client:
+        def get_object(self, **kwargs):
+            return {"Body": BytesIO(content)}
+
+    register()
+    engine = EngineSpec(kind="s3", mapping={"client": Client(), "bucket": "bench"})
+    app = TigrblApp(ops=(ops.download(
+        path="/obj/{key}", carriers=("ws",), engine=engine,
+        transfer=TransferSpec(mode="buffered", chunk_size=4096, max_buffer_bytes=len(content)),
+    ),))
+    done = asyncio.Event()
+    received = []
+
+    async def events():
+        yield dict(type="websocket.connect")
+        for kind in (0, 2):
+            yield dict(type="websocket.receive", bytes=pack("!IB", 1, kind))
+        await done.wait()
+        yield dict(type="websocket.disconnect", code=1000)
+
+    async def send(event):
+        data = event.get("bytes", b"")
+        if isinstance(data, tuple):
+            assert negotiated and data[0] == pack("!IB", 1, 1)
+            assert isinstance(data[1], memoryview) and data[1].readonly
+            received.append(bytes(data[1]))
+        elif data.startswith(pack("!IB", 1, 1)):
+            assert not negotiated
+            received.append(data[5:])
+        elif data == pack("!IB", 1, 2):
+            done.set()
+
+    scope = dict(type="websocket", scheme="ws", path="/obj/test", headers=[],
+                 extensions={"tigr.websocket.segments": {}} if negotiated else {},
+                 query_string=b"", state={}, subprotocols=["tigrbl.bytes.v1"])
+    await asyncio.wait_for(app(scope, events().__anext__, send), 3)
+    assert b"".join(received) == content

@@ -80,6 +80,8 @@ def persistent_handler(direction, handler, policy, deferred=False):
 
             if deferred and policy.mode == "buffered":
                 data = await handler(ctx)
+                if getattr(stream, "borrowed_output", False) and len(data) > policy.chunk_size:
+                    data = memoryview(data)
                 for offset in range(0, len(data), policy.chunk_size):
                     await stream.send(data[offset : offset + policy.chunk_size])
                 return

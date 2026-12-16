@@ -35,15 +35,27 @@ async def serve_transfers(socket, ctx, policy, execute):
     grant = max(1, capacity // 2)
     grant_bytes = bytes([grant])
 
+    segmented = (
+        socket.native and not socket.text and socket.trace is None
+        and "tigr.websocket.segments" in socket.env.scope.get("extensions", {})
+    )
+
     async def control(key, kind, data=b""):
         async with lock:
-            await socket.send(_HEADER.pack(key, kind) + data)
+            if segmented and kind == _DATA and len(data) >= 4096:
+                if socket.closed:
+                    raise RuntimeError("stream closed")
+                if len(data) + _HEADER.size > socket.writer.limit:
+                    raise ValueError("record exceeds maximum size")
+                await socket.env.send({"type": "websocket.send", "bytes": (_HEADER.pack(key, kind), data)})
+            else:
+                await socket.send(_HEADER.pack(key, kind) + data)
 
     async def write(key, value, final):
         if final:
             await control(key, _FIN)
         else:
-            if not isinstance(value, bytes) or len(value) > policy.chunk_size:
+            if not isinstance(value, (bytes, memoryview)) or len(value) > policy.chunk_size:
                 raise ValueError("invalid output chunk")
             await control(key, _DATA, value)
 
@@ -79,6 +91,7 @@ async def serve_transfers(socket, ctx, policy, execute):
                 if key in lanes or len(lanes) >= 16 or data:
                     raise ValueError("invalid transfer open")
                 lane = lanes[key] = TransferLane(key, capacity, write)
+                lane.borrowed_output = segmented
                 lane.credit = capacity
                 lane.grant = grant
                 lane.grant_bytes = grant_bytes

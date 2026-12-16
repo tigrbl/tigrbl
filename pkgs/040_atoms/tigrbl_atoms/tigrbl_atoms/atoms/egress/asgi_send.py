@@ -50,6 +50,13 @@ def _json_default(value: Any) -> Any:
     return str(value)
 
 
+def _stream_body(body):
+    if (isinstance(body, memoryview) and body.ndim == 1 and body.c_contiguous
+            and body.format == "B" and isinstance(body.obj, bytes)):
+        return body
+    return _coerce_body_bytes(body)
+
+
 def _coerce_body_bytes(body: Any) -> bytes:
     if isinstance(body, bytes):
         return body
@@ -436,9 +443,10 @@ async def _send_response_like(env: Any, resp: Any) -> None:
             start["tigr.http.response.buffer"] = True
         await env.send(start)
         stream = HttpBodyStream(env.send)
+        encode = _stream_body if "tigr.http.body.view" in env.scope.get("extensions", {}) else _coerce_body_bytes
         try:
             async for chunk in body_iterator:
-                await stream.send(_coerce_body_bytes(chunk))
+                await stream.send(encode(chunk))
         finally:
             close = getattr(body_iterator, "aclose", None)
             if close is not None:
@@ -676,8 +684,9 @@ async def _run(obj: object | None, ctx: Any) -> None:
             start["tigr.http.response.buffer"] = True
         await send(start)
         stream = HttpBodyStream(send)
+        encode = _stream_body if "tigr.http.body.view" in scope.get("extensions", {}) else _coerce_body_bytes
         async for chunk in body_iterator:
-            await stream.send(_coerce_body_bytes(chunk))
+            await stream.send(encode(chunk))
         await stream.finish()
         egress["response_sent"] = True
         return
