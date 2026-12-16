@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-codec-pcm"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-codec-pcm",
+      "version": "0.4.0",
+      "path": "pkgs/011_codecs/tigrbl_codec_pcm/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-codec-pcm",
+      "version": "0.4.0",
+      "path": "pkgs/011_codecs/tigrbl_codec_pcm/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-codec-pcm==0.4.0",
+      "name": "tigrbl-codec-pcm",
+      "version": "0.4.0",
+      "path": "pkgs/011_codecs/tigrbl_codec_pcm/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "2ddb49b9c8c178ab947f51eecf97749337f33a26",
+    "source_tree_sha256": "99eab94f20c4f3c5cadc8c6f54871715c017c399045b7c0a8afc7062588eb2ee"
+  }
+}

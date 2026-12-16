@@ -1,0 +1,81 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-codecs",
+    "tigrbl-ops-ltap",
+    "tigrbl-ops-realtime"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-codecs",
+      "version": "0.4.3",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.3"
+    },
+    {
+      "name": "tigrbl-ops-ltap",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-ops-realtime",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_realtime/pyproject.toml",
+      "old_version": "0.4.10"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-codecs",
+      "version": "0.4.3",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.3"
+    },
+    {
+      "name": "tigrbl-ops-ltap",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-ops-realtime",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_realtime/pyproject.toml",
+      "old_version": "0.4.10"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-codecs==0.4.3",
+      "name": "tigrbl-codecs",
+      "version": "0.4.3",
+      "path": "pkgs/011_codecs/tigrbl_codecs/pyproject.toml",
+      "old_version": "0.4.3"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-ops-ltap==0.4.10",
+      "name": "tigrbl-ops-ltap",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-ops-realtime==0.4.10",
+      "name": "tigrbl-ops-realtime",
+      "version": "0.4.10",
+      "path": "pkgs/060_ops/tigrbl_ops_realtime/pyproject.toml",
+      "old_version": "0.4.10"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "2ddb49b9c8c178ab947f51eecf97749337f33a26",
+    "source_tree_sha256": "99eab94f20c4f3c5cadc8c6f54871715c017c399045b7c0a8afc7062588eb2ee"
+  }
+}

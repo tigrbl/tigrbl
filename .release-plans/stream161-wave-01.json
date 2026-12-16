@@ -1,0 +1,102 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-migrations",
+    "tigrbl-typing",
+    "tigrbl_model",
+    "tigrbl_spec"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-typing",
+      "version": "0.4.10",
+      "path": "pkgs/000_typing/tigrbl_typing/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl_spec",
+      "version": "0.4.10",
+      "path": "pkgs/001_spec/tigrbl_spec/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl_model",
+      "version": "0.4.9",
+      "path": "pkgs/002_model/tigrbl_model/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl-migrations",
+      "version": "0.4.10",
+      "path": "pkgs/010_core/tigrbl_migrations/pyproject.toml",
+      "old_version": "0.4.10"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-typing",
+      "version": "0.4.10",
+      "path": "pkgs/000_typing/tigrbl_typing/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl_spec",
+      "version": "0.4.10",
+      "path": "pkgs/001_spec/tigrbl_spec/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl_model",
+      "version": "0.4.9",
+      "path": "pkgs/002_model/tigrbl_model/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl-migrations",
+      "version": "0.4.10",
+      "path": "pkgs/010_core/tigrbl_migrations/pyproject.toml",
+      "old_version": "0.4.10"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-typing==0.4.10",
+      "name": "tigrbl-typing",
+      "version": "0.4.10",
+      "path": "pkgs/000_typing/tigrbl_typing/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_spec==0.4.10",
+      "name": "tigrbl_spec",
+      "version": "0.4.10",
+      "path": "pkgs/001_spec/tigrbl_spec/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_model==0.4.9",
+      "name": "tigrbl_model",
+      "version": "0.4.9",
+      "path": "pkgs/002_model/tigrbl_model/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-migrations==0.4.10",
+      "name": "tigrbl-migrations",
+      "version": "0.4.10",
+      "path": "pkgs/010_core/tigrbl_migrations/pyproject.toml",
+      "old_version": "0.4.10"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "2ddb49b9c8c178ab947f51eecf97749337f33a26",
+    "source_tree_sha256": "99eab94f20c4f3c5cadc8c6f54871715c017c399045b7c0a8afc7062588eb2ee"
+  }
+}
