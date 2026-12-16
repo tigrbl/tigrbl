@@ -78,7 +78,7 @@ def link_native(spec):
                     fmt = track.format
                     video = hasattr(fmt, "width")
                     name = track.codec.kind
-                    name = {"h265": "hevc", "pcm": "pcm_s16le"}.get(name, name)
+                    name = {"h265": "hevc"}.get(name, name)
                     stream = self.archive.add_stream(
                         name, rate=fmt.frame_rate if video else fmt.sample_rate
                     )
@@ -119,6 +119,10 @@ def link_native(spec):
             ) as archive:
                 if len(archive.streams) != len(ids):
                     raise ValueError("unexpected track count")
+                for track, stream in zip(spec.tracks, archive.streams, strict=True):
+                    expected = {"h265": "hevc"}.get(track.codec.kind, track.codec.kind)
+                    if stream.codec_context.codec.id != av.Codec(expected, "r").id:
+                        raise ValueError("unexpected track codec")
                 remaining = spec.max_bytes
                 for packet in archive.demux():
                     if packet.size:

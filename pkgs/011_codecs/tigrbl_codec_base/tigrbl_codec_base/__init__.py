@@ -56,11 +56,22 @@ def link_native(spec, name):
     video = hasattr(fmt, "width")
 
     def open_session(encode):
-        ctx = av.CodecContext.create(name, "w" if encode else "r")
+        backend = name
+        if not encode and name == "av1" and "libdav1d" in av.codecs_available:
+            backend = "libdav1d"
+        if encode and name == "vorbis" and "libvorbis" in av.codecs_available:
+            backend = "libvorbis"
+        ctx = av.CodecContext.create(backend, "w" if encode else "r")
+        if encode and backend == "vorbis":
+            ctx.options = {"strict": "experimental"}
         if video:
             ctx.width, ctx.height = fmt.width, fmt.height
             if encode:
-                ctx.pix_fmt = fmt.pixel_format
+                ctx.pix_fmt = (
+                    "yuvj420p"
+                    if name == "mjpeg" and fmt.pixel_format == "yuv420p"
+                    else fmt.pixel_format
+                )
                 ctx.time_base = Fraction(1, fmt.frame_rate)
                 ctx.framerate = fmt.frame_rate
                 ctx.gop_size = spec.keyframe_interval
@@ -106,7 +117,7 @@ def link_native(spec, name):
                 )
             if encode:
                 value = value.reformat(
-                    width=fmt.width, height=fmt.height, format=fmt.pixel_format
+                    width=fmt.width, height=fmt.height, format=ctx.pix_fmt
                 )
             elif isinstance(value, bytes):
                 value = av.Packet(value)
@@ -117,7 +128,9 @@ def link_native(spec, name):
                 return ()
             return (push(None) if resampler else ()) + tuple(fn(None))
 
-        return Transform(push, finish)
+        session = Transform(push, finish)
+        session.extradata = bytes(ctx.extradata or b"")
+        return session
 
     return StreamCodec(
         lambda: open_session(True),

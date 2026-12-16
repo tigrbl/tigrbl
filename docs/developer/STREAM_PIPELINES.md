@@ -45,3 +45,53 @@ together. A receive ring retains encoded records. Stateful records require
 an application-defined safe restart point. For fan-out, allocate one ring per
 publication and a cursor per subscriber, as in Present2Many. The browser
 owns capture, playback and codec selection. Tigrcorn transports bytes.
+
+## Ordered transforms
+
+Use `stages` when the legacy codec-then-container order is insufficient.
+The kernel opens each stage separately and reverses the order for reading.
+A TAR archive followed by gzip is a composition. Its archive entries remain
+separate after decoding.
+
+```python
+from tigrbl_core._spec import BytesCodecSpec, LengthPrefixedFramingSpec, RecordSpec, tar_gzip
+from tigrbl_framing import RecordPlan
+from tigrbl_kernel.stream_pipeline import link_pipeline
+
+record = RecordPlan.link(RecordSpec(BytesCodecSpec(), LengthPrefixedFramingSpec()))
+plan = link_pipeline(record, tar_gzip())
+wire = plan.writer().write([b"first", b"second"], "finish")
+assert plan.reader().feed(wire, final=True) == [b"first", b"second"]
+```
+
+ZIP and TAR accept numbered entries and never extract paths. Parquet requires
+the optional PyArrow backend. File containers collect output until finish.
+Their byte budgets limit serialized data. Native decoders and decoded tables
+can consume additional memory. Use an outer resource limit for untrusted files.
+
+## Named streams
+
+`tigrbl_kernel.stream_graph.link_graph` compiles a standalone StreamGraphSpec.
+Each StreamStageSpec names its inputs. Feed an open graph by root name and
+read the lists keyed by output name. Call finish to collect delayed output.
+Use open(decode=True) for the reverse direction. Fan-out is forward only.
+Mux inputs use the track IDs in the container declaration. A graph with two
+tracks is exercised in the kernel's test_two_track_graph_mux_demux.
+
+Install the media extras of tigrbl-codecs and tigrbl-containers for PyAV.
+Video and audio providers consume PyAV frames and emit packets. For codecs
+requiring initialization bytes, pass the encoder's extradata to the decoder
+spec. Backend availability depends on the installed FFmpeg build. The PCM
+provider accepts one tuple per sample frame. WAV takes interleaved signed
+16-bit or 32-bit little-endian PCM. WebM without track declarations retains
+the incremental relay path. With declarations it uses the file muxer.
+
+## Application framing
+
+The tigrbl-framing-media provider wraps a MediaFrame as TPM1. Pair it with
+the byte codec and HeaderFramingSpec using MEDIA_HEADER.size and the
+MediaFramingSpec.total_size callback. It preserves the track, sequence,
+timestamp in microseconds, keyframe, initialization and discontinuity flags.
+The browser still supplies the WebM bytes. No server-side transcoding or
+RTP session is required. The optional fragment stage belongs to the named
+graph and uses its own bounded reassembly protocol.

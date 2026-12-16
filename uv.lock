@@ -6051,18 +6051,8 @@ dependencies = [
     { name = "tigrbl-container-base" },
 ]
 
-[package.optional-dependencies]
-native = [
-    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-]
-
 [package.metadata]
-requires-dist = [
-    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
-    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
-]
-provides-extras = ["native"]
+requires-dist = [{ name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" }]
 
 [[package]]
 name = "tigrbl-container-webm"
@@ -6113,7 +6103,7 @@ media = [
     { name = "tigrbl-container-mp4", extra = ["native"] },
     { name = "tigrbl-container-mpegts", extra = ["native"] },
     { name = "tigrbl-container-ogg", extra = ["native"] },
-    { name = "tigrbl-container-wav", extra = ["native"] },
+    { name = "tigrbl-container-wav" },
     { name = "tigrbl-container-webm", extra = ["native"] },
 ]
 parquet = [
@@ -6129,7 +6119,7 @@ requires-dist = [
     { name = "tigrbl-container-ogg", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_ogg" },
     { name = "tigrbl-container-parquet", extras = ["native"], marker = "extra == 'parquet'", editable = "pkgs/016_containers/tigrbl_container_parquet" },
     { name = "tigrbl-container-tar", editable = "pkgs/016_containers/tigrbl_container_tar" },
-    { name = "tigrbl-container-wav", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_wav" },
+    { name = "tigrbl-container-wav", marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_wav" },
     { name = "tigrbl-container-webm", editable = "pkgs/016_containers/tigrbl_container_webm" },
     { name = "tigrbl-container-webm", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_webm" },
     { name = "tigrbl-container-zip", editable = "pkgs/016_containers/tigrbl_container_zip" },

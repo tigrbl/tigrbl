@@ -113,7 +113,7 @@ def test_parquet():
     assert dec.finish()[0].equals(table)
 
 
-@pytest.mark.parametrize("kind", ["vp8", "vp9", "h264"])
+@pytest.mark.parametrize("kind", ["vp8", "vp9", "h264", "mjpeg", "av1", "h265"])
 def test_video_packets(kind):
     av = pytest.importorskip("av")
     fmt = specs.VideoFormatSpec(64, 64)
@@ -137,14 +137,20 @@ def test_video_packets(kind):
         assert Chain([linked.decoder]).run(dec.finish(), "finish")[0].height == 64
 
 
-def test_opus():
+@pytest.mark.parametrize("name", ["Opus", "Aac", "Flac", "Mp3", "Vorbis"])
+def test_audio_packets(name):
+    from dataclasses import replace
+
     av = pytest.importorskip("av")
-    linked = link_stream_codec(specs.OpusCodecSpec())
+    spec = getattr(specs, name + "CodecSpec")()
+    linked = link_stream_codec(spec)
     frame = av.AudioFrame(format="s16", layout="stereo", samples=960)
     frame.sample_rate = 48000
     for plane in frame.planes:
         plane.update(bytes(plane.buffer_size))
-    packets = Chain([linked.encoder]).run([frame], "finish")
+    encoder = linked.encoder()
+    packets = encoder.feed(frame) + encoder.finish()
+    linked = link_stream_codec(replace(spec, extradata=encoder.extradata))
     assert Chain([linked.decoder]).run(packets, "finish")[0].sample_rate == 48000
 
 
@@ -206,3 +212,46 @@ def test_oversized_gzip():
     with pytest.raises(ValueError):
         decoder.feed(gzip.compress(b"1234"))
     assert decoder.closed
+
+
+@pytest.mark.parametrize(
+    "name,kind",
+    [("Matroska", "Vp8"), ("Mp4", "H264"), ("MpegTs", "H264"), ("Ogg", "Opus")],
+)
+def test_native_container(name, kind):
+    av = pytest.importorskip("av")
+    if kind == "Opus":
+        spec = getattr(specs, kind + "CodecSpec")()
+        frame = av.AudioFrame(format="s16", layout="stereo", samples=960)
+        frame.sample_rate = 48000
+        for plane in frame.planes:
+            plane.update(bytes(plane.buffer_size))
+    else:
+        spec = getattr(specs, kind + "CodecSpec")(format=specs.VideoFormatSpec(64, 64))
+        frame = av.VideoFrame(64, 64, "yuv420p")
+    frame.pts = 0
+    packets = Chain([link_stream_codec(spec).encoder]).run([frame], "finish")
+    track = specs.MediaTrackSpec("one", spec, spec.format)
+    factory = link_container(getattr(specs, name + "ContainerSpec")(tracks=(track,)))
+    mux = factory(True)
+    for packet in packets:
+        mux.feed(packet)
+    (payload,) = mux.finish()
+    demux = factory(False)
+    demux.feed(payload)
+    recovered = demux.finish()
+    assert recovered and recovered[0].size > 0
+
+
+def test_pcm_wav_pipeline():
+    codec = specs.PcmCodecSpec()
+    track = specs.MediaTrackSpec("audio", codec, codec.format)
+    linked = plan(
+        specs.StreamPipelineSpec(
+            stages=(codec, specs.WavContainerSpec(tracks=(track,)))
+        )
+    )
+    samples = [(-32768, 32767), (0, 0), (4, -4)]
+    data = linked.writer().write(samples, "finish")
+    assert b"RIFF" in data
+    assert linked.reader().feed(data, final=True) == samples

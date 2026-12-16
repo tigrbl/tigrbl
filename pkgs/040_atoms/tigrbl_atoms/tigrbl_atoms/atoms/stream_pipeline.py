@@ -17,7 +17,7 @@ def link_stage(stage, *, target="python", providers=None):
         factory = link_container(stage)
         source = (
             "packet"
-            if stage.tracks
+            if stage.tracks and stage.kind != "wav"
             else "table"
             if stage.kind == "parquet"
             else "bytes"

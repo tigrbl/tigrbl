@@ -11,9 +11,6 @@ requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = ["tigrbl-container-base>=0.4.0"]
 
-[project.optional-dependencies]
-native = ["av>=16"]
-
 [tool.uv.sources]
 tigrbl-container-base = { workspace = true }
 

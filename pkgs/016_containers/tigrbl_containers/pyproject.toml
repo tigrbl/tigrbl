@@ -21,7 +21,7 @@ parquet = ["tigrbl-container-parquet[native]>=0.4.0"]
 media = [
     "tigrbl-container-mp4[native]>=0.4.0",
     "tigrbl-container-matroska[native]>=0.4.0",
-    "tigrbl-container-wav[native]>=0.4.0",
+    "tigrbl-container-wav>=0.4.0",
     "tigrbl-container-ogg[native]>=0.4.0",
     "tigrbl-container-mpegts[native]>=0.4.0",
     "tigrbl-container-webm[native]>=0.4.0",
