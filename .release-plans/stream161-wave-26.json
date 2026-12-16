@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-container-ogg"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-container-ogg",
+      "version": "0.4.0",
+      "path": "pkgs/016_containers/tigrbl_container_ogg/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-container-ogg",
+      "version": "0.4.0",
+      "path": "pkgs/016_containers/tigrbl_container_ogg/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-container-ogg==0.4.0",
+      "name": "tigrbl-container-ogg",
+      "version": "0.4.0",
+      "path": "pkgs/016_containers/tigrbl_container_ogg/pyproject.toml",
+      "old_version": "0.4.0"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "2bf07d9018086267d17cbd1cbbfa7dbbbdb333a0",
+    "source_tree_sha256": "a7e5de4857eef65e1bcf24803a1f85844ecd265641a7ed11ddc1354487ef1c67"
+  }
+}

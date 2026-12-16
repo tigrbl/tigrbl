@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 description = "Resolve serialization specifications to codec providers."
 name = "tigrbl-codecs"
-version = "0.4.2"
+version = "0.4.3"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
@@ -15,10 +15,10 @@ dependencies = [
     "tigrbl-codec-gzip>=0.4.0",
     "tigrbl-codec-base>=0.4.0",
     "tigrbl-codec-pcm>=0.4.0",
-    "tigrbl-codec-text>=0.4.2",
+    "tigrbl-codec-text>=0.4.3",
     "tigrbl-codec-bytes>=0.4.2",
     "tigrbl-codec-json>=0.4.2",
-    "tigrbl-core>=0.4.10",
+    "tigrbl-core>=0.4.12",
 ]
 
 [project.optional-dependencies]

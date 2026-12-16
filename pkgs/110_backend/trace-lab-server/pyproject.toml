@@ -11,7 +11,7 @@ dependencies = [
     "tigrbl-trace==0.1.0",
     "tigrbl-engine-postgres",
     "tigrcorn[certification]>=0.3.22",
-    "tigr-asgi-contract==0.3.7",
+    "tigr-asgi-contract==0.3.8",
     "pydantic>=2,<3",
     "sqlalchemy>=2,<3",
 ]

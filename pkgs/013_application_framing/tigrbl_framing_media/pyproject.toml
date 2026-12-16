@@ -9,7 +9,7 @@ description = "Encode and decode versioned media envelopes with bounded payloads
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
-dependencies = ["tigrbl-core>=0.4.0"]
+dependencies = ["tigrbl-core>=0.4.12"]
 
 [tool.uv.sources]
 tigrbl-core = { workspace = true }

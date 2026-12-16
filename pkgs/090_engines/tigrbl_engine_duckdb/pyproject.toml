@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tigrbl_engine_duckdb"
-version = "0.4.8"
+version = "0.4.9"
 description = "DuckDB engine plugin for embedded analytical database sessions, OLAP workloads, and Tigrbl engine registration."
 readme = "README.md"
 license = "Apache-2.0"
@@ -48,12 +48,12 @@ classifiers = [
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 requires-python = ">=3.11,<3.16"
 dependencies = [
-  "tigrbl-concrete>=0.4.10",
-  "tigrbl-migrations>=0.4.9",
+  "tigrbl-concrete>=0.4.12",
+  "tigrbl-migrations>=0.4.10",
   "duckdb>=1.5.3",
   "duckdb-engine>=0.17.0",
   "filelock>=3.16,<4",
-  "tigrbl>=0.4.9",
+  "tigrbl>=0.4.10",
 ]
 license-files = ["LICENSE", "NOTICE"]
 
