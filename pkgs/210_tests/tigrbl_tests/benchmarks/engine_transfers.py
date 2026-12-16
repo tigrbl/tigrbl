@@ -27,7 +27,7 @@ class Client:
     ) = unexpected
 
 
-async def main():
+async def main(observer=None):
     register()
     client = Client()
     spec = EngineSpec(kind="s3", mapping={"client": client, "bucket": "bench"})
@@ -80,6 +80,11 @@ async def main():
                     send,
                 )
                 assert sent == len(payload) if method == "GET" else sent > 0
+
+            if observer is not None:
+                await observer(("ASGI", "Tigrbl", "S3-double", mode, method), run, 100)
+                assert client.data == payload
+                continue
 
             if "--worker" in sys.argv:
                 import json
