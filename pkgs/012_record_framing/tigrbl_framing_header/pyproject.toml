@@ -1,0 +1,16 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tigrbl-framing-header"
+version = "0.4.0"
+description = "Incremental record boundaries determined by a fixed header."
+readme = "README.md"
+requires-python = ">=3.11,<3.16"
+license = "Apache-2.0"
+dependencies = ["tigrbl-core>=0.4.10", "tigrbl-framing-base>=0.4.2"]
+
+[tool.uv.sources]
+tigrbl-core = { workspace = true }
+tigrbl-framing-base = { workspace = true }

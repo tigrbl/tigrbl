@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from importlib import import_module
 from typing import Any, Callable
 
+from .stream import StreamCodec as StreamCodec, link_stream_codec as link_stream_codec
 from tigrbl_core._spec.serialization import CodecCapabilities, CodecSpec
 
 

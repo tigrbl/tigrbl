@@ -52,6 +52,8 @@ authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 dependencies = [
     "tigrbl-protocols>=0.4.2",
     "tigrbl-framing>=0.4.3",
+    "tigrbl-containers>=0.4.0",
+    "tigrbl-buffering>=0.4.0",
     "tigrbl-codecs>=0.4.2",
     "tigrbl-ops-oltp>=0.4.10",
     "tigrbl-ops-olap>=0.4.9",
@@ -74,6 +76,8 @@ Repository = "https://github.com/tigrbl/tigrbl/tree/master/pkgs/040_atoms/tigrbl
 Issues = "https://github.com/tigrbl/tigrbl/issues"
 
 [tool.uv.sources]
+"tigrbl-buffering" = { workspace = true }
+"tigrbl-containers" = { workspace = true }
 "tigrbl-protocols" = { workspace = true }
 "tigrbl-framing" = { workspace = true }
 "tigrbl-codecs" = { workspace = true }

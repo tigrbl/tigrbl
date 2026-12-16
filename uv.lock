@@ -21,6 +21,7 @@ members = [
     "tigrbl",
     "tigrbl-atoms",
     "tigrbl-base",
+    "tigrbl-buffering",
     "tigrbl-canon",
     "tigrbl-client",
     "tigrbl-codec-bytes",
@@ -33,6 +34,7 @@ members = [
     "tigrbl-codec-text",
     "tigrbl-codecs",
     "tigrbl-concrete",
+    "tigrbl-containers",
     "tigrbl-core",
     "tigrbl-engine-bigquery",
     "tigrbl-engine-clickhouse",
@@ -70,6 +72,7 @@ members = [
     "tigrbl-framing-datagram",
     "tigrbl-framing-delimiter",
     "tigrbl-framing-fixed-size",
+    "tigrbl-framing-header",
     "tigrbl-framing-jsonrpc",
     "tigrbl-framing-length-prefixed",
     "tigrbl-framing-multipart",
@@ -5115,7 +5118,9 @@ source = { editable = "pkgs/040_atoms/tigrbl_atoms" }
 dependencies = [
     { name = "jinja2" },
     { name = "sqlalchemy" },
+    { name = "tigrbl-buffering" },
     { name = "tigrbl-codecs" },
+    { name = "tigrbl-containers" },
     { name = "tigrbl-core" },
     { name = "tigrbl-framing" },
     { name = "tigrbl-ops-olap" },
@@ -5142,7 +5147,9 @@ dev = [
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "tigrbl-buffering", editable = "pkgs/017_buffering/tigrbl_buffering" },
     { name = "tigrbl-codecs", editable = "pkgs/011_codecs/tigrbl_codecs" },
+    { name = "tigrbl-containers", editable = "pkgs/016_containers/tigrbl_containers" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-framing", editable = "pkgs/014_framing/tigrbl_framing" },
     { name = "tigrbl-ops-olap", editable = "pkgs/060_ops/tigrbl_ops_olap" },
@@ -5201,6 +5208,11 @@ dev = [
     { name = "readme-standards", marker = "python_full_version >= '3.11'", specifier = "==0.1.3" },
     { name = "ruff", specifier = ">=0.9" },
 ]
+
+[[package]]
+name = "tigrbl-buffering"
+version = "0.4.0"
+source = { editable = "pkgs/017_buffering/tigrbl_buffering" }
 
 [[package]]
 name = "tigrbl-canon"
@@ -5372,13 +5384,20 @@ dependencies = [
     { name = "tigrbl-core" },
 ]
 
+[package.optional-dependencies]
+zstd = [
+    { name = "zstandard" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" },
     { name = "tigrbl-codec-json", editable = "pkgs/011_codecs/tigrbl_codec_json" },
     { name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "zstandard", marker = "extra == 'zstd'", specifier = ">=0.23" },
 ]
+provides-extras = ["zstd"]
 
 [[package]]
 name = "tigrbl-concrete"
@@ -5439,6 +5458,11 @@ dev = [
     { name = "readme-standards", marker = "python_full_version >= '3.11'", specifier = "==0.1.3" },
     { name = "ruff", specifier = ">=0.9" },
 ]
+
+[[package]]
+name = "tigrbl-containers"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_containers" }
 
 [[package]]
 name = "tigrbl-core"
@@ -6660,6 +6684,21 @@ requires-dist = [
 name = "tigrbl-framing-fixed-size"
 version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_fixed_size" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_record_framing/tigrbl_framing_base" },
+]
+
+[[package]]
+name = "tigrbl-framing-header"
+version = "0.4.0"
+source = { editable = "pkgs/012_record_framing/tigrbl_framing_header" }
 dependencies = [
     { name = "tigrbl-core" },
     { name = "tigrbl-framing-base" },

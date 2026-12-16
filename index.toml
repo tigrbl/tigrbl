@@ -73,6 +73,22 @@ same_layer_dependencies = "allowed"
 allowed_dependency_layers = ["010_core", "013_application_framing", "014_framing"]
 
 [[layers]]
+id = "016_containers"
+order = 16
+path = "pkgs/016_containers"
+description = "Container providers for structured byte streams."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["010_core"]
+
+[[layers]]
+id = "017_buffering"
+order = 17
+path = "pkgs/017_buffering"
+description = "Bounded retention and independent stream cursors."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["010_core"]
+
+[[layers]]
 id = "020_base"
 order = 20
 path = "pkgs/020_base"
@@ -94,7 +110,7 @@ order = 40
 path = "pkgs/040_atoms"
 description = "Execution steps for ingress, validation, storage, transactions, and egress."
 same_layer_dependencies = "allowed"
-allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "011_codecs", "014_framing", "015_protocols", "020_base", "030_orm"]
+allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "011_codecs", "014_framing", "015_protocols", "016_containers", "017_buffering", "020_base", "030_orm"]
 
 [[layers]]
 id = "045_kernel"
@@ -365,6 +381,15 @@ ecosystem = "pypi"
 dependencies = ["tigrbl_framing_base", "tigrbl_core"]
 
 [[packages]]
+id = "tigrbl_framing_header"
+name = "tigrbl-framing-header"
+layer = "012_record_framing"
+order = 0
+path = "pkgs/012_record_framing/tigrbl_framing_header"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
 id = "tigrbl_framing_jsonrpc"
 name = "tigrbl-framing-jsonrpc"
 layer = "013_application_framing"
@@ -482,6 +507,24 @@ ecosystem = "pypi"
 dependencies = ["tigrbl_framing_jsonrpc"]
 
 [[packages]]
+id = "tigrbl_containers"
+name = "tigrbl-containers"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_containers"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_buffering"
+name = "tigrbl-buffering"
+layer = "017_buffering"
+order = 0
+path = "pkgs/017_buffering/tigrbl_buffering"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
 id = "tigrbl_base"
 name = "tigrbl-base"
 layer = "020_base"
@@ -508,7 +551,7 @@ layer = "040_atoms"
 order = 0
 path = "pkgs/040_atoms/tigrbl_atoms"
 ecosystem = "pypi"
-dependencies = ["tigrbl_codecs", "tigrbl_core", "tigrbl_framing", "tigrbl_protocols", "tigrbl_typing"]
+dependencies = ["tigrbl_buffering", "tigrbl_codecs", "tigrbl_containers", "tigrbl_core", "tigrbl_framing", "tigrbl_protocols", "tigrbl_typing"]
 
 [packages.metadata.tigrbl.legacy_dependency_exceptions]
 tigrbl_ops_olap = "Existing atom test/runtime coupling predates this layer index and must be removed separately."

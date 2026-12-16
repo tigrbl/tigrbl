@@ -21,6 +21,7 @@ from .stream_factory import StreamFactories
 async def dispatch_streams(env, routes, receive, execute):
     rows = tuple(routes.values())
     plan = SimpleNamespace(
+        pipelines={r["factory"].stream.name: r["pipeline_plan"] for r in rows if "pipeline_plan" in r},
         factories={r["factory"].stream.name: r["factory"] for r in rows},
         records={r["factory"].stream.name: r["record_plan"] for r in rows},
     )

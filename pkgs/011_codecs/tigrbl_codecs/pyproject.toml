@@ -11,6 +11,9 @@ requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 dependencies = ["tigrbl-codec-text>=0.4.2", "tigrbl-codec-bytes>=0.4.2", "tigrbl-codec-json>=0.4.2", "tigrbl-core>=0.4.10"]
 
+[project.optional-dependencies]
+zstd = ["zstandard>=0.23"]
+
 [tool.uv.sources]
 tigrbl-codec-text = { workspace = true }
 tigrbl-codec-bytes = { workspace = true }

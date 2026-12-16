@@ -1,7 +1,7 @@
 """Link application records independently of carrier I/O."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from tigrbl_framing import RecordPlan
@@ -23,6 +23,7 @@ class ProtocolPlan:
     protocol: ApplicationProtocolSpec
     records: Mapping[str, RecordPlan]
     factories: Mapping[str, StreamFactorySpec]
+    pipelines: Mapping = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +84,7 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
             raise ValueError("duplicate subprotocol")
         records = {}
         factories = {}
+        pipelines = {}
 
         def attach(name, spec):
             try:
@@ -118,6 +120,12 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
                     raise ValueError(f"{stream.name}: missing {effect}")
                 factories[stream.name] = factory
                 attach(stream.name, stream.record)
+                if stream.pipeline:
+                    from tigrbl_atoms.atoms.stream_pipeline import link_pipeline
+
+                    pipelines[stream.name] = link_pipeline(
+                        records[stream.name], stream.pipeline, target=capabilities.target
+                    )
             for role in protocol.session.datagrams:
                 if (
                     role.record.record_framing.max_record_bytes + len(role.discriminator)
@@ -132,7 +140,7 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
         else:
             raise ValueError(f"{protocol.name}: no record mapping")
         plans[token] = ProtocolPlan(
-            protocol, MappingProxyType(records), MappingProxyType(factories)
+            protocol, MappingProxyType(records), MappingProxyType(factories), MappingProxyType(pipelines)
         )
     return SessionPlans(candidates, negotiation, MappingProxyType(plans))
 

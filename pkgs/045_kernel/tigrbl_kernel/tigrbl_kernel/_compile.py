@@ -490,10 +490,18 @@ def _compile_plan(self: Any, app: Any) -> KernelPlan:
                             raise ValueError(
                                 "long-lived handlers require persist='skip'"
                             )
+                        pipeline = binding.stream_factory.stream.pipeline
+                        record_plan = mount["plan"] if mount else RecordPlan.link(binding.record)
+                        if pipeline:
+                            from tigrbl_atoms.atoms.stream_pipeline import link_pipeline
+
+                            if mount or getattr(sp, "transfer", None) is not None:
+                                raise ValueError("pipelines require a dedicated record stream")
+                            route_metadata["pipeline_plan"] = link_pipeline(record_plan, pipeline)
                         route_metadata.update(
                             lifetime=binding.lifetime,
                             factory=binding.stream_factory,
-                            record_plan=mount["plan"] if mount else RecordPlan.link(binding.record),
+                            record_plan=record_plan,
                             capacity=binding.queue_capacity,
                             transfer=getattr(sp, "transfer", None),
                             exclusive=binding.exclusive_receive,

@@ -23,6 +23,8 @@ class StreamState:
     paused: bool = False
     credit: int | None = None
     writer: Any = None
+    pipeline: Any = None
+    buffer: Any = None
     send_finished: bool = False
     receive_finished: bool = False
 
@@ -75,31 +77,64 @@ class StreamFactories:
             raise ValueError("unknown or expired open")
         if stream_id in self.active:
             raise ValueError("duplicate physical stream")
-        self.active[stream_id] = (item, self.plan.records[item.role].reader())
-        self.states[stream_id] = StreamState()
+        pipeline = getattr(self.plan, "pipelines", {}).get(item.role)
+        reader = (pipeline or self.plan.records[item.role]).reader()
+        self.active[stream_id] = (item, reader)
+        self.states[stream_id] = StreamState(
+            pipeline=pipeline, buffer=reader.buffer if pipeline else None
+        )
 
     def bind_encoder(self, stream_id):
         """Select the record plan once, but account for live credit on every write."""
         state = self.states[stream_id]
         plan = self.active[stream_id][1].plan
 
+        if state.pipeline:
+            return partial(self.encode, stream_id)
         return partial(self._encode, state, plan)
 
     def encode(self, stream_id, value):
-        return self._encode(
-            self.states[stream_id], self.active[stream_id][1].plan, value
-        )
+        state = self.states[stream_id]
+        try:
+            return self._encode(state, self.active[stream_id][1].plan, value)
+        except BlockingIOError:
+            raise
+        except Exception:
+            if state.pipeline:
+                self.release(stream_id)
+            raise
 
     @staticmethod
     def _encode(state, plan, value):
         if state.paused or state.credit == 0:
             raise BlockingIOError("stream paused or out of credit")
-        if state.writer is None:
-            state.writer = plan.new_framer()
-        data = state.writer.frame(plan.encode_body(value))
+        if state.send_finished:
+            raise ValueError("stream send closed")
+        if state.pipeline:
+            if state.writer is None:
+                state.writer = state.pipeline.writer()
+            data = state.writer.write((value,))
+        else:
+            if state.writer is None:
+                state.writer = plan.new_framer()
+            data = state.writer.frame(plan.encode_body(value))
         if state.credit is not None:
             state.credit -= 1
         return data
+
+    def drain(self, stream_id, *, final=False):
+        state = self.states[stream_id]
+        if not state.pipeline:
+            return b""
+        if state.send_finished:
+            raise ValueError("stream send closed")
+        if state.writer is None:
+            state.writer = state.pipeline.writer()
+        try:
+            return state.writer.write((), "finish" if final else "flush")
+        except Exception:
+            self.release(stream_id)
+            raise
 
     def feed(self, stream_id, payload, *, final=False):
         _, reader = self.active[stream_id]
@@ -115,7 +150,7 @@ class StreamFactories:
             state.writer.abort()
         item = self.active.pop(stream_id, None)
         if item:
-            item[1].framer.abort()
+            (item[1] if state and state.pipeline else item[1].framer).abort()
 
     def close(self):
         self.closed = True

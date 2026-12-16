@@ -220,6 +220,8 @@ class RecordStream(StreamInbox, BoundStream):
         if not self.bidi:
             raise RuntimeError("stream is receive-only")
         data = self.encode(value)
+        if state.pipeline and not data:
+            return
         if self.data_send is None:
             await self._write(data, True)
             return
@@ -231,6 +233,13 @@ class RecordStream(StreamInbox, BoundStream):
         event["more"] = True
         await self.data_send(event)
 
+    async def flush(self):
+        if not self.bidi or self.closed or self.flow.send_finished:
+            raise RuntimeError("stream is not writable")
+        data = self.factories.drain(self.stream_id)
+        if data:
+            await self._write(data, True)
+
     async def finish(self):
         state = self.factories.states.get(self.stream_id)
         if (
@@ -239,8 +248,9 @@ class RecordStream(StreamInbox, BoundStream):
             and state is not None
             and not state.send_finished
         ):
+            trailer = self.factories.drain(self.stream_id, final=True) if state.pipeline else b""
             state.send_finished = True
-            await self._write(b"", False)
+            await self._write(trailer, False)
         if self.ended and self.on_close is not None:
             self.abort()
 
