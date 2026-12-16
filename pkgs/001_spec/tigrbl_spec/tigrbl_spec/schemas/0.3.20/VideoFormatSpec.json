@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "VideoFormatSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.media:VideoFormatSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "VideoFormatSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "VideoFormatSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "frame_rate": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "height": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "pixel_format": {
+      "type": "string"
+    },
+    "spec_kind": {
+      "const": "VideoFormatSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:VideoFormatSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    },
+    "width": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "VideoFormatSpec",
+  "type": "object"
+}

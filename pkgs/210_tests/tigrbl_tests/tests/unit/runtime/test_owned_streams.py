@@ -642,3 +642,53 @@ async def test_bound_encoder_obeys_live_credit_and_pause(bench):
         for call in send.await_args_list
         if call.args[0].get("data")
     ] == [plan.encode("allowed")]
+
+
+@pytest.mark.asyncio
+async def test_compiled_stream_pipeline_reassembles_text_and_drains_zip(bench):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    record = spec.RecordSpec(spec.BytesCodecSpec(), spec.LengthPrefixedFramingSpec())
+    pipeline = spec.StreamPipelineSpec(spec.TextCodecSpec(), spec.ContainerSpec("zip"))
+    factory = spec.StreamFactorySpec(
+        spec.ProtocolStreamSpec("work", "bidirectional", record, pipeline=pipeline),
+        "client",
+        "on_demand",
+    )
+    seen = []
+
+    async def echo(ctx):
+        async for value in ctx.stream:
+            seen.append(value)
+            await ctx.stream.send(value.upper())
+
+    app, plan = bench.echo_app(
+        "stream", dict(operations=0), handler=echo, record=record, stream_factory=factory
+    )
+    archive = BytesIO()
+    with ZipFile(archive, "w") as zipfile:
+        zipfile.writestr("0", b"caf\xc3")
+        zipfile.writestr("1", b"\xa9")
+    wire = plan.encode(archive.getvalue())
+    sent = asyncio.Queue()
+    incoming = asyncio.Queue()
+    scope = bench.scope()
+    task = asyncio.create_task(app(scope, incoming.get, sent.put))
+    try:
+        await incoming.put(dict(type="webtransport.connect", session_id="s"))
+        await incoming.put(bench.event(wire[:3]))
+        await incoming.put(bench.event(wire[3:], more=False))
+        assert (await asyncio.wait_for(sent.get(), 2))["type"] == "webtransport.accept"
+        final = await asyncio.wait_for(sent.get(), 2)
+        assert final["more"] is False
+        assert seen == ["caf", "\xe9"]
+        (output,) = plan.reader().feed(final["data"], final=True)
+        with ZipFile(BytesIO(output)) as response:
+            assert response.read("0") + response.read("1") == "CAF\xc9".encode()
+        await incoming.put(dict(type="webtransport.disconnect", session_id="s"))
+        await asyncio.wait_for(task, 2)
+        assert "tigrbl.factories" not in scope["state"]
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)

@@ -9,3 +9,4 @@ from .msgpack_spec import MessagePackCodecSpec as MessagePackCodecSpec
 from .protobuf_spec import ProtobufCodecSpec as ProtobufCodecSpec
 from .registry import CodecRegistrySpec as CodecRegistrySpec
 from .text_spec import TextCodecSpec as TextCodecSpec
+from .zstd_spec import ZstdCodecSpec as ZstdCodecSpec

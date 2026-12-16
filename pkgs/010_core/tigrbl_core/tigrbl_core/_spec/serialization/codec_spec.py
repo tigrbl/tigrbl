@@ -24,3 +24,9 @@ class CodecCapabilities(SerdeMixin):
     supports_encode: bool = True
     supports_decode: bool = True
     targets: tuple[str, ...] = ("python",)
+    stateful: bool = False
+    incremental: bool = False
+    supports_flush: bool = False
+    supports_reset: bool = False
+    input_type: str = "value"
+    output_type: str = "bytes"

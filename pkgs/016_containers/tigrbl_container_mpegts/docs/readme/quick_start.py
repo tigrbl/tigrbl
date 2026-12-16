@@ -1,0 +1,3 @@
+import tigrbl_container_mpegts
+
+print(tigrbl_container_mpegts.__name__)

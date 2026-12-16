@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "Mp3CodecSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.providers:Mp3CodecSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "Mp3CodecSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "Mp3CodecSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bitrate": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "extradata": {
+      "type": "object"
+    },
+    "format": {
+      "type": "object"
+    },
+    "kind": {
+      "const": "mp3"
+    },
+    "spec_kind": {
+      "const": "Mp3CodecSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:Mp3CodecSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "Mp3CodecSpec",
+  "type": "object"
+}

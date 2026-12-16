@@ -1,0 +1,59 @@
+{
+  "$defs": {
+    "FragmentationSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.stages:FragmentationSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "FragmentationSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "FragmentationSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "max_bytes": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "max_payload": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "max_pending": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "spec_kind": {
+      "const": "FragmentationSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:FragmentationSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    },
+    "timeout_ms": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "FragmentationSpec",
+  "type": "object"
+}

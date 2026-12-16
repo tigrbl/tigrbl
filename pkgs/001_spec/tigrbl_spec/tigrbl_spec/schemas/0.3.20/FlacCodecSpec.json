@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "FlacCodecSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.providers:FlacCodecSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "FlacCodecSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "FlacCodecSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bitrate": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "extradata": {
+      "type": "object"
+    },
+    "format": {
+      "type": "object"
+    },
+    "kind": {
+      "const": "flac"
+    },
+    "spec_kind": {
+      "const": "FlacCodecSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:FlacCodecSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "FlacCodecSpec",
+  "type": "object"
+}

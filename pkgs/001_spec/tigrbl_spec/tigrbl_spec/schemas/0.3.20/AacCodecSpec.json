@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "AacCodecSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.providers:AacCodecSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "AacCodecSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "AacCodecSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bitrate": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "extradata": {
+      "type": "object"
+    },
+    "format": {
+      "type": "object"
+    },
+    "kind": {
+      "const": "aac"
+    },
+    "spec_kind": {
+      "const": "AacCodecSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:AacCodecSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "AacCodecSpec",
+  "type": "object"
+}

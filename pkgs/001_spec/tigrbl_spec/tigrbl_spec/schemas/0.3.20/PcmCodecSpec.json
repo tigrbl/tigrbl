@@ -1,0 +1,59 @@
+{
+  "$defs": {
+    "PcmCodecSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.providers:PcmCodecSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "PcmCodecSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "PcmCodecSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bitrate": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "byte_order": {
+      "type": "string"
+    },
+    "extradata": {
+      "type": "object"
+    },
+    "format": {
+      "type": "object"
+    },
+    "kind": {
+      "const": "pcm"
+    },
+    "spec_kind": {
+      "const": "PcmCodecSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:PcmCodecSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "PcmCodecSpec",
+  "type": "object"
+}

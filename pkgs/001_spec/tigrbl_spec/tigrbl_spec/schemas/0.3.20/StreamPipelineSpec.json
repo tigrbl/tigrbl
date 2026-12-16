@@ -1,0 +1,188 @@
+{
+  "$defs": {
+    "StreamPipelineSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines:StreamPipelineSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "StreamPipelineSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "StreamPipelineSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "properties": {
+        "codec": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "codec"
+      ]
+    },
+    {
+      "properties": {
+        "container": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "container"
+      ]
+    },
+    {
+      "properties": {
+        "buffer": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "buffer"
+      ]
+    },
+    {
+      "properties": {
+        "stages": {
+          "properties": {
+            "__tuple__": {
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "__tuple__"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "stages"
+      ]
+    }
+  ],
+  "properties": {
+    "buffer": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "fifo",
+                "ring"
+              ]
+            },
+            "max_age_ms": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "max_bytes": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "max_records": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "codec": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "properties": {
+            "kind": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "container": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "properties": {
+            "kind": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "max_bytes": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "spec_kind": {
+      "const": "StreamPipelineSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:StreamPipelineSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    },
+    "stages": {
+      "properties": {
+        "__tuple__": {
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "required": [
+        "__tuple__"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "StreamPipelineSpec",
+  "type": "object"
+}
