@@ -39,6 +39,18 @@
     "spec_type": {
       "const": "urn:tigrbl:spec:ContainerSpec:0.3.20",
       "description": "Versioned Tigrbl spec type URN."
+    },
+    "tracks": {
+      "properties": {
+        "__tuple__": {
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "required": [
+        "__tuple__"
+      ],
+      "type": "object"
     }
   },
   "required": [

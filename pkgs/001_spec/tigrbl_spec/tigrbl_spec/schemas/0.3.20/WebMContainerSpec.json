@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "WebMContainerSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.providers:WebMContainerSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "WebMContainerSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "WebMContainerSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "webm"
+    },
+    "max_bytes": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "spec_kind": {
+      "const": "WebMContainerSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:WebMContainerSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    },
+    "tracks": {
+      "properties": {
+        "__tuple__": {
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "required": [
+        "__tuple__"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "WebMContainerSpec",
+  "type": "object"
+}

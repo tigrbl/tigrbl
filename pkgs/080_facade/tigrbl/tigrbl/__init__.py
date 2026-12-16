@@ -470,6 +470,40 @@ _PROTOCOL_SPECS = (
     "StreamFramingSpec",
     "StreamRecordFramingSpec",
     "SubprotocolSpec",
+    "FragmentationSpec",
+    "StreamStageSpec",
+    "StreamGraphSpec",
+    "AudioFormatSpec",
+    "VideoFormatSpec",
+    "MediaTrackSpec",
+    "AudioCodecSpec",
+    "VideoCodecSpec",
+    "GzipCodecSpec",
+    "Base64CodecSpec",
+    "PcmCodecSpec",
+    "OpusCodecSpec",
+    "AacCodecSpec",
+    "FlacCodecSpec",
+    "Mp3CodecSpec",
+    "VorbisCodecSpec",
+    "Vp8CodecSpec",
+    "Vp9CodecSpec",
+    "H264CodecSpec",
+    "H265CodecSpec",
+    "Av1CodecSpec",
+    "MjpegCodecSpec",
+    "WebMContainerSpec",
+    "MatroskaContainerSpec",
+    "Mp4ContainerSpec",
+    "OggContainerSpec",
+    "MpegTsContainerSpec",
+    "WavContainerSpec",
+    "ZipContainerSpec",
+    "TarContainerSpec",
+    "ParquetContainerSpec",
+    "RingBufferSpec",
+    "FifoBufferSpec",
+    "tar_gzip",
     "StreamPipelineSpec",
     "BufferSpec",
     "ContainerSpec",
@@ -488,6 +522,7 @@ def __getattr__(name: str):
         return BoundStream
     if name == "SessionRoutes":
         from tigrbl_kernel.session_routes import SessionRoutes
+
         return SessionRoutes
     if name in _PROTOCOL_SPECS:
         return getattr(_spec, name)
@@ -511,7 +546,6 @@ def __getattr__(name: str):
 
 from tigrbl_kernel.trace import Timeline  # noqa: E402
 from tigrbl_typing.trace import TraceSink  # noqa: E402
-
 
 
 __all__ = [

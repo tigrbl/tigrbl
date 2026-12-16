@@ -1,45 +1,52 @@
-"""Portable stream configuration. Instances and provider handles live above core."""
+"""Portable stream configuration."""
 
-from dataclasses import dataclass
-from ..serde import SerdeMixin
-from ..serialization import CodecSpec
+from .policies import ContainerSpec as ContainerSpec, BufferSpec as BufferSpec
+from .stages import (
+    FragmentationSpec as FragmentationSpec,
+    StreamStageSpec as StreamStageSpec,
+    StreamGraphSpec as StreamGraphSpec,
+    StreamPipelineSpec as StreamPipelineSpec,
+)
 
+from .media import (
+    AudioFormatSpec as AudioFormatSpec,
+    VideoFormatSpec as VideoFormatSpec,
+    MediaTrackSpec as MediaTrackSpec,
+    AudioCodecSpec as AudioCodecSpec,
+    VideoCodecSpec as VideoCodecSpec,
+)
 
-@dataclass(frozen=True, slots=True)
-class ContainerSpec(SerdeMixin):
-    kind: str
-    max_bytes: int = 3 * 1024 * 1024
+from .providers import (
+    GzipCodecSpec as GzipCodecSpec,
+    Base64CodecSpec as Base64CodecSpec,
+    PcmCodecSpec as PcmCodecSpec,
+    OpusCodecSpec as OpusCodecSpec,
+    AacCodecSpec as AacCodecSpec,
+    FlacCodecSpec as FlacCodecSpec,
+    Mp3CodecSpec as Mp3CodecSpec,
+    VorbisCodecSpec as VorbisCodecSpec,
+    Vp8CodecSpec as Vp8CodecSpec,
+    Vp9CodecSpec as Vp9CodecSpec,
+    H264CodecSpec as H264CodecSpec,
+    H265CodecSpec as H265CodecSpec,
+    Av1CodecSpec as Av1CodecSpec,
+    MjpegCodecSpec as MjpegCodecSpec,
+    WebMContainerSpec as WebMContainerSpec,
+    MatroskaContainerSpec as MatroskaContainerSpec,
+    Mp4ContainerSpec as Mp4ContainerSpec,
+    OggContainerSpec as OggContainerSpec,
+    MpegTsContainerSpec as MpegTsContainerSpec,
+    WavContainerSpec as WavContainerSpec,
+    ZipContainerSpec as ZipContainerSpec,
+    TarContainerSpec as TarContainerSpec,
+    ParquetContainerSpec as ParquetContainerSpec,
+    RingBufferSpec as RingBufferSpec,
+    FifoBufferSpec as FifoBufferSpec,
+    tar_gzip as tar_gzip,
+)
 
-    def __post_init__(self):
-        if not self.kind or self.max_bytes <= 0:
-            raise ValueError("invalid container")
+# Keep the existing portable type identifier across the module split.
+StreamPipelineSpec.__module__ = __name__
 
-
-@dataclass(frozen=True, slots=True)
-class BufferSpec(SerdeMixin):
-    kind: str = "ring"
-    max_records: int = 128
-    max_bytes: int = 2 * 1024 * 1024
-    max_age_ms: int | None = None
-
-    def __post_init__(self):
-        if (
-            self.kind not in ("fifo", "ring")
-            or min(self.max_bytes, self.max_records) <= 0
-        ):
-            raise ValueError("invalid buffer")
-        if self.max_age_ms is not None and (
-            self.kind == "fifo" or self.max_age_ms <= 0
-        ):
-            raise ValueError("age eviction requires a ring and a positive duration")
-
-
-@dataclass(frozen=True, slots=True)
-class StreamPipelineSpec(SerdeMixin):
-    codec: CodecSpec | None = None
-    container: ContainerSpec | None = None
-    buffer: BufferSpec | None = None
-
-    def __post_init__(self):
-        if self.codec is None and self.container is None and self.buffer is None:
-            raise ValueError("empty stream pipeline")
+ContainerSpec.__module__ = __name__
+BufferSpec.__module__ = __name__

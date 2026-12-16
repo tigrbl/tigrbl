@@ -3,17 +3,28 @@
 from dataclasses import dataclass
 from typing import Callable
 
-from tigrbl_buffering import BoundedFIFO, RingBuffer
+from tigrbl_buffering import BoundedFIFO, RingBuffer, link_buffer
 from tigrbl_codecs import link_stream_codec
 from tigrbl_containers import link_container
 
 
-def link_buffer(spec):
-    if spec is None:
-        return lambda: None
-    if spec.kind == "fifo":
-        return lambda: BoundedFIFO(spec.max_records, spec.max_bytes)
-    return lambda: RingBuffer(spec.max_records, spec.max_bytes, spec.max_age_ms)
+from tigrbl_core._spec import ContainerSpec
+from functools import partial
+
+
+def link_stage(stage, *, target="python", providers=None):
+    if isinstance(stage, ContainerSpec):
+        factory = link_container(stage)
+        source = (
+            "packet"
+            if stage.tracks
+            else "table"
+            if stage.kind == "parquet"
+            else "bytes"
+        )
+        return partial(factory, True), partial(factory, False), source, "bytes"
+    codec = link_stream_codec(stage, target=target, providers=providers)
+    return codec.encoder, codec.decoder, codec.input_type, codec.output_type
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,19 +42,23 @@ class PipelinePlan:
 
 
 def link_pipeline(record, spec, *, target="python", providers=None):
-    if record.spec.codec.kind != "bytes" or record.spec.application_frame is not None:
-        raise ValueError(
-            "stream pipelines require a byte record without a value envelope"
-        )
+    if record.spec.codec.kind != "bytes":
+        raise ValueError("stream pipelines require a byte record")
+    if record.spec.application_frame is not None and spec.ordered:
+        raise ValueError("value envelopes require a pass-through pipeline")
     encoders, decoders = [], []
-    if spec.codec:
-        codec = link_stream_codec(spec.codec, target=target, providers=providers)
-        encoders.append(codec.encoder)
-        decoders.append(codec.decoder)
-    if spec.container:
-        factory = link_container(spec.container)
-        encoders.append(lambda: factory(True))
-        decoders.insert(0, lambda: factory(False))
+    previous = None
+    for stage in spec.ordered:
+        encoder, decoder, source, output = link_stage(
+            stage, target=target, providers=providers
+        )
+        if previous and previous != source:
+            raise ValueError(f"incompatible stages: {previous} to {source}")
+        encoders.append(encoder)
+        decoders.insert(0, decoder)
+        previous = output
+    if previous and previous != "bytes":
+        raise ValueError("byte records require a final byte stage")
     return PipelinePlan(
         record, tuple(encoders), tuple(decoders), link_buffer(spec.buffer)
     )
@@ -97,7 +112,10 @@ class PipelineReader:
             if isinstance(self.buffer, RingBuffer):
                 for record in records:
                     self.buffer.append(
-                        record, size=len(record), checkpoint=not self.chain.steps
+                        record,
+                        size=len(self.plan.encode_body(record)),
+                        checkpoint=getattr(record, "keyframe", not self.chain.steps),
+                        initialization=getattr(record, "initialization", False),
                     )
             elif isinstance(self.buffer, BoundedFIFO):
                 # A coalesced carrier read may span many queue capacities.
@@ -105,10 +123,14 @@ class PipelineReader:
                 values = []
                 for record in records:
                     try:
-                        self.buffer.append(record, size=len(record))
+                        self.buffer.append(
+                            record, size=len(self.plan.encode_body(record))
+                        )
                     except BlockingIOError:
                         values.extend(self._drain_batch())
-                        self.buffer.append(record, size=len(record))
+                        self.buffer.append(
+                            record, size=len(self.plan.encode_body(record))
+                        )
                 values.extend(self._drain_batch("finish" if final else None))
                 return values
             return self.chain.run(records, "finish" if final else None)

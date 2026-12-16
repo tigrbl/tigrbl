@@ -9,7 +9,36 @@ description = "Container providers for structured byte streams."
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
-dependencies = []
+dependencies = [
+    "tigrbl-container-tar>=0.4.0",
+    "tigrbl-container-zip>=0.4.0",
+    "tigrbl-container-webm>=0.4.0",
+    "tigrbl-container-base>=0.4.0",
+]
+
+[project.optional-dependencies]
+parquet = ["tigrbl-container-parquet[native]>=0.4.0"]
+media = [
+    "tigrbl-container-mp4[native]>=0.4.0",
+    "tigrbl-container-matroska[native]>=0.4.0",
+    "tigrbl-container-wav[native]>=0.4.0",
+    "tigrbl-container-ogg[native]>=0.4.0",
+    "tigrbl-container-mpegts[native]>=0.4.0",
+    "tigrbl-container-webm[native]>=0.4.0",
+]
+
+[tool.uv.sources]
+tigrbl-container-mp4 = { workspace = true }
+tigrbl-container-matroska = { workspace = true }
+tigrbl-container-wav = { workspace = true }
+tigrbl-container-ogg = { workspace = true }
+tigrbl-container-mpegts = { workspace = true }
+tigrbl-container-parquet = { workspace = true }
+
+tigrbl-container-tar = { workspace = true }
+tigrbl-container-zip = { workspace = true }
+tigrbl-container-webm = { workspace = true }
+tigrbl-container-base = { workspace = true }
 
 [tool.readme_standards]
 policy = "package-guide-v1"

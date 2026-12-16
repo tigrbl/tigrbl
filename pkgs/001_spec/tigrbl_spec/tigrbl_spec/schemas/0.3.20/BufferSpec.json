@@ -45,6 +45,13 @@
       "minimum": 1,
       "type": "integer"
     },
+    "overflow": {
+      "enum": [
+        "default",
+        "reject",
+        "evict"
+      ]
+    },
     "spec_kind": {
       "const": "BufferSpec",
       "description": "Tigrbl spec payload kind."
