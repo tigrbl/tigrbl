@@ -1,34 +1,29 @@
 """Profile one warm loopback exchange separately from wall-clock samples."""
 
+import argparse
 import asyncio
 import json
 import logging
 import random
 import socket
 import sys
+import tempfile
+from collections import Counter
 from pathlib import Path
 from statistics import median
 from struct import pack
 from time import perf_counter_ns as clock
 
+import engine_transfers as et
 import httpx
 import websockets
 from tigrbl import Request as TQ
 from tigrbl import Response as TR
 from tigrbl import TigrblApp, ops
 from tigrcorn.config.load import build_config
-from tigrcorn.server.runner import TigrCornServer
-
-logging.disable(logging.WARNING)
-payload = random.Random(17).randbytes(1048576)
-parts = [payload[i : i + 65536] for i in range(0, len(payload), 65536)]
-media = "application/octet-stream"
-import tempfile
-from collections import Counter
-
-import engine_transfers as et
 from tigrcorn.constants import DEFAULT_QUIC_SECRET
 from tigrcorn.protocols.http3 import HTTP3ConnectionCore
+from tigrcorn.server.runner import TigrCornServer
 from tigrcorn.transports.quic import QuicConnection
 from tigrcorn.transports.quic.handshake import (
     QuicTlsHandshakeDriver,
@@ -36,6 +31,9 @@ from tigrcorn.transports.quic.handshake import (
     generate_self_signed_certificate,
 )
 
+payload = random.Random(17).randbytes(1048576)
+
+media = "application/octet-stream"
 groups = ("client", "server", "application", "engine", "scheduler", "other")
 
 
@@ -47,7 +45,6 @@ def profile(frame, event, arg):
         (
             "tigrbl_engine",
             "tigrbl_base._base._engine_session",
-            "engine_transfers.Client",
         )
     ):
         group = "engine"
@@ -88,11 +85,12 @@ async def bench(label, run, n=30):
         await run()
         samples.append((clock() - t) / 1000)
     counts.clear()
+    previous = sys.getprofile()
     sys.setprofile(profile)
     try:
         await run()
     finally:
-        sys.setprofile(None)
+        sys.setprofile(previous)
     print(
         *label,
         round(median(samples), 1),
@@ -105,64 +103,69 @@ async def bench(label, run, n=30):
     )
 
 
-def make(kind, mode):
+def make(mode):
     buf = mode == "buffered"
-    if kind == "Tigrbl":
 
-        async def upload(ctx):
-            chunks = []
-            n = 0
-            async for chunk in ctx.stream:
-                if buf:
-                    chunks.append(chunk)
-                n += len(chunk)
+    async def upload(ctx):
+        chunks = []
+        n = 0
+        async for chunk in ctx.stream:
             if buf:
-                assert b"".join(chunks) == payload
-            assert n == len(payload)
-            return {"ok": True}
-
-        async def download(ctx):
-            for chunk in parts:
-                yield chunk
-
-        carriers = ("ws", "webtransport") if buf else ("http", "ws", "webtransport")
-        from tigrbl_core._spec import TransferSpec
-
-        policy = TransferSpec(max_buffer_bytes=1048576)
-        app = TigrblApp(
-            ops=(
-                ops.upload(
-                    path="/upload", carriers=carriers, handler=upload, transfer=policy
-                ),
-                ops.download(
-                    path="/download",
-                    carriers=carriers,
-                    handler=download,
-                    transfer=policy,
-                ),
-            )
-        )
+                chunks.append(chunk)
+            n += len(chunk)
         if buf:
+            assert b"".join(chunks) == payload
+        assert n == len(payload)
+        return {"ok": True}
 
-            @app.post("/upload")
-            async def buffer_in(request: TQ):
-                assert request.body == payload
-                return TR(content=b'{"ok":true}', media_type="application/json")
+    async def download(ctx):
+        for chunk in parts:
+            yield chunk
 
-            @app.get("/download")
-            async def buffer_out():
-                return TR(content=payload, media_type=media)
+    carriers = ("ws", "webtransport") if buf else ("http", "ws", "webtransport")
+    from tigrbl_core._spec import TransferSpec
 
-        return app
+    policy = TransferSpec(chunk_size=chunk_size, max_buffer_bytes=1048576)
+    app = TigrblApp(
+        ops=(
+            ops.upload(
+                path="/upload", carriers=carriers, handler=upload, transfer=policy
+            ),
+            ops.download(
+                path="/download",
+                carriers=carriers,
+                handler=download,
+                transfer=policy,
+            ),
+        )
+    )
+    if buf:
+
+        @app.post("/upload")
+        async def buffer_in(request: TQ):
+            assert request.body == payload
+            return TR(content=b'{"ok":true}', media_type="application/json")
+
+        @app.get("/download")
+        async def buffer_out():
+            return TR(content=payload, media_type=media)
+
+    return app
 
 
 async def live(server, kind, mode):
-    app = make(kind, mode)
+    app = make(mode)
     if server == "Tigrcorn":
         srv = TigrCornServer(
             app,
             build_config(
-                host="127.0.0.1", port=0, lifespan="off", http_versions=["1.1"], config={"http": {"etag_generation": "provided"}}
+                host="127.0.0.1",
+                port=0,
+                lifespan="off",
+                http_versions=["1.1"],
+                config={"http": {"etag_generation": "provided"}}
+                if options.provided
+                else {},
             ),
         )
         await srv.start()
@@ -177,6 +180,15 @@ async def live(server, kind, mode):
             for d in ("upload", "download"):
 
                 async def req():
+                    if d == "download" and options.consume:
+                        offset = 0
+                        async with client.stream("GET", "/download") as res:
+                            assert res.status_code == 200
+                            async for block in res.aiter_raw():
+                                assert block == reference[offset : offset + len(block)]
+                                offset += len(block)
+                        assert offset == len(reference)
+                        return
                     res = (
                         await client.post(
                             "/upload", content=payload, headers={"content-type": media}
@@ -205,21 +217,38 @@ async def live(server, kind, mode):
                     head = pack("!I", i)
                     await ws.send(head + b"\x00")
                     if d == "upload":
+                        # One MiB fits the initial window at both supported sizes.
+                        grant = await ws.recv()
+                        assert (
+                            grant[:4] == head
+                            and grant[4] == 4
+                            and grant[5] >= len(parts)
+                        )
                         for p in parts:
                             await ws.send(head + b"\x01" + p)
                     await ws.send(head + b"\x02")
                     received = []
+                    offset = 0
                     while True:
                         m = await ws.recv()
                         if m[4] == 2:
                             break
                         if m[4] == 1:
-                            received.append(m[5:])
+                            if d == "download" and options.consume:
+                                data = memoryview(m)[5:]
+                                assert data == reference[offset : offset + len(data)]
+                                offset += len(data)
+                            else:
+                                received.append(m[5:])
                         assert m[4] != 5
                     assert (
                         json.loads(received[0])["ok"]
                         if d == "upload"
-                        else b"".join(received) == payload
+                        else (
+                            offset == len(payload)
+                            if options.consume
+                            else b"".join(received) == payload
+                        )
                     )
 
                 await asyncio.wait_for(bench((server, kind, "WS", mode, d), x, 15), 12)
@@ -269,16 +298,13 @@ async def h3test(app, kind, mode, size):
     core = HTTP3ConnectionCore(role="client")
     loop = asyncio.get_running_loop()
     peer = ("127.0.0.1", port)
-    received = 0
 
     async def recv():
-        nonlocal received
         data, _ = await loop.sock_recvfrom(sock, 65535)
         for e in client.receive_datagram(data):
             if e.kind == "stream":
                 ack = client._build_ack_frame("application")
-                received += 1
-                if ack and (e.fin or received % every == 0):
+                if ack:
                     sock.sendto(
                         client.send_frames([ack], packet_space="application"), peer
                     )
@@ -300,7 +326,6 @@ async def h3test(app, kind, mode, size):
             async def exchange():
                 nonlocal i
                 i += 4
-                up = d == "upload"
                 head = core.get_request(i).encode_request(
                     [
                         (b":method", b"GET"),
@@ -313,9 +338,7 @@ async def h3test(app, kind, mode, size):
                     while True:
                         st = await recv()
                         if st:
-                            assert (
-                                json.loads(st.body)["ok"] if up else st.body == payload
-                            ), str(st.body[:40])
+                            assert st.body == payload, str(st.body[:40])
                             return
 
             await bench(
@@ -334,12 +357,27 @@ async def main():
     await et.main(observer=bench)
     payload = payload[:32768]
     parts = [payload[i : i + 1024] for i in range(0, len(payload), 1024)]
-    await h3test(make("Tigrbl", "incremental"), "Tigrbl", "incremental", len(payload))
+    await h3test(make("incremental"), "Tigrbl", "incremental", len(payload))
 
 
 if __name__ == "__main__":
-    every = 1
-    with open(sys.argv[1], "w") as out:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("csv")
+    parser.add_argument(
+        "--consume",
+        action="store_true",
+        help="Compare HTTP/WS chunks without joining them",
+    )
+    parser.add_argument(
+        "--provided", action="store_true", help="Use provided-only HTTP/1.1 validators"
+    )
+    parser.add_argument("--chunk-kib", type=int, choices=[64, 256], default=64)
+    options = parser.parse_args()
+    logging.disable(logging.WARNING)
+    chunk_size = options.chunk_kib * 1024
+    parts = [payload[i : i + chunk_size] for i in range(0, len(payload), chunk_size)]
+    reference = memoryview(payload)
+    with open(options.csv, "w") as out:
         print(
             "server",
             "app",
@@ -349,7 +387,7 @@ if __name__ == "__main__":
             "median_us",
             "calls",
             "samples",
-            *groups,
+            *(g + "_calls" for g in groups),
             sep=",",
             file=out,
         )
