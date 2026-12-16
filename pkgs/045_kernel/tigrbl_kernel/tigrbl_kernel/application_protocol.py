@@ -1,7 +1,7 @@
 """Link application records independently of carrier I/O."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from tigrbl_framing import RecordPlan
@@ -23,6 +23,7 @@ class ProtocolPlan:
     protocol: ApplicationProtocolSpec
     records: Mapping[str, RecordPlan]
     factories: Mapping[str, StreamFactorySpec]
+    pipelines: Mapping = field(default_factory=lambda: MappingProxyType({}))
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +41,9 @@ class SessionPlans:
         return self.plans[self.select_token(offers)]
 
 
-def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -> SessionPlans:
+def link_session(
+    binding, capabilities: BindingCapabilities, *, registry=None
+) -> SessionPlans:
     proto = binding.proto
     if proto not in capabilities.carriers:
         raise ValueError(f"unsupported carrier {proto}")
@@ -83,10 +86,13 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
             raise ValueError("duplicate subprotocol")
         records = {}
         factories = {}
+        pipelines = {}
 
         def attach(name, spec):
             try:
-                records[name] = RecordPlan.link(spec, target=capabilities.target, registry=registry)
+                records[name] = RecordPlan.link(
+                    spec, target=capabilities.target, registry=registry
+                )
             except ValueError as e:
                 raise ValueError(f"{binding.path}[{name}]: {e}") from e
 
@@ -105,9 +111,7 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
                     "control", JsonRpcFramingSpec().record(LengthPrefixedFramingSpec())
                 )
             else:
-                attach(
-                    "message", JsonRpcFramingSpec().record()
-                )
+                attach("message", JsonRpcFramingSpec().record())
         elif protocol.session:
             if proto != "webtransport":
                 raise ValueError("stream factories require webtransport")
@@ -118,9 +122,18 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
                     raise ValueError(f"{stream.name}: missing {effect}")
                 factories[stream.name] = factory
                 attach(stream.name, stream.record)
+                if stream.pipeline:
+                    from .stream_pipeline import link_pipeline
+
+                    pipelines[stream.name] = link_pipeline(
+                        records[stream.name],
+                        stream.pipeline,
+                        target=capabilities.target,
+                    )
             for role in protocol.session.datagrams:
                 if (
-                    role.record.record_framing.max_record_bytes + len(role.discriminator)
+                    role.record.record_framing.max_record_bytes
+                    + len(role.discriminator)
                     > capabilities.datagram_bytes
                 ):
                     raise ValueError(f"{role.name}: datagram budget exceeded")
@@ -132,7 +145,10 @@ def link_session(binding, capabilities: BindingCapabilities, *, registry=None) -
         else:
             raise ValueError(f"{protocol.name}: no record mapping")
         plans[token] = ProtocolPlan(
-            protocol, MappingProxyType(records), MappingProxyType(factories)
+            protocol,
+            MappingProxyType(records),
+            MappingProxyType(factories),
+            MappingProxyType(pipelines),
         )
     return SessionPlans(candidates, negotiation, MappingProxyType(plans))
 

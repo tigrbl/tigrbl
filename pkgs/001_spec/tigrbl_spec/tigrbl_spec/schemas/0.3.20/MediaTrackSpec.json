@@ -1,0 +1,55 @@
+{
+  "$defs": {
+    "MediaTrackSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.media:MediaTrackSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "MediaTrackSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "MediaTrackSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "codec": {
+      "type": "object"
+    },
+    "format": {
+      "type": "object"
+    },
+    "spec_kind": {
+      "const": "MediaTrackSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:MediaTrackSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    },
+    "track_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type",
+    "track_id",
+    "codec",
+    "format"
+  ],
+  "title": "MediaTrackSpec",
+  "type": "object"
+}

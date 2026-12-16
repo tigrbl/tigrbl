@@ -9,9 +9,11 @@ version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
-dependencies = ["tigrbl-codec-bytes>=0.4.2"]
+dependencies = [
+    "tigrbl-codec-base>=0.4.0","tigrbl-codec-bytes>=0.4.2"]
 
 [tool.uv.sources]
+tigrbl-codec-base = { workspace = true }
 tigrbl-codec-bytes = { workspace = true }
 
 [tool.readme_standards]

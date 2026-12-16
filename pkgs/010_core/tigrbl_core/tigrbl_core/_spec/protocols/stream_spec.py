@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..framing import DatagramFramingSpec, RecordSpec
+from ..pipelines import StreamPipelineSpec
 from ..serde import SerdeMixin
 from .message_spec import ProtocolMessageSpec
 
@@ -14,6 +15,7 @@ class ProtocolStreamSpec(SerdeMixin):
     record: RecordSpec
     identification: str = "preamble"
     messages: tuple[ProtocolMessageSpec, ...] = ()
+    pipeline: StreamPipelineSpec | None = None
 
     def __post_init__(self):
         if not self.name or self.direction not in ("unidirectional", "bidirectional"):

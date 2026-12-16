@@ -136,7 +136,7 @@ class RecordStream(StreamInbox, BoundStream):
             self.shared.get("_bound_hooks")
         )
         self.capabilities = frozenset(
-            ("receive", "send", "finish", "cancel")
+            ("receive", "send", "flush", "finish", "cancel")
             if self.bidi
             else ("receive", "cancel")
         )
@@ -145,7 +145,9 @@ class RecordStream(StreamInbox, BoundStream):
         )
         self.encode = factories.bind_encoder(self.stream_id) if self.bidi else None
         self.data_send = (
-            webtransport_data_sender(env.send) if self.bidi and not self.observed else None
+            webtransport_data_sender(env.send)
+            if self.bidi and not self.observed
+            else None
         )
         self.receive_record = None
         self.on_close = None
@@ -220,6 +222,8 @@ class RecordStream(StreamInbox, BoundStream):
         if not self.bidi:
             raise RuntimeError("stream is receive-only")
         data = self.encode(value)
+        if state.pipeline and not data:
+            return
         if self.data_send is None:
             await self._write(data, True)
             return
@@ -231,6 +235,13 @@ class RecordStream(StreamInbox, BoundStream):
         event["more"] = True
         await self.data_send(event)
 
+    async def flush(self):
+        if not self.bidi or self.closed or self.flow.send_finished:
+            raise RuntimeError("stream is not writable")
+        data = self.factories.drain(self.stream_id)
+        if data:
+            await self._write(data, True)
+
     async def finish(self):
         state = self.factories.states.get(self.stream_id)
         if (
@@ -239,8 +250,13 @@ class RecordStream(StreamInbox, BoundStream):
             and state is not None
             and not state.send_finished
         ):
+            trailer = (
+                self.factories.drain(self.stream_id, final=True)
+                if state.pipeline
+                else b""
+            )
             state.send_finished = True
-            await self._write(b"", False)
+            await self._write(trailer, False)
         if self.ended and self.on_close is not None:
             self.abort()
 
@@ -256,9 +272,9 @@ class RecordStream(StreamInbox, BoundStream):
         self.factories.release(self.stream_id)
 
 
-
 class RawByteStream(RecordStream):
     """Transport fragments have no independent identity or record prefix."""
+
     def __init__(self, env, ctx, event, factories, capacity, policy):
         super().__init__(env, ctx, event, factories, capacity)
         self.policy = policy
@@ -272,7 +288,10 @@ class RawByteStream(RecordStream):
         self.buffered += len(data)
         if self.buffered > self.policy.max_buffer_bytes:
             raise BufferError("transfer buffer full")
-        if self.policy.max_transfer_bytes is not None and self.bytes_received > self.policy.max_transfer_bytes:
+        if (
+            self.policy.max_transfer_bytes is not None
+            and self.bytes_received > self.policy.max_transfer_bytes
+        ):
             raise ValueError("transfer too large")
         return (bytes(data),)
 

@@ -181,15 +181,25 @@ class StreamOperations:
             state.send_finished = True
         else:
             state.receive_finished = True
-            self.factories.active[stream_id][1].framer.abort()
+            reader = self.factories.active[stream_id][1]
+            (reader if state.pipeline else reader.framer).abort()
         if factory.stream.direction == "unidirectional" or (
             state.send_finished and state.receive_finished
         ):
             self.factories.release(stream_id)
 
+    def flush_stream(self, stream_id):
+        self._direction(stream_id, sending=True)
+        return self.factories.drain(stream_id)
+
     def finish_stream(self, stream_id):
+        self._direction(stream_id, sending=True)
+        data = self.factories.drain(stream_id, final=True)
         self._finish(stream_id, sending=True)
-        return dict(action="finish_stream", stream_id=stream_id)
+        result = dict(action="finish_stream", stream_id=stream_id)
+        if data:
+            result["data"] = data
+        return result
 
     def stop_sending(self, stream_id, *, code=None):
         result = _termination("stop_sending", dict(stream_id=stream_id, code=code))
@@ -233,6 +243,7 @@ _SESSION = {
         "cancel_stream",
         "read_stream",
         "write_stream",
+        "flush_stream",
         "finish_stream",
         "stop_sending",
         "pause_stream",

@@ -1,0 +1,54 @@
+{
+  "$defs": {
+    "AudioFormatSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.media:AudioFormatSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "AudioFormatSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "AudioFormatSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "channels": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "sample_format": {
+      "type": "string"
+    },
+    "sample_rate": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "spec_kind": {
+      "const": "AudioFormatSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:AudioFormatSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "AudioFormatSpec",
+  "type": "object"
+}

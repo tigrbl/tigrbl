@@ -73,6 +73,22 @@ same_layer_dependencies = "allowed"
 allowed_dependency_layers = ["010_core", "013_application_framing", "014_framing"]
 
 [[layers]]
+id = "016_containers"
+order = 16
+path = "pkgs/016_containers"
+description = "Container providers for structured byte streams."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["010_core"]
+
+[[layers]]
+id = "017_buffering"
+order = 17
+path = "pkgs/017_buffering"
+description = "Bounded retention and independent stream cursors."
+same_layer_dependencies = "allowed"
+allowed_dependency_layers = ["010_core"]
+
+[[layers]]
 id = "020_base"
 order = 20
 path = "pkgs/020_base"
@@ -94,7 +110,7 @@ order = 40
 path = "pkgs/040_atoms"
 description = "Execution steps for ingress, validation, storage, transactions, and egress."
 same_layer_dependencies = "allowed"
-allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "011_codecs", "014_framing", "015_protocols", "020_base", "030_orm"]
+allowed_dependency_layers = ["000_typing", "001_spec", "002_model", "010_core", "011_codecs", "014_framing", "015_protocols", "016_containers", "017_buffering", "020_base", "030_orm"]
 
 [[layers]]
 id = "045_kernel"
@@ -266,13 +282,157 @@ path = "pkgs/010_core/tigrbl_migrations"
 ecosystem = "pypi"
 
 [[packages]]
+id = "tigrbl_codec_base"
+name = "tigrbl-codec-base"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_base"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_codec_gzip"
+name = "tigrbl-codec-gzip"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_gzip"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_base64"
+name = "tigrbl-codec-base64"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_base64"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_zstd"
+name = "tigrbl-codec-zstd"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_zstd"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_pcm"
+name = "tigrbl-codec-pcm"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_pcm"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_opus"
+name = "tigrbl-codec-opus"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_opus"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_aac"
+name = "tigrbl-codec-aac"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_aac"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_flac"
+name = "tigrbl-codec-flac"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_flac"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_mp3"
+name = "tigrbl-codec-mp3"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_mp3"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_vorbis"
+name = "tigrbl-codec-vorbis"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_vorbis"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_vp8"
+name = "tigrbl-codec-vp8"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_vp8"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_vp9"
+name = "tigrbl-codec-vp9"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_vp9"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_h264"
+name = "tigrbl-codec-h264"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_h264"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_h265"
+name = "tigrbl-codec-h265"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_h265"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_av1"
+name = "tigrbl-codec-av1"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_av1"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
+id = "tigrbl_codec_mjpeg"
+name = "tigrbl-codec-mjpeg"
+layer = "011_codecs"
+order = 0
+path = "pkgs/011_codecs/tigrbl_codec_mjpeg"
+ecosystem = "pypi"
+dependencies = ["tigrbl_codec_base"]
+
+[[packages]]
 id = "tigrbl_codecs"
 name = "tigrbl-codecs"
 layer = "011_codecs"
 order = 0
 path = "pkgs/011_codecs/tigrbl_codecs"
 ecosystem = "pypi"
-dependencies = ["tigrbl_codec_text", "tigrbl_codec_bytes", "tigrbl_codec_json", "tigrbl_core"]
+dependencies = ["tigrbl_codec_base", "tigrbl_codec_base64", "tigrbl_codec_bytes", "tigrbl_codec_gzip", "tigrbl_codec_json", "tigrbl_codec_pcm", "tigrbl_codec_text", "tigrbl_codec_zstd", "tigrbl_core"]
 
 [[packages]]
 id = "tigrbl_codec_bytes"
@@ -344,7 +504,7 @@ layer = "011_codecs"
 order = 0
 path = "pkgs/011_codecs/tigrbl_codec_text"
 ecosystem = "pypi"
-dependencies = ["tigrbl_codec_bytes"]
+dependencies = ["tigrbl_codec_base", "tigrbl_codec_bytes"]
 
 [[packages]]
 id = "tigrbl_framing"
@@ -353,7 +513,7 @@ layer = "014_framing"
 order = 0
 path = "pkgs/014_framing/tigrbl_framing"
 ecosystem = "pypi"
-dependencies = ["tigrbl_codecs", "tigrbl_core", "tigrbl_framing_app_frame", "tigrbl_framing_base", "tigrbl_framing_datagram", "tigrbl_framing_delimiter", "tigrbl_framing_fixed_size", "tigrbl_framing_length_prefixed", "tigrbl_framing_multipart", "tigrbl_framing_jsonrpc", "tigrbl_framing_ndjson", "tigrbl_framing_sse", "tigrbl_framing_stream", "tigrbl_framing_varint_length", "tigrbl_framing_whole_message"]
+dependencies = ["tigrbl_codecs", "tigrbl_core", "tigrbl_framing_app_frame", "tigrbl_framing_base", "tigrbl_framing_datagram", "tigrbl_framing_delimiter", "tigrbl_framing_fixed_size", "tigrbl_framing_header", "tigrbl_framing_jsonrpc", "tigrbl_framing_length_prefixed", "tigrbl_framing_media", "tigrbl_framing_multipart", "tigrbl_framing_ndjson", "tigrbl_framing_sse", "tigrbl_framing_stream", "tigrbl_framing_varint_length", "tigrbl_framing_whole_message"]
 
 [[packages]]
 id = "tigrbl_framing_app_frame"
@@ -363,6 +523,24 @@ order = 0
 path = "pkgs/013_application_framing/tigrbl_framing_app_frame"
 ecosystem = "pypi"
 dependencies = ["tigrbl_framing_base", "tigrbl_core"]
+
+[[packages]]
+id = "tigrbl_framing_header"
+name = "tigrbl-framing-header"
+layer = "012_record_framing"
+order = 0
+path = "pkgs/012_record_framing/tigrbl_framing_header"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core", "tigrbl_framing_base"]
+
+[[packages]]
+id = "tigrbl_framing_media"
+name = "tigrbl-framing-media"
+layer = "013_application_framing"
+order = 0
+path = "pkgs/013_application_framing/tigrbl_framing_media"
+ecosystem = "pypi"
+dependencies = ["tigrbl_core"]
 
 [[packages]]
 id = "tigrbl_framing_jsonrpc"
@@ -482,6 +660,141 @@ ecosystem = "pypi"
 dependencies = ["tigrbl_framing_jsonrpc"]
 
 [[packages]]
+id = "tigrbl_container_base"
+name = "tigrbl-container-base"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_base"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_container_webm"
+name = "tigrbl-container-webm"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_webm"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_matroska"
+name = "tigrbl-container-matroska"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_matroska"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_mp4"
+name = "tigrbl-container-mp4"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_mp4"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_ogg"
+name = "tigrbl-container-ogg"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_ogg"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_mpegts"
+name = "tigrbl-container-mpegts"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_mpegts"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_wav"
+name = "tigrbl-container-wav"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_wav"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_zip"
+name = "tigrbl-container-zip"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_zip"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_tar"
+name = "tigrbl-container-tar"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_tar"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_container_parquet"
+name = "tigrbl-container-parquet"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_container_parquet"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base"]
+
+[[packages]]
+id = "tigrbl_containers"
+name = "tigrbl-containers"
+layer = "016_containers"
+order = 0
+path = "pkgs/016_containers/tigrbl_containers"
+ecosystem = "pypi"
+dependencies = ["tigrbl_container_base", "tigrbl_container_tar", "tigrbl_container_webm", "tigrbl_container_zip"]
+
+[[packages]]
+id = "tigrbl_buffer_base"
+name = "tigrbl-buffer-base"
+layer = "017_buffering"
+order = 0
+path = "pkgs/017_buffering/tigrbl_buffer_base"
+ecosystem = "pypi"
+dependencies = []
+
+[[packages]]
+id = "tigrbl_buffer_ring"
+name = "tigrbl-buffer-ring"
+layer = "017_buffering"
+order = 0
+path = "pkgs/017_buffering/tigrbl_buffer_ring"
+ecosystem = "pypi"
+dependencies = ["tigrbl_buffer_base"]
+
+[[packages]]
+id = "tigrbl_buffer_fifo"
+name = "tigrbl-buffer-fifo"
+layer = "017_buffering"
+order = 0
+path = "pkgs/017_buffering/tigrbl_buffer_fifo"
+ecosystem = "pypi"
+dependencies = ["tigrbl_buffer_base"]
+
+[[packages]]
+id = "tigrbl_buffering"
+name = "tigrbl-buffering"
+layer = "017_buffering"
+order = 0
+path = "pkgs/017_buffering/tigrbl_buffering"
+ecosystem = "pypi"
+dependencies = ["tigrbl_buffer_base", "tigrbl_buffer_fifo", "tigrbl_buffer_ring"]
+
+[[packages]]
 id = "tigrbl_base"
 name = "tigrbl-base"
 layer = "020_base"
@@ -508,7 +821,7 @@ layer = "040_atoms"
 order = 0
 path = "pkgs/040_atoms/tigrbl_atoms"
 ecosystem = "pypi"
-dependencies = ["tigrbl_codecs", "tigrbl_core", "tigrbl_framing", "tigrbl_protocols", "tigrbl_typing"]
+dependencies = ["tigrbl_buffering", "tigrbl_codecs", "tigrbl_containers", "tigrbl_core", "tigrbl_framing", "tigrbl_protocols", "tigrbl_typing"]
 
 [packages.metadata.tigrbl.legacy_dependency_exceptions]
 tigrbl_ops_olap = "Existing atom test/runtime coupling predates this layer index and must be removed separately."

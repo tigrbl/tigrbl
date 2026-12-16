@@ -15,9 +15,12 @@ import tigrbl_framing_multipart as multipart
 import tigrbl_framing_jsonrpc as jsonrpc
 import tigrbl_framing_ndjson as ndjson
 import tigrbl_framing_sse as sse
+import tigrbl_framing_media as media
+import tigrbl_framing_header as header
 
 RECORD_PROVIDERS = MappingProxyType(
     {
+        header.HeaderFramingSpec: header,
         framing.DatagramFramingSpec: datagram,
         framing.WholeMessageFramingSpec: whole_message,
         framing.StreamRecordFramingSpec: stream,
@@ -34,6 +37,7 @@ APPLICATION_PROVIDERS = MappingProxyType(
         **{cls: multipart for cls in framing.MULTIPART_SPEC_BY_KIND.values()},
         framing.JsonRpcFramingSpec: jsonrpc,
         framing.NdjsonFramingSpec: ndjson,
+        media.MediaFramingSpec: media,
         framing.SseFramingSpec: sse,
     }
 )

@@ -16,6 +16,8 @@ Higher-layer dependencies require a reason in the source package's
 entries against the runtime declarations in `pyproject.toml`. The shared
 schema validates the acyclic dependency graph recorded in `dependencies`.
 
+See [Stateful record streams](STREAM_PIPELINES.md) for the stream factory lifecycle and package wiring.
+
 ## Layers
 
 | Layer | Title | Packages |
@@ -24,6 +26,13 @@ schema validates the acyclic dependency graph recorded in `dependencies`.
 | 01 | Spec | `tigrbl_spec` |
 | 02 | Model | `tigrbl_model` |
 | 10 | Core | `tigrbl_core`, `tigrbl_migrations` |
+| 11 | Codecs | `tigrbl_codecs`, `tigrbl_codec_bytes`, `tigrbl_codec_cbor`, `tigrbl_codec_fixed`, `tigrbl_codec_json`, `tigrbl_codec_orjson`, `tigrbl_codec_msgpack`, `tigrbl_codec_protobuf`, `tigrbl_codec_text` |
+| 12 | Record framing | `tigrbl_framing_header`, `tigrbl_framing_base`, `tigrbl_framing_datagram`, `tigrbl_framing_delimiter`, `tigrbl_framing_fixed_size`, `tigrbl_framing_length_prefixed`, `tigrbl_framing_stream`, `tigrbl_framing_varint_length`, `tigrbl_framing_whole_message` |
+| 13 | Application framing | `tigrbl_framing_app_frame`, `tigrbl_framing_jsonrpc`, `tigrbl_framing_multipart`, `tigrbl_framing_sse` |
+| 14 | Framing composition | `tigrbl_framing`, `tigrbl_framing_ndjson` |
+| 15 | Protocols | `tigrbl_protocols` |
+| 16 | Containers | `tigrbl_containers` |
+| 17 | Buffering | `tigrbl_buffering` |
 | 20 | Base | `tigrbl_base` |
 | 30 | ORM | `tigrbl_orm` |
 | 40 | Atoms | `tigrbl_atoms` |
