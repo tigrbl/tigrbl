@@ -363,8 +363,98 @@ async def h3test(app, kind, mode, size):
         tmp.cleanup()
 
 
+async def wt_transfers(root):
+    # Only the optional laboratory probe needs the companion repository fixtures.
+    sys.path.insert(0, str(root.resolve()))
+    from tests.support.webtransport_bidi import _start_wt_server, probe_wt_stream
+
+    async def upload(ctx):
+        size = 0
+        received = []
+        async for block in ctx.stream:
+            size += len(block)
+            if mode == "buffered":
+                received.append(block)
+        assert size == len(payload)
+        if received:
+            assert b"".join(received) == payload
+        return {"ok": True}
+
+    async def download(ctx):
+        for block in parts:
+            yield block
+
+    for mode, direction in (
+        ("incremental", "upload"),
+        ("incremental", "download"),
+        ("buffered", "upload"),
+    ):
+        up = direction == "upload"
+        op = (ops.upload if up else ops.download)(
+            path="/wt", carriers=("webtransport",), handler=upload if up else download
+        )
+        server, port, cert, tmp = await _start_wt_server(TigrblApp(ops=(op,)))
+        times = []
+        started = 0
+        calls = 0
+        previous = sys.getprofile()
+
+        def count(frame, event, arg):
+            nonlocal calls
+            if event == "call":
+                calls += 1
+
+        def measure(start):
+            nonlocal started
+            if start:
+                if len(times) == 8:
+                    sys.setprofile(count)
+                started = clock()
+            else:
+                if len(times) == 8:
+                    sys.setprofile(previous)
+                times.append((clock() - started) / 1000)
+
+        try:
+            async with asyncio.timeout(45):
+                result = await probe_wt_stream(
+                    "127.0.0.1",
+                    port,
+                    trusted_certificates=[cert],
+                    child_payloads=((payload if up else b""),) * 9,
+                    measure_child=measure,
+                )
+            assert len(result.stream_bodies) == len(times) == 9
+            assert all(
+                json.loads(v)["ok"] if up else v == payload
+                for v in result.stream_bodies.values()
+            )
+            print(
+                "Tigrcorn",
+                "Tigrbl",
+                "WT-lab-1048576",
+                mode,
+                direction,
+                round(median(times[2:8]), 1),
+                calls,
+                6,
+                *([""] * len(groups)),
+                sep=",",
+                file=out,
+                flush=True,
+            )
+        finally:
+            sys.setprofile(previous)
+            await server.close()
+            tmp.cleanup()
+
+
 async def main():
     global payload, parts
+    if options.wt_root:
+        parts = [payload[i : i + 900] for i in range(0, len(payload), 900)]
+        await wt_transfers(options.wt_root)
+        return
     if not options.h3_only:
         for mode in ("buffered", "incremental"):
             await live("Tigrcorn", "Tigrbl", mode)
@@ -388,6 +478,11 @@ if __name__ == "__main__":
     parser.add_argument("--chunk-kib", type=int, choices=[64, 256], default=64)
     parser.add_argument("--h3-only", action="store_true")
     parser.add_argument("--h3-kib", type=int, choices=[32, 1024], default=32)
+    parser.add_argument(
+        "--wt-root",
+        type=Path,
+        help="Run persistent WT using the Tigrcorn checkout at this path",
+    )
     options = parser.parse_args()
     logging.disable(logging.WARNING)
     chunk_size = options.chunk_kib * 1024
