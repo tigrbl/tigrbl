@@ -204,3 +204,52 @@ async def test_slow_upload_does_not_block_other_ws_upload():
         2,
     )
     assert order == [b"b", b"a"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("capacity", [1, 2, 5, 16])
+async def test_ws_credit_replenishment_is_bounded_and_progresses(capacity):
+    from tigrbl_core._spec import TransferSpec
+
+    grants = asyncio.Queue()
+    complete = asyncio.Event()
+    received = []
+
+    async def upload(ctx):
+        async for data in ctx.stream:
+            received.append(data)
+        return {"ok": True}
+
+    op = ops.upload(
+        path="/credit", handler=upload, carriers=("ws",),
+        transfer=TransferSpec(chunk_size=64, max_buffer_bytes=64 * capacity),
+    )
+    app = TigrblApp(ops=(op,))
+
+    async def events():
+        yield dict(type="websocket.connect")
+        yield dict(type="websocket.receive", bytes=pack("!IB", 1, 0))
+        credit = await grants.get()
+        assert credit == capacity
+        for n in range(40):
+            if not credit:
+                credit = await grants.get()
+                assert credit == max(1, capacity // 2)
+            credit -= 1
+            yield dict(type="websocket.receive", bytes=pack("!IBB", 1, 1, n))
+        yield dict(type="websocket.receive", bytes=pack("!IB", 1, 2))
+        await complete.wait()
+        yield dict(type="websocket.disconnect", code=1000)
+
+    async def send(event):
+        data = event.get("bytes", b"")
+        assert data != pack("!IB", 1, 5)
+        if data.startswith(pack("!IB", 1, 4)):
+            grants.put_nowait(data[5])
+        elif data == pack("!IB", 1, 2):
+            complete.set()
+
+    scope = dict(type="websocket", scheme="ws", path="/credit", headers=[],
+                 query_string=b"", state={}, subprotocols=["tigrbl.bytes.v1"])
+    await asyncio.wait_for(app(scope, events().__anext__, send), 3)
+    assert b"".join(received) == bytes(range(40))

@@ -3,6 +3,7 @@
 import asyncio
 from contextvars import copy_context
 from functools import partial
+from io import BytesIO
 
 PART_SIZE = 5 * 1024 * 1024
 
@@ -27,7 +28,7 @@ class MultipartWriter:
         self.engine = engine
         self.params = dict(Bucket=engine.bucket, Key=engine.object_key(key))
         self.parts = []
-        self.pending = bytearray()
+        self.pending = BytesIO()
         self.closed = False
         self.total = 0
 
@@ -42,10 +43,10 @@ class MultipartWriter:
             self.params["UploadId"] = response["UploadId"]
         number = len(self.parts) + 1
         result = client.upload_part(
-            **self.params, PartNumber=number, Body=bytes(self.pending)
+            **self.params, PartNumber=number, Body=self.pending.getvalue()
         )
         self.parts.append(dict(PartNumber=number, ETag=result["ETag"]))
-        self.pending.clear()
+        self.pending = BytesIO()
 
     async def write(self, chunk):
         if self.closed or self.sealed:
@@ -53,23 +54,23 @@ class MultipartWriter:
         data = memoryview(chunk)
         self.total += len(data)
         while data:
-            size = min(PART_SIZE - len(self.pending), len(data))
-            self.pending.extend(data[:size])
+            size = min(PART_SIZE - self.pending.tell(), len(data))
+            self.pending.write(data[:size])
             data = data[size:]
-            if len(self.pending) == PART_SIZE:
+            if self.pending.tell() == PART_SIZE:
                 await _sdk(self._send_part)
 
     def _publish(self):
         if not self.parts:
-            self.engine.put_key(self.params["Key"], bytes(self.pending))
+            self.engine.put_key(self.params["Key"], self.pending.getvalue())
         else:
-            if self.pending:
+            if self.pending.tell():
                 self._send_part()
             self.engine.client.complete_multipart_upload(
                 **self.params, MultipartUpload={"Parts": self.parts}
             )
         self.closed = True
-        self.pending.clear()
+        self.pending.close()
 
     async def finish(self):
         if self.closed or self.sealed:
@@ -88,12 +89,12 @@ class MultipartWriter:
         if self.closed:
             return
         self.closed = True
-        self.pending.clear()
+        self.pending.close()
         if "UploadId" in self.params:
             await _sdk(self.engine.client.abort_multipart_upload, **self.params)
 
 
-async def read_object(engine, key, chunk_size):
+async def read_object(engine, key, chunk_size, batch_size=1):
     fields = dict(Bucket=engine.bucket, Key=engine.object_key(key))
     body = None
 
@@ -107,9 +108,34 @@ async def read_object(engine, key, chunk_size):
             finished.close()
         return chunk
 
+    def read_batch():
+        chunks = []
+        for _ in range(batch_size):
+            chunk = read_chunk()
+            if not chunk:
+                break
+            chunks.append(chunk)
+            if len(chunk) < chunk_size:
+                break
+        return chunks
+
     try:
-        while chunk := await _sdk(read_chunk):
-            yield chunk
+        # First-byte latency and cancellation are independent of batch size.
+        first = await _sdk(read_chunk)
+        if not first:
+            return
+        yield first
+        del first
+        if batch_size == 1:
+            while chunk := await _sdk(read_chunk):
+                yield chunk
+        else:
+            while body is not None:
+                chunks = await _sdk(read_batch)
+                for chunk in chunks:
+                    yield chunk
+                    del chunk
+                del chunks
     finally:
         if body is not None:
             await _sdk(body.close)

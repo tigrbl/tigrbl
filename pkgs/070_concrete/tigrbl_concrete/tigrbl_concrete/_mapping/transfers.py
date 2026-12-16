@@ -163,16 +163,18 @@ def provider_handler(op, model, table=None, owner=None):
             limit = min(limit, policy.max_transfer_bytes)
         if op.target == "upload":
 
+            from io import BytesIO
+
             async def store(ctx):
-                data = bytearray()
+                data = BytesIO()
                 async for chunk in ctx.stream:
-                    if len(data) + len(chunk) > limit:
+                    if data.tell() + len(chunk) > limit:
                         raise ValueError("upload exceeds buffer limit")
-                    data.extend(chunk)
-                result = bound(ctx._raw_db, key(ctx), bytes(data))
+                    data.write(chunk)
+                result = bound(ctx._raw_db, key(ctx), data.getvalue())
                 if isawaitable(result):
                     await result
-                return {"size": len(data)}
+                return {"size": data.tell()}
 
             return store
 
@@ -198,6 +200,17 @@ def provider_handler(op, model, table=None, owner=None):
             return await write_transfer(ctx.stream, bound(ctx._raw_db, key(ctx)))
 
         return upload
+
+    # Bind once. Third-party readers keep their existing chunk-only contract.
+    from inspect import signature
+    from functools import partial
+
+    try:
+        parameters = signature(bound).parameters
+    except (ValueError, TypeError):
+        parameters = {}
+    if "max_buffer_bytes" in parameters:
+        bound = partial(bound, max_buffer_bytes=policy.max_buffer_bytes)
 
     def download(ctx):
         return bound(ctx._raw_db, key(ctx), chunk_size=policy.chunk_size)

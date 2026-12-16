@@ -17,8 +17,12 @@ class TransferLane(LogicalStream):
         self.buffered -= len(chunk)
         self.bytes_received += len(chunk)
         if not self.ended:
-            self.credit += 1
-            await self.control(self.stream_id, _CREDIT, b"\x01")
+            self.consumed += 1
+            if self.consumed >= self.grant:
+                # Publish only consumed slots. Never exceed the initial window.
+                self.credit += self.consumed
+                self.consumed = 0
+                await self.control(self.stream_id, _CREDIT, self.grant_bytes)
         return chunk
 
 
@@ -27,6 +31,9 @@ async def serve_transfers(socket, ctx, policy, execute):
     tasks = {}
     lock = asyncio.Lock()
     capacity = min(255, policy.max_buffer_bytes // policy.chunk_size)
+
+    grant = max(1, capacity // 2)
+    grant_bytes = bytes([grant])
 
     async def control(key, kind, data=b""):
         async with lock:
@@ -73,6 +80,9 @@ async def serve_transfers(socket, ctx, policy, execute):
                     raise ValueError("invalid transfer open")
                 lane = lanes[key] = TransferLane(key, capacity, write)
                 lane.credit = capacity
+                lane.grant = grant
+                lane.grant_bytes = grant_bytes
+                lane.consumed = 0
                 lane.control = control
                 lane.bytes_received = lane.buffered = 0
                 await control(key, _CREDIT, bytes([capacity]))
