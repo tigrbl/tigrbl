@@ -31,7 +31,7 @@ class S3Session(EngineSessionBase):
             self._writers.append(writer)
         return writer
 
-    def open_reader(self, key: str, *, chunk_size: int = 65536):
+    def open_reader(self, key: str, *, chunk_size: int = 65536, max_buffer_bytes: int | None = None):
         from .transfers import read_object
 
         self._require_open_session()
@@ -39,7 +39,11 @@ class S3Session(EngineSessionBase):
             raise ValueError("expected a positive chunk size")
         if self._puts or self._deletes or self._writers:
             raise RuntimeError("streaming reads require a clean session")
-        return read_object(self.engine, key, chunk_size)
+        if max_buffer_bytes is None:
+            max_buffer_bytes = chunk_size
+        if type(max_buffer_bytes) is not int or max_buffer_bytes < chunk_size:
+            raise ValueError("invalid reader buffer budget")
+        return read_object(self.engine, key, chunk_size, min(4, max_buffer_bytes // chunk_size))
 
     def put_object(self, key: str, data: bytes | bytearray | memoryview) -> str:
         self._require_write()

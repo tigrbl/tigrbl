@@ -93,7 +93,7 @@ class MultipartWriter:
             await _sdk(self.engine.client.abort_multipart_upload, **self.params)
 
 
-async def read_object(engine, key, chunk_size):
+async def read_object(engine, key, chunk_size, batch_size=1):
     fields = dict(Bucket=engine.bucket, Key=engine.object_key(key))
     body = None
 
@@ -107,9 +107,34 @@ async def read_object(engine, key, chunk_size):
             finished.close()
         return chunk
 
+    def read_batch():
+        chunks = []
+        for _ in range(batch_size):
+            chunk = read_chunk()
+            if not chunk:
+                break
+            chunks.append(chunk)
+            if len(chunk) < chunk_size:
+                break
+        return chunks
+
     try:
-        while chunk := await _sdk(read_chunk):
-            yield chunk
+        # First-byte latency and cancellation are independent of batch size.
+        first = await _sdk(read_chunk)
+        if not first:
+            return
+        yield first
+        del first
+        if batch_size == 1:
+            while chunk := await _sdk(read_chunk):
+                yield chunk
+        else:
+            while body is not None:
+                chunks = await _sdk(read_batch)
+                for chunk in chunks:
+                    yield chunk
+                    del chunk
+                del chunks
     finally:
         if body is not None:
             await _sdk(body.close)

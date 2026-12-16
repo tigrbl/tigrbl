@@ -199,6 +199,17 @@ def provider_handler(op, model, table=None, owner=None):
 
         return upload
 
+    # Bind once. Third-party readers keep their existing chunk-only contract.
+    from inspect import signature
+    from functools import partial
+
+    try:
+        parameters = signature(bound).parameters
+    except (ValueError, TypeError):
+        parameters = {}
+    if "max_buffer_bytes" in parameters:
+        bound = partial(bound, max_buffer_bytes=policy.max_buffer_bytes)
+
     def download(ctx):
         return bound(ctx._raw_db, key(ctx), chunk_size=policy.chunk_size)
 
