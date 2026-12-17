@@ -12,4 +12,4 @@ __all__ = [
     "build_memdedupe",
     "register",
 ]
-__version__ = "0.4.6"
+__version__ = "0.4.8"
