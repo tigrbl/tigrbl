@@ -79,6 +79,7 @@ tigrbl = { workspace = true }
 "tigrbl-examples" = { workspace = true }
 tigrbl_client = { workspace = true }
 tigrbl_engine_postgres = { workspace = true }
+tigrbl_engine_s3 = { workspace = true }
 tigrbl_engine_sqlite = { workspace = true }
 
 [tool.pytest.ini_options]
@@ -165,6 +166,7 @@ dev = [
     "index-toml-contracts==0.3.0",
     "tigrbl_codec_orjson>=0.4.1",
     "tigrbl_engine_postgres",
+    "tigrbl_engine_s3",
     "tigrbl_engine_sqlite",
     "fastapi==0.136.0",
     "uvicorn",
