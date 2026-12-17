@@ -7521,6 +7521,7 @@ dev = [
     { name = "pytest-timeout" },
     { name = "readme-standards" },
     { name = "ruff" },
+    { name = "tigrbl-container-wav" },
 ]
 
 [package.metadata]
@@ -7538,6 +7539,7 @@ dev = [
     { name = "pytest-timeout", specifier = ">=2.3" },
     { name = "readme-standards", marker = "python_full_version >= '3.11'", specifier = "==0.1.3" },
     { name = "ruff", specifier = ">=0.9" },
+    { name = "tigrbl-container-wav", editable = "pkgs/016_containers/tigrbl_container_wav" },
 ]
 
 [[package]]
