@@ -107,6 +107,20 @@ def _build_schema(
     table_cols: Iterable[Any] = tuple(table.columns) if table is not None else ()
     specs: Dict[str, Any] = ColumnSpec.collect(orm_cls)
 
+    # Bulk operations may share a model for input and output. An internal
+    # sensitive field must be allowed in both directions before it can be
+    # included in a shared model. Apply this before either storage pass.
+    if verb in {"bulk_create", "bulk_update", "bulk_replace", "bulk_delete"}:
+        exclude = set(exclude or ())
+        for column_name, column_spec in specs.items():
+            policy = getattr(column_spec, "io", None)
+            if not getattr(policy, "sensitive", False):
+                continue
+            inbound = getattr(policy, "in_verbs", ()) or ()
+            outbound = getattr(policy, "out_verbs", ()) or ()
+            if verb not in inbound or verb not in outbound:
+                exclude.add(column_name)
+
     if not table_cols:
         for attr_name, spec in specs.items():
             storage = getattr(spec, "storage", None)
