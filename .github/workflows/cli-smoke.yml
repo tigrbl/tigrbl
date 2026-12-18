@@ -72,5 +72,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
           typing: 'false'
 
+      - name: Check release version contracts
+        if: matrix.python-version == '3.11'
+        run: uv run --no-sync python -m pytest --noconftest -q tools/release/tests/test_module_release_versions.py
+
       - name: Run CLI smoke and server-compat tests
         run: uv run --no-sync python -m pytest --noconftest -q pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_srv.py -p no:cacheprovider

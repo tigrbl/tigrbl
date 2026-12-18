@@ -1,3 +1,6 @@
+from importlib.metadata import PackageNotFoundError as _PackageNotFoundError
+from importlib.metadata import version as _distribution_version
+
 from .engine import S3FSEngine, s3fs_capabilities, s3fs_engine
 from .session import S3FSSession
 
@@ -16,7 +19,15 @@ def register() -> None:
     register_engine("s3fs", _Registration())
 
 
-__version__ = "0.4.8"
+try:
+    __version__ = _distribution_version("tigrbl_engine_s3fs")
+except _PackageNotFoundError:
+    # Source-only checkouts do not have installed distribution metadata.
+    import tomllib as _tomllib
+    from pathlib import Path as _Path
+
+    with (_Path(__file__).resolve().parents[2] / "pyproject.toml").open("rb") as _manifest:
+        __version__ = _tomllib.load(_manifest)["project"]["version"]
 __all__ = [
     "S3FSEngine",
     "S3FSSession",

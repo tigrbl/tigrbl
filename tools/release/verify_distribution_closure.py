@@ -25,10 +25,16 @@ def verify_wheel(
     uv: str, wheel: Path, project: str, constraints: Path, env: dict[str, str]
 ) -> None:
     module = project.replace("-", "_")
-    smoke = f"import importlib; importlib.import_module({module!r})"
+    smoke = f"""
+from importlib import import_module, metadata
+module = import_module({module!r})
+expected = metadata.version({project!r})
+if hasattr(module, "__version__") and module.__version__ != expected:
+    raise ValueError((module.__name__, module.__version__, expected))
+"""
     if module == "tigrbl":
         smoke += (
-            "; from tigrbl import provideTableHandler, create_table_record, "
+            "from tigrbl import provideTableHandler, create_table_record, "
             "database_from_context, payload_from_context, deriveTableSpec, makeOp"
             "; from tigrbl_concrete._concrete._engine_session import EngineSession"
             "; from tigrbl_base._base import EngineSessionBase"

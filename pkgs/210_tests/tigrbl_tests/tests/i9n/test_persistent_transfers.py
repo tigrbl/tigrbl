@@ -5,6 +5,11 @@ import pytest
 from tigrbl import TigrblApp, ops
 
 
+# Events and frame assertions determine completion. Leave room for coverage
+# instrumentation and shared-runner pauses while still detecting deadlocks.
+_DEADLOCK_TIMEOUT = 30
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("carrier", ["ws", "webtransport"])
 @pytest.mark.parametrize("direction", ["upload", "download"])
@@ -139,7 +144,18 @@ async def test_persistent_transfer(carrier, direction, combined, router, managed
         if message["type"] == "webtransport.stream.send" and not message.get("more"):
             gate.set()
 
-    await asyncio.wait_for(app(scope, events().__anext__, send), 2)
+    watchdog = asyncio.timeout(_DEADLOCK_TIMEOUT)
+    try:
+        async with watchdog:
+            await app(scope, events().__anext__, send)
+    except TimeoutError:
+        if not watchdog.expired():
+            raise
+        pytest.fail(
+            f"{carrier} {direction} stalled after {_DEADLOCK_TIMEOUT}s: "
+            f"terminal_frame={gate.is_set()}, chunks_seen={len(seen)}, "
+            f"sent={[frame['type'] for frame in sent]}"
+        )
     assert seen == chunks, sent
     data = (
         b"".join(
@@ -201,7 +217,7 @@ async def test_slow_upload_does_not_block_other_ws_upload():
             events().__anext__,
             send,
         ),
-        2,
+        _DEADLOCK_TIMEOUT,
     )
     assert order == [b"b", b"a"]
 
@@ -251,7 +267,7 @@ async def test_ws_credit_replenishment_is_bounded_and_progresses(capacity):
 
     scope = dict(type="websocket", scheme="ws", path="/credit", headers=[],
                  query_string=b"", state={}, subprotocols=["tigrbl.bytes.v1"])
-    await asyncio.wait_for(app(scope, events().__anext__, send), 3)
+    await asyncio.wait_for(app(scope, events().__anext__, send), _DEADLOCK_TIMEOUT)
     assert b"".join(received) == bytes(range(40))
 
 
@@ -300,5 +316,5 @@ async def test_buffered_ws_download_borrows_only_negotiated_payloads(negotiated)
     scope = dict(type="websocket", scheme="ws", path="/obj/test", headers=[],
                  extensions={"tigr.websocket.segments": {}} if negotiated else {},
                  query_string=b"", state={}, subprotocols=["tigrbl.bytes.v1"])
-    await asyncio.wait_for(app(scope, events().__anext__, send), 3)
+    await asyncio.wait_for(app(scope, events().__anext__, send), _DEADLOCK_TIMEOUT)
     assert b"".join(received) == content

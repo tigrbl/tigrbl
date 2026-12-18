@@ -1,0 +1,41 @@
+{
+  "semver": "stable-patch",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl_model"
+  ],
+  "python": [
+    {
+      "name": "tigrbl_model",
+      "version": "0.4.10",
+      "path": "pkgs/002_model/tigrbl_model/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl_model",
+      "version": "0.4.10",
+      "path": "pkgs/002_model/tigrbl_model/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_model==0.4.10",
+      "name": "tigrbl_model",
+      "version": "0.4.10",
+      "path": "pkgs/002_model/tigrbl_model/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "changed_files": [
+    "pkgs/002_model/tigrbl_model/pyproject.toml"
+  ],
+  "review": {
+    "prepared_commit": "648dac0a2375fec567eb29e43cab9fc23b629f07",
+    "source_tree_sha256": "32f3d03bbfa083871bc50672513717e20ab39553050cb7622a83f74448daffa9"
+  }
+}

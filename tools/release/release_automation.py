@@ -59,6 +59,10 @@ class Version:
         elif segment in {"z", "dev"}:
             segment = "dev"
 
+        if segment == "stable-patch":
+            if self.dev is not None:
+                raise ValueError("use finalize for a development release")
+            return Version(self.major, self.minor, self.patch + 1)
         if segment == "declared":
             return self
         if segment == "finalize":
@@ -588,7 +592,7 @@ def main(argv: list[str] | None = None) -> int:
     bump = subparsers.add_parser("bump")
     bump.add_argument(
         "--semver",
-        choices=["minor", "patch", "dev", "x", "y", "z", "finalize", "declared"],
+        choices=["minor", "patch", "dev", "x", "y", "z", "finalize", "declared", "stable-patch"],
         required=True,
         help=(
             "Canonical bump names are minor, patch, and dev for "
