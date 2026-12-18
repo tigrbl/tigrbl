@@ -196,10 +196,22 @@ async def test_cancel_releases_owned_stream(bench):
     await incoming.put(dict(type="webtransport.connect", session_id="s"))
     await incoming.put(bench.event(plan.encode("x")))
     task = asyncio.create_task(app(scope, incoming.get, AsyncMock()))
-    await asyncio.wait_for(started.wait(), 2)
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
+    # Race startup against app exit so a handler error is never hidden by
+    # the deadlock guard. Startup time under coverage is not a latency test.
+    ready = asyncio.create_task(started.wait())
+    try:
+        async with asyncio.timeout(30):
+            await asyncio.wait((ready, task), return_when=asyncio.FIRST_COMPLETED)
+            if task.done():
+                await task
+                pytest.fail("WebTransport app exited before cancellation")
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        ready.cancel()
+        task.cancel()
+        await asyncio.gather(ready, task, return_exceptions=True)
     assert released.is_set() and "tigrbl.factories" not in scope["state"]
 
 
