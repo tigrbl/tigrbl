@@ -30,11 +30,9 @@ closure --write > "$RUNNER_TEMP/closure.json"
 id=$(jq -er '.release_id' "$RUNNER_TEMP/closure.json")
 ssot validate . --write-report
 ssot registry sync-statuses . --dry-run
-ssot registry sync-statuses .
 ssot release certify . --release-id "$id" --write-report
 ssot release promote . --release-id "$id"
 ssot release publish . --release-id "$id"
-ssot registry sync-statuses .
 ssot validate . --write-report
 ssot registry export . --format json --output .ssot/exports/registry-current.json
 ssot graph export . --format json --output .ssot/exports/graph-current.json

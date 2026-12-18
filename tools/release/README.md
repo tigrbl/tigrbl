@@ -42,8 +42,7 @@ uv run --no-project --python 3.12 --with ssot-registry==0.2.26 \
   python tools/release/ssot_release_closure.py \
   --summary "$PLAN" --prepared-commit "$PREPARED_COMMIT" --write
 uv run --no-project --python 3.12 --with ssot-registry==0.2.26 ssot validate . --write-report
-uv run --no-project --python 3.12 --with ssot-registry==0.2.26 ssot registry sync-statuses .
-```
+uv run --no-project --python 3.12 --with ssot-registry==0.2.26 ```
 
 Set `REVIEWED_PLAN` to a unique `.release-plans/<release>.json` path. Use the
 `release_id` emitted by the SSOT command as `RELEASE_ID`, then run the existing
@@ -54,7 +53,6 @@ ssot() { uv run --no-project --python 3.12 --with ssot-registry==0.2.26 ssot "$@
 ssot release certify . --release-id "$RELEASE_ID" --write-report
 ssot release promote . --release-id "$RELEASE_ID"
 ssot release publish . --release-id "$RELEASE_ID"
-ssot registry sync-statuses .
 ssot validate . --write-report
 ssot registry export . --format json --output .ssot/exports/registry-current.json
 ssot graph export . --format json --output .ssot/exports/graph-current.json
