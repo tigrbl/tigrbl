@@ -1,5 +1,6 @@
 """Pydantic-independent models for Tigrbl."""
 
+from importlib.metadata import PackageNotFoundError as _PackageNotFoundError
 from importlib.metadata import version as _distribution_version
 
 from .config import ConfigDict, ModelConfig
@@ -11,7 +12,15 @@ from .model import BaseModel, Model
 from .root import RootModel
 from .validators import field_validator, model_validator
 
-__version__ = _distribution_version("tigrbl_model")
+try:
+    __version__ = _distribution_version("tigrbl_model")
+except _PackageNotFoundError:
+    # Source-only checkouts do not have installed distribution metadata.
+    import tomllib as _tomllib
+    from pathlib import Path as _Path
+
+    with (_Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as _manifest:
+        __version__ = _tomllib.load(_manifest)["project"]["version"]
 
 __all__ = [
     "AliasChoices",

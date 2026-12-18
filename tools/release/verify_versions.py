@@ -40,10 +40,16 @@ def version_modules(directory, name):
             for alias in node.names
             if alias.name == "version" and alias.asname == "_distribution_version"
         ]
+        fallback = ast.parse(
+            '__version__ = _tomllib.load(_manifest)["project"]["version"]'
+        ).body[0]
+        assignments = [
+            ast.dump(node) for node in ast.walk(tree) if isinstance(node, ast.Assign)
+        ]
         if (
-            len(writes) != 1
+            len(writes) != 1 + int(ast.dump(fallback) in assignments)
             or not imports
-            or not any(ast.dump(node) == ast.dump(expected) for node in tree.body)
+            or ast.dump(expected) not in assignments
         ):
             raise ValueError(f"{path}: derive __version__ from metadata for {name}")
         yield path.parent.name
