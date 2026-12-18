@@ -9,7 +9,7 @@ from .model import BaseModel, Model
 from .root import RootModel
 from .validators import field_validator, model_validator
 
-__version__ = "0.4.6"
+__version__ = "0.4.9"
 
 __all__ = [
     "AliasChoices",
