@@ -1,67 +1,46 @@
-"""Check the release contract without importing optional dependencies."""
+"""Run the same source contract in PR validation and publication."""
 
 from pathlib import Path
-import tomllib
-import ast
+
 import pytest
 
-ROOT = Path(__file__).resolve().parents[3]
+from tools.release.release_automation import Version, python_projects, ROOT
+from tools.release.verify_versions import check_metadata, version_modules
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(
-    "package,relative",
-    [
-        ("pkgs/090_engines/tigrbl_engine_s3fs", "src/tigrbl_engine_s3fs/__init__.py"),
-        (
-            "pkgs/090_engines/tigrbl_engine_membloom",
-            "src/tigrbl_engine_membloom/__init__.py",
-        ),
-        (
-            "pkgs/090_engines/tigrbl_engine_memdedupe",
-            "src/tigrbl_engine_memdedupe/__init__.py",
-        ),
-        ("pkgs/002_model/tigrbl_model", "tigrbl_model/__init__.py"),
-        (
-            "pkgs/090_engines/tigrbl_engine_inmemcache",
-            "src/tigrbl_engine_inmemcache/__init__.py",
-        ),
-        (
-            "pkgs/090_engines/tigrbl_engine_inmemory",
-            "src/tigrbl_engine_inmemory/__init__.py",
-        ),
-        ("pkgs/090_engines/tigrbl_engine_memkv", "src/tigrbl_engine_memkv/__init__.py"),
-        (
-            "pkgs/090_engines/tigrbl_engine_memlru",
-            "src/tigrbl_engine_memlru/__init__.py",
-        ),
-        ("pkgs/001_spec/tigrbl_spec", "tigrbl_spec/__init__.py"),
-        ("pkgs/090_engines/tigrbl_engine_rom", "src/tigrbl_engine_rom/__init__.py"),
-        (
-            "pkgs/090_engines/tigrbl_engine_memrate",
-            "src/tigrbl_engine_memrate/__init__.py",
-        ),
-        (
-            "pkgs/090_engines/tigrbl_engine_mempubsub",
-            "src/tigrbl_engine_mempubsub/__init__.py",
-        ),
-        (
-            "pkgs/090_engines/tigrbl_engine_memqueue",
-            "src/tigrbl_engine_memqueue/__init__.py",
-        ),
-        ("pkgs/090_engines/tigrbl_engine_s3", "src/tigrbl_engine_s3/__init__.py"),
-    ],
-)
-def test_module_release_versions(package, relative):
-    directory = ROOT / package
-    project = tomllib.loads((directory / "pyproject.toml").read_text(encoding="utf-8"))[
-        "project"
-    ]
-    source = ast.parse((directory / relative).read_bytes())
-    values = [
-        ast.literal_eval(node.value)
-        for node in source.body
-        if isinstance(node, ast.Assign)
-        and any(isinstance(t, ast.Name) and t.id == "__version__" for t in node.targets)
-    ]
-    assert values == [project["version"]]
+@pytest.mark.parametrize("project", python_projects(), ids=lambda p: p["name"])
+def test_module_release_versions(project):
+    directory = (ROOT / project["path"]).parent
+    readme = (directory / "README.md").read_text(encoding="utf-8")
+    if "Source version: " in readme:
+        assert f'Source version: {project["version"]}"' in readme
+    modules = list(version_modules(directory, project["name"]))
+    if project["name"] == "tigrbl_model":
+        assert modules == ["tigrbl_model"]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("layout", ["", "src"])
+def test_reject_stale_version(tmp_path: Path, layout):
+    module = tmp_path / layout / "tigrbl_model"
+    module.mkdir(parents=True)
+    (module / "__init__.py").write_text('__version__ = "0.4.6"')
+    with pytest.raises(ValueError, match="derive __version__"):
+        list(version_modules(tmp_path, "tigrbl_model"))
+
+
+@pytest.mark.unit
+def test_reject_stale_distribution():
+    with pytest.raises(ValueError, match="unexpected distribution"):
+        check_metadata(
+            b"Name: tigrbl-model\nVersion: 0.4.9\n",
+            {"name": "tigrbl_model", "version": "0.4.10"},
+        )
+
+
+@pytest.mark.unit
+def test_stable_patch():
+    assert str(Version.parse("0.4.9").bump("stable-patch")) == "0.4.10"
+    with pytest.raises(ValueError, match="finalize"):
+        Version.parse("0.4.10.dev1").bump("stable-patch")

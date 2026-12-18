@@ -1,6 +1,8 @@
 """tigrbl_engine_membloom package."""
 
+from importlib.metadata import version as _distribution_version
+
 __all__ = ["__version__", "register"]
-__version__ = "0.4.8"
+__version__ = _distribution_version("tigrbl_engine_membloom")
 
 from .plugin import register

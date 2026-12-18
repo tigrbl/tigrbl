@@ -1,2 +1,4 @@
+from importlib.metadata import version as _distribution_version
+
 __all__ = ["__version__"]
-__version__ = "0.4.8"
+__version__ = _distribution_version("tigrbl_engine_memqueue")

@@ -1,5 +1,7 @@
 """Tigrbl specification schema catalog and bindings."""
 
+from importlib.metadata import version as _distribution_version
+
 from .schema import (
     CURRENT_SCHEMA_VERSION,
     SCHEMA_VERSION,
@@ -41,4 +43,4 @@ __all__ = [
     "with_identity",
 ]
 
-__version__ = "0.4.10"
+__version__ = _distribution_version("tigrbl_spec")

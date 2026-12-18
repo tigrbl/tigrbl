@@ -1,3 +1,5 @@
+from importlib.metadata import version as _distribution_version
+
 from .dedupe import DedupeSet
 from .engine import DedupeEngine
 from .plugin import build_memdedupe, register
@@ -12,4 +14,4 @@ __all__ = [
     "build_memdedupe",
     "register",
 ]
-__version__ = "0.4.8"
+__version__ = _distribution_version("tigrbl_engine_memdedupe")

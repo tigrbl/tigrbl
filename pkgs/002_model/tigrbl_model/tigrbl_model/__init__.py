@@ -1,5 +1,7 @@
 """Pydantic-independent models for Tigrbl."""
 
+from importlib.metadata import version as _distribution_version
+
 from .config import ConfigDict, ModelConfig
 from .errors import ErrorDetails, ModelUserError, ValidationError
 from .factory import create_model
@@ -9,7 +11,7 @@ from .model import BaseModel, Model
 from .root import RootModel
 from .validators import field_validator, model_validator
 
-__version__ = "0.4.9"
+__version__ = _distribution_version("tigrbl_model")
 
 __all__ = [
     "AliasChoices",

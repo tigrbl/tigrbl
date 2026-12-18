@@ -1,5 +1,22 @@
 # Preparing a package release
 
+For one package, dispatch **Prepare package release** on master with the exact
+manifest name and bump type. Use `stable-patch` for a stable patch, `dev` for
+development builds, and `finalize` to release a development version. The workflow
+updates the selected manifest, badge and lockfile, tests the artifacts, seals the
+plan and records SSOT closure on a new branch. Open the review link in the job
+summary. If a repository-scoped `RELEASE_PR_TOKEN` with permission to create
+pull requests is configured, the job opens a draft PR automatically. Review and
+merge before dispatching Publish Packages. No package is uploaded during preparation.
+
+For coordinated releases, review internal dependency floors together before
+refreshing lockfiles. Keep module versions derived from the installed distribution
+with `from importlib.metadata import version as _distribution_version` and
+`__version__ = _distribution_version("distribution_name")`. Reinstall after
+editing a manifest. CI compares wheel and sdist metadata with the manifest,
+checks runtime versions in isolated installs and downloads both files from PyPI
+to verify their SHA-256 digests against the tested artifacts.
+
 Prepare version changes and the associated SSOT closure on a normal branch from
 current `master`. Open one release PR for the exact approved package list. Use
 explicit package names for a reviewed batch.

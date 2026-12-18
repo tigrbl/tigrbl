@@ -1,3 +1,5 @@
+from importlib.metadata import version as _distribution_version
+
 from .engine import S3Engine, s3_capabilities, s3_engine
 from .session import S3Session
 
@@ -31,7 +33,7 @@ def register() -> None:
     register_engine("s3", _Registration())
 
 
-__version__ = "0.4.9"
+__version__ = _distribution_version("tigrbl_engine_s3")
 __all__ = [
     "S3Engine",
     "S3Session",

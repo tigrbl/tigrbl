@@ -7613,7 +7613,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-model"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/002_model/tigrbl_model" }
 dependencies = [
     { name = "pyyaml" },

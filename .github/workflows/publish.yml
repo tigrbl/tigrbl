@@ -99,6 +99,9 @@ jobs:
           --plan "$REVIEWED_PLAN" --reviewed-commit "$REVIEWED_COMMIT"
           --summary release-plan.json --github-output "$GITHUB_OUTPUT"
 
+      - name: Check release version contracts
+        run: uv run --no-project --with pytest python -m pytest --noconftest -q tools/release/tests/test_module_release_versions.py
+
       - name: Verify reviewed SSOT registry
         run: uv run --no-project --with ssot-registry==0.2.26 ssot validate .
 
@@ -184,6 +187,11 @@ jobs:
         env:
           MANIFEST: ${{ matrix.path }}
         run: uv build "${MANIFEST%/pyproject.toml}" --out-dir dist
+
+      - name: Verify built package versions
+        env:
+          MANIFEST: ${{ matrix.path }}
+        run: python -m tools.release.verify_versions "$MANIFEST" dist
 
       - name: Upload selected Python distributions
         uses: actions/upload-artifact@v4
@@ -339,112 +347,6 @@ jobs:
           skip-existing: "true"
 
       - name: Verify selected Python packages on PyPI
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          artifacts=(.publish-python/*)
-          echo "Verifying published artifacts through the PyPI JSON API."
-          python - "${artifacts[@]}" <<'PY'
-          from __future__ import annotations
-
-          import hashlib
-          import json
-          import re
-          import sys
-          import time
-          import urllib.error
-          import urllib.request
-          from pathlib import Path
-
-          def normalize_project(name: str) -> str:
-              return re.sub(r"[-_.]+", "-", name).lower()
-
-          def artifact_coordinate(path: Path) -> tuple[str, str]:
-              filename = path.name
-              if filename.endswith(".whl"):
-                  parts = filename.split("-")
-                  if len(parts) < 5:
-                      raise ValueError(f"cannot parse wheel filename: {filename}")
-                  return normalize_project(parts[0]), parts[1]
-              if filename.endswith(".tar.gz"):
-                  stem = filename[:-7]
-              elif filename.endswith(".zip"):
-                  stem = filename[:-4]
-              else:
-                  raise ValueError(f"unsupported distribution filename: {filename}")
-              match = re.match(r"(?P<name>.+)-(?P<version>[0-9][A-Za-z0-9.!+_-]*)$", stem)
-              if not match:
-                  raise ValueError(f"cannot parse source distribution filename: {filename}")
-              return normalize_project(match.group("name")), match.group("version")
-
-          expected: list[tuple[str, str, dict[str, str]]] = []
-          for raw in sys.argv[1:]:
-              path = Path(raw)
-              coordinate = artifact_coordinate(path)
-              expected.append(
-                  (
-                      coordinate[0],
-                      coordinate[1],
-                      {
-                          "filename": path.name,
-                          "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                      },
-                  )
-              )
-
-          failures: list[str] = []
-          max_attempts = 18
-          retry_delay_seconds = 10
-          for project, version, artifact in sorted(
-              expected,
-              key=lambda item: (item[0], item[1], item[2]["filename"]),
-          ):
-              url = f"https://pypi.org/pypi/{project}/{version}/json"
-              print(f"Checking {project} {version}: {url}")
-              last_error = None
-              for attempt in range(1, max_attempts + 1):
-                  try:
-                      with urllib.request.urlopen(url, timeout=30) as response:
-                          data = json.loads(response.read().decode("utf-8"))
-                  except urllib.error.HTTPError as exc:
-                      last_error = f"PyPI JSON lookup failed with HTTP {exc.code}"
-                      if exc.code == 404 and attempt < max_attempts:
-                          time.sleep(retry_delay_seconds)
-                          continue
-                      break
-                  releases = data.get("urls", [])
-                  match = next((item for item in releases if item.get("filename") == artifact["filename"]), None)
-                  if not match:
-                      last_error = f"missing file {artifact['filename']} in PyPI JSON response"
-                      if attempt < max_attempts:
-                          time.sleep(retry_delay_seconds)
-                          continue
-                      break
-                  observed_sha = match.get("digests", {}).get("sha256")
-                  if observed_sha != artifact["sha256"]:
-                      last_error = (
-                          f"sha256 mismatch for {artifact['filename']} "
-                          f"expected={artifact['sha256']} observed={observed_sha}"
-                      )
-                      if attempt < max_attempts:
-                          time.sleep(retry_delay_seconds)
-                          continue
-                      break
-                  print(
-                      f"Published {artifact['filename']} "
-                      f"size={match.get('size')} sha256={observed_sha} "
-                      f"upload_time={match.get('upload_time_iso_8601')}"
-                  )
-                  last_error = None
-                  break
-              if last_error:
-                  failures.append(f"{project} {version}: {last_error}")
-
-          if failures:
-              print("PyPI publish verification failed:")
-              for failure in failures:
-                  print(f"- {failure}")
-              raise SystemExit(1)
-
-          print(f"PyPI publish verification passed for {len(expected)} artifact(s).")
-          PY
+        env:
+          MANIFEST: ${{ matrix.path }}
+        run: python -m tools.release.verify_versions "$MANIFEST" .publish-python --published

@@ -1,5 +1,7 @@
 """Read-only memory engine for Tigrbl."""
 
+from importlib.metadata import version as _distribution_version
+
 from .engine import ROMEngine
 from .plugin import build_rom, capabilities, register
 from .session import READ_ONLY_ERROR, ROMResult, ROMSession
@@ -15,4 +17,4 @@ __all__ = [
     "__version__",
 ]
 
-__version__ = "0.4.9"
+__version__ = _distribution_version("tigrbl_engine_rom")
