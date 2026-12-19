@@ -6,8 +6,11 @@ permissions:
   contents: read
   pull-requests: read
 concurrency:
-  group: pull-request-ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: >-
+    ${{ github.event_name == 'pull_request' && github.run_attempt == 1 &&
+      format('pr-readme-pr.yml-{0}', github.event.pull_request.number) ||
+      format('run-readme-pr.yml-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 jobs:
   runner-policy:
     needs: workflow-source
