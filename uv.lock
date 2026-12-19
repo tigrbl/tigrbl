@@ -6128,7 +6128,7 @@ provides-extras = ["parquet", "media"]
 
 [[package]]
 name = "tigrbl-core"
-version = "0.4.12"
+version = "0.4.13"
 source = { editable = "pkgs/010_core/tigrbl_core" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -6430,7 +6430,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-inmemcache"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_inmemcache" }
 dependencies = [
     { name = "tigrbl" },
@@ -6453,7 +6453,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-inmemory"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_inmemory" }
 dependencies = [
     { name = "tigrbl" },
@@ -6513,7 +6513,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-membloom"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_membloom" }
 dependencies = [
     { name = "tigrbl" },
@@ -6536,7 +6536,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-memdedupe"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memdedupe" }
 dependencies = [
     { name = "tigrbl" },
@@ -6559,7 +6559,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-memkv"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memkv" }
 dependencies = [
     { name = "tigrbl" },
@@ -6578,7 +6578,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memlru"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memlru" }
 dependencies = [
     { name = "tigrbl" },
@@ -6601,7 +6601,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-mempubsub"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_mempubsub" }
 dependencies = [
     { name = "tigrbl" },
@@ -6620,7 +6620,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memqueue"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memqueue" }
 dependencies = [
     { name = "tigrbl" },
@@ -6639,7 +6639,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memrate"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memrate" }
 dependencies = [
     { name = "tigrbl" },
@@ -6948,7 +6948,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-rom"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/090_engines/tigrbl_engine_rom" }
 dependencies = [
     { name = "tigrbl" },
@@ -6983,7 +6983,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-s3"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/090_engines/tigrbl_engine_s3" }
 dependencies = [
     { name = "boto3" },
@@ -7014,7 +7014,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-s3fs"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_s3fs" }
 dependencies = [
     { name = "s3fs" },
@@ -7875,7 +7875,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-spec"
-version = "0.4.10"
+version = "0.4.11"
 source = { editable = "pkgs/001_spec/tigrbl_spec" }
 dependencies = [
     { name = "jsonschema" },
@@ -7971,7 +7971,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-tests"
-version = "0.4.11"
+version = "0.4.12"
 source = { editable = "pkgs/210_tests/tigrbl_tests" }
 dependencies = [
     { name = "asyncpg" },
