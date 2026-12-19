@@ -1,0 +1,39 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl_engine_s3fs"
+  ],
+  "python": [
+    {
+      "name": "tigrbl_engine_s3fs",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_s3fs/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl_engine_s3fs",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_s3fs/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_engine_s3fs==0.4.9",
+      "name": "tigrbl_engine_s3fs",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_s3fs/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "7dc4507ba69fa39f2fced25926a36239169a8802",
+    "source_tree_sha256": "bcc567bdaac2fa5d98d8412f0eccb0583c44ff37866a29dc1c38624c1f3fb18d"
+  }
+}
