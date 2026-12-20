@@ -1,0 +1,61 @@
+name: Trusted Python validation
+on:
+  push:
+    paths-ignore:
+      - README.md
+      - 'docs/**/*.md'
+      - 'pkgs/**/*.md'
+      - 'assets/**.png'
+      - 'assets/**.jpg'
+      - 'assets/**.jpeg'
+      - 'assets/**.webp'
+      - 'assets/**.gif'
+      - 'assets/**.svg'
+      - 'docs/assets/**.png'
+      - 'docs/assets/**.jpg'
+      - 'docs/assets/**.jpeg'
+      - 'docs/assets/**.webp'
+      - 'docs/assets/**.gif'
+      - 'docs/assets/**.svg'
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Validation suite
+        type: choice
+        options:
+          - branch-coverage
+          - operator-surface
+          - cli-smoke
+          - evidence-lanes
+          - gate-b-surface-closure
+          - gate-c-conformance-security
+          - gate-d-reproducibility
+
+permissions:
+  contents: read
+  pull-requests: read
+  id-token: write
+
+jobs:
+  branch-coverage:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.suite == 'branch-coverage')
+    uses: ./.github/workflows/branch-coverage.yml
+  operator-surface:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.suite == 'operator-surface')
+    uses: ./.github/workflows/operator-surface.yml
+  cli-smoke:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.suite == 'cli-smoke')
+    uses: ./.github/workflows/cli-smoke.yml
+  evidence-lanes:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.suite == 'evidence-lanes')
+    uses: ./.github/workflows/evidence-lanes.yml
+  gate-b-surface-closure:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.suite == 'gate-b-surface-closure')
+    uses: ./.github/workflows/gate-b-surface-closure.yml
+  gate-c-conformance-security:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.suite == 'gate-c-conformance-security')
+    uses: ./.github/workflows/gate-c-conformance-security.yml
+  gate-d-reproducibility:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.suite == 'gate-d-reproducibility')
+    uses: ./.github/workflows/gate-d-reproducibility.yml

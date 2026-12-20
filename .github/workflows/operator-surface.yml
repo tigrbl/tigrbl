@@ -24,7 +24,7 @@ on:
       - 'docs/assets/**.webp'
       - 'docs/assets/**.gif'
       - 'docs/assets/**.svg'
-    branches: [master, main]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -46,9 +46,14 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v6
 
+      - name: Lease Sad Lewin uv cache
+        id: sad-lewin-cache
+        if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/sad-lewin-cache
       - name: Set up Python
         uses: astral-sh/setup-uv@v7
         with:
+          enable-cache: ${{ steps.sad-lewin-cache.outputs.active == 'true' && 'false' || 'auto' }}
           python-version: ${{ matrix.python-version }}
 
       - name: Install workspace dev dependencies
