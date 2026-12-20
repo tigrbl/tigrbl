@@ -50,7 +50,8 @@ def test_pr_summary_depends_on_every_validation_job() -> None:
     jobs = yaml.safe_load(_workflow("readme-pr.yml"))["jobs"]
     summary = jobs.pop("ci-success")
     assert set(summary["needs"]) == set(jobs)
-    assert summary["if"] == "always()"
+    assert summary["name"] == "ci-success"
+    assert summary["if"] == "always() && github.event.action != 'closed'"
     assert summary["permissions"] == {}
 
 

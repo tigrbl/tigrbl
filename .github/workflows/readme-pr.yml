@@ -2,24 +2,33 @@
 name: Pull request CI
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
 permissions:
   contents: read
   pull-requests: read
+# A merged close takes the PR slot, cancelling obsolete validation without a write token.
 concurrency:
   group: >-
-    ${{ github.event_name == 'pull_request' && github.run_attempt == 1 &&
+    ${{ github.event_name == 'pull_request' &&
+      (github.event.action != 'closed' || github.event.pull_request.merged) &&
       format('pr-readme-pr.yml-{0}', github.event.pull_request.number) ||
       format('run-readme-pr.yml-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   runner-policy:
     needs: workflow-source
+    if: needs.workflow-source.outputs.mode == 'full'
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
     with:
       policy_only: true
   workflow-source:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     outputs:
+      mode: ${{ steps.scope.outputs.mode }}
+      packages: ${{ steps.scope.outputs.packages }}
+      tests: ${{ steps.scope.outputs.tests }}
       coverage: ${{ steps.compare.outputs.branch-coverage }}
       operator: ${{ steps.compare.outputs.operator-surface }}
       reproducibility: ${{ steps.compare.outputs.gate-d-reproducibility }}
@@ -27,8 +36,19 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 2
-          sparse-checkout: .github/workflows
           persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python -m pip install pillow pytest pyyaml
+          python tools/ci/pr_scope.py
+      - name: Verify routing and required check contracts
+        if: steps.scope.outputs.mode == 'full'
+        run: python -m pytest --noconftest -q tools/ci/tests/test_pr_scope.py tools/ci/tests/test_validator_workflow_contracts.py
       - id: compare
         name: Compare proposed workflows with the PR base
         env:
@@ -46,11 +66,14 @@ jobs:
           done
   branch-coverage:
     needs: workflow-source
-    if: needs.workflow-source.outputs.coverage == 'false'
+    if: needs.workflow-source.outputs.coverage == 'false' && contains(fromJSON('["full","packages"]'), needs.workflow-source.outputs.mode)
     uses: tigrbl/tigrbl/.github/workflows/branch-coverage.yml@master
+    with:
+      workspace: ${{ needs.workflow-source.outputs.mode == 'full' }}
+      package_matrix: ${{ needs.workflow-source.outputs.packages }}
   proposed-branch-coverage:
     needs: workflow-source
-    if: needs.workflow-source.outputs.coverage == 'true'
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.coverage == 'true'
     uses: ./.github/workflows/branch-coverage.yml
     with:
       hosted_only: true
@@ -76,13 +99,13 @@ jobs:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   gate-d-reproducibility:
     needs: [runner-policy, workflow-source]
-    if: needs.workflow-source.outputs.reproducibility == 'false'
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'false'
     uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   proposed-gate-d-reproducibility:
     needs: workflow-source
-    if: needs.workflow-source.outputs.reproducibility == 'true'
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'true'
     uses: ./.github/workflows/gate-d-reproducibility.yml
     with:
       use_sad_lewin: false
@@ -98,13 +121,13 @@ jobs:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   operator-surface:
     needs: [runner-policy, workflow-source]
-    if: needs.workflow-source.outputs.operator == 'false'
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'false'
     uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   proposed-operator-surface:
     needs: workflow-source
-    if: needs.workflow-source.outputs.operator == 'true'
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'true'
     uses: ./.github/workflows/operator-surface.yml
     with:
       use_sad_lewin: false
@@ -123,14 +146,27 @@ jobs:
     uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@master
     with:
       use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+  selected-tests:
+    needs: workflow-source
+    if: needs.workflow-source.outputs.mode == 'tests'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci
+      - name: Run changed repository tests
+        env:
+          TESTS: ${{ needs.workflow-source.outputs.tests }}
+        run: |
+          mapfile -d '' -t paths < <(jq -j '.[] + "\u0000"' <<< "$TESTS")
+          uv run --no-sync python -m pytest -q -- "${paths[@]}"
   readme-standards:
-    needs: runner-policy
+    needs: workflow-source
     uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@master
-    with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
   ci-success:
-    name: CI success
-    if: always()
+    name: ci-success
+    if: always() && github.event.action != 'closed'
     runs-on: ubuntu-24.04
     permissions: {}
     needs:
@@ -152,6 +188,7 @@ jobs:
       - post-promotion-handoff
       - release-certification-automation
       - readme-standards
+      - selected-tests
     steps:
       - name: Require all selected checks
         shell: python
@@ -162,13 +199,27 @@ jobs:
 
           jobs = json.loads(os.environ["RESULTS"])
           source = jobs["workflow-source"]["outputs"]
-          inactive = set()
+          mode = source.get("mode")
+          if mode not in {"docs", "packages", "tests", "full"}:
+              raise SystemExit("No valid validation scope")
+          required = {"workflow-source", "readme-standards"}
+          if mode == "packages":
+              if not json.loads(source["packages"])["include"]:
+                  raise SystemExit("Empty package matrix")
+              required.add("branch-coverage")
+          elif mode == "tests":
+              if not json.loads(source["tests"]):
+                  raise SystemExit("Empty test selection")
+              required.add("selected-tests")
+          inactive = {"selected-tests"} if mode == "full" else set(jobs) - required
           for job, key in [("branch-coverage", "coverage"),
                            ("gate-d-reproducibility", "reproducibility"),
                            ("operator-surface", "operator")]:
               changed = source[key]
               if changed not in ("true", "false"):
                   raise SystemExit(f"Missing workflow selection for {job}")
+              if mode != "full" and changed == "true":
+                  raise SystemExit("Workflow changes require full validation")
               inactive.add(job if changed == "true" else "proposed-" + job)
           for name, job in jobs.items():
               expected = "skipped" if name in inactive else "success"
