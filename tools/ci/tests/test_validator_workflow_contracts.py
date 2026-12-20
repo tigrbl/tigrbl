@@ -133,3 +133,91 @@ def test_pr_evidence_files_remain_covered_without_conftest() -> None:
             covered.update(selections(step.get("run", "")))
     assert required
     assert not required - covered
+
+
+def test_only_master_pushes_reduce_cli_and_evidence_matrices() -> None:
+    master = "github.event_name == 'push' && github.ref == 'refs/heads/master'"
+    trusted = yaml.safe_load(_workflow("trusted-python.yml"))["jobs"]
+    for name in (
+        "cli-smoke",
+        "evidence-lanes",
+        "gate-b-surface-closure",
+        "gate-c-conformance-security",
+        "gate-d-reproducibility",
+    ):
+        assert trusted[name]["uses"] == f"./.github/workflows/{name}.yml"
+        assert "github.event_name == 'push'" in trusted[name]["if"]
+
+    cli = yaml.safe_load(_workflow("cli-smoke.yml"))["jobs"]["cli-smoke"]
+    evidence = yaml.safe_load(_workflow("evidence-lanes.yml"))["jobs"]["evidence-lane"]
+    versions = " ".join(cli["strategy"]["matrix"]["python-version"].split())
+    lanes = " ".join(evidence["strategy"]["matrix"]["lane"].split())
+    array = re.compile(r"'(\[.*?\])'")
+    assert array.sub("matrix", versions) == (
+        "${{ fromJSON(" + master + " && matrix || matrix) }}"
+    )
+    assert array.sub("matrix", lanes) == (
+        "${{ fromJSON(github.event_name == 'pull_request' && matrix || "
+        + master
+        + " && matrix || matrix) }}"
+    )
+    minimal, full = map(json.loads, array.findall(versions))
+    assert minimal == ["3.11"]
+    assert full == ["3.11", "3.12", "3.13", "3.14", "3.15"]
+    for gate in ("gate-b-surface-closure", "gate-c-conformance-security"):
+        job = yaml.safe_load(_workflow(gate + ".yml"))["jobs"][gate]
+        assert (
+            json.loads(array.findall(job["strategy"]["matrix"]["python-version"])[-1])
+            == full
+        )
+
+    pr, push, default = map(json.loads, array.findall(lanes))
+    assert pr == ["unit", "clean-room-package", "next-target-datatypes"]
+    assert push == ["next-target-datatypes"]
+    assert len(default) == 10
+    assert set(default) == {
+        match[1]
+        for step in evidence["steps"]
+        if (match := re.search(r"matrix\.lane == '([^']+)'", step.get("if", "")))
+    }
+    release = next(
+        s for s in cli["steps"] if "test_module_release_versions.py" in s.get("run", "")
+    )
+    assert release["if"] == "matrix.python-version == '3.11'"
+    assert any(s.get("with", {}).get("typing") == "false" for s in cli["steps"])
+
+
+def test_master_evidence_index_jobs_cover_removed_lane_commands() -> None:
+    index = (
+        REPO_ROOT / "docs/conformance/dev/0.3.18.dev1/EVIDENCE_INDEX.md"
+    ).read_text(encoding="utf-8")
+    evidence = yaml.safe_load(_workflow("evidence-lanes.yml"))["jobs"]["evidence-lane"]
+    removed = set()
+    for step in evidence["steps"]:
+        condition = step.get("if", "")
+        match = re.search(r"matrix\.lane == '([^']+)'", condition)
+        if not match or "github.event_name == 'pull_request'" in condition:
+            continue
+        lane = match[1]
+        if lane == "next-target-datatypes":
+            continue
+        removed.add(lane)
+        row = next(
+            line for line in index.splitlines() if f"/gate-results/{lane}.md" in line
+        )
+        refs = re.findall(r"\.github/workflows/([\w-]+\.yml)#([\w-]+)", row)
+        assert refs, lane
+        covered = set()
+        for workflow, job in refs:
+            assert workflow != "evidence-lanes.yml"
+            owner = yaml.safe_load(_workflow(workflow))["jobs"][job]
+            for action in owner["steps"]:
+                command = action.get("run", "")
+                if "--noconftest" in command or job in {
+                    "validate-policy",
+                    "gate-d-reproducibility",
+                }:
+                    covered.update(command.split())
+        required = {path for path in step["run"].split() if path.endswith(".py")}
+        assert required and required <= covered, (lane, required - covered)
+    assert len(removed) == 9

@@ -42,6 +42,8 @@ jobs:
         lane: >-
           ${{ fromJSON(github.event_name == 'pull_request' &&
             '["unit","clean-room-package","next-target-datatypes"]' ||
+            github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+            '["next-target-datatypes"]' ||
             '["unit","integration","spec-conformance","security-negative","docs-ui-smoke","cli-smoke","operator-surface-smoke","server-compat-smoke","clean-room-package","next-target-datatypes"]') }}
     env:
       PYTHONDONTWRITEBYTECODE: '1'
