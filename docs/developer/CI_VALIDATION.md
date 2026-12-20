@@ -83,9 +83,13 @@ The workflow at `.github/workflows/operator-surface.yml` runs the operator-surfa
 
 The workflow at `.github/workflows/cli-smoke.yml` runs the CLI command smoke tests and the supported-server compatibility smoke tests.
 
+On pushes to `master`, Python 3.11 runs the standalone CLI checks without an editable typing install and checks release versions. Gate B runs both CLI files on Python 3.11 through 3.15. Pull requests, pushes to `main` and manual CLI runs retain all five versions.
+
 ### Evidence lanes
 
-The workflow at `.github/workflows/evidence-lanes.yml` runs the current certification lane classes:
+On pushes to `master`, only `next-target-datatypes` runs in the evidence matrix. Gates B and C cover the surface, specification and security files with `--noconftest`. Policy governance checks the evidence registry. Gate D builds the clean-room package and verifies the installed package. The [evidence index](../conformance/dev/0.3.18.dev1/EVIDENCE_INDEX.md) maps each lane to its jobs.
+
+Pull requests retain the registry, clean-room and datatype checks. Manual runs and pushes to `main` run the datatype checks and all of these lanes in `.github/workflows/evidence-lanes.yml`.
 
 - unit
 - integration
