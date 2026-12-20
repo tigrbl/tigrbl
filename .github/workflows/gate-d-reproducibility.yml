@@ -18,7 +18,7 @@ on:
       - 'docs/assets/**.webp'
       - 'docs/assets/**.gif'
       - 'docs/assets/**.svg'
-    branches: [master, main]
+    branches: [main]
   workflow_dispatch:
   workflow_call:
     inputs:

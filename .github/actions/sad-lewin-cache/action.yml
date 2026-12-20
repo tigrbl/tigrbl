@@ -1,0 +1,22 @@
+name: Sad Lewin uv cache
+description: Lease an exclusive repository cache before uv touches the work volume
+outputs:
+  active:
+    description: The host accepted a cache lease
+    value: ${{ steps.lease.outputs.active }}
+runs:
+  using: composite
+  steps:
+    - id: lease
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || ! -x /usr/local/bin/groupsum-uv-cache ]]; then
+          echo "Sad Lewin uv cache unavailable on this runner"
+          exit 0
+        fi
+        result=$(/usr/local/bin/groupsum-uv-cache)
+        echo "Sad Lewin uv cache: $result"
+        case "$result" in
+          hit|miss) echo 'active=true' >> "$GITHUB_OUTPUT" ;;
+        esac
