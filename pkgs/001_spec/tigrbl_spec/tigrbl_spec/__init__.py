@@ -1,5 +1,8 @@
 """Tigrbl specification schema catalog and bindings."""
 
+from importlib.metadata import PackageNotFoundError as _PackageNotFoundError
+from importlib.metadata import version as _distribution_version
+
 from .schema import (
     CURRENT_SCHEMA_VERSION,
     SCHEMA_VERSION,
@@ -41,4 +44,12 @@ __all__ = [
     "with_identity",
 ]
 
-__version__ = "0.4.7"
+try:
+    __version__ = _distribution_version("tigrbl_spec")
+except _PackageNotFoundError:
+    # Source-only checkouts do not have installed distribution metadata.
+    import tomllib as _tomllib
+    from pathlib import Path as _Path
+
+    with (_Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as _manifest:
+        __version__ = _tomllib.load(_manifest)["project"]["version"]

@@ -15,8 +15,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: comparative-benchmark-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: >-
+    ${{ github.event_name == 'pull_request' && github.run_attempt == 1 &&
+      format('pr-comparative-benchmark-verification.yml-{0}', github.event.pull_request.number) ||
+      format('run-comparative-benchmark-verification.yml-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 
 jobs:
   verify-comparative-benchmarks:
