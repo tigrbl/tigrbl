@@ -61,9 +61,9 @@ jobs:
           export TMP="${GITHUB_WORKSPACE}/.tmp"
           uv run --no-sync python -m pytest -q tools/ci/tests/test_gate_e_promotion.py -p no:cacheprovider --basetemp .uv-pytest-tigrbl-tests
 
-      # Policy governance already runs this editable-install suite on PRs.
+      # Policy governance covers PRs and shares master pushes with branch coverage.
       - name: Run tigrbl_tests gate
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !(github.event_name == 'push' && github.ref == 'refs/heads/master')
         run: |
           mkdir -p .tmp .uv-cache .uv-pytest-tigrbl-tests
           export UV_CACHE_DIR="${GITHUB_WORKSPACE}/.uv-cache"

@@ -38,12 +38,51 @@ def test_post_promotion_handoff_workflow_fails_if_validation_and_repair_fail() -
     ) in workflow
 
 
-def test_post_promotion_handoff_workflow_runs_tigrbl_tests_after_successful_validation() -> None:
+def test_handoff_suite_requires_successful_validation() -> None:
     workflow = _workflow("post-promotion-handoff.yml")
 
     assert "pkgs/210_tests/tigrbl_tests/tests" in workflow
     assert "steps.validate-post-promotion-handoff.outcome == 'success'" in workflow
     assert "steps.revalidate-post-promotion-handoff.outcome == 'success'" in workflow
+
+
+def test_master_push_partitions_tigrbl_tests_across_python_matrices() -> None:
+    def suite_step(workflow: str) -> dict:
+        jobs = yaml.safe_load(_workflow(workflow))["jobs"]
+        (step,) = (
+            step
+            for job in jobs.values()
+            for step in job["steps"]
+            if "pytest -q pkgs/210_tests/tigrbl_tests/tests " in step.get("run", "")
+        )
+        return step
+
+    master = "github.event_name == 'push' && github.ref == 'refs/heads/master'"
+    for workflow in ("gate-e-promotion.yml", "post-promotion-handoff.yml"):
+        condition = suite_step(workflow)["if"]
+        assert "github.event_name != 'pull_request'" in condition
+        assert f"!({master})" in condition
+
+    policy = suite_step("policy-governance.yml")
+    assert policy["env"]["PYTEST_ADDOPTS"] == "${{ " + master + " && '-k perf' || '' }}"
+    coverage = yaml.safe_load(_workflow("branch-coverage.yml"))["jobs"][
+        "branch-coverage"
+    ]
+    governance = yaml.safe_load(_workflow("policy-governance.yml"))["jobs"][
+        "validate-policy"
+    ]
+    versions = coverage["strategy"]["matrix"]["python-version"]
+    assert (
+        json.dumps(versions, separators=(",", ":"))
+        in governance["strategy"]["matrix"]["python-version"]
+    )
+    assert (
+        coverage["env"]["PYTEST_FILTER"] == "${{ inputs.pytest_filter || 'not perf' }}"
+    )
+    assert any(
+        '-k "$PYTEST_FILTER"' in step.get("run", "") and "--cov-branch" in step["run"]
+        for step in coverage["steps"]
+    )
 
 
 def test_pr_summary_depends_on_every_validation_job() -> None:
