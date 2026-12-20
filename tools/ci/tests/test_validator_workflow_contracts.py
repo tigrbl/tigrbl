@@ -46,7 +46,7 @@ def test_handoff_suite_requires_successful_validation() -> None:
     assert "steps.revalidate-post-promotion-handoff.outcome == 'success'" in workflow
 
 
-def test_master_push_partitions_tigrbl_tests_across_python_matrices() -> None:
+def test_master_push_runs_standard_suite_only_in_branch_coverage() -> None:
     def suite_step(workflow: str) -> dict:
         jobs = yaml.safe_load(_workflow(workflow))["jobs"]
         (step,) = (
@@ -64,18 +64,23 @@ def test_master_push_partitions_tigrbl_tests_across_python_matrices() -> None:
         assert f"!({master})" in condition
 
     policy = suite_step("policy-governance.yml")
-    assert policy["env"]["PYTEST_ADDOPTS"] == "${{ " + master + " && '-k perf' || '' }}"
+    assert f"!({master}) &&" in policy["if"]
+    assert "PYTEST_ADDOPTS" not in policy.get("env", {})
+
+    trusted = yaml.safe_load(_workflow("trusted-python.yml"))["jobs"]["branch-coverage"]
+    assert trusted["uses"] == "./.github/workflows/branch-coverage.yml"
+    assert "github.event_name == 'push'" in trusted["if"]
+    assert "pytest_filter" not in trusted.get("with", {})
     coverage = yaml.safe_load(_workflow("branch-coverage.yml"))["jobs"][
         "branch-coverage"
     ]
-    governance = yaml.safe_load(_workflow("policy-governance.yml"))["jobs"][
-        "validate-policy"
+    assert coverage["strategy"]["matrix"]["python-version"] == [
+        "3.11",
+        "3.12",
+        "3.13",
+        "3.14",
+        "3.15",
     ]
-    versions = coverage["strategy"]["matrix"]["python-version"]
-    assert (
-        json.dumps(versions, separators=(",", ":"))
-        in governance["strategy"]["matrix"]["python-version"]
-    )
     assert (
         coverage["env"]["PYTEST_FILTER"] == "${{ inputs.pytest_filter || 'not perf' }}"
     )
