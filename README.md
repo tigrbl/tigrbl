@@ -1,6 +1,6 @@
 <div align="center">
 <h1>Tigrbl Workspace</h1>
-<img src="https://raw.githubusercontent.com/swarmauri/swarmauri-sdk/master/assets/tigrbl_full_logo.png" alt="Tigrbl logo" width="220"/>
+<img src="./assets/tigrbl_full_logo.png" alt="Tigrbl logo" width="220"/>
 <p><strong>Schema-first Python workspace for REST, JSON-RPC, streaming, SSE, WebSocket, WebTransport-aware runtime planning, typed contracts, diagnostics, hooks, and engine plugins.</strong></p>
 <a href="https://github.com/tigrbl/tigrbl"><img src="https://img.shields.io/badge/repo-tigrbl%2Ftigrbl-1f6feb" alt="Repository for tigrbl"/></a>
 <a href="https://pypi.org/project/tigrbl/"><img src="https://img.shields.io/pypi/v/tigrbl?label=tigrbl%20PyPI" alt="PyPI version for tigrbl"/></a>
