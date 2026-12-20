@@ -3,6 +3,7 @@ name: Comparative Benchmark Verification
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - ".github/workflows/comparative-benchmark-verification.yml"
       - "pkgs/210_tests/tigrbl_tests/benchmarks/comparative_benchmark_verification.py"
@@ -14,15 +15,18 @@ on:
 permissions:
   contents: read
 
+# A merged close takes the PR slot, cancelling obsolete validation without a write token.
 concurrency:
   group: >-
-    ${{ github.event_name == 'pull_request' && github.run_attempt == 1 &&
+    ${{ github.event_name == 'pull_request' &&
+      (github.event.action != 'closed' || github.event.pull_request.merged) &&
       format('pr-comparative-benchmark-verification.yml-{0}', github.event.pull_request.number) ||
       format('run-comparative-benchmark-verification.yml-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify-comparative-benchmarks:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
