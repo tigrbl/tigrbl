@@ -265,3 +265,56 @@ def test_pypi_publisher_uses_a_full_commit_sha() -> None:
         if step.get("uses", "").startswith(prefix)
     )
     assert re.fullmatch(r"[0-9a-f]{40}", action.removeprefix(prefix))
+
+
+def test_actions_and_reusable_workflows_have_immutable_external_refs() -> None:
+    # The trusted runner group authorizes these PR jobs at refs/heads/master.
+    trusted = {
+        name: f"tigrbl/tigrbl/.github/workflows/{name}.yml@master"
+        for name in (
+            "branch-coverage",
+            "cli-smoke",
+            "evidence-lanes",
+            "gate-b-surface-closure",
+            "gate-c-conformance-security",
+            "gate-d-reproducibility",
+            "gate-e-promotion",
+            "gate-runtime-boundary",
+            "operator-surface",
+            "policy-governance",
+            "post-promotion-handoff",
+            "readme-standards",
+            "release-certification-automation",
+        )
+    }
+    trusted["runner-policy"] = trusted["cli-smoke"]
+    github = REPO_ROOT / ".github"
+    workflows = github / "workflows"
+    actions = github / "actions"
+    pr = workflows / "readme-pr.yml"
+    actual = {}
+    for path in [*workflows.glob("*.y*ml"), *actions.rglob("action.y*ml")]:
+        spec = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        jobs = spec["jobs"] if path.parent == workflows else {"composite": spec["runs"]}
+        for name, job in jobs.items():
+            for item in [job, *job.get("steps", [])]:
+                ref = item.get("uses")
+                if not ref or ref.startswith("./"):
+                    continue
+                if path == pr and item is job and name in trusted:
+                    actual[name] = ref
+                    continue
+                assert re.fullmatch(r"[^@\s]+@[0-9a-f]{40}", ref), (path, name, ref)
+    assert actual == trusted
+
+
+def test_dependabot_tracks_actions_and_preserves_trusted_workflows() -> None:
+    github = REPO_ROOT / ".github"
+    config = yaml.safe_load((github / "dependabot.yml").read_text(encoding="utf-8"))
+    (actions,) = (
+        update
+        for update in config["updates"]
+        if update["package-ecosystem"] == "github-actions"
+    )
+    assert {"/", "/.github/actions/setup-ci"} <= set(actions["directories"])
+    assert {"dependency-name": "tigrbl/tigrbl"} in actions["ignore"]
