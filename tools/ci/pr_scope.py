@@ -104,6 +104,19 @@ def select(paths, packages):
     return "packages", matrix
 
 
+def package_jobs(targets):
+    """Use idle slots for small PRs without expanding large release matrices."""
+    if len(targets) > 2:
+        return targets
+    jobs = []
+    for target in targets:
+        if (Path(target["path"]).parent / "tests").is_dir():
+            jobs.extend(dict(target, python=f"3.{minor}") for minor in range(11, 16))
+        else:
+            jobs.append(target)
+    return jobs
+
+
 def main():
     base = os.environ["BASE_SHA"]
     raw = subprocess.check_output(
@@ -117,7 +130,7 @@ def main():
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"mode={mode}", file=output)
         if mode == "packages":
-            print("packages=" + json.dumps({"include": targets}), file=output)
+            print("packages=" + json.dumps({"include": package_jobs(targets)}), file=output)
         if mode == "tests":
             print("tests=" + json.dumps(targets), file=output)
 
