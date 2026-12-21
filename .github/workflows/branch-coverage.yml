@@ -130,7 +130,7 @@ jobs:
         id: sad-lewin-cache
         if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: ./.github/actions/sad-lewin-cache
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ steps.sad-lewin-cache.outputs.active == 'true' && 'false' || 'auto' }}
           python-version: ${{ matrix.python-version }}
@@ -219,7 +219,7 @@ jobs:
         id: sad-lewin-cache
         if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: ./.github/actions/sad-lewin-cache
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ steps.sad-lewin-cache.outputs.active == 'true' && 'false' || 'auto' }}
           python-version: "3.12"
