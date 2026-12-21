@@ -7,9 +7,6 @@ on:
         description: Use Sad Lewin after the caller verifies the pull request
         type: boolean
         default: false
-  push:
-    branches:
-      - main
   workflow_dispatch:
   release:
     types:

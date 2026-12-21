@@ -221,3 +221,47 @@ def test_master_evidence_index_jobs_cover_removed_lane_commands() -> None:
         required = {path for path in step["run"].split() if path.endswith(".py")}
         assert required and required <= covered, (lane, required - covered)
     assert len(removed) == 9
+
+
+def test_master_pushes_have_one_trigger_per_workflow() -> None:
+    workflows = {
+        path.stem: yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        for path in (REPO_ROOT / ".github/workflows").glob("*.y*ml")
+    }
+    pushes = {
+        name: workflow["on"]["push"]["branches"]
+        for name, workflow in workflows.items()
+        if "push" in workflow["on"]
+    }
+    assert set(pushes) == {
+        "trusted-python",
+        "gate-runtime-boundary",
+        "gate-e-promotion",
+        "policy-governance",
+        "post-promotion-handoff",
+        "readme-standards",
+    }
+    assert all(branches == ["master"] for branches in pushes.values())
+
+    trusted = workflows["trusted-python"]
+    suites = trusted["on"]["workflow_dispatch"]["inputs"]["suite"]["options"]
+    assert set(suites) == set(trusted["jobs"])
+    for suite in suites:
+        assert trusted["jobs"][suite]["uses"] == f"./.github/workflows/{suite}.yml"
+        assert set(workflows[suite]["on"]) == {"workflow_call", "workflow_dispatch"}
+
+    certification = workflows["release-certification-automation"]["on"]
+    assert set(certification) == {"workflow_call", "workflow_dispatch", "release"}
+    assert certification["release"]["types"] == ["published"]
+
+
+def test_pypi_publisher_uses_a_full_commit_sha() -> None:
+    publisher = yaml.safe_load(_workflow("publish.yml"))
+    prefix = "cobycloud/actions/actions/pypi-publish@"
+    (action,) = (
+        step["uses"]
+        for job in publisher["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("uses", "").startswith(prefix)
+    )
+    assert re.fullmatch(r"[0-9a-f]{40}", action.removeprefix(prefix))

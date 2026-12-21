@@ -13,24 +13,6 @@ on:
         description: Use Sad Lewin after the caller verifies the pull request
         type: boolean
         default: false
-  push:
-    paths-ignore:
-      - README.md
-      - 'docs/**/*.md'
-      - 'pkgs/**/*.md'
-      - 'assets/**.png'
-      - 'assets/**.jpg'
-      - 'assets/**.jpeg'
-      - 'assets/**.webp'
-      - 'assets/**.gif'
-      - 'assets/**.svg'
-      - 'docs/assets/**.png'
-      - 'docs/assets/**.jpg'
-      - 'docs/assets/**.jpeg'
-      - 'docs/assets/**.webp'
-      - 'docs/assets/**.gif'
-      - 'docs/assets/**.svg'
-    branches: [main]
   workflow_dispatch:
 
 jobs:
