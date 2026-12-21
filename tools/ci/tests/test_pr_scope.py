@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tools.ci.pr_scope import select, validate_docs
+from tools.ci.pr_scope import package_jobs, select, validate_docs
 
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOWS = ROOT / ".github/workflows"
@@ -102,3 +102,14 @@ def test_merge_takes_only_own_pr_slot(name):
     for job in workflow["jobs"].values():
         if not job.get("needs"):
             assert "github.event.action != 'closed'" in job["if"]
+
+
+def test_small_package_jobs(tmp_path):
+    row = {"package": "example", "path": str(tmp_path / "pyproject.toml")}
+    assert package_jobs([row]) == [row]
+    (tmp_path / "tests").mkdir()
+    assert package_jobs([row]) == [dict(row, python=f"3.{v}") for v in range(11, 16)]
+    pair = [row, dict(row, package="other")]
+    assert len(package_jobs(pair)) == 10
+    large = pair + [dict(row, package="third")]
+    assert package_jobs(large) == large

@@ -138,6 +138,14 @@ jobs:
       - name: Install workspace and test dependencies
         run: uv sync --locked --all-packages --group dev --group migration-test
 
+      - name: Use runner scratch for transient coverage data
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          if [[ -n "${GS_RAM_SCRATCH:-}" ]] && directory=$(mktemp -d "$GS_RAM_SCRATCH/coverage.XXXXXXXX"); then
+            echo "COVERAGE_FILE=$directory/.coverage" >> "$GITHUB_ENV"
+          fi
+
       - name: Configure migration test PostgreSQL connection
         shell: bash
         env:
@@ -182,7 +190,7 @@ jobs:
   package-pytest:
     needs: runner-policy
     if: ${{ !cancelled() && (inputs.package_matrix != '') }}
-    name: Isolated pytest (${{ matrix.package }})
+    name: Isolated pytest (${{ matrix.package }}, ${{ matrix.python || 'all' }})
     runs-on: >-
       ${{ !inputs.hosted_only && github.repository == 'tigrbl/tigrbl' &&
         ((github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
@@ -194,6 +202,7 @@ jobs:
     env:
       PACKAGE: ${{ matrix.package }}
       MANIFEST: ${{ matrix.path }}
+      PACKAGE_PYTHON: ${{ github.event_name == 'pull_request' && matrix.python || '' }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
@@ -216,6 +225,7 @@ jobs:
           python-version: "3.12"
 
       - name: Build package in isolation
+        if: github.event_name != 'pull_request' || !matrix.python || matrix.python == '3.12'
         shell: bash
         run: uv build "${MANIFEST%/pyproject.toml}"
 
@@ -229,7 +239,19 @@ jobs:
             echo "No package-local tests found at $tests"
             exit 0
           fi
+          command=(uv run --isolated)
+          if [[ -f /run/gsram/ram_cache.py && "${{ steps.sad-lewin-cache.outputs.active }}" != true ]]; then
+            ram_cache=$(python3 -I /run/gsram/ram_cache.py)
+            if [[ -n "$ram_cache" ]]; then
+              command=(python3 -I /run/gsram/ram_cache.py "$ram_cache")
+            fi
+          fi
           versions=(3.11 3.12 3.13 3.14 3.15)
+          case "$PACKAGE_PYTHON" in
+            '') ;;
+            3.1[1-5]) versions=("$PACKAGE_PYTHON") ;;
+            *) echo "Invalid Python matrix version" >&2; exit 1 ;;
+          esac
           for version in "${versions[@]}"; do
-            uv run --locked --isolated --project "$project" --group dev --python "$version" python -m pytest "$tests"
+            "${command[@]}" --locked --project "$project" --group dev --python "$version" -- python -m pytest "$tests"
           done
