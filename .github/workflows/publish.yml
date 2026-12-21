@@ -339,7 +339,7 @@ jobs:
           PY
 
       - name: Publish selected Python packages with trusted publishing
-        uses: cobycloud/actions/actions/pypi-publish@main
+        uses: cobycloud/actions/actions/pypi-publish@015241121574571751a79fbade11437a8c031e34
         with:
           publish-mode: trusted
           packages-dir: .publish-python

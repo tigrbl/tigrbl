@@ -26,7 +26,6 @@ on:
       - 'docs/assets/**.svg'
     branches:
       - master
-      - main
   workflow_dispatch:
 
 concurrency:

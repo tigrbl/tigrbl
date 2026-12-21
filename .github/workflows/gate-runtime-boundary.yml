@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [master, main]
+    branches: [master]
     paths:
       - "pkgs/050_runtime/tigrbl_runtime/**"
       - "tools/ci/validate_runtime_boundary.py"

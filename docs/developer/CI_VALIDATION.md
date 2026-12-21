@@ -79,17 +79,25 @@ The workflow at `.github/workflows/policy-governance.yml` runs the validation su
 
 The workflow at `.github/workflows/operator-surface.yml` runs the operator-surface closure tests and docs parity checks.
 
+### Push and release triggers
+
+For code pushes to `master`, `trusted-python.yml` starts branch coverage, operator surface, CLI smoke, evidence lanes and Gates B through D. These seven reusable workflows also accept manual dispatch. Keep their push filters in the caller so each suite runs once.
+
+Policy governance, Gate E, post-promotion handoff, README standards and the runtime boundary check have their own `master` push filters. The runtime boundary check runs only for matching paths.
+
+Release certification runs through the PR workflow, manual dispatch or a published release. The separate manual package publisher pins the external PyPI action to a full commit SHA in `publish.yml`.
+
 ### CLI smoke
 
 The workflow at `.github/workflows/cli-smoke.yml` runs the CLI command smoke tests and the supported-server compatibility smoke tests.
 
-On pushes to `master`, Python 3.11 runs the standalone CLI checks without an editable typing install and checks release versions. Gate B runs both CLI files on Python 3.11 through 3.15. Pull requests, pushes to `main` and manual CLI runs retain all five versions.
+On pushes to `master`, Python 3.11 runs the standalone CLI checks without an editable typing install and checks release versions. Gate B runs both CLI files on Python 3.11 through 3.15. Pull requests and manual CLI runs retain all five versions.
 
 ### Evidence lanes
 
 On pushes to `master`, only `next-target-datatypes` runs in the evidence matrix. Gates B and C cover the surface, specification and security files with `--noconftest`. Policy governance checks the evidence registry. Gate D builds the clean-room package and verifies the installed package. The [evidence index](../conformance/dev/0.3.18.dev1/EVIDENCE_INDEX.md) maps each lane to its jobs.
 
-Pull requests retain the registry, clean-room and datatype checks. Manual runs and pushes to `main` run the datatype checks and all of these lanes in `.github/workflows/evidence-lanes.yml`.
+Pull requests retain the registry, clean-room and datatype checks. A manual run of `.github/workflows/evidence-lanes.yml` includes the datatype checks and all of the following lanes.
 
 - unit
 - integration
