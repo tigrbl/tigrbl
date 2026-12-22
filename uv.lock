@@ -5865,10 +5865,9 @@ provides-extras = ["zstd", "media"]
 
 [[package]]
 name = "tigrbl-concrete"
-version = "0.4.12"
+version = "0.4.13"
 source = { editable = "pkgs/070_concrete/tigrbl_concrete" }
 dependencies = [
-    { name = "orjson" },
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "pydantic", version = "2.14.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "sqlalchemy" },
@@ -5897,7 +5896,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "orjson" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "sqlalchemy" },
     { name = "tigrbl-atoms", editable = "pkgs/040_atoms/tigrbl_atoms" },
