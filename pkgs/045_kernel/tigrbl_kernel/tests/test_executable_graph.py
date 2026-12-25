@@ -214,7 +214,7 @@ def test_capture_reuses_the_built_routes_handler_and_dependencies():
     # Follow the built gateway to the selected executor without running it.
     if sys.version_info[:2] == (3, 13):
         from tigrbl_kernel.asgi_dispatch import (
-            KernelAsgiApp, dispatch_scope, execute_plan, invoke_with_channel,
+            KernelAsgiApp, dispatch_scope, invoke_with_channel,
         )
         from tigrbl_kernel.executable.interpreter import IdentityFlow
 
@@ -228,9 +228,9 @@ def test_capture_reuses_the_built_routes_handler_and_dependencies():
             (KernelAsgiApp.__call__, dispatch_scope),
             (dispatch_scope, KernelAsgiApp.invoke),
             (dispatch_scope, KernelAsgiApp._bind_session),
-            (KernelAsgiApp.invoke, execute_plan),
-            (execute_plan, invoke_with_channel),
+            (KernelAsgiApp.invoke, KernelAsgiApp._invoke_context),
+            (KernelAsgiApp._invoke_context, invoke_with_channel),
             (invoke_with_channel, type(executor).invoke),
         ):
-            assert (id(caller), id(target)) in edges
+            assert (id(caller), id(target)) in edges, (caller, target)
         assert calls == []

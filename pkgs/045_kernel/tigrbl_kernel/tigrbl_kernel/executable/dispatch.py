@@ -4,8 +4,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import SimpleNamespace
 
-from ..protocol_chains.jsonrpc import _resolve_rpc_target
-
 
 @dataclass(frozen=True, slots=True)
 class InnerCall:
@@ -74,8 +72,14 @@ def inner_dispatch_roots(kernel, app, plan):
             name for name in (*tables, *(model.__name__ for model in tables.values() if isinstance(model, type)))
             if isinstance(name, str) and name and "." not in name
         )
+        by_class_name = {}
+        for candidate in tables.values():
+            if isinstance(candidate, type):
+                by_class_name.setdefault(candidate.__name__, candidate)
         for name in names:
-            model, _ = _resolve_rpc_target(router, f"{name}._")
+            model = tables.get(name)
+            if not isinstance(model, type):
+                model = by_class_name.get(name)
             if not isinstance(model, type):
                 continue
             namespace = getattr(model, "rpc", None)
