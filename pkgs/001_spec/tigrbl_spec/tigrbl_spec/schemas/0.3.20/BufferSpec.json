@@ -1,0 +1,75 @@
+{
+  "$defs": {
+    "BufferSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines:BufferSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "BufferSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "BufferSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "enum": [
+        "fifo",
+        "ring"
+      ]
+    },
+    "max_age_ms": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "max_bytes": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "max_records": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "overflow": {
+      "enum": [
+        "default",
+        "reject",
+        "evict"
+      ]
+    },
+    "spec_kind": {
+      "const": "BufferSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:BufferSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "BufferSpec",
+  "type": "object"
+}

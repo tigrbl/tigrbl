@@ -7,9 +7,6 @@ on:
         description: Use Sad Lewin after the caller verifies the pull request
         type: boolean
         default: false
-  push:
-    branches:
-      - main
   workflow_dispatch:
   release:
     types:
@@ -27,18 +24,11 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: ./.github/actions/setup-ci
         with:
-          python-version: "3.12"
-
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
+          source-path: 'false'
 
       - name: Validate certification authority and lifecycle gates
         run: >-
@@ -64,36 +54,9 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
-
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY_PATH="$GITHUB_WORKSPACE"
-          for base in "$GITHUB_WORKSPACE/pkgs"/*; do
-            if [[ -d "$base" ]]; then
-              for child in "$base"/*; do
-                [[ -d "$child" ]] || continue
-                PY_PATH="$PY_PATH:$child"
-                if [[ -d "$child/src" ]]; then
-                  PY_PATH="$PY_PATH:$child/src"
-                fi
-              done
-            fi
-          done
-          echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-ci
 
       - name: Run next-target datatype tests
         run: >-
@@ -110,7 +73,9 @@ jobs:
           pkgs/150_client/tigrbl_client/tests/unit/test_tigrbl_nested_crud.py
           -p no:cacheprovider
 
+  # PR gates B and C plus evidence-lanes own these same --noconftest selections.
   evidence-lanes:
+    if: github.event_name != 'pull_request'
     runs-on: >-
       ${{ ((github.event_name != 'pull_request' && github.ref == 'refs/heads/master') ||
         (github.event_name == 'pull_request' && inputs.use_sad_lewin &&
@@ -156,37 +121,9 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
-
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY_PATH="$GITHUB_WORKSPACE"
-          for base in "$GITHUB_WORKSPACE/pkgs"/*; do
-            if [[ -d "$base" ]]; then
-              for child in "$base"/*; do
-                [[ -d "$child" ]] || continue
-                PY_PATH="$PY_PATH:$child"
-                if [[ -d "$child/src" ]]; then
-                  PY_PATH="$PY_PATH:$child/src"
-                fi
-              done
-            fi
-          done
-          PY_PATH="$PY_PATH:$GITHUB_WORKSPACE/pkgs/050_runtime/tigrbl_runtime"
-          echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-ci
 
       - name: Run ${{ matrix.lane }} lane
         shell: bash
@@ -205,18 +142,11 @@ jobs:
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: ./.github/actions/setup-ci
         with:
-          python-version: "3.12"
-
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
+          source-path: 'false'
 
       - name: Validate release promotion and handoff gates
         run: >-
@@ -241,7 +171,7 @@ jobs:
           cp docs/conformance/dev/0.3.19.dev1/EVIDENCE_INDEX.md dist/certification-dry-run/
 
       - name: Upload certification dry-run bundle
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: certification-dry-run
           path: dist/certification-dry-run/
@@ -259,12 +189,12 @@ jobs:
       - bundle-dry-run
     steps:
       - name: Download dry-run bundle
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: certification-dry-run
           path: release-artifacts/
 
       - name: Publish certification artifacts to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: release-artifacts/**/*

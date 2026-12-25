@@ -1,10 +1,15 @@
 """Per-session state for compiled stream factories. I/O stays with the carrier."""
 
 from dataclasses import dataclass, field
+from functools import partial
+from typing import Any
 
 from tigrbl_framing import RecordReader
+from tigrbl_atoms.atoms import get
 
-from typing import Any
+_READ, _WRITE, _FLUSH, _FINISH, _ABORT = (
+    get("stream", key)[1] for key in ("read", "write", "flush", "finish", "abort")
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,8 +27,29 @@ class StreamState:
     paused: bool = False
     credit: int | None = None
     writer: Any = None
+    pipeline: Any = None
+    buffer: Any = None
     send_finished: bool = False
     receive_finished: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class StreamFactoryPlan:
+    record: object
+    pipeline: object = None
+
+    def open(self):
+        reader = (self.pipeline or self.record).reader()
+        return StreamFactory(
+            reader,
+            StreamState(pipeline=self.pipeline, buffer=getattr(reader, "buffer", None)),
+        )
+
+
+@dataclass(slots=True)
+class StreamFactory:
+    reader: object
+    state: StreamState
 
 
 @dataclass(slots=True)
@@ -74,25 +100,67 @@ class StreamFactories:
             raise ValueError("unknown or expired open")
         if stream_id in self.active:
             raise ValueError("duplicate physical stream")
-        self.active[stream_id] = (item, self.plan.records[item.role].reader())
-        self.states[stream_id] = StreamState()
+        pipeline = getattr(self.plan, "pipelines", {}).get(item.role)
+        allocation = StreamFactoryPlan(self.plan.records[item.role], pipeline).open()
+        self.active[stream_id] = (item, allocation.reader)
+        self.states[stream_id] = allocation.state
+
+    def bind_encoder(self, stream_id):
+        """Select the record plan once, but account for live credit on every write."""
+        state = self.states[stream_id]
+        plan = self.active[stream_id][1].plan
+
+        if state.pipeline:
+            return partial(self.encode, stream_id)
+        return partial(self._encode, state, plan)
 
     def encode(self, stream_id, value):
         state = self.states[stream_id]
+        try:
+            return self._encode(state, self.active[stream_id][1].plan, value)
+        except BlockingIOError:
+            raise
+        except Exception:
+            if state.pipeline:
+                self.release(stream_id)
+            raise
+
+    @staticmethod
+    def _encode(state, plan, value):
         if state.paused or state.credit == 0:
             raise BlockingIOError("stream paused or out of credit")
-        plan = self.active[stream_id][1].plan
-        if state.writer is None:
-            state.writer = plan.new_framer()
-        data = state.writer.frame(plan.encode_body(value))
+        if state.send_finished:
+            raise ValueError("stream send closed")
+        if state.pipeline:
+            if state.writer is None:
+                state.writer = state.pipeline.writer()
+            data = _WRITE(state.writer, {"values": (value,)})
+        else:
+            if state.writer is None:
+                state.writer = plan.new_framer()
+            data = state.writer.frame(plan.encode_body(value))
         if state.credit is not None:
             state.credit -= 1
         return data
 
+    def drain(self, stream_id, *, final=False):
+        state = self.states[stream_id]
+        if not state.pipeline:
+            return b""
+        if state.send_finished:
+            raise ValueError("stream send closed")
+        if state.writer is None:
+            state.writer = state.pipeline.writer()
+        try:
+            return (_FINISH if final else _FLUSH)(state.writer, {})
+        except Exception:
+            self.release(stream_id)
+            raise
+
     def feed(self, stream_id, payload, *, final=False):
         _, reader = self.active[stream_id]
         try:
-            return reader.feed(payload, final=final)
+            return _READ(reader, {"data": payload, "final": final})
         except Exception:
             self.release(stream_id)
             raise
@@ -100,10 +168,10 @@ class StreamFactories:
     def release(self, stream_id):
         state = self.states.pop(stream_id, None)
         if state and state.writer is not None:
-            state.writer.abort()
+            _ABORT(state.writer, {})
         item = self.active.pop(stream_id, None)
         if item:
-            item[1].framer.abort()
+            (item[1] if state and state.pipeline else item[1].framer).abort()
 
     def close(self):
         self.closed = True

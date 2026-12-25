@@ -9,13 +9,14 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1] / PACKAGE_NAME
 
 # Static snapshot from pyproject.toml [project.dependencies].
 ALLOWED_TOP_LEVEL_IMPORTS = {
-    "orjson",
     "pydantic",
     "sqlalchemy",
     "tigrbl_atoms",
     "tigrbl_base",
     "tigrbl_core",
     "tigrbl_framing",
+    "tigrbl_migrations",
+    "tigrbl_ops_ltap",
     "tigrbl_ops_olap",
     "tigrbl_ops_oltp",
     "tigrbl_ops_realtime",

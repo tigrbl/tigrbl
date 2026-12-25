@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from tigrbl_atoms.atoms.ingress.binding_inputs import (
-    prepare_decoded_request,
-    prepare_request,
     input_payload,
     invalid_input,
 )
+from tigrbl_kernel.program_link import prepare_binding_input
 from ._shared import (
     Any,
     HotCtx,
@@ -130,41 +129,6 @@ class _PackedInputExtractMixin:
         self._param_shape_decode_strategy_cache[cache_key] = strategy
         return strategy
 
-    def _link_decoded_input(
-        self, phases, parse_input, prepare_context, packed, program_id, op
-    ):
-        """Preserve each hook boundary and replace only the compiled input reader."""
-
-        async def prepare_decoded(ctx):
-            hot = ctx.temp.get("hot_ctx")
-            if hot is None:
-                hot = HotCtx(
-                    route_payload=ctx.get("payload"), path_params=ctx.get("path_params")
-                )
-                ctx.temp["hot_ctx"] = hot
-                prepare_context(ctx, packed, program_id, op)
-            elif not prepare_decoded_request(self, ctx, hot):
-                return await parse_input(ctx)
-            await self._prepare_compiled_input(
-                ctx, hot, packed, program_id, op, decoded=True
-            )
-            self._publish_route_payload(ctx, hot)
-
-        entries = tuple(
-            (
-                phase,
-                caps,
-                tuple(
-                    (prepare_decoded if fn is parse_input else fn, flag)
-                    for fn, flag in calls
-                ),
-            )
-            if phase == "INGRESS_PARSE"
-            else (phase, caps, calls)
-            for phase, caps, calls in phases
-        )
-        return prepare_decoded, entries
-
     async def _prepare_compiled_input(
         self,
         ctx: _Ctx,
@@ -174,25 +138,20 @@ class _PackedInputExtractMixin:
         hot_op_plan: Any | None,
         *,
         decoded: bool = False,
+        param_shape_id: int | None = None,
     ) -> None:
-        param_shape_id = self._resolve_program_param_shape_id(
-            packed, program_id, hot_op_plan
-        )
+        if param_shape_id is None:
+            param_shape_id = self._resolve_program_param_shape_id(
+                packed, program_id, hot_op_plan
+            )
         if hot.slot_values is not None and hot.param_shape_id == param_shape_id:
             return
 
         hot.param_shape_id = param_shape_id
         hot.input_plan = None
-        if not decoded and hot.body_bytes is not None:
-            decoded = prepare_decoded_request(self, ctx, hot)
-        if not decoded or hot.route_rpc_envelope is None:
-            hot.transport_kind_id = self._resolve_program_transport_kind_id(
-                packed, program_id, hot_op_plan
-            )
-            if not decoded:
-                await prepare_request(
-                    self, ctx, hot, packed, program_id, param_shape_id
-                )
+        decoded = await prepare_binding_input(
+            self, ctx, hot, packed, program_id, hot_op_plan, param_shape_id, decoded
+        )
         if param_shape_id < 0:
             return
         plan = self._resolve_compiled_param_plan(
@@ -204,7 +163,11 @@ class _PackedInputExtractMixin:
 
         body_payload = input_payload(hot, plan, decoded=decoded)
         body_mapping = body_payload if isinstance(body_payload, dict) else None
-        if body_mapping is not None and plan.reserved_input_keys:
+        if (
+            body_mapping is not None
+            and plan.reserved_input_keys
+            and not plan.reserved_input_keys.isdisjoint(body_mapping)
+        ):
             reserved_body_keys = sorted(
                 key for key in body_mapping if key in plan.reserved_input_keys
             )
@@ -225,35 +188,11 @@ class _PackedInputExtractMixin:
         slot_present = bytearray(len(field_names))
 
         if (
-            plan.strategy_kind == _DECODE_STRATEGY_BODY_ONLY_SINGLE_FIELD
-            and body_mapping is not None
-            and plan.strategy_rows
-        ):
-            hot.body_hashed_items = None
-            hot.query_hashed_spans = None
-            hot.header_hashed_pairs = None
-            slot_id, lookup_name, decoder_id, max_length = plan.strategy_rows[0]
-            value = body_mapping.get(lookup_name)
-            if value is not None:
-                try:
-                    coerced = self._decode_scalar(value, decoder_id)
-                except Exception:
-                    coerced = value
-                if (
-                    max_length > 0
-                    and isinstance(coerced, str)
-                    and len(coerced) > max_length
-                ):
-                    coerced = coerced[:max_length]
-                slot_values[slot_id] = coerced
-                slot_present[slot_id] = 1
-            self._publish_compiled_slots(
-                hot, field_names, plan.field_index, slot_values, slot_present
+            plan.strategy_kind
+            in (
+                _DECODE_STRATEGY_BODY_ONLY_SINGLE_FIELD,
+                _DECODE_STRATEGY_BODY_ONLY_MAPPING,
             )
-            return
-
-        if (
-            plan.strategy_kind == _DECODE_STRATEGY_BODY_ONLY_MAPPING
             and body_mapping is not None
             and plan.strategy_rows
         ):

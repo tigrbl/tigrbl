@@ -13,16 +13,13 @@ on:
         description: Use Sad Lewin after the caller verifies the pull request
         type: boolean
         default: false
-  push:
-    branches: [master, main, "release/**"]
   workflow_dispatch:
 
 jobs:
   runner-policy:
     if: ${{ inputs.policy_only && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
-    runs-on:
-      group: tigrbl-trusted
-      labels: ${{ 'sad-lewin' }}
+    # The API-only trust check must be able to run while the test pool is busy.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -60,42 +57,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        python-version: >-
+          ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/master' &&
+            '["3.11"]' || '["3.11","3.12","3.13","3.14","3.15"]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: ./.github/actions/setup-ci
         with:
           python-version: ${{ matrix.python-version }}
+          typing: 'false'
 
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY_PATH="$GITHUB_WORKSPACE"
-          for base in "$GITHUB_WORKSPACE/pkgs"/*; do
-            if [[ -d "$base" ]]; then
-              for child in "$base"/*; do
-                [[ -d "$child" ]] || continue
-                PY_PATH="$PY_PATH:$child"
-                if [[ -d "$child/src" ]]; then
-                  PY_PATH="$PY_PATH:$child/src"
-                fi
-              done
-            fi
-          done
-          PY_PATH="$PY_PATH:$GITHUB_WORKSPACE/pkgs/050_runtime/tigrbl_runtime"
-          echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"
+      - name: Check release version contracts
+        if: matrix.python-version == '3.11'
+        run: uv run --no-sync python -m pytest --noconftest -q tools/release/tests/test_module_release_versions.py
 
       - name: Run CLI smoke and server-compat tests
         run: uv run --no-sync python -m pytest --noconftest -q pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_cmds.py pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_srv.py -p no:cacheprovider

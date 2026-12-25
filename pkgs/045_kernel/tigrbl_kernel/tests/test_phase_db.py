@@ -125,3 +125,24 @@ def test_bind_phase_db_without_db_sets_none() -> None:
     ctx.phase = "PRE_HANDLER"
     bind_phase_db(ctx)
     assert ctx.db is None
+
+
+@pytest.mark.asyncio
+async def test_linked_phase_reads_replacement_session_and_ownership():
+    from types import SimpleNamespace
+    from tigrbl_atoms.atoms.sys.phase_db import phase_binder
+
+    bind = phase_binder("TX_COMMIT")
+    first = FakeDb()
+    ctx = SimpleNamespace(_raw_db=first, owns_tx=False)
+    bind(ctx)
+    with pytest.raises(RuntimeError):
+        await ctx.db.commit()
+    ctx._raw_db = second = FakeDb()
+    ctx.owns_tx = True
+    bind(ctx)
+    await ctx.db.commit()
+    assert first.commit_calls == 0 and second.commit_calls == 1
+    ctx._raw_db = None
+    bind(ctx)
+    assert ctx.db is None

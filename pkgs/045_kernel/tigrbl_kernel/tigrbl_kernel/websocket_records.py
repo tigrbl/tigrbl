@@ -57,7 +57,10 @@ async def dispatch_socket(env, ctx, row, execute):
         if not await stream.accept(channel):
             return
         ctx["temp"]["dispatch"]["path_params"] = dict(channel.path_params)
-        if row["lifetime"] == "record":
+        if "transfer" in row:
+            from .socket_transfers import serve_transfers
+            await serve_transfers(stream, ctx, row["transfer"], execute)
+        elif row["lifetime"] == "record":
             async for value in stream:
                 current = record_context(ctx)
                 current.update(

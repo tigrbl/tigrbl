@@ -6,7 +6,7 @@
 <p align="center">SQLite engine plugin for SQLAlchemy sessions, local transactional storage, and Tigrbl application persistence.</p>
 <p align="center">
 <a href="https://pypi.org/project/tigrbl_engine_sqlite/"><img alt="pypi: tigrbl_engine_sqlite" src="https://img.shields.io/pypi/v/tigrbl_engine_sqlite?labelColor=1E293B&amp;color=1D4ED8"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_sqlite/pyproject.toml"><img alt="Source version: 0.4.7" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.7&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_sqlite/pyproject.toml"><img alt="Source version: 0.4.9" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.9&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_sqlite/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_sqlite/pyproject.toml"><img alt="Layer: 090_engines" src="https://img.shields.io/static/v1?label=Layer&amp;message=090_engines&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_sqlite/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
@@ -369,6 +369,12 @@ Changes to `tigrbl_engine_sqlite` follow the maintainer review process of [tigrb
 `tigrbl_engine_sqlite` follows the versioned [package-guide-v1 outline](https://github.com/groupsum/readme-standards/blob/master/docs/outline.md). All fixed headings, hierarchy, order, separators, and package-specific branding are checked by CI; reviewers assess the accuracy and usefulness of authored claims.
 
 ### Lifecycle and Migration
+
+Import `SQLiteMigrationProvider` from `tigrbl_engine_sqlite` or obtain it
+through `spec.migration_provider()` for a file-backed SQLite engine.
+The provider owns writer locking, transaction boundaries and read-only
+inspection. Existing database files retain their ledger schema. CSV and XLSX
+adapters use `tigrbl_engine_sqlite.artifact` for their SQLite-backed catalogs.
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 

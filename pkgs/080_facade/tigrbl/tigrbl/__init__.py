@@ -133,6 +133,8 @@ from tigrbl_concrete._concrete import (  # noqa: E402
     JSONResponse,
     MutualTLS,
     OAuth2,
+    LtapTable,
+    SnapshotTable,
     OlapTable,
     OltpTable,
     OpenIdConnect,
@@ -284,6 +286,7 @@ from tigrbl_core._spec import (  # noqa: E402
     ApplicationFramingSpec,
     JsonRpcFramingSpec,
     OpSpec,
+    TransferSpec,
     OperationSecurity,
     PathKind,
     PathSpec,
@@ -467,6 +470,44 @@ _PROTOCOL_SPECS = (
     "StreamFramingSpec",
     "StreamRecordFramingSpec",
     "SubprotocolSpec",
+    "FragmentationSpec",
+    "StreamStageSpec",
+    "StreamGraphSpec",
+    "AudioFormatSpec",
+    "VideoFormatSpec",
+    "MediaTrackSpec",
+    "AudioCodecSpec",
+    "VideoCodecSpec",
+    "GzipCodecSpec",
+    "Base64CodecSpec",
+    "PcmCodecSpec",
+    "OpusCodecSpec",
+    "AacCodecSpec",
+    "FlacCodecSpec",
+    "Mp3CodecSpec",
+    "VorbisCodecSpec",
+    "Vp8CodecSpec",
+    "Vp9CodecSpec",
+    "H264CodecSpec",
+    "H265CodecSpec",
+    "Av1CodecSpec",
+    "MjpegCodecSpec",
+    "WebMContainerSpec",
+    "MatroskaContainerSpec",
+    "Mp4ContainerSpec",
+    "OggContainerSpec",
+    "MpegTsContainerSpec",
+    "WavContainerSpec",
+    "ZipContainerSpec",
+    "TarContainerSpec",
+    "ParquetContainerSpec",
+    "RingBufferSpec",
+    "FifoBufferSpec",
+    "tar_gzip",
+    "StreamPipelineSpec",
+    "BufferSpec",
+    "ContainerSpec",
+    "ZstdCodecSpec",
     "TextCodecSpec",
     "VarintLengthFramingSpec",
     "WholeMessageFramingSpec",
@@ -481,6 +522,7 @@ def __getattr__(name: str):
         return BoundStream
     if name == "SessionRoutes":
         from tigrbl_kernel.session_routes import SessionRoutes
+
         return SessionRoutes
     if name in _PROTOCOL_SPECS:
         return getattr(_spec, name)
@@ -504,7 +546,6 @@ def __getattr__(name: str):
 
 from tigrbl_kernel.trace import Timeline  # noqa: E402
 from tigrbl_typing.trace import TraceSink  # noqa: E402
-
 
 
 __all__ = [
@@ -583,6 +624,7 @@ __all__ = [
     "OpenIdConnect",
     "MutualTLS",
     "OpSpec",
+    "TransferSpec",
     "OperationSecurity",
     "TargetOp",
     "Arity",
@@ -729,6 +771,8 @@ __all__ = [
     "RestOlapTable",
     "JsonRpcOlapTable",
     "RestJsonRpcOlapTable",
+    "LtapTable",
+    "SnapshotTable",
     "OlapTable",
     "StreamTable",
     "SseTable",

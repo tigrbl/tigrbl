@@ -41,6 +41,7 @@ def test_conflicting_declarations():
 async def test_multiplex_and_cleanup(bench):
     entered = asyncio.Event()
     cancelled = asyncio.Event()
+    cleanup_allowed = asyncio.Event()
     sent = asyncio.Queue()
     incoming = asyncio.Queue()
 
@@ -52,6 +53,7 @@ async def test_multiplex_and_cleanup(bench):
                 await asyncio.Future()
             finally:
                 cancelled.set()
+                await cleanup_allowed.wait()
         async for value in stream:
             await stream.send(value)
 
@@ -81,10 +83,12 @@ async def test_multiplex_and_cleanup(bench):
         await incoming.put(bench.event(first, 8, False))
         assert (await next_event())["data"] == first
         assert (await next_event())["more"] is False
+        cleanup_allowed.set()
         await incoming.put(dict(type="webtransport.disconnect", session_id="s"))
         await asyncio.wait_for(task, 2)
         assert "tigrbl.factories" not in scope["state"]
     finally:
+        cleanup_allowed.set()
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
 
@@ -192,10 +196,22 @@ async def test_cancel_releases_owned_stream(bench):
     await incoming.put(dict(type="webtransport.connect", session_id="s"))
     await incoming.put(bench.event(plan.encode("x")))
     task = asyncio.create_task(app(scope, incoming.get, AsyncMock()))
-    await asyncio.wait_for(started.wait(), 2)
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
+    # Race startup against app exit so a handler error is never hidden by
+    # the deadlock guard. Startup time under coverage is not a latency test.
+    ready = asyncio.create_task(started.wait())
+    try:
+        async with asyncio.timeout(30):
+            await asyncio.wait((ready, task), return_when=asyncio.FIRST_COMPLETED)
+            if task.done():
+                await task
+                pytest.fail("WebTransport app exited before cancellation")
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        ready.cancel()
+        task.cancel()
+        await asyncio.gather(ready, task, return_exceptions=True)
     assert released.is_set() and "tigrbl.factories" not in scope["state"]
 
 
@@ -267,12 +283,43 @@ async def test_max_concurrent_limits_and_releases_readers(bench):
 
 
 @pytest.mark.asyncio
+async def test_overloaded_stream_fin_does_not_close_sibling(bench):
+    async def handler(ctx):
+        if ctx.stream.stream_id == 4:
+            await asyncio.Future()
+        async for value in ctx.stream:
+            await ctx.stream.send(value)
+
+    app, plan = bench.echo_app(
+        "stream", dict(operations=0), queue_capacity=1, handler=handler
+    )
+    incoming = asyncio.Queue()
+    outgoing = asyncio.Queue()
+    task = asyncio.create_task(app(bench.scope(), incoming.get, outgoing.put))
+    try:
+        await incoming.put(dict(type="webtransport.connect", session_id="s"))
+        assert (await asyncio.wait_for(outgoing.get(), 2))["type"] == "webtransport.accept"
+        await incoming.put(bench.event(plan.encode("a") * 3))
+        fin = await asyncio.wait_for(outgoing.get(), 2)
+        assert fin["stream_id"] == 4 and not fin["more"]
+        await incoming.put(bench.event(plan.encode("a"), 4, False))
+        await incoming.put(bench.event(plan.encode("b"), 8, False))
+        reply = await asyncio.wait_for(outgoing.get(), 2)
+        assert reply["stream_id"] == 8 and reply["data"] == plan.encode("b")
+        await incoming.put(dict(type="webtransport.disconnect", session_id="s"))
+        await asyncio.wait_for(task, 2)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
 async def test_bounded_inbox_overload_cleans_up(bench):
     async def blocked(ctx):
         await asyncio.Future()
 
     app, plan = bench.echo_app(
-        "stream", dict(operations=0), queue_capacity=1, handler=blocked
+        "session", dict(operations=0), queue_capacity=1, handler=blocked
     )
     scope = bench.scope()
     incoming = [
@@ -539,3 +586,121 @@ async def test_exclusive_reads_inline_and_reset_releases_owner(bench):
     assert [
         c.args[0]["stream_id"] for c in sent.await_args_list if c.args[0].get("data")
     ] == [4, 8]
+
+
+@pytest.mark.asyncio
+async def test_fragment_does_not_start_record_worker_until_complete(bench, monkeypatch):
+    app, plan = bench.echo_app("record", dict(operations=0, records=0))
+    wire = plan.encode("value")
+    start = asyncio.create_task
+    workers = []
+
+    def capture(coro, **kwargs):
+        if coro.__name__ == "run_stream":
+            workers.append(coro)
+        return start(coro, **kwargs)
+
+    monkeypatch.setattr(asyncio, "create_task", capture)
+
+    async def incoming():
+        yield dict(type="webtransport.connect", session_id="s")
+        yield bench.event(wire[:1])
+        assert not workers
+        yield bench.event(wire[1:])
+        assert len(workers) == 1
+        yield bench.event(b"", more=False)
+        yield dict(type="webtransport.disconnect", session_id="s")
+
+    send = AsyncMock()
+    await app(bench.scope(), incoming().__anext__, send)
+    assert [
+        call.args[0]["data"]
+        for call in send.await_args_list
+        if call.args[0].get("data")
+    ] == [wire]
+
+
+@pytest.mark.asyncio
+async def test_bound_encoder_obeys_live_credit_and_pause(bench):
+    checked = []
+
+    async def handler(ctx):
+        stream = ctx.stream
+        await stream.receive()
+        stream.flow.credit = 1
+        stream.flow.paused = True
+        with pytest.raises(BlockingIOError):
+            await stream.send("paused")
+        stream.flow.paused = False
+        before = stream.lane.chunks_sent
+        await stream.send("allowed")
+        assert stream.lane.chunks_sent == before + 1
+        with pytest.raises(BlockingIOError):
+            await stream.send("exhausted")
+        assert stream.lane.chunks_sent == before + 1
+        checked.append(stream.flow.credit)
+
+    app, plan = bench.echo_app("stream", dict(operations=0), handler=handler)
+    events = [
+        dict(type="webtransport.connect", session_id="s"),
+        bench.event(plan.encode("x"), more=False),
+        dict(type="webtransport.disconnect", session_id="s"),
+    ]
+    send = AsyncMock()
+    await app(bench.scope(), AsyncMock(side_effect=events), send)
+    assert checked == [0]
+    assert [
+        call.args[0]["data"]
+        for call in send.await_args_list
+        if call.args[0].get("data")
+    ] == [plan.encode("allowed")]
+
+
+@pytest.mark.asyncio
+async def test_compiled_stream_pipeline_reassembles_text_and_drains_zip(bench):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    record = spec.RecordSpec(spec.BytesCodecSpec(), spec.LengthPrefixedFramingSpec())
+    pipeline = spec.StreamPipelineSpec(spec.TextCodecSpec(), spec.ContainerSpec("zip"))
+    factory = spec.StreamFactorySpec(
+        spec.ProtocolStreamSpec("work", "bidirectional", record, pipeline=pipeline),
+        "client",
+        "on_demand",
+    )
+    seen = []
+
+    async def echo(ctx):
+        async for value in ctx.stream:
+            seen.append(value)
+            await ctx.stream.send(value.upper())
+
+    app, plan = bench.echo_app(
+        "stream", dict(operations=0), handler=echo, record=record, stream_factory=factory
+    )
+    archive = BytesIO()
+    with ZipFile(archive, "w") as zipfile:
+        zipfile.writestr("0", b"caf\xc3")
+        zipfile.writestr("1", b"\xa9")
+    wire = plan.encode(archive.getvalue())
+    sent = asyncio.Queue()
+    incoming = asyncio.Queue()
+    scope = bench.scope()
+    task = asyncio.create_task(app(scope, incoming.get, sent.put))
+    try:
+        await incoming.put(dict(type="webtransport.connect", session_id="s"))
+        await incoming.put(bench.event(wire[:3]))
+        await incoming.put(bench.event(wire[3:], more=False))
+        assert (await asyncio.wait_for(sent.get(), 2))["type"] == "webtransport.accept"
+        final = await asyncio.wait_for(sent.get(), 2)
+        assert final["more"] is False
+        assert seen == ["caf", "\xe9"]
+        (output,) = plan.reader().feed(final["data"], final=True)
+        with ZipFile(BytesIO(output)) as response:
+            assert response.read("0") + response.read("1") == "CAF\xc9".encode()
+        await incoming.put(dict(type="webtransport.disconnect", session_id="s"))
+        await asyncio.wait_for(task, 2)
+        assert "tigrbl.factories" not in scope["state"]
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)

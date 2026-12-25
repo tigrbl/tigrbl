@@ -106,13 +106,37 @@ class _PackedHotAccessMixin:
     ) -> str:
         return _atom_decode_query_span_value(raw_query, start, end, flags)
 
+    @staticmethod
+    def _defer_request(ctx, hot):
+        if (
+            type(ctx) is not _Ctx
+            or "request" in ctx.bag
+            or type(hot.raw_scope) is not dict
+        ):
+            return False
+        scope = hot.raw_scope.copy()
+        body = hot.body_bytes
+        app = ctx.bag.get("app")
+
+        def build():
+            request = Request(scope, app=app)
+            if body is not None:
+                request.body = body
+            return request
+
+        temp = ctx.temp
+        if temp._views is None:
+            temp._views = {}
+        temp._views.setdefault("request", build)
+        return True
+
     @classmethod
     def _ensure_hot_request(cls, ctx: _Ctx, hot: HotCtx) -> Request | Any | None:
         request = getattr(ctx, "request", None)
         if request is not None:
             return request
         raw_scope = hot.raw_scope
-        if not isinstance(raw_scope, Mapping):
+        if type(raw_scope) is not dict and not isinstance(raw_scope, Mapping):
             return None
         request = Request(dict(raw_scope), app=getattr(ctx, "app", None))
         if hot.body_bytes is not None:

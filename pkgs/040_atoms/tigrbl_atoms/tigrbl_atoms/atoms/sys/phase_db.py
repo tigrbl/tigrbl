@@ -108,13 +108,15 @@ class PhaseDb:
 
 def enter_compiled_phase(ctx: Any, phase: str, caps: DbCapabilities) -> None:
     """Use linked permissions with the current invocation's session and ownership."""
-    ctx.phase = phase
-    state = getattr(ctx, "bag", None)
     # A hook may install a session between any two linked phases.
-    if not isinstance(state, dict) or (
-        "_raw_db" not in state and not getattr(type(ctx), "_db_in_bag", False)
-    ):
-        state = ctx
+    if getattr(type(ctx), "_db_in_bag", False):
+        object.__setattr__(ctx, "phase", phase)
+        state = ctx.bag
+    else:
+        ctx.phase = phase
+        state = getattr(ctx, "bag", None)
+        if not isinstance(state, dict) or "_raw_db" not in state:
+            state = ctx
     raw = state.get("_raw_db")
     if raw is not None:
         ctx.db = PhaseDb(
@@ -171,8 +173,25 @@ def bind_phase_db(ctx: Any) -> Any:
     return ctx
 
 
+def phase_binder(phase: str):
+    """Bind policy once while keeping session selection local to each entry."""
+    caps = phase_db_capabilities(phase)
+
+    def bind(ctx):
+        raw = getattr(ctx, "_raw_db", None)
+        ctx.db = None if raw is None else PhaseDb(
+            raw, phase=phase, caps=caps, owns_tx=bool(getattr(ctx, "owns_tx", False))
+        )
+        return ctx
+
+    return bind
+
+
 def run(ctx: Any) -> Any:
     return bind_phase_db(ctx)
+
+
+run.__tigrbl_bind_phase__ = phase_binder
 
 
 __all__ = ["DbCapabilities", "PhaseDb", "bind_phase_db", "phase_db_capabilities", "run"]

@@ -6,7 +6,7 @@
 <p align="center">PyIceberg provider for Tigrbl LTAP snapshot reads</p>
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-engine-iceberg/"><img alt="pypi: tigrbl-engine-iceberg" src="https://img.shields.io/pypi/v/tigrbl-engine-iceberg?labelColor=1E293B&amp;color=1D4ED8"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Source version: 0.4.8" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.8&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Source version: 0.4.10" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.10&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/pyproject.toml"><img alt="Layer: 090_engines" src="https://img.shields.io/static/v1?label=Layer&amp;message=090_engines&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_iceberg/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
@@ -152,6 +152,11 @@ def orders_service(catalog, resolve_scope):
 
 ### Configuration
 
+The provider supports `append_only` changes across at most 100 contiguous
+commits. Results are ordered by commit lineage, then by the configured row
+key. A delete, overwrite, or other non-append operation in the interval
+fails the request. Each commit scan uses the configured row-count budget.
+
 Supply a catalog and an explicit table identifier, row key, projected field IDs, and optional scan budget.
 
 ### Error Handling
@@ -261,7 +266,7 @@ This README is the package-local distribution entry point. See the
 
 ### Related Packages
 
-`tigrbl-ops-ltap` owns resources, paging, and provider contracts.
+`tigrbl-ops-ltap` owns operations, paging, and provider contracts. `tigrbl_concrete` owns the table resources.
 
 ### Project Links
 

@@ -1,0 +1,44 @@
+name: Prepare package release
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Exact distribution name from pyproject.toml
+        required: true
+        type: string
+      bump:
+        description: Version change
+        required: true
+        type: choice
+        options: [stable-patch, dev, finalize, minor]
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    if: github.repository == 'tigrbl/tigrbl' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: Prepare and certify the release branch
+        env:
+          PACKAGE: ${{ inputs.package }}
+          BUMP: ${{ inputs.bump }}
+          BRANCH: fxxx/prepare-${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash tools/release/prepare.sh
+      - name: Push the prepared branch and request review
+        env:
+          BRANCH: fxxx/prepare-${{ github.run_id }}-${{ github.run_attempt }}
+          GH_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+        run: |
+          git push origin "HEAD:refs/heads/$BRANCH"
+          echo "[Review prepared branch]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/master...$BRANCH?expand=1)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$GH_TOKEN" ]]; then
+            gh pr create --draft --base master --head "$BRANCH" --fill
+          fi

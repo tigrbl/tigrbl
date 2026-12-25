@@ -6,7 +6,7 @@
 <p align="center">Read-only lake table and snapshot operations for Tigrbl</p>
 <p align="center">
 <a href="https://pypi.org/project/tigrbl-ops-ltap/"><img alt="pypi: tigrbl-ops-ltap" src="https://img.shields.io/pypi/v/tigrbl-ops-ltap?labelColor=1E293B&amp;color=1D4ED8"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Source version: 0.4.8" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.8&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Source version: 0.4.10" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.10&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/pyproject.toml"><img alt="Layer: 060_ops" src="https://img.shields.io/static/v1?label=Layer&amp;message=060_ops&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
@@ -39,7 +39,7 @@ resolver and an application operation authorizer. All bindings are read-only.
 
 Create a resource with `LtapTable.bind(service, table_id="orders", name="Order",
 path="/orders")` and mount it with `app.include_table`. Mount one
-`TableSnapshot.bind(service)` resource for the shared inventory. Configure
+`SnapshotTable.bind(service)` resource for the shared inventory. Configure
 JSON-RPC on the same application to publish the matching methods.
 
 The scope resolver receives the authenticated principal, semantic capability ID,
@@ -125,22 +125,33 @@ The request validates the public table ID and page size and starts without a cur
 
 ### Common Workflows
 
+Install `tigrbl` for the application and table classes in this example.
+
 <!-- readme-standards:begin example.usage -->
 Source: [docs/readme/usage.py](https://github.com/tigrbl/tigrbl/blob/master/pkgs/060_ops/tigrbl_ops_ltap/docs/readme/usage.py).
 
 ```python
-from tigrbl_ops_ltap import LtapService, LtapTable, TableSnapshot
+from tigrbl import LtapTable, SnapshotTable
+from tigrbl_ops_ltap import LtapService
 
 
 def mount_ltap(app, provider, resolve_scope):
     service = LtapService({"orders": provider}, resolve_scope)
     orders = LtapTable.bind(service, table_id="orders", name="Order", path="/orders")
     app.include_table(orders, prefix="")
-    app.include_table(TableSnapshot.bind(service), prefix="")
+    app.include_table(SnapshotTable.bind(service), prefix="")
 ```
 <!-- readme-standards:end example.usage -->
 
 ### Configuration
+
+Set `expose_changes=True` when binding a table to expose
+`POST /orders/_ops/read_changes` and the JSON-RPC method `Order.read_changes`.
+The provider must advertise a compatible `ltap.read_changes` offer.
+Send `from_snapshot`, `to_snapshot`, and `mode="append_only"`. The lower
+bound is exclusive and the upper bound is inclusive. Reuse the same
+parameters and page size with each returned cursor. The scope resolver
+authorizes `ltap.read_changes` independently of historical row reads.
 
 Configure one provider per table ID, an application authorizer, and a scope resolver for row and column permissions.
 
@@ -158,11 +169,11 @@ Keep the same cursor store and page size for every page of a result.
 
 ### What It Owns
 
-The package owns request and response types, authorization scope, pagination, and LTAP resource declarations.
+The package owns request and response types, authorization scope, pagination, and provider-independent operations. The concrete package declares the resources.
 
 ### Public API and Import Surfaces
 
-Import `AccessScope`, `CursorStore`, `LtapService`, `LtapTable`, `TableSnapshot`, and `RegisteredTableProvider` from `tigrbl_ops_ltap`.
+Import `AccessScope`, `CursorStore`, `LtapService`, and `RegisteredTableProvider` from `tigrbl_ops_ltap`. Import `LtapTable` and `SnapshotTable` from `tigrbl_concrete` or `tigrbl`.
 
 ### Entry Points
 
@@ -228,7 +239,7 @@ Pinned pages keep one stable view while another request commits changes.
 
 ### How
 
-Bind `LtapTable` for each configured table and mount one `TableSnapshot` catalog resource.
+Bind `LtapTable` for each configured table and mount one `SnapshotTable` catalog resource. Each record describes one snapshot of the selected table with `snapshot_id`, `committed_at`, and `parent_snapshot_id`. Read the source rows through `LtapTable` with `as_of_snapshot`. No replica table is created.
 
 ### When
 

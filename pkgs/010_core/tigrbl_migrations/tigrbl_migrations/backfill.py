@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from .errors import MigrationError
-from .ledger import _execute, _rows
-from .provider import MigrationProvider
+from .provider import BackfillProvider
 
 
 @dataclass(frozen=True, slots=True)
 class Backfill:
-    provider: MigrationProvider
+    provider: BackfillProvider
     job_id: str
     scan: Callable[[Any, str | None, int], Sequence[tuple[str, Any]]]
     project: Callable[[Any, str, Any], None]
@@ -31,56 +29,15 @@ class Backfill:
         was just created. On a retry it must verify the existing capture.
         """
         with self.provider.transaction() as connection:
-            _execute(
-                connection,
-                """CREATE TABLE IF NOT EXISTS tigrbl_backfills (
-                job_id VARCHAR(255) PRIMARY KEY, generation INTEGER NOT NULL,
-                cursor_key TEXT, scan_complete INTEGER NOT NULL, phase VARCHAR(16) NOT NULL
-            )""",
-            )
-            _execute(
-                connection,
-                """CREATE TABLE IF NOT EXISTS tigrbl_backfill_changes (
-                job_id VARCHAR(255) NOT NULL, row_key VARCHAR(255) NOT NULL,
-                payload TEXT NOT NULL, pending INTEGER NOT NULL,
-                PRIMARY KEY (job_id, row_key)
-            )""",
-            )
-            rows = _rows(
-                _execute(
-                    connection,
-                    "SELECT generation FROM tigrbl_backfills WHERE job_id = ?",
-                    (self.job_id,),
-                )
-            )
-            if rows:
-                if rows[0][0] != generation:
-                    raise MigrationError(
-                        "backfill already started at another generation"
-                    )
-                if install_capture is not None:
-                    install_capture(connection, False)
-                return
-            _execute(
-                connection,
-                "INSERT INTO tigrbl_backfills (job_id, generation, scan_complete, phase) VALUES (?, ?, 0, ?)",
-                (self.job_id, generation, "capturing"),
-            )
+            created = self._store(connection).initialize(generation)
             if install_capture is not None:
-                install_capture(connection, True)
+                install_capture(connection, created)
 
-    def _state(self, connection) -> tuple[int, str | None, bool, str]:
-        rows = _rows(
-            _execute(
-                connection,
-                "SELECT generation, cursor_key, scan_complete, phase FROM tigrbl_backfills WHERE job_id = ?",
-                (self.job_id,),
-            )
-        )
-        if not rows:
-            raise MigrationError("backfill has not started")
-        generation, cursor, complete, phase = rows[0]
-        return generation, cursor, bool(complete), phase
+    def _store(self, connection):
+        return self.provider.backfill_store(connection, self.job_id)
+
+    def _state(self, connection):
+        return self._store(connection).state()
 
     def capture(self, connection, *, generation: int, key: str, value: Any) -> None:
         """Record the final row or a null tombstone in the source writer's transaction."""
@@ -89,30 +46,7 @@ class Backfill:
             raise MigrationError(
                 "writer generation no longer participates in this backfill"
             )
-        encoded = json.dumps(value, allow_nan=False)
-        if self._captured(connection, key):
-            _execute(
-                connection,
-                "UPDATE tigrbl_backfill_changes SET payload = ?, pending = 1 WHERE job_id = ? AND row_key = ?",
-                (encoded, self.job_id, key),
-            )
-        else:
-            _execute(
-                connection,
-                "INSERT INTO tigrbl_backfill_changes (job_id, row_key, payload, pending) VALUES (?, ?, ?, 1)",
-                (self.job_id, key, encoded),
-            )
-
-    def _captured(self, connection, key: str) -> bool:
-        return bool(
-            _rows(
-                _execute(
-                    connection,
-                    "SELECT row_key FROM tigrbl_backfill_changes WHERE job_id = ? AND row_key = ?",
-                    (self.job_id, key),
-                )
-            )
-        )
+        self._store(connection).capture(key, value)
 
     def scan_batch(self, limit: int) -> int:
         if limit <= 0:
@@ -121,6 +55,7 @@ class Backfill:
             _, cursor, complete, phase = self._state(connection)
             if complete or phase != "capturing":
                 return 0
+            store = self._store(connection)
             batch = self.scan(connection, cursor, limit)
             if len(batch) > limit:
                 raise MigrationError("backfill scan exceeded the requested batch size")
@@ -129,14 +64,10 @@ class Backfill:
                     raise MigrationError(
                         "backfill keys must strictly advance the checkpoint"
                     )
-                if not self._captured(connection, key):
+                if not store.captured(key):
                     self.project(connection, key, value)
                 cursor = key
-            _execute(
-                connection,
-                "UPDATE tigrbl_backfills SET cursor_key = ?, scan_complete = ? WHERE job_id = ?",
-                (cursor, int(not batch), self.job_id),
-            )
+            store.checkpoint(cursor, not batch)
             return len(batch)
 
     def replay_batch(self, limit: int) -> int:
@@ -146,19 +77,9 @@ class Backfill:
             _, _, _, phase = self._state(connection)
             if phase != "capturing":
                 return 0
-            rows = _rows(
-                _execute(
-                    connection,
-                    "SELECT row_key, payload FROM tigrbl_backfill_changes "
-                    "WHERE job_id = ? AND pending = 1 ORDER BY row_key LIMIT ?",
-                    (self.job_id, limit),
-                )
-            )
-            for key, payload in rows:
-                self.project(connection, key, json.loads(payload))
-                _execute(
-                    connection,
-                    "UPDATE tigrbl_backfill_changes SET pending = 0 WHERE job_id = ? AND row_key = ?",
-                    (self.job_id, key),
-                )
+            store = self._store(connection)
+            rows = store.pending(limit)
+            for key, value in rows:
+                self.project(connection, key, value)
+                store.acknowledge(key)
             return len(rows)

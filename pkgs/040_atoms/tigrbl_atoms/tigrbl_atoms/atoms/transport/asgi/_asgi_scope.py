@@ -58,11 +58,13 @@ def build_asgi_channel(
     exchange: str = "request_response",
     protocol: str | None = None,
     framing: str | None = None,
+    scope_type: str | None = None,
 ) -> OpChannel:
     if exchange != "request_response":
         exchange = normalize_exchange(exchange)
     scope = getattr(env, "scope", {}) or {}
-    scope_type = projected_scope_type(scope, "http")
+    if scope_type is None:
+        scope_type = projected_scope_type(scope, "http")
     path = str(scope.get("path") or "/")
     method = scope.get("method")
     protocol_name = protocol or _scheme(scope) or scope_type

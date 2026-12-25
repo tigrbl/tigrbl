@@ -34,6 +34,10 @@ class WebTransportSessionPlan(WebTransportReader):
             close_unobserved_session,
         )
 
+        from tigrbl_atoms.atoms.transport.asgi._asgi_webtransport import (
+            register_connect,
+        )
+
         state = webtransport_scope_state(env.scope)
         if state.get("eager_drain") or state.get("_observe_events"):
             return receive_unit
@@ -41,12 +45,19 @@ class WebTransportSessionPlan(WebTransportReader):
         async def receive():
             event = await self._read(env.receive)
             kind = event.get("type")
+            if (
+                kind == "webtransport.connect"
+                and not state.get("connected")
+                and (env.scope.get("state") or {}).get("_tigrbl_transport_identity")
+            ):
+                register_connect(env, state, event)
+                event = await self._read(env.receive)
+                kind = event.get("type")
             if kind == "webtransport.disconnect" and state.get("session") is not None:
                 await close_unobserved_session(env, state, event)
                 return None
             if kind in STREAM_TERMINATION_EVENTS or kind == "webtransport.connect":
-                self.pending.appendleft(event)
-                return await receive_unit()
+                return await receive_unit(initial_event=event)
             return await receive_unit(event)
 
         return receive
@@ -67,7 +78,7 @@ class WebTransportSessionPlan(WebTransportReader):
                 "_hook_routes",
                 "_trace_events",
                 "_observe_events",
-                "_rpc_writer",
+                "_record_writer",
             ):
                 state.pop(key, None)
             self.close()

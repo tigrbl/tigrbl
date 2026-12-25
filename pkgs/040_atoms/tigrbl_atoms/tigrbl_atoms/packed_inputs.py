@@ -34,7 +34,7 @@ QUERY_VALUE_HAS_PERCENT = 2
 def coerce_header_pairs(
     raw_scope: Mapping[str, Any] | None,
 ) -> tuple[tuple[bytes, bytes], ...]:
-    if not isinstance(raw_scope, Mapping):
+    if type(raw_scope) is not dict and not isinstance(raw_scope, Mapping):
         return ()
     raw_headers = raw_scope.get("headers", ())
     out: list[tuple[bytes, bytes]] = []
@@ -146,7 +146,23 @@ async def ensure_body_bytes(ctx: Any, hot: Any) -> bytes:
         hot.body_bytes = b""
         hot.body_view = memoryview(hot.body_bytes)
         return hot.body_bytes
-    message = await hot.raw_receive()
+    body = hot.body_bytes = await read_http_body(hot.raw_receive)
+    hot.body_view = memoryview(body)
+    if body:
+        ctx.body = body
+    return body
+
+
+async def read_http_body(receive):
+    """Read the carrier once, independently of the invocation state layout."""
+    message = await receive()
+    if (
+        type(message) is dict
+        and message.get("type") == "http.request"
+        and not message.get("more_body")
+        and type(message.get("body")) is bytes
+    ):
+        return message["body"]
     chunks: list[bytes] = []
     while isinstance(message, dict) and message.get("type") == "http.request":
         chunk = message.get("body", b"")
@@ -154,12 +170,8 @@ async def ensure_body_bytes(ctx: Any, hot: Any) -> bytes:
             chunks.append(bytes(chunk))
         if not bool(message.get("more_body", False)):
             break
-        message = await hot.raw_receive()
-    hot.body_bytes = b"".join(chunks)
-    hot.body_view = memoryview(hot.body_bytes)
-    if hot.body_bytes:
-        ctx.body = hot.body_bytes
-    return hot.body_bytes
+        message = await receive()
+    return b"".join(chunks)
 
 
 def body_hash_items(

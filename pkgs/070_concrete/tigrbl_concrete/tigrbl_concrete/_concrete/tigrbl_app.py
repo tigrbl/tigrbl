@@ -100,6 +100,11 @@ class TigrblApp(_App):
     It composes v3 primitives; you can still use the functions directly if you prefer.
     """
 
+    def _tigrbl_invocation_services(self):
+        from tigrbl_concrete._mapping.invoke import invoke_op
+
+        return invoke_op, self._tigrbl_runtime_acquire_db
+
     TITLE = "TigrblApp"
     VERSION = "0.1.0"
     LIFESPAN = None

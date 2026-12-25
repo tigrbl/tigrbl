@@ -3,13 +3,13 @@
 from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
-import json
 from tigrbl_core.config.constants import __JSONRPC_DEFAULT_ENDPOINT_MAPPINGS__
 from ...transport_kinds import (
     TRANSPORT_KIND_CHANNEL,
     TRANSPORT_KIND_JSONRPC,
     TRANSPORT_KIND_REST,
 )
+from .envelopes import JSONRPC, JSON_RECORD
 from .identity import invocation_identity, webtransport_lane_identity
 
 
@@ -61,12 +61,16 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
                 identity, rpc_envelope=selection.rpc_envelope
             )
         temp["identity"] = identity
+    if selection.path_params is None and selection.program_id < 0:
+        return -1
+    route = temp.setdefault("route", {})
+    dispatch = temp.setdefault("dispatch", {})
     if selection.path_params is not None:
         path_params = dict(selection.path_params)
         hot.path_params = path_params
         hot.route_path_params = path_params
-        temp.setdefault("route", {})["path_params"] = path_params
-        temp.setdefault("dispatch", {})["path_params"] = path_params
+        route["path_params"] = path_params
+        dispatch["path_params"] = path_params
         channel = ctx.get("channel")
         if channel is not None:
             channel.path_params = path_params
@@ -79,25 +83,37 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
     )
     selector = hot.path
     if selection.rpc_envelope is not None:
-        rpc_method = selection.rpc_envelope.get("method")
-        selector = f"{hot.path}:{rpc_method}"
-        params = selection.rpc_envelope.get("params")
+        frame = getattr(selection, "frame", None) or JSONRPC
+        rpc_method = getattr(selection, "frame_selector", None)
+        if rpc_method is None:
+            rpc_method = frame.selector(selection.rpc_envelope)
+        selector = getattr(selection, "selector", None) or f"{hot.path}:{rpc_method}"
+        try:
+            params = (
+                frame.payload(selection.rpc_envelope)
+                if selection.rpc_envelope.get("params") is not None
+                else None
+            )
+        except ValueError:
+            params = None
         hot.parsed_json = dict(selection.rpc_envelope)
         hot.parsed_json_loaded = True
         hot.route_rpc_envelope = hot.dispatch_rpc_envelope = hot.parsed_json
-        hot.dispatch_jsonrpc_request_id = selection.rpc_envelope.get("id")
+        hot.dispatch_jsonrpc_request_id = frame.correlation(selection.rpc_envelope)
         hot.dispatch_rpc_method = rpc_method if isinstance(rpc_method, str) else None
         hot.route_payload = dict(params) if isinstance(params, Mapping) else {}
-        route = temp.setdefault("route", {})
-        dispatch = temp.setdefault("dispatch", {})
         route["rpc_envelope"] = dict(selection.rpc_envelope)
         route["payload"] = hot.route_payload
         dispatch["rpc"] = dict(selection.rpc_envelope)
         dispatch["rpc_method"] = rpc_method
         dispatch["parsed_payload"] = hot.route_payload
         # Only named parameters are compatible with compiled mapping input.
-        if isinstance(params, dict) and isinstance(ctx.get("body"), bytes):
-            hot.body_bytes = ctx.get("body")
+        body = ctx.get("body")
+        if type(params) is dict and isinstance(body, bytes) and rpc_method:
+            hot.channel_delivery = True
+            hot.application_frame = frame
+            hot.frame_value = hot.parsed_json
+            hot.body_bytes = body
             hot.body_view = memoryview(hot.body_bytes)
 
     program_id = int(selection.program_id)
@@ -116,22 +132,11 @@ def project_webtransport_program(ctx, env, temp, hot, message, selection):
         else TRANSPORT_KIND_CHANNEL
     )
     temp["program_id"] = program_id
-    temp.setdefault("route", {}).update(
-        {
-            "program_id": program_id,
-            "opmeta_index": program_id,
-            "protocol": protocol,
-            "selector": selector,
-        }
-    )
-    temp.setdefault("dispatch", {}).update(
-        {
-            "binding_protocol": protocol,
-            "binding_selector": selector,
-            "channel_protocol": "webtransport",
-            "channel_selector": hot.path,
-        }
-    )
+    route["program_id"] = route["opmeta_index"] = program_id
+    route["protocol"] = dispatch["binding_protocol"] = protocol
+    route["selector"] = dispatch["binding_selector"] = selector
+    dispatch["channel_protocol"] = "webtransport"
+    dispatch["channel_selector"] = hot.path
     ctx["path"] = hot.path
     return program_id
 
@@ -166,11 +171,11 @@ def prime_exact_channel_program(
     if hot.scope_type == "webtransport":
         route_protocol = "webtransport"
         route_selector = hot.path
-    if isinstance(proto_to_id, Mapping):
+    if type(proto_to_id) is dict or isinstance(proto_to_id, Mapping):
         proto_id = services._coerce_int(proto_to_id.get(route_protocol))
         if proto_id is not None:
             hot.proto_id = proto_id
-    if isinstance(selector_to_id, Mapping):
+    if type(selector_to_id) is dict or isinstance(selector_to_id, Mapping):
         selector_id = services._coerce_int(selector_to_id.get(route_selector))
         if selector_id is not None:
             hot.selector_id = selector_id
@@ -191,7 +196,7 @@ def prime_exact_channel_program(
     return program_id
 
 
-def resolve_jsonrpc_endpoint_for_path(services, ctx: Any, hot: Any) -> str | None:
+def resolve_frame_endpoint(services, ctx: Any, hot: Any) -> str | None:
     path = services.selectors.normalize_jsonrpc_mount_path(hot.path)
     for owner_key in ("router", "app"):
         owner = getattr(ctx, owner_key, None)
@@ -210,7 +215,7 @@ def resolve_jsonrpc_endpoint_for_path(services, ctx: Any, hot: Any) -> str | Non
     return None
 
 
-async def prime_exact_jsonrpc_program(
+async def prime_frame_program(
     services,
     ctx: Any,
     env: Any,
@@ -221,81 +226,106 @@ async def prime_exact_jsonrpc_program(
     if hot.scope_type != "http" or str(hot.method or "").upper() != "POST":
         return -1
 
-    endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
+    endpoint = getattr(hot, "ingress_endpoint", None)
+    if not endpoint or getattr(hot, "ingress_methods", None) is None:
+        endpoint = resolve_jsonrpc_endpoint_for_path(services, ctx, hot)
     if not endpoint:
         return -1
 
     await prepare_jsonrpc_request(services, ctx, hot)
-    return select_jsonrpc_method(services, ctx, plan, hot, endpoint)
+    return select_frame_operation(services, ctx, plan, hot, endpoint)
 
 
 async def prepare_jsonrpc_request(services, ctx, hot):
-    request = services._ensure_hot_request(ctx, hot)
     body_bytes = await services._ensure_body_bytes(ctx, hot)
-    if request is not None and body_bytes is not None and hasattr(request, "body"):
-        request.body = body_bytes
+    # A newly materialized request takes the buffered body from hot directly.
+    defer = getattr(services, "_defer_request", None)
+    if defer is None or not defer(ctx, hot):
+        request = services._ensure_hot_request(ctx, hot)
+        if request is not None and body_bytes is not None and hasattr(request, "body"):
+            request.body = body_bytes
 
     if not hot.parsed_json_loaded:
         parsed = None
         if body_bytes:
             try:
-                parsed = json.loads(body_bytes)
+                parsed = JSON_RECORD.codec.decode(body_bytes)
             except Exception:
                 parsed = None
         hot.parsed_json = parsed
         hot.parsed_json_loaded = True
 
 
-def select_jsonrpc_method(services, ctx, plan, hot, endpoint):
-    rpc_envelope = hot.parsed_json
-    if not isinstance(rpc_envelope, dict) or rpc_envelope.get("jsonrpc") != "2.0":
-        return -1
-    rpc_method = rpc_envelope.get("method")
-    if not isinstance(rpc_method, str) or not rpc_method:
+def select_frame_operation(services, ctx, plan, hot, endpoint):
+    """Select only within the current mount, preserving the preset's legacy views."""
+    frame = getattr(hot, "endpoint_frame", None) or JSONRPC
+    value = hot.parsed_json
+    method = frame.selector(value)
+    if method is None:
         return -1
 
-    routes = services.selectors.jsonrpc_routes(plan)
-    endpoint_bucket = routes.get(endpoint)
-    if not isinstance(endpoint_bucket, Mapping):
-        return -1
-    entry = endpoint_bucket.get(rpc_method)
-    if not (
-        isinstance(entry, tuple)
-        and len(entry) == 3
-        and isinstance(entry[0], int)
-        and isinstance(entry[1], str)
-        and isinstance(entry[2], str)
-    ):
-        return -1
+    methods = getattr(hot, "ingress_methods", None)
+    if methods is not None and hot.ingress_endpoint == endpoint:
+        entry = methods.get(method)
+        if entry is None:
+            return -1
+    elif callable(select := getattr(services.selectors, "jsonrpc_method", None)):
+        entry = select(plan, endpoint, method)
+        if entry is None:
+            return -1
+    else:
+        routes = services.selectors.jsonrpc_routes(plan)
+        endpoint_bucket = routes.get(endpoint)
+        if not isinstance(endpoint_bucket, Mapping):
+            return -1
+        entry = endpoint_bucket.get(method)
+        if not (
+            isinstance(entry, tuple)
+            and len(entry) == 3
+            and isinstance(entry[0], int)
+            and isinstance(entry[1], str)
+            and isinstance(entry[2], str)
+        ):
+            return -1
 
     program_id, binding_protocol, binding_selector = entry
-    hot.program_id = int(program_id)
-    hot.route_program_id = int(program_id)
-    hot.route_opmeta_index = int(program_id)
+    program_id = int(program_id)
+    hot.program_id = hot.route_program_id = hot.route_opmeta_index = program_id
     hot.route_protocol = binding_protocol
     hot.route_selector = binding_selector
     hot.dispatch_binding_protocol = binding_protocol
     hot.dispatch_binding_selector = binding_selector
-    hot.dispatch_jsonrpc_request_id = rpc_envelope.get("id")
-    hot.dispatch_rpc_method = rpc_method
-    hot.route_rpc_envelope = rpc_envelope
-    hot.dispatch_rpc_envelope = rpc_envelope
-    params = rpc_envelope.get("params")
+    try:
+        params = frame.payload(value)
+    except ValueError:
+        # The full input chain owns invalid-parameter responses.
+        params = None
+    if frame is JSONRPC:
+        hot.dispatch_jsonrpc_request_id = frame.correlation(value)
+        hot.dispatch_rpc_method = method
+        hot.route_rpc_envelope = hot.dispatch_rpc_envelope = value
+        hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
+        if value.get("params") is None:
+            params = None
     hot.route_payload = params if isinstance(params, dict) else None
-    hot.transport_kind_id = TRANSPORT_KIND_JSONRPC
+    if type(params) is dict:
+        hot.application_frame = frame
+        hot.frame_value = value
 
     temp = getattr(ctx, "temp", None)
     if isinstance(temp, dict):
-        temp["program_id"] = int(program_id)
+        temp["program_id"] = program_id
 
     ctx.method = hot.method
     ctx.path = hot.path
     ctx.selector = binding_selector
     ctx.endpoint = endpoint
-    return int(program_id)
+    return program_id
 
 
-def prime_exact_route_program(services, ctx: Any, env: Any, packed: Any, hot=None) -> int:
+def prime_exact_route_program(
+    services, ctx: Any, env: Any, packed: Any, hot=None
+) -> int:
     if hot is None:
         hot = services._ensure_hot_ctx(ctx, env)
     if hot.scope_type != "http" or not hot.method or not hot.path:
@@ -310,11 +340,11 @@ def prime_exact_route_program(services, ctx: Any, env: Any, packed: Any, hot=Non
 
     proto_to_id = getattr(packed, "proto_to_id", None)
     selector_to_id = getattr(packed, "selector_to_id", None)
-    if isinstance(proto_to_id, Mapping):
+    if type(proto_to_id) is dict or isinstance(proto_to_id, Mapping):
         proto_id = services._coerce_int(proto_to_id.get(hot.protocol))
         if proto_id is not None:
             hot.proto_id = proto_id
-    if isinstance(selector_to_id, Mapping):
+    if type(selector_to_id) is dict or isinstance(selector_to_id, Mapping):
         selector_id = services._coerce_int(selector_to_id.get(hot.selector))
         if selector_id is not None:
             hot.selector_id = selector_id
@@ -378,3 +408,60 @@ def _resolve_program_id_from_channel(
                         )
                     return meta_index
     return -1
+
+
+async def finish_endpoint_request(services, ctx, hot, env):
+    """Apply the HTTP preset's compatibility responses before unary dispatch."""
+    await prepare_jsonrpc_request(services, ctx, hot)
+    value = hot.parsed_json
+    frame = getattr(hot, "endpoint_frame", None) or JSONRPC
+    batch = frame.batch(value)
+    if batch is not None:
+        from ..transport import asgi
+        from .jsonrpc_batch import execute_batch
+
+        send_json, _ = asgi.channel_senders()
+        await send_json(env, 200, await execute_batch(ctx, hot, batch))
+        return True
+    if (
+        frame is not JSONRPC
+        or not isinstance(value, Mapping)
+        or value.get("jsonrpc") != "2.0"
+    ):
+        return False
+    temp = ctx.temp
+    identity = temp.get("identity")
+    if identity:
+        temp["identity"] = invocation_identity(identity, rpc_envelope=value)
+    params = value.get("params")
+    if not (isinstance(params, Mapping) and len(params) == 1 and "params" in params):
+        return False
+    egress = temp.setdefault("egress", {})
+    if isinstance(egress, dict):
+        egress["transport_response"] = {"status_code": 204, "body": b""}
+    hot.route_short_circuit = True
+    hot.route_rpc_envelope = dict(value)
+    hot.dispatch_rpc_envelope = dict(value)
+    from ..transport import asgi
+
+    _, send_response = asgi.channel_senders()
+    await send_response(env, ctx)
+    return True
+
+
+def finish_channel_selection(ctx, selection):
+    disposition = getattr(selection, "disposition", None)
+    if disposition == "lifecycle":
+        return True
+    if disposition not in ("method_not_found", "invalid_jsonrpc"):
+        return False
+    reason = "unresolved" if disposition == "method_not_found" else "invalid"
+    frame = getattr(selection, "frame", None) or JSONRPC
+    ctx.result = frame.failure(reason, getattr(selection, "rpc_envelope", None))
+    return True
+
+
+# Public compatibility names used by existing mount adapters.
+resolve_jsonrpc_endpoint_for_path = resolve_frame_endpoint
+prime_exact_jsonrpc_program = prime_frame_program
+select_jsonrpc_method = select_frame_operation

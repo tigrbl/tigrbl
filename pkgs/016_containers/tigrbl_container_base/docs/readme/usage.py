@@ -1,0 +1,3 @@
+from tigrbl_container_base import ContainerCapabilities
+
+print(ContainerCapabilities)

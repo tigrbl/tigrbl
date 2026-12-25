@@ -1,0 +1,55 @@
+name: Set up Tigrbl CI
+description: Install locked development dependencies for source-tree checks
+inputs:
+  python-version:
+    description: Python interpreter for this job
+    default: '3.12'
+  typing:
+    description: Install the editable typing package
+    default: 'true'
+  source-path:
+    description: Add workspace sources to PYTHONPATH
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    # System Python on the trusted Ubuntu runners can lack ensurepip.
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      id: python
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Lease Sad Lewin uv cache
+      id: sad-lewin-cache
+      if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      uses: ./.github/actions/sad-lewin-cache
+    - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      with:
+        enable-cache: ${{ steps.sad-lewin-cache.outputs.active != 'true' }}
+        cache-dependency-glob: uv.lock
+        cache-suffix: ci-${{ inputs.python-version }}
+    - shell: bash
+      env:
+        CI_PYTHON: ${{ steps.python.outputs.python-path }}
+      run: uv sync --python "$CI_PYTHON" --all-groups --no-install-workspace --frozen
+    - if: inputs.typing == 'true'
+      shell: bash
+      run: uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
+    - name: Compute workspace PYTHONPATH
+      if: inputs.source-path == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        PY_PATH="$GITHUB_WORKSPACE"
+        for base in "$GITHUB_WORKSPACE/pkgs"/*; do
+          if [[ -d "$base" ]]; then
+            for child in "$base"/*; do
+              [[ -d "$child" ]] || continue
+              PY_PATH="$PY_PATH:$child"
+              if [[ -d "$child/src" ]]; then
+                PY_PATH="$PY_PATH:$child/src"
+              fi
+            done
+          fi
+        done
+        PY_PATH="$PY_PATH:$GITHUB_WORKSPACE/pkgs/050_runtime/tigrbl_runtime"
+        echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"

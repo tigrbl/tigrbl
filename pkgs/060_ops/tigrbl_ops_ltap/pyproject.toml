@@ -1,16 +1,15 @@
 [project]
 name = "tigrbl-ops-ltap"
-version = "0.4.8"
+version = "0.4.10"
 description = "Read-only lake table and snapshot operations for Tigrbl"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
-dependencies = ["pydantic>=2.10,<3", "tigrbl-core>=0.4.9", "tigrbl-typing>=0.4.8"]
+dependencies = ["pydantic>=2.10,<3", "tigrbl-core>=0.4.12"]
 
 [tool.uv.sources]
 tigrbl-core = { workspace = true }
-tigrbl-typing = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

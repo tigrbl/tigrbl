@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-examples"
-version = "0.4.7"
+version = "0.4.9"
 description = "Packaged Tigrbl example modules migrated from the test support package."
 readme = "README.md"
 license = "Apache-2.0"
@@ -40,13 +40,13 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl>=0.4.8",
-    "tigrbl_client>=0.4.7",
+    "tigrbl>=0.4.10",
+    "tigrbl_client>=0.4.8",
     "httpx>=0.27.0,<0.28",
     "pytest>=8.0",
     "pytest-asyncio>=0.24.0",
-    "tigrcorn>=0.3.20",
-    "tigr-asgi-contract==0.3.6",
+    "tigrcorn>=0.3.23",
+    "tigr-asgi-contract==0.3.8",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

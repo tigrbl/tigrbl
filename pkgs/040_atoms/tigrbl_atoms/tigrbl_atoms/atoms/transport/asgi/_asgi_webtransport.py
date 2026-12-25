@@ -29,13 +29,17 @@ from tigrbl_typing.channel import OpChannel
 
 
 def project_payload(session, kind, channel, payload):
-    """Only reuse metadata for the canonical client-initiated RPC stream shape."""
+    """Reuse only validated stream metadata. Every event still advances the lane."""
+    framing = payload.get("framing")
     stable = (
         session is not None
-        and kind in ("webtransport.stream.receive", "webtransport.stream.send")
-        and payload.get("framing") == "jsonrpc"
-        and payload.get("stream_direction") == "bidi"
-        and payload.get("stream_initiator", "client") == "client"
+        and (
+            (kind == "webtransport.stream.receive" and channel == "receive")
+            or (kind == "webtransport.stream.send" and channel == "send")
+        )
+        and type(framing) is str
+        and type(payload.get("stream_direction")) is str
+        and type(payload.get("stream_initiator", "client")) is str
         and type(payload.get("stream_id")) in (str, int)
         and payload["stream_id"] != ""
         and type(payload.get("more")) is bool
@@ -45,13 +49,23 @@ def project_payload(session, kind, channel, payload):
         and "stream_id_width" not in payload
     )
     if stable:
-        lane = session.streams.get(str(payload["stream_id"]))
-        if lane is not None and lane.rpc_projection is not None:
+        stream_id = str(payload["stream_id"])
+        lane = session.streams.get(stream_id)
+        cached = lane.stream_projection if lane is not None else None
+        if (
+            cached is not None
+            and framing == cached[0]
+            and payload.get("stream_direction") == lane.stream_direction
+            and payload.get("stream_initiator", "client") == lane.stream_initiator
+            and lane.stream_direction
+            in (
+                "bidi",
+                "client_to_server" if channel == "receive" else "server_to_client",
+            )
+        ):
             session._validate_session_id(payload)
-            if lane.receive_closed if channel == "receive" else lane.send_closed:
-                raise ValueError("WebTransport stream direction closed")
             session.advance_stream(lane, kind, channel, payload)
-            return lane.rpc_projection
+            return cached[1].copy()
     projection = validate_webtransport_event_payload(
         event=kind, channel=channel, payload=payload
     )
@@ -60,7 +74,7 @@ def project_payload(session, kind, channel, payload):
             event=kind, channel=channel, payload=payload, projection=projection
         )
         if stable:
-            session.streams[str(payload["stream_id"])].rpc_projection = projection
+            session.streams[stream_id].stream_projection = (framing, projection.copy())
     return projection
 
 
@@ -296,6 +310,47 @@ async def _run_webtransport_hooks(
         )
 
 
+def _session_for(shared_state, session_id):
+    session = shared_state.get("session")
+    if isinstance(session, WebTransportSessionState):
+        if session.session_id != str(session_id):
+            raise ValueError("WebTransport payload session_id does not match session")
+    else:
+        session = shared_state["session"] = WebTransportSessionState(
+            session_id=str(session_id)
+        )
+    return session
+
+
+def _connect_identity(env, message, identity):
+    scope = env.scope
+    if (
+        message.get("session_id") is not None
+        and _webtransport_scope_session_id(env) is None
+        and "tigr.transport_identity" not in (scope.get("extensions") or {})
+    ):
+        scope["session_id"] = message["session_id"]
+        identity = dict(identity, transport_session_id=str(message["session_id"]))
+        scope["state"]["_tigrbl_transport_identity"] = identity.copy()
+    return identity
+
+
+def register_connect(env, shared_state, event):
+    """Initialize an unobserved session before allocating any operation state."""
+    message = _enrich_webtransport_message(env, event)
+    scope = env.scope
+    state = scope["state"]
+    identity = _connect_identity(env, message, state["_tigrbl_transport_identity"])
+    shared_state["identity"] = webtransport_lane_identity(scope, message, identity)
+    shared_state["stream_correlations"] = state.setdefault(
+        "_tigrbl_stream_correlations", {}
+    )
+    if message.get("session_id") is not None:
+        _session_for(shared_state, message["session_id"])
+    shared_state["last_event_type"] = "webtransport.connect"
+    shared_state["connected"] = True
+
+
 async def _receive_webtransport_session_messages(
     env: Any,
     channel: OpChannel,
@@ -322,16 +377,9 @@ async def _receive_webtransport_session_messages(
         if session_id is None:
             return session
         state.setdefault("session_id", session_id)
-        existing_session = shared_state.get("session")
-        if isinstance(existing_session, WebTransportSessionState):
-            if existing_session.session_id != str(session_id):
-                raise ValueError(
-                    "WebTransport payload session_id does not match session"
-                )
-            session = existing_session
-        elif session is None:
-            session = WebTransportSessionState(session_id=str(session_id))
-            shared_state["session"] = session
+        session = _session_for(shared_state, session_id)
+        if shared_state.get("connected"):
+            state["connected"] = True
         state["webtransport_session"] = session
         return session
 
@@ -343,17 +391,8 @@ async def _receive_webtransport_session_messages(
         identity = ctx.get("temp", {}).get("identity")
         if identity:
             scope = getattr(env, "scope", {})
-            if (
-                message_type == "webtransport.connect"
-                and message.get("session_id") is not None
-                and _webtransport_scope_session_id(env) is None
-                and "tigr.transport_identity" not in (scope.get("extensions") or {})
-            ):
-                scope["session_id"] = message["session_id"]
-                identity = dict(
-                    identity, transport_session_id=str(message["session_id"])
-                )
-                scope["state"]["_tigrbl_transport_identity"] = identity.copy()
+            if message_type == "webtransport.connect":
+                identity = _connect_identity(env, message, identity)
             projected_identity = webtransport_lane_identity(scope, message, identity)
             shared_state["stream_correlations"] = scope["state"].setdefault(
                 "_tigrbl_stream_correlations", {}
@@ -369,7 +408,11 @@ async def _receive_webtransport_session_messages(
             "webtransport.stream.receive",
             "webtransport.datagram.receive",
         }:
-            payload = {**message, "session_id": state.get("session_id")}
+            payload = message
+            if not isinstance(message, dict) or message.get("session_id") != state.get(
+                "session_id"
+            ):
+                payload = {**message, "session_id": state.get("session_id")}
             projection = project_payload(
                 current_session, message_type, "receive", payload
             )
@@ -409,7 +452,7 @@ async def _receive_webtransport_session_messages(
             return
         if projection is not None:
             state["event_projection"] = dict(projection)
-            ctx["channel_event_projection"] = dict(projection)
+            ctx["channel_event_projection"] = projection
             queue.append(message)
             for key in (
                 "session_id",
@@ -423,6 +466,8 @@ async def _receive_webtransport_session_messages(
             if "body" not in ctx:
                 ctx["body"] = _message_payload(message)
             ctx["channel_message"] = message
+            if not shared_state.get("_observe_events", True):
+                return
             await _run_webtransport_hooks(
                 shared_state,
                 ctx,
@@ -437,6 +482,8 @@ async def _receive_webtransport_session_messages(
             state["disconnect_event"] = message
             if "channel_message" not in ctx:
                 ctx["channel_message"] = message
+            if not shared_state.get("_observe_events", True):
+                return
             await _run_webtransport_hooks(
                 shared_state,
                 ctx,
@@ -455,6 +502,7 @@ async def _receive_webtransport_session_messages(
             receive,
             _record_payload_message,
             eager_drain=shared_state.get("eager_drain") is True,
+            initial_event=ctx.pop("_initial_event", None),
         )
 
     state["receive_queue"] = queue

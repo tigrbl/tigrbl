@@ -26,6 +26,8 @@ _EXPORTS = {
     "JsonRpcOlapTable": "_table",
     "JsonRpcOltpTable": "_table",
     "JsonRpcTable": "_table",
+    "LtapTable": "_ltap",
+    "SnapshotTable": "_ltap",
     "OlapTable": "_table",
     "OltpTable": "_table",
     "RealtimeTable": "_table",

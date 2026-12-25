@@ -1,0 +1,10 @@
+run,implementation,server,app,carrier,mode,direction,median_us,calls,samples,client_calls,server_calls,application_calls,engine_calls,scheduler_calls,other_calls
+1,base,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,475786.8,697556,25,190409,347774,5574,0,91853,61946
+2,native,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,181745.7,612374,25,178793,329138,5574,0,92533,6336
+3,default,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,293748.7,682980,25,186528,336806,5574,0,92080,61992
+4,default,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,330728.1,682977,25,186528,336736,5574,0,92147,61992
+5,native,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,187825.2,610944,25,178793,328763,5574,0,91478,6336
+6,base,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,466921.8,697003,25,190409,347370,5574,0,91704,61946
+7,native,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,193397.3,612234,25,178793,329045,5574,0,92486,6336
+8,base,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,448011.3,698064,25,190409,347581,5574,0,92554,61946
+9,default,Tigrcorn,Tigrbl,H3-lab-1048576,incremental,download,209103.6,682331,25,186528,336710,5574,0,91527,61992

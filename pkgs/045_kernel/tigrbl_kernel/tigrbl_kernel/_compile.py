@@ -98,7 +98,9 @@ def _route_metadata_for_binding(binding: Any) -> dict[str, Any]:
         metadata["inner_framing"] = framing_kind(inner_framing)
         metadata["inner_framing_spec"] = framing_spec_name(inner_framing)
         metadata["rpc_method"] = getattr(binding, "rpc_method", None)
-        metadata["subscription_ack_version"] = getattr(binding, "subscription_ack_version", 1)
+        metadata["subscription_ack_version"] = getattr(
+            binding, "subscription_ack_version", 1
+        )
         if inner_framing is not None:
             metadata["inner_framing_kind"] = str(inner_framing)
             metadata["inner_framing_spec"] = framing_spec_name(inner_framing)
@@ -258,6 +260,8 @@ def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
         WsBindingSpec,
     )
 
+    from .invocation_records import register
+
     route_data: dict[str, Any] = _route_payload_template()
     opmeta: list[OpMeta] = []
     opkey_to_meta: dict[OpKey, int] = {}
@@ -281,15 +285,27 @@ def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
             security = getattr(sp, "security", None)
             if security is not None:
                 if security.action_id in actions:
-                    raise ValueError(f"Duplicate operation action: {security.action_id}")
+                    raise ValueError(
+                        f"Duplicate operation action: {security.action_id}"
+                    )
                 actions.add(security.action_id)
-            opmeta.append(OpMeta(
-                model=model, alias=sp.alias, target=target, security=security,
-                tx_scope=str(getattr(sp, "tx_scope", None) or "inherit"),
-                requires_db=(True if getattr(sp, "engine_requirements", None)
-                             or getattr(sp, "engine", None) is not None
-                             else getattr(sp, "requires_db", None)),
-            ))
+            opmeta.append(
+                OpMeta(
+                    model=model,
+                    alias=sp.alias,
+                    target=target,
+                    security=security,
+                    tx_scope=str(getattr(sp, "tx_scope", None) or "inherit"),
+                    transfer=getattr(sp, "transfer", None),
+                    requires_db=(
+                        True
+                        if getattr(sp, "engine_requirements", None)
+                        or getattr(sp, "engine", None) is not None
+                        or getattr(sp, "engine_name", None) is not None
+                        else getattr(sp, "requires_db", None)
+                    ),
+                )
+            )
             try:
                 opviews.append(
                     self._compile_opview_from_specs(self.get_specs(model), sp)
@@ -301,7 +317,9 @@ def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
                 self._build_op(
                     model,
                     sp.alias,
-                    security_dependencies=resolve_security(model, sp) if resolve_security else None,
+                    security_dependencies=resolve_security(model, sp)
+                    if resolve_security
+                    else None,
                 ),
                 egress_chain,
             )
@@ -321,6 +339,19 @@ def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
                     )
                     for method in binding.methods:
                         selector = f"{method.upper()} {binding.path}"
+                        if getattr(binding, "invocation_selector", None) is not None:
+                            register(
+                                bucket,
+                                binding,
+                                meta_index,
+                                opmeta[meta_index],
+                                selector,
+                            )
+                            continue
+                        if selector in bucket.get("invocations", {}):
+                            raise ValueError(
+                                f"conflicting invocation route on {selector}"
+                            )
                         opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
                             meta_index
                         )
@@ -440,6 +471,16 @@ def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
                         continue
                     selector = binding.path
                     route_metadata = _route_metadata_for_binding(binding)
+                    mount = None
+                    if getattr(binding, "invocation_selector", None) is not None:
+                        mount = register(
+                            bucket, binding, meta_index, opmeta[meta_index], selector
+                        )
+                        if mount is None:
+                            continue
+                        route_metadata["invocation"] = mount
+                    elif selector in bucket.get("invocations", {}):
+                        raise ValueError(f"conflicting invocation route on {selector}")
                     if (
                         isinstance(binding, WsBindingSpec)
                         and binding.lifetime is not None
@@ -449,26 +490,73 @@ def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
                             owns_socket_records,
                         )
 
-                        if owns_socket_records(binding, sp.handler):
-                            if binding.lifetime != "record" and sp.persist != "skip":
+                        owns = owns_socket_records(binding, sp.handler)
+                        if mount and not owns:
+                            raise ValueError("invocation requires a record handler")
+                        if owns:
+                            if (
+                                binding.lifetime != "record"
+                                and sp.persist != "skip"
+                                and not (
+                                    binding.lifetime == "stream"
+                                    and getattr(sp, "transfer", None) is not None
+                                )
+                            ):
                                 raise ValueError(
                                     "long-lived handlers require persist='skip'"
                                 )
-                            route_metadata.update(link_socket_records(binding))
+                            route_metadata.update(
+                                link_socket_records(
+                                    binding, plan=mount["plan"] if mount else None
+                                )
+                            )
+                            if getattr(sp, "transfer", None) is not None:
+                                if (
+                                    binding.lifetime != "stream"
+                                    or binding.framing.kind != "bytes"
+                                ):
+                                    raise ValueError("expected a WS byte stream")
+                                route_metadata["transfer"] = sp.transfer
+                            if mount and len(route_metadata["socket_records"]) > 1:
+                                raise ValueError(
+                                    "conflicting invocation subprotocol records"
+                                )
                     if binding.proto == "webtransport" and getattr(
                         binding, "stream_factory", None
                     ):
                         from tigrbl_framing import RecordPlan
 
-                        if binding.lifetime != "record" and sp.persist != "skip":
+                        if (
+                            binding.lifetime != "record"
+                            and sp.persist != "skip"
+                            and not (
+                                binding.lifetime == "stream"
+                                and getattr(sp, "transfer", None) is not None
+                            )
+                        ):
                             raise ValueError(
                                 "long-lived handlers require persist='skip'"
+                            )
+                        pipeline = binding.stream_factory.stream.pipeline
+                        record_plan = (
+                            mount["plan"] if mount else RecordPlan.link(binding.record)
+                        )
+                        if pipeline:
+                            from .stream_pipeline import link_pipeline
+
+                            if mount or getattr(sp, "transfer", None) is not None:
+                                raise ValueError(
+                                    "pipelines require a dedicated record stream"
+                                )
+                            route_metadata["pipeline_plan"] = link_pipeline(
+                                record_plan, pipeline
                             )
                         route_metadata.update(
                             lifetime=binding.lifetime,
                             factory=binding.stream_factory,
-                            record_plan=RecordPlan.link(binding.record),
+                            record_plan=record_plan,
                             capacity=binding.queue_capacity,
+                            transfer=getattr(sp, "transfer", None),
                             exclusive=binding.exclusive_receive,
                         )
                     opkey_to_meta[OpKey(proto=binding.proto, selector=selector)] = (
@@ -515,7 +603,9 @@ def _compile_semantic_plan(self: Any, app: Any) -> _SemanticCompilation:
     for (proto, path), handler in getattr(app, "_tigrbl_session_entries", {}).items():
         bucket = route_data.get(proto, {})
         if path in bucket.get("exact", {}):
-            raise ValueError(f"conflicting session and operation binding {proto} {path}")
+            raise ValueError(
+                f"conflicting session and operation binding {proto} {path}"
+            )
         entry = link_carrier(handler)
         source_sessions[proto, path] = entry, handler
         if "{" in path and "}" in path:

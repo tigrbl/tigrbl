@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-ops-oltp"
-version = "0.4.9"
+version = "0.4.10"
 description = "Transactional OLTP operation handlers for Tigrbl CRUD, bulk, REST, JSON-RPC, and database-backed workloads."
 readme = "README.md"
 license = "Apache-2.0"
@@ -42,9 +42,9 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl-orm>=0.4.8",
-    "tigrbl-base>=0.4.8",
-    "tigrbl-core>=0.4.9",
+    "tigrbl-orm>=0.4.9",
+    "tigrbl-base>=0.4.9",
+    "tigrbl-core>=0.4.10",
 ]
 license-files = ["LICENSE", "NOTICE"]
 

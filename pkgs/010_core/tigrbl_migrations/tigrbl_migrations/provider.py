@@ -1,88 +1,61 @@
-"""Engine contract for a serialized, atomic migration transaction."""
+"""Database-independent migration provider contracts."""
 
 from __future__ import annotations
 
-import sqlite3
-from collections.abc import Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager
-from pathlib import Path
+from contextlib import AbstractContextManager
 from typing import Any, Protocol
 
-from .errors import LockError
+from .ledger import MigrationLedger
+
+
+class ExecutionCapabilities(Protocol):
+    """Provider guarantees required by the executor, independent of engine packages."""
+
+    @property
+    def upgrade(self) -> bool: ...
+    @property
+    def downgrade(self) -> bool: ...
+    @property
+    def durable_ledger(self) -> bool: ...
+    @property
+    def execution_lock(self) -> bool: ...
+    @property
+    def transactional_ddl(self) -> bool: ...
+    @property
+    def rollback_on_failure(self) -> bool: ...
+    @property
+    def transaction_mode(self) -> str | None: ...
 
 
 class MigrationProvider(Protocol):
+    @property
+    def capabilities(self) -> ExecutionCapabilities: ...
+
     def transaction(self) -> AbstractContextManager[Any]:
-        """Acquire the migration lock before reading metadata and hold it through commit."""
+        """Serialize writers. Only atomic providers guarantee rollback of DDL."""
 
-    def inspect(self) -> AbstractContextManager[tuple[Any | None, Sequence[str]]]:
-        """Return a read-only connection and the names of its migration metadata tables."""
+    def ledger(self, connection: Any) -> MigrationLedger:
+        """Bind the ledger to this active transaction."""
 
-
-def _sqlite_migration_authorizer(action, _first, _second, _database, _trigger):
-    if action in {
-        sqlite3.SQLITE_TRANSACTION,
-        sqlite3.SQLITE_ATTACH,
-        sqlite3.SQLITE_DETACH,
-    }:
-        return sqlite3.SQLITE_DENY
-    return sqlite3.SQLITE_OK
+    def inspect_ledger(self) -> AbstractContextManager[MigrationLedger | None]:
+        """Read a consistent ledger without bootstrapping an empty store."""
 
 
-class SQLiteMigrationProvider:
-    """Reference provider using a dedicated SQLite writer transaction per execution."""
+class BackfillStore(Protocol):
+    """Engine persistence operations for one job on the caller's transaction."""
 
-    def __init__(
-        self, path: str | Path, *, timeout: float = 10.0, wal: bool = False
-    ) -> None:
-        self.path = path
-        self.timeout = timeout
-        self.wal = wal
+    def initialize(self, generation: int) -> bool: ...
+    def state(self) -> tuple[int, str | None, bool, str]: ...
+    def capture(self, key: str, value: Any) -> None: ...
+    def captured(self, key: str) -> bool: ...
+    def checkpoint(self, cursor: str | None, complete: bool) -> None: ...
+    def pending(self, limit: int) -> list[tuple[str, Any]]: ...
+    def acknowledge(self, key: str) -> None: ...
+    def mark_active(self, generation: int) -> None: ...
 
-    @contextmanager
-    def transaction(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(
-            self.path, timeout=self.timeout, isolation_level=None
-        )
-        try:
-            if self.wal:
-                (mode,) = connection.execute("PRAGMA journal_mode = WAL").fetchone()
-                if mode != "wal":
-                    raise LockError(
-                        "SQLite could not enable WAL on the migration database"
-                    )
-            connection.execute("PRAGMA foreign_keys = ON")
-            connection.execute("BEGIN IMMEDIATE")
-            connection.set_authorizer(_sqlite_migration_authorizer)
-            try:
-                yield connection
-            finally:
-                # Python 3.10 cannot clear the authorizer with None.
-                connection.set_authorizer(lambda *_: sqlite3.SQLITE_OK)
-            connection.commit()
-        except BaseException:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
 
-    @contextmanager
-    def inspect(self) -> Iterator[tuple[sqlite3.Connection | None, Sequence[str]]]:
-        path = Path(self.path).resolve()
-        if not path.is_file():
-            yield None, ()
-            return
-        connection = sqlite3.connect(
-            f"{path.as_uri()}?mode=ro",
-            uri=True,
-            timeout=self.timeout,
-            isolation_level=None,
-        )
-        try:
-            connection.execute("BEGIN")
-            tables = connection.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            )
-            yield connection, tuple(row[0] for row in tables)
-        finally:
-            connection.close()
+class BackfillProvider(Protocol):
+    def transaction(self) -> AbstractContextManager[Any]: ...
+    def backfill_store(self, connection: Any, job_id: str) -> BackfillStore: ...
+    def active_generations(self, job_ids: tuple[str, ...]) -> dict[str, int]:
+        """Return active jobs from a single consistent, read-only inspection."""

@@ -69,6 +69,37 @@ _add_bulk(_BATCH)
 _add_bulk(_FANOUT)
 _add_bulk(_ERR)
 
+
+def _stream_read(reader, ctx):
+    return reader.feed(ctx["data"], final=ctx.get("final", False))
+
+
+def _stream_write(writer, ctx):
+    return writer.write(ctx["values"])
+
+
+def _stream_flush(writer, ctx):
+    return writer.write((), "flush")
+
+
+def _stream_finish(writer, ctx):
+    return writer.write((), "finish")
+
+
+def _stream_abort(session, ctx):
+    session.abort()
+
+
+_add_bulk(
+    {
+        ("stream", "read"): (_ev.INGRESS_PARSE, _stream_read),
+        ("stream", "write"): (_ev.EGRESS_SHAPE, _stream_write),
+        ("stream", "flush"): (_ev.EGRESS_FINALIZE, _stream_flush),
+        ("stream", "finish"): (_ev.EGRESS_FINALIZE, _stream_finish),
+        ("stream", "abort"): (_ev.POST_RESPONSE, _stream_abort),
+    }
+)
+
 logger.info("Loaded %d runtime atoms", len(REGISTRY))
 
 # ── Back-compat subject aliases (optional) ────────────────────────────────────

@@ -13,6 +13,7 @@ from tigrbl_kernel.packed_access import (
     TRANSACTION_PHASES,
     TRANSIENT_PHASES,
 )
+from tigrbl_typing.gw import GwRawEnvelope
 from tigrbl_typing.status import create_standardized_error
 from tigrbl_atoms.atoms.ingress.envelopes import (
     prepare_error_builders,
@@ -29,6 +30,7 @@ from ._invoke_support import (
     _unwrap_ctx_result as _unwrap_ctx_result,
     logger as logger,
 )
+from .ctx.response_state import _ResponseState
 from .types import AsyncSession, PhaseChains, Request, Session, _Ctx
 
 
@@ -40,8 +42,27 @@ class DecodedInvocation:
     phase: str | None = None
 
 
+def _final_result(value):
+    """Return an independent wire value after POST_COMMIT can mutate the result."""
+    if type(value) is _Ctx._plain_result_type:
+        if "status_code" in value and "body" in value:
+            return value
+        # The bound response already normalized plain fields. Recheck live
+        # keys and values because hooks may have changed them in place.
+        for key, item in value.items():
+            if type(key) is not str or (
+                item is not None and type(item) not in (str, int, float, bool, bytes, bytearray)
+            ):
+                break
+        else:
+            return value.copy()
+    return _normalize_result_payload(_unwrap_ctx_result(value))
+
+
 def _normalize_response(ctx):
-    if ctx.get("result") is None:
+    bag = ctx.bag
+    current_result = bag.get("result")
+    if current_result is None:
         fallback = (
             ctx.get("obj")
             or ctx.get("objs")
@@ -53,18 +74,20 @@ def _normalize_response(ctx):
         )
         if fallback is not None:
             ctx["result"] = fallback
+        current_result = bag.get("result")
 
     temp = ctx.temp
-    serializer = ctx.bag.get("response_serializer")
-    current_result = ctx.bag.get("result")
-    response_state = getattr(ctx, "response", None)
+    serializer = bag.get("response_serializer")
+    response_state = bag.get("response")
     if current_result is None and response_state is not None:
         current_result = getattr(response_state, "result", None)
     if current_result is None:
         current_result = getattr(ctx, "obj", None)
 
-    current_result = _unwrap_ctx_result(current_result)
+    if type(current_result) not in (dict, _Ctx._plain_result_type):
+        current_result = _unwrap_ctx_result(current_result)
 
+    published = False
     if has_error_response(ctx):
         ctx["result"] = None
     elif callable(serializer):
@@ -72,15 +95,19 @@ def _normalize_response(ctx):
             ctx["result"] = serializer(current_result)
         except Exception:
             logger.exception("response serialization failed", exc_info=True)
+    elif type(response_state) is _ResponseState and response_state._ctx is ctx:
+        # Publishing through the bound response also writes the bag.
+        response_state.result = _normalize_result_payload(current_result)
+        published = True
     else:
         ctx["result"] = _normalize_result_payload(current_result)
 
-    if getattr(ctx, "status_code", None) is None:
-        ctx.status_code = _default_status_for_alias(
-            getattr(ctx, "op", None), getattr(ctx, "target", None)
-        )
+    if bag.get("status_code") is None:
+        ctx.status_code = _default_status_for_alias(bag.get("op"), bag.get("target"))
 
-    response_obj = getattr(ctx, "response", None)
+    if published:
+        return temp
+    response_obj = bag.get("response")
     if response_obj is None:
         ctx.response = SimpleNamespace(result=ctx.get("result"))
     else:
@@ -97,19 +124,20 @@ async def _invoke(
     ctx: Optional[MutableMapping[str, Any]] = None,
     defer_response=None,
     linked=None,
+    _owned_seed=False,
 ) -> Any:
     """Execute an operation through explicit phases with strict write policies."""
 
     _reduce_log_noise()
 
-    ctx = _Ctx.ensure(request=request, db=db, seed=ctx)
+    ctx = _Ctx.ensure(request=request, db=db, seed=ctx, _owned_seed=_owned_seed)
     if getattr(ctx, "app", None) is None and getattr(ctx, "router", None) is not None:
         ctx.app = ctx.router
     if getattr(ctx, "op", None) is None and getattr(ctx, "method", None) is not None:
         ctx.op = ctx.method
     env = ctx.get("env")
     op_name = getattr(ctx, "op", None) or getattr(ctx, "method", None)
-    if env is None:
+    if env is None or type(env) is GwRawEnvelope:
         ctx["env"] = SimpleNamespace(method=op_name)
     elif getattr(env, "method", None) in (None, "", "unknown"):
         try:
@@ -206,8 +234,16 @@ async def _invoke(
         await _run_phase("EGRESS_SHAPE")
         await _run_phase("EGRESS_FINALIZE")
         await complete_response()
-    if ctx.get("result") is not None and getattr(ctx, "response", None) is not None:
-        setattr(ctx.response, "result", ctx.get("result"))
+    result = ctx.get("result")
+    if result is not None:
+        response = ctx.response
+        if response is not None and not (
+            type(response) is _ResponseState
+            and response._ctx is ctx
+            and type(result) is _Ctx._plain_result_type
+            and response._data.get("result") is result
+        ):
+            response.result = result
 
     release = None
     if isinstance(temp, Mapping):
@@ -223,14 +259,17 @@ async def _invoke(
             if shaped is not None:
                 return shaped
         result_source = ctx.get("result")
-        if result_source is None and getattr(ctx, "response", None) is not None:
+        if result_source is None:
             result_source = getattr(ctx.response, "result", None)
-        result = _unwrap_ctx_result(result_source)
-        result = _normalize_result_payload(result)
+        result = _final_result(result_source)
         if result is not None:
-            ctx["result"] = result
-            if getattr(ctx, "response", None) is not None:
-                setattr(ctx.response, "result", result)
+            response = ctx.response
+            if type(response) is _ResponseState and response._ctx is ctx:
+                response.result = result
+            else:
+                ctx["result"] = result
+                if response is not None:
+                    response.result = result
         return result
 
     if getattr(ctx, "response", None) is not None:

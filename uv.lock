@@ -21,17 +21,49 @@ members = [
     "tigrbl",
     "tigrbl-atoms",
     "tigrbl-base",
+    "tigrbl-buffer-base",
+    "tigrbl-buffer-fifo",
+    "tigrbl-buffer-ring",
+    "tigrbl-buffering",
     "tigrbl-canon",
     "tigrbl-client",
+    "tigrbl-codec-aac",
+    "tigrbl-codec-av1",
+    "tigrbl-codec-base",
+    "tigrbl-codec-base64",
     "tigrbl-codec-bytes",
     "tigrbl-codec-cbor",
     "tigrbl-codec-fixed",
+    "tigrbl-codec-flac",
+    "tigrbl-codec-gzip",
+    "tigrbl-codec-h264",
+    "tigrbl-codec-h265",
     "tigrbl-codec-json",
+    "tigrbl-codec-mjpeg",
+    "tigrbl-codec-mp3",
     "tigrbl-codec-msgpack",
+    "tigrbl-codec-opus",
+    "tigrbl-codec-orjson",
+    "tigrbl-codec-pcm",
     "tigrbl-codec-protobuf",
     "tigrbl-codec-text",
+    "tigrbl-codec-vorbis",
+    "tigrbl-codec-vp8",
+    "tigrbl-codec-vp9",
+    "tigrbl-codec-zstd",
     "tigrbl-codecs",
     "tigrbl-concrete",
+    "tigrbl-container-base",
+    "tigrbl-container-matroska",
+    "tigrbl-container-mp4",
+    "tigrbl-container-mpegts",
+    "tigrbl-container-ogg",
+    "tigrbl-container-parquet",
+    "tigrbl-container-tar",
+    "tigrbl-container-wav",
+    "tigrbl-container-webm",
+    "tigrbl-container-zip",
+    "tigrbl-containers",
     "tigrbl-core",
     "tigrbl-engine-bigquery",
     "tigrbl-engine-clickhouse",
@@ -69,8 +101,10 @@ members = [
     "tigrbl-framing-datagram",
     "tigrbl-framing-delimiter",
     "tigrbl-framing-fixed-size",
+    "tigrbl-framing-header",
     "tigrbl-framing-jsonrpc",
     "tigrbl-framing-length-prefixed",
+    "tigrbl-framing-media",
     "tigrbl-framing-multipart",
     "tigrbl-framing-ndjson",
     "tigrbl-framing-sse",
@@ -511,6 +545,74 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz", hash = "sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32", size = 952055, upload-time = "2026-03-19T14:22:25.026Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl", hash = "sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309", size = 67548, upload-time = "2026-03-19T14:22:23.645Z" },
+]
+
+[[package]]
+name = "av"
+version = "18.1.1"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.12' and sys_platform == 'win32'",
+    "python_full_version < '3.12' and sys_platform == 'emscripten'",
+    "python_full_version < '3.12' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/d8/d0/879cbd987c085e3c0d45e1bb2e30445f8f5d9265603e3580c71c28687002/av-18.1.1.tar.gz", hash = "sha256:2e364c39521e10a1599c3cffad3f1039999fe727f56bd8545746beb311a060a2", size = 4641914, upload-time = "2026-11-21T05:07:51.534Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/64/4e/796c8bc3d4be4e688dfcdda6381beb1989b85f8a9bcb5c3015c25ec7faea/av-18.1.1-cp311-abi3-macosx_11_0_x86_64.whl", hash = "sha256:976135ca19c2f4dbd7bb9a1021d778e96f31a4d6ca8bb8ac71b159cd3f2c56f7", size = 23105582, upload-time = "2026-11-21T05:06:50.479Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/05/533b7f47d564d2936784bcf7baf693213ec6be8820a43c4a37060bd92639/av-18.1.1-cp311-abi3-macosx_14_0_arm64.whl", hash = "sha256:bf001d2390ac0f7d58b252109e130b2042da0bdcd887c0e41425b96dd9859f32", size = 19838966, upload-time = "2026-11-21T05:06:53.668Z" },
+    { url = "https://files.pythonhosted.org/packages/fd/1b/3dcc1588170bde80bb976b03daf40b2fb90e551de01818d0f8b19984ca1b/av-18.1.1-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:86564224ad0029241181db8721093b8858d914ac0218cbe61c5575a172c4d80b", size = 34961431, upload-time = "2026-11-21T05:06:56.771Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/9f/a189b28e331bbe2e97a6151258ef7dfeecf1e41ef409f336303dbed01c5c/av-18.1.1-cp311-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:99c8f12ad952f86376b80e3d3dbb792d76036018d3e25233c34d5f225faf55e1", size = 36598715, upload-time = "2026-11-21T05:07:00.163Z" },
+    { url = "https://files.pythonhosted.org/packages/97/4d/29c0ef7c14f13d05e28cc44819932a0ad47ec8a3434d80e56d32a461320c/av-18.1.1-cp311-abi3-manylinux_2_31_armv7l.whl", hash = "sha256:22c93e65736010adcf0c0b59465702ee49b424dbfa0b6516773d2437f1774f5d", size = 36489063, upload-time = "2026-11-21T05:07:03.914Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/fb/4ab0f053ad7cdb7e0e95cf09d1bbf543468bf1f7a903a7e972db3765a3f7/av-18.1.1-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:113566c5e6e4b704816f2a435d43b5949ec8b73879c300c1c275a7877e7e5941", size = 36036006, upload-time = "2026-11-21T05:07:07.947Z" },
+    { url = "https://files.pythonhosted.org/packages/78/70/d36674dbdb4c67ff72cfc212aeec993cac723e0dbee9a4478ea61eab134b/av-18.1.1-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:e3bddd6bb9873e87e9e9217e2ebc454700a67b0728368901620fc7ae86d601d7", size = 37644047, upload-time = "2026-11-21T05:07:11.369Z" },
+    { url = "https://files.pythonhosted.org/packages/a7/7a/0fbac30a189599d32a9cb8439b38b95521c091e041c3736d2a0c947c7f10/av-18.1.1-cp311-abi3-win_amd64.whl", hash = "sha256:2f93f859e0705abe2958889ef08699db44a3ff11964e1bbe2a6beb95a680e248", size = 28970805, upload-time = "2026-11-21T05:07:14.574Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/6b/2f1bf1a1cbec92a855b981aa5faff8aae62a3a0416780d476a29f91742e1/av-18.1.1-cp311-abi3-win_arm64.whl", hash = "sha256:93eeef6535bdb7d25c4ebf5b603693cb4f47c653d281d48e4306e8bca507cd7b", size = 21624756, upload-time = "2026-11-21T05:07:17.813Z" },
+    { url = "https://files.pythonhosted.org/packages/12/a9/b7fb6578be267fc2bb568f44dc4654405f2a5d1e65578af3bf04c4f45e04/av-18.1.1-cp314-cp314t-macosx_11_0_x86_64.whl", hash = "sha256:3c6525453c7b574480c3542d578da76408efe94231e06d78dba120672d94be3f", size = 23423626, upload-time = "2026-11-21T05:07:20.711Z" },
+    { url = "https://files.pythonhosted.org/packages/a9/3d/72ec666aca127e6c712b81c87baf0380cb5a407bebe10f638374ce131ea9/av-18.1.1-cp314-cp314t-macosx_14_0_arm64.whl", hash = "sha256:8a9f58af80c04cac387dc9ae420807f1d053fb6b40e248334c8e45bcf7d2fdcd", size = 20120771, upload-time = "2026-11-21T05:07:23.544Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/42/392def68cadcb1912efd6f2138e9847d8069e1c572bb9a6a8b821d1daa43/av-18.1.1-cp314-cp314t-manylinux_2_28_aarch64.whl", hash = "sha256:8a04b37ecb742a7a76cc188ad4db2f8534ca03c61ad9e3c6d84ce122be5c1496", size = 38796840, upload-time = "2026-11-21T05:07:27.793Z" },
+    { url = "https://files.pythonhosted.org/packages/fc/32/3046f5c34fd1ee74dea6b1d1dcf1c2b9136fb671ba9616cf015abc8545c2/av-18.1.1-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:a01e0867ea2663701cfc5d2d335745ab2089d10a3ef4bba5cbe12e27bd09cf4c", size = 40189116, upload-time = "2026-11-21T05:07:31.856Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/1f/13252b295ee2b43f053bec1712cc93bb51ccd2201ae7b3ffdda29387551c/av-18.1.1-cp314-cp314t-manylinux_2_31_armv7l.whl", hash = "sha256:b0363a64359410d9ad359c2793b77f605837998b738ca531a6708efe31840395", size = 38307622, upload-time = "2026-11-21T05:07:35.71Z" },
+    { url = "https://files.pythonhosted.org/packages/97/31/f6cbb9b083ca39231d92950a5480780f64a9d8f692ec4a86ac86e7001fcd/av-18.1.1-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:41159fc3729e298c561a9832b6bf06415d6779d56b24705fc807955ecc5857d5", size = 39643812, upload-time = "2026-11-21T05:07:39.709Z" },
+    { url = "https://files.pythonhosted.org/packages/a0/a2/c90849af6ade4990da45e4ec414dc7c6c37491b588de014db9c2f7e416bd/av-18.1.1-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:16d0a9c9d75579bed9156319cd60dd447c4c56819bb6c1e0aa13ca232e317064", size = 41180379, upload-time = "2026-11-21T05:07:43.119Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/5c/8d7eec9a49f7517eb7807dc3e23af19156e08a0e7260c4314591adfc26c2/av-18.1.1-cp314-cp314t-win_amd64.whl", hash = "sha256:e0b7d988e5013866426fb6ab5b06c7797f80d6e2c04ff72aaf71121e93d5a670", size = 29917616, upload-time = "2026-11-21T05:07:46.366Z" },
+    { url = "https://files.pythonhosted.org/packages/34/54/2f9316e24e2635e5dd6d0ae339cfad1d510dcac07cfe073e27e9b8d2c094/av-18.1.1-cp314-cp314t-win_arm64.whl", hash = "sha256:c3a3bb19b3d570fada856e58a67628436e0530d65f8668a45c8c22dfed699b7a", size = 22952361, upload-time = "2026-11-21T05:07:49.472Z" },
+]
+
+[[package]]
+name = "av"
+version = "19.1.0"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.14' and sys_platform == 'win32'",
+    "python_full_version >= '3.14' and sys_platform == 'emscripten'",
+    "python_full_version >= '3.14' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
+    "python_full_version == '3.13.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.12.*' and sys_platform == 'win32'",
+    "python_full_version == '3.12.*' and sys_platform == 'emscripten'",
+    "python_full_version == '3.12.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+]
+sdist = { url = "https://files.pythonhosted.org/packages/63/8f/2fde0455ca6da60fbb9a6f0e0d6b90f969ebd017207ffe83f4b5991513aa/av-19.1.0.tar.gz", hash = "sha256:ad3b5d28670c1fe1ea8d4754f723ed9a05748fc882ff1af41455c9c76e6262b8", size = 4253410, upload-time = "2026-12-12T07:07:55.14Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/04/63c5a86045eab856c882a8875e7c195343049887de6e85c4cc7d91043bac/av-19.1.0-cp312-abi3-macosx_11_0_x86_64.whl", hash = "sha256:e4fb20a760c25339253716d4b5e726bbd5a6d0738116a97cc944378f42086940", size = 23361562, upload-time = "2026-12-12T07:07:04.527Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/34/b13c48f65a1003dfd95d7578861bd32205775f8ef63a4f152d103bcccc73/av-19.1.0-cp312-abi3-macosx_14_0_arm64.whl", hash = "sha256:13cc54108dbbc010a15d94692319dd4184ec21cba46616f0517bf589dbdf8143", size = 20143144, upload-time = "2026-12-12T07:07:07.012Z" },
+    { url = "https://files.pythonhosted.org/packages/40/39/c2cc1b4c556f8f15b79b9088cdaac3f6effa61c2143766f85d078ab49a15/av-19.1.0-cp312-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:b12898d1d6179ebd544e9b10b857396f9656cb654c3c2ae0056772c06c10ddf0", size = 27915124, upload-time = "2026-12-12T07:07:09.756Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/11/93c598ed5b6add25853444c65f0a7a74186d4f919d272ec20f27f28a9af4/av-19.1.0-cp312-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:11b038fd6a842030fb7d2bc9bb43c1fe3fe57009f98fe7c9ac9a5c26e1c4c190", size = 29627860, upload-time = "2026-12-12T07:07:12.579Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/6a/2219c7344da220bedaeaaa61056b736a73759c82875ffc05297fa8dc6581/av-19.1.0-cp312-abi3-manylinux_2_31_armv7l.whl", hash = "sha256:dbd2f029659b1fa64ca56f4b6202829d344e9fd30714c6f1006013ae45f46685", size = 20897453, upload-time = "2026-12-12T07:07:15.369Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/e3/4924d0e4257d0f3272702f585dc8441f5b571cc4565b50a29dc5818cc6db/av-19.1.0-cp312-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:488f6867ac51c1adc273fa239879156976a04d708591bb34efae399247685d8f", size = 29238433, upload-time = "2026-12-12T07:07:18.112Z" },
+    { url = "https://files.pythonhosted.org/packages/43/24/60cc1bed9a9feae1a4f27bb3465f25fef6f2fc0b0f69fde883febb692b9c/av-19.1.0-cp312-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:d3015d48cbd51c52c5b861a8c58209e854a3dd8f619e9635cc7fc61916b63c04", size = 30761739, upload-time = "2026-12-12T07:07:21.31Z" },
+    { url = "https://files.pythonhosted.org/packages/6b/d0/e684dc38aa450adc3734d3fd757d331728a90cb3e14812199ab874b7ed5d/av-19.1.0-cp312-abi3-win_amd64.whl", hash = "sha256:08f65c244f6101d295d0562d7fccec842322c6835559054408d5a07a47b85bd7", size = 30079904, upload-time = "2026-12-12T07:07:24.154Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/0d/f4a415192aa27192659a546a09b756fd6e2bcc2c6231e416441aafadee95/av-19.1.0-cp312-abi3-win_arm64.whl", hash = "sha256:021cf07707dc46d9ca5ad5827b9aaecb790e7ed700ac7d93e5bf29940569605c", size = 22597651, upload-time = "2026-12-12T07:07:27.164Z" },
+    { url = "https://files.pythonhosted.org/packages/48/84/a1fe3d506caf0349abcd3a64591dbd3f97e9b20b7834b477b4293a79edfb/av-19.1.0-cp314-cp314t-macosx_11_0_x86_64.whl", hash = "sha256:7a0a7e9260bcae6d8691db2234f7dda2384cdcc03181b0601b9be0522c0a5112", size = 23528944, upload-time = "2026-12-12T07:07:29.722Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/4f/7562a08cac41ec0abd8eac38069aeb3df37503f0f1d5ad6d81823373f656/av-19.1.0-cp314-cp314t-macosx_14_0_arm64.whl", hash = "sha256:e92c78db0059ae11956c4f54c9e6109e382c848c3989eec648988a36159881c5", size = 20292154, upload-time = "2026-12-12T07:07:32.303Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/4f/1b20cb3b0f7afaafc72dbc65cb3ce57a2a39e32626db71c03b7a5a99473d/av-19.1.0-cp314-cp314t-manylinux_2_28_aarch64.whl", hash = "sha256:d448f2f669d56cf205495429484bdd4ce6c4e838f7efee74695691e5de1700ff", size = 27952522, upload-time = "2026-12-12T07:07:35.083Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/ee/3f103756eb2267ee11d07922a810bfe8e3804670f941524cd81f243f1e86/av-19.1.0-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:319f41e81f0675dd3bdfe18074e07469fa9a8a85cbdb255a0abd27738f5bc02e", size = 29657610, upload-time = "2026-12-12T07:07:38.262Z" },
+    { url = "https://files.pythonhosted.org/packages/03/fa/f2ff313c1f1fc97f889550b7ec1af10205f70f8cb8b80a927ab3e1c63a31/av-19.1.0-cp314-cp314t-manylinux_2_31_armv7l.whl", hash = "sha256:10cef4b8049bf7d77942e8c16e0a3aec8fd31c38df6c1eb9eee3756d9f05ace5", size = 21155303, upload-time = "2026-12-12T07:07:40.868Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/25/fcfa1126c7f6fee5992b2f45a305de747d42d5005060745c6b00548009ad/av-19.1.0-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:af06f019cb7522588f6373ca8597bb0ac08e17b89cb1967fb408195414f22f8a", size = 29279770, upload-time = "2026-12-12T07:07:43.628Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/44/a817465e083439f9d0e70f4d6a989112b844c5107387dbf07ceb7419b613/av-19.1.0-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:bd8847508982111a83213089410682c4bd787c72ad0661a9fb29077d87d7f17e", size = 30791553, upload-time = "2026-12-12T07:07:46.796Z" },
+    { url = "https://files.pythonhosted.org/packages/da/5f/9a26d563ce500c58a3dac18af99cff08f3973a1727519433480d7e27ac88/av-19.1.0-cp314-cp314t-win_amd64.whl", hash = "sha256:5e3f2e87b4ece592a9df80081a97ec0baf549474d55011a287ea113420e2e10a", size = 31062826, upload-time = "2026-12-12T07:07:49.917Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/8b/377cbb952531373595eb3eea35421a6b92206d187a664ac98ca304e12201/av-19.1.0-cp314-cp314t-win_arm64.whl", hash = "sha256:7ea3e6954b0231e8cc1f968c31d6b236f6b0ff0b7f21705e6122f23828ec8558", size = 23958397, upload-time = "2026-12-12T07:07:52.982Z" },
 ]
 
 [[package]]
@@ -4933,20 +5035,20 @@ wheels = [
 
 [[package]]
 name = "tigr-asgi-contract"
-version = "0.3.6"
+version = "0.3.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "pydantic", version = "2.14.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f9/b8/2259a1f4dc183d4a4d407b7b572c64a4138314e8315b9865fdc094bd4f8d/tigr_asgi_contract-0.3.6.tar.gz", hash = "sha256:a4534ea2c9c0284a5045ca9eff5d555cd3f98504abb6980d4ab0398857124813", size = 36087, upload-time = "2026-12-13T09:31:50.769Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/c5/47e003ff0b00105660ad1b09cccbe6742a897947b3c887e7cf109ac0cef4/tigr_asgi_contract-0.3.8.tar.gz", hash = "sha256:200f327c56fddcbdefeb26a60589b2ac4261d68b3b176b5438fb111509f3648b", size = 37790, upload-time = "2026-12-16T16:59:44.145Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9d/0f/e0b9470c44afe9959a76c76e2acfd200d63d301e845ccfa15e361f6598d3/tigr_asgi_contract-0.3.6-py3-none-any.whl", hash = "sha256:189a815c05158832a7bc24df445bbe6ff301610ba42d01f1acb587a8ee31a630", size = 37381, upload-time = "2026-12-13T09:31:49.636Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/73/acf9a60846a9b87298a2e31145cd0d50ab5fb8880cf8589d551905c3090d/tigr_asgi_contract-0.3.8-py3-none-any.whl", hash = "sha256:6ad4aa95edaeafba350dd87eaad9ec17399e0bbf6534aec741420e03a8501c3f", size = 38968, upload-time = "2026-12-16T16:59:43.02Z" },
 ]
 
 [[package]]
 name = "tigrbl"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/080_facade/tigrbl" }
 dependencies = [
     { name = "aiosqlite" },
@@ -5059,8 +5161,8 @@ requires-dist = [
     { name = "psycopg2-binary", marker = "extra == 'postgres'", specifier = ">=2.9.9" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "sqlalchemy", specifier = ">=2.0" },
-    { name = "tigr-asgi-contract", marker = "extra == 'servers'", specifier = "==0.3.6" },
-    { name = "tigr-asgi-contract", marker = "extra == 'tigrcorn'", specifier = "==0.3.6" },
+    { name = "tigr-asgi-contract", marker = "extra == 'servers'", specifier = "==0.3.8" },
+    { name = "tigr-asgi-contract", marker = "extra == 'tigrcorn'", specifier = "==0.3.8" },
     { name = "tigrbl-atoms", editable = "pkgs/040_atoms/tigrbl_atoms" },
     { name = "tigrbl-base", editable = "pkgs/020_base/tigrbl_base" },
     { name = "tigrbl-codec-cbor", marker = "extra == 'cbor'", editable = "pkgs/011_codecs/tigrbl_codec_cbor" },
@@ -5082,8 +5184,8 @@ requires-dist = [
     { name = "tigrbl-subprotocol-moqt", marker = "extra == 'moqt'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt" },
     { name = "tigrbl-subprotocol-mqtt", marker = "extra == 'mqtt'", editable = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt" },
     { name = "tigrbl-tests", marker = "extra == 'tests'", editable = "pkgs/210_tests/tigrbl_tests" },
-    { name = "tigrcorn", marker = "extra == 'servers'", specifier = ">=0.3.20" },
-    { name = "tigrcorn", marker = "extra == 'tigrcorn'", specifier = ">=0.3.20" },
+    { name = "tigrcorn", marker = "extra == 'servers'", specifier = ">=0.3.23" },
+    { name = "tigrcorn", marker = "extra == 'tigrcorn'", specifier = ">=0.3.23" },
     { name = "uvicorn", marker = "extra == 'servers'" },
     { name = "uvicorn", marker = "extra == 'uvicorn'" },
 ]
@@ -5109,12 +5211,14 @@ dev = [
 
 [[package]]
 name = "tigrbl-atoms"
-version = "0.4.8"
+version = "0.4.12"
 source = { editable = "pkgs/040_atoms/tigrbl_atoms" }
 dependencies = [
     { name = "jinja2" },
     { name = "sqlalchemy" },
+    { name = "tigrbl-buffering" },
     { name = "tigrbl-codecs" },
+    { name = "tigrbl-containers" },
     { name = "tigrbl-core" },
     { name = "tigrbl-framing" },
     { name = "tigrbl-ops-olap" },
@@ -5141,7 +5245,9 @@ dev = [
 requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "tigrbl-buffering", editable = "pkgs/017_buffering/tigrbl_buffering" },
     { name = "tigrbl-codecs", editable = "pkgs/011_codecs/tigrbl_codecs" },
+    { name = "tigrbl-containers", editable = "pkgs/016_containers/tigrbl_containers" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-framing", editable = "pkgs/014_framing/tigrbl_framing" },
     { name = "tigrbl-ops-olap", editable = "pkgs/060_ops/tigrbl_ops_olap" },
@@ -5165,7 +5271,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-base"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/020_base/tigrbl_base" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -5199,6 +5305,50 @@ dev = [
     { name = "pytest-timeout", specifier = ">=2.3.1" },
     { name = "readme-standards", marker = "python_full_version >= '3.11'", specifier = "==0.1.3" },
     { name = "ruff", specifier = ">=0.9" },
+]
+
+[[package]]
+name = "tigrbl-buffer-base"
+version = "0.4.0"
+source = { editable = "pkgs/017_buffering/tigrbl_buffer_base" }
+
+[[package]]
+name = "tigrbl-buffer-fifo"
+version = "0.4.0"
+source = { editable = "pkgs/017_buffering/tigrbl_buffer_fifo" }
+dependencies = [
+    { name = "tigrbl-buffer-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-buffer-base", editable = "pkgs/017_buffering/tigrbl_buffer_base" }]
+
+[[package]]
+name = "tigrbl-buffer-ring"
+version = "0.4.0"
+source = { editable = "pkgs/017_buffering/tigrbl_buffer_ring" }
+dependencies = [
+    { name = "tigrbl-buffer-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-buffer-base", editable = "pkgs/017_buffering/tigrbl_buffer_base" }]
+
+[[package]]
+name = "tigrbl-buffering"
+version = "0.4.0"
+source = { editable = "pkgs/017_buffering/tigrbl_buffering" }
+dependencies = [
+    { name = "tigrbl-buffer-base" },
+    { name = "tigrbl-buffer-fifo" },
+    { name = "tigrbl-buffer-ring" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-buffer-base", editable = "pkgs/017_buffering/tigrbl_buffer_base" },
+    { name = "tigrbl-buffer-fifo", editable = "pkgs/017_buffering/tigrbl_buffer_fifo" },
+    { name = "tigrbl-buffer-ring", editable = "pkgs/017_buffering/tigrbl_buffer_ring" },
 ]
 
 [[package]]
@@ -5240,7 +5390,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-client"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/150_client/tigrbl_client" }
 dependencies = [
     { name = "httpx" },
@@ -5285,13 +5435,71 @@ dev = [
 ]
 
 [[package]]
+name = "tigrbl-codec-aac"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_aac" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-av1"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_av1" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-base"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_base" }
+
+[[package]]
+name = "tigrbl-codec-base64"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_base64" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" }]
+
+[[package]]
 name = "tigrbl-codec-bytes"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_bytes" }
 
 [[package]]
 name = "tigrbl-codec-cbor"
-version = "0.4.1"
+version = "0.4.3"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_cbor" }
 dependencies = [
     { name = "cbor2" },
@@ -5302,12 +5510,86 @@ requires-dist = [{ name = "cbor2", specifier = ">=6.1" }]
 
 [[package]]
 name = "tigrbl-codec-fixed"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_fixed" }
 
 [[package]]
+name = "tigrbl-codec-flac"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_flac" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-gzip"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_gzip" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" }]
+
+[[package]]
+name = "tigrbl-codec-h264"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_h264" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-h265"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_h265" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
 name = "tigrbl-codec-json"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_json" }
 dependencies = [
     { name = "tigrbl-codec-text" },
@@ -5317,8 +5599,50 @@ dependencies = [
 requires-dist = [{ name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" }]
 
 [[package]]
+name = "tigrbl-codec-mjpeg"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_mjpeg" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-mp3"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_mp3" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
 name = "tigrbl-codec-msgpack"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_msgpack" }
 dependencies = [
     { name = "msgpack" },
@@ -5328,8 +5652,51 @@ dependencies = [
 requires-dist = [{ name = "msgpack", specifier = ">=1.0" }]
 
 [[package]]
-name = "tigrbl-codec-protobuf"
+name = "tigrbl-codec-opus"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_opus" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-orjson"
 version = "0.4.1"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_orjson" }
+dependencies = [
+    { name = "orjson" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "orjson", specifier = ">=3.10,<4" }]
+
+[[package]]
+name = "tigrbl-codec-pcm"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_pcm" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" }]
+
+[[package]]
+name = "tigrbl-codec-protobuf"
+version = "0.4.2"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_protobuf" }
 dependencies = [
     { name = "protobuf" },
@@ -5340,40 +5707,167 @@ requires-dist = [{ name = "protobuf", specifier = ">=5.29" }]
 
 [[package]]
 name = "tigrbl-codec-text"
-version = "0.4.1"
+version = "0.4.3"
 source = { editable = "pkgs/011_codecs/tigrbl_codec_text" }
 dependencies = [
+    { name = "tigrbl-codec-base" },
     { name = "tigrbl-codec-bytes" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" }]
-
-[[package]]
-name = "tigrbl-codecs"
-version = "0.4.1"
-source = { editable = "pkgs/011_codecs/tigrbl_codecs" }
-dependencies = [
-    { name = "tigrbl-codec-bytes" },
-    { name = "tigrbl-codec-json" },
-    { name = "tigrbl-codec-text" },
-    { name = "tigrbl-core" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
     { name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" },
-    { name = "tigrbl-codec-json", editable = "pkgs/011_codecs/tigrbl_codec_json" },
-    { name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" },
-    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
 ]
 
 [[package]]
+name = "tigrbl-codec-vorbis"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_vorbis" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-vp8"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_vp8" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-vp9"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_vp9" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-codec-zstd"
+version = "0.4.0"
+source = { editable = "pkgs/011_codecs/tigrbl_codec_zstd" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+]
+
+[package.optional-dependencies]
+zstd = [
+    { name = "zstandard" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+    { name = "zstandard", marker = "extra == 'zstd'", specifier = ">=0.23" },
+]
+provides-extras = ["zstd"]
+
+[[package]]
+name = "tigrbl-codecs"
+version = "0.4.3"
+source = { editable = "pkgs/011_codecs/tigrbl_codecs" }
+dependencies = [
+    { name = "tigrbl-codec-base" },
+    { name = "tigrbl-codec-base64" },
+    { name = "tigrbl-codec-bytes" },
+    { name = "tigrbl-codec-gzip" },
+    { name = "tigrbl-codec-json" },
+    { name = "tigrbl-codec-pcm" },
+    { name = "tigrbl-codec-text" },
+    { name = "tigrbl-codec-zstd" },
+    { name = "tigrbl-core" },
+]
+
+[package.optional-dependencies]
+media = [
+    { name = "tigrbl-codec-aac", extra = ["native"] },
+    { name = "tigrbl-codec-av1", extra = ["native"] },
+    { name = "tigrbl-codec-flac", extra = ["native"] },
+    { name = "tigrbl-codec-h264", extra = ["native"] },
+    { name = "tigrbl-codec-h265", extra = ["native"] },
+    { name = "tigrbl-codec-mjpeg", extra = ["native"] },
+    { name = "tigrbl-codec-mp3", extra = ["native"] },
+    { name = "tigrbl-codec-opus", extra = ["native"] },
+    { name = "tigrbl-codec-vorbis", extra = ["native"] },
+    { name = "tigrbl-codec-vp8", extra = ["native"] },
+    { name = "tigrbl-codec-vp9", extra = ["native"] },
+]
+zstd = [
+    { name = "zstandard" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-codec-aac", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_aac" },
+    { name = "tigrbl-codec-av1", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_av1" },
+    { name = "tigrbl-codec-base", editable = "pkgs/011_codecs/tigrbl_codec_base" },
+    { name = "tigrbl-codec-base64", editable = "pkgs/011_codecs/tigrbl_codec_base64" },
+    { name = "tigrbl-codec-bytes", editable = "pkgs/011_codecs/tigrbl_codec_bytes" },
+    { name = "tigrbl-codec-flac", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_flac" },
+    { name = "tigrbl-codec-gzip", editable = "pkgs/011_codecs/tigrbl_codec_gzip" },
+    { name = "tigrbl-codec-h264", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_h264" },
+    { name = "tigrbl-codec-h265", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_h265" },
+    { name = "tigrbl-codec-json", editable = "pkgs/011_codecs/tigrbl_codec_json" },
+    { name = "tigrbl-codec-mjpeg", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_mjpeg" },
+    { name = "tigrbl-codec-mp3", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_mp3" },
+    { name = "tigrbl-codec-opus", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_opus" },
+    { name = "tigrbl-codec-pcm", editable = "pkgs/011_codecs/tigrbl_codec_pcm" },
+    { name = "tigrbl-codec-text", editable = "pkgs/011_codecs/tigrbl_codec_text" },
+    { name = "tigrbl-codec-vorbis", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_vorbis" },
+    { name = "tigrbl-codec-vp8", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_vp8" },
+    { name = "tigrbl-codec-vp9", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/011_codecs/tigrbl_codec_vp9" },
+    { name = "tigrbl-codec-zstd", editable = "pkgs/011_codecs/tigrbl_codec_zstd" },
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "zstandard", marker = "extra == 'zstd'", specifier = ">=0.23" },
+]
+provides-extras = ["zstd", "media"]
+
+[[package]]
 name = "tigrbl-concrete"
-version = "0.4.9"
+version = "0.4.13"
 source = { editable = "pkgs/070_concrete/tigrbl_concrete" }
 dependencies = [
-    { name = "orjson" },
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "pydantic", version = "2.14.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "sqlalchemy" },
@@ -5381,6 +5875,8 @@ dependencies = [
     { name = "tigrbl-base" },
     { name = "tigrbl-core" },
     { name = "tigrbl-framing" },
+    { name = "tigrbl-migrations" },
+    { name = "tigrbl-ops-ltap" },
     { name = "tigrbl-ops-olap" },
     { name = "tigrbl-ops-oltp" },
     { name = "tigrbl-ops-realtime" },
@@ -5400,13 +5896,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "orjson" },
     { name = "pydantic", specifier = ">=2.0" },
     { name = "sqlalchemy" },
     { name = "tigrbl-atoms", editable = "pkgs/040_atoms/tigrbl_atoms" },
     { name = "tigrbl-base", editable = "pkgs/020_base/tigrbl_base" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-framing", editable = "pkgs/014_framing/tigrbl_framing" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
+    { name = "tigrbl-ops-ltap", editable = "pkgs/060_ops/tigrbl_ops_ltap" },
     { name = "tigrbl-ops-olap", editable = "pkgs/060_ops/tigrbl_ops_olap" },
     { name = "tigrbl-ops-oltp", editable = "pkgs/060_ops/tigrbl_ops_oltp" },
     { name = "tigrbl-ops-realtime", editable = "pkgs/060_ops/tigrbl_ops_realtime" },
@@ -5425,8 +5922,211 @@ dev = [
 ]
 
 [[package]]
+name = "tigrbl-container-base"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_base" }
+
+[[package]]
+name = "tigrbl-container-matroska"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_matroska" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-container-mp4"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_mp4" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-container-mpegts"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_mpegts" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-container-ogg"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_ogg" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-container-parquet"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_parquet" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "pyarrow" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pyarrow", marker = "extra == 'native'", specifier = ">=18" },
+    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-container-tar"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_tar" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" }]
+
+[[package]]
+name = "tigrbl-container-wav"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_wav" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" }]
+
+[[package]]
+name = "tigrbl-container-webm"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_webm" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.optional-dependencies]
+native = [
+    { name = "av", version = "18.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "av", version = "19.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "av", marker = "extra == 'native'", specifier = ">=16" },
+    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
+]
+provides-extras = ["native"]
+
+[[package]]
+name = "tigrbl-container-zip"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_container_zip" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" }]
+
+[[package]]
+name = "tigrbl-containers"
+version = "0.4.0"
+source = { editable = "pkgs/016_containers/tigrbl_containers" }
+dependencies = [
+    { name = "tigrbl-container-base" },
+    { name = "tigrbl-container-tar" },
+    { name = "tigrbl-container-webm" },
+    { name = "tigrbl-container-zip" },
+]
+
+[package.optional-dependencies]
+media = [
+    { name = "tigrbl-container-matroska", extra = ["native"] },
+    { name = "tigrbl-container-mp4", extra = ["native"] },
+    { name = "tigrbl-container-mpegts", extra = ["native"] },
+    { name = "tigrbl-container-ogg", extra = ["native"] },
+    { name = "tigrbl-container-wav" },
+    { name = "tigrbl-container-webm", extra = ["native"] },
+]
+parquet = [
+    { name = "tigrbl-container-parquet", extra = ["native"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-container-base", editable = "pkgs/016_containers/tigrbl_container_base" },
+    { name = "tigrbl-container-matroska", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_matroska" },
+    { name = "tigrbl-container-mp4", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_mp4" },
+    { name = "tigrbl-container-mpegts", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_mpegts" },
+    { name = "tigrbl-container-ogg", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_ogg" },
+    { name = "tigrbl-container-parquet", extras = ["native"], marker = "extra == 'parquet'", editable = "pkgs/016_containers/tigrbl_container_parquet" },
+    { name = "tigrbl-container-tar", editable = "pkgs/016_containers/tigrbl_container_tar" },
+    { name = "tigrbl-container-wav", marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_wav" },
+    { name = "tigrbl-container-webm", editable = "pkgs/016_containers/tigrbl_container_webm" },
+    { name = "tigrbl-container-webm", extras = ["native"], marker = "extra == 'media'", editable = "pkgs/016_containers/tigrbl_container_webm" },
+    { name = "tigrbl-container-zip", editable = "pkgs/016_containers/tigrbl_container_zip" },
+]
+provides-extras = ["parquet", "media"]
+
+[[package]]
 name = "tigrbl-core"
-version = "0.4.9"
+version = "0.4.13"
 source = { editable = "pkgs/010_core/tigrbl_core" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -5464,7 +6164,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-bigquery"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_bigquery" }
 dependencies = [
     { name = "google-cloud-bigquery" },
@@ -5509,7 +6209,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-clickhouse"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_clickhouse" }
 dependencies = [
     { name = "clickhouse-connect" },
@@ -5554,12 +6254,13 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-csv"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_csv" }
 dependencies = [
     { name = "pandas" },
     { name = "tigrbl" },
     { name = "tigrbl-engine-pandas" },
+    { name = "tigrbl-engine-sqlite" },
     { name = "tigrbl-migrations" },
 ]
 
@@ -5577,6 +6278,7 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-engine-pandas", editable = "pkgs/090_engines/tigrbl_engine_pandas" },
+    { name = "tigrbl-engine-sqlite", editable = "pkgs/090_engines/tigrbl_engine_sqlite" },
     { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
@@ -5591,7 +6293,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-dataframe"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_dataframe" }
 dependencies = [
     { name = "pandas" },
@@ -5636,13 +6338,15 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-duckdb"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_duckdb" }
 dependencies = [
     { name = "duckdb" },
     { name = "duckdb-engine" },
     { name = "filelock" },
     { name = "tigrbl" },
+    { name = "tigrbl-concrete" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -5666,6 +6370,8 @@ requires-dist = [
     { name = "duckdb-engine", specifier = ">=0.17.0" },
     { name = "filelock", specifier = ">=3.16,<4" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-concrete", editable = "pkgs/070_concrete/tigrbl_concrete" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
@@ -5685,7 +6391,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-iceberg"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/090_engines/tigrbl_engine_iceberg" }
 dependencies = [
     { name = "pyiceberg", extra = ["pyarrow"] },
@@ -5722,7 +6428,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-inmemcache"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_inmemcache" }
 dependencies = [
     { name = "tigrbl" },
@@ -5745,7 +6451,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-inmemory"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_inmemory" }
 dependencies = [
     { name = "tigrbl" },
@@ -5768,12 +6474,14 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-mariadb"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_mariadb" }
 dependencies = [
     { name = "pymysql" },
     { name = "sqlalchemy" },
     { name = "tigrbl" },
+    { name = "tigrbl-concrete" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -5789,6 +6497,8 @@ requires-dist = [
     { name = "pymysql", specifier = ">=1.1,<2.0" },
     { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-concrete", editable = "pkgs/070_concrete/tigrbl_concrete" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
@@ -5801,7 +6511,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-membloom"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_membloom" }
 dependencies = [
     { name = "tigrbl" },
@@ -5824,7 +6534,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-memdedupe"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memdedupe" }
 dependencies = [
     { name = "tigrbl" },
@@ -5847,7 +6557,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-memkv"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memkv" }
 dependencies = [
     { name = "tigrbl" },
@@ -5866,7 +6576,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memlru"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memlru" }
 dependencies = [
     { name = "tigrbl" },
@@ -5889,7 +6599,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-mempubsub"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_mempubsub" }
 dependencies = [
     { name = "tigrbl" },
@@ -5908,7 +6618,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memqueue"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memqueue" }
 dependencies = [
     { name = "tigrbl" },
@@ -5927,7 +6637,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-memrate"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_memrate" }
 dependencies = [
     { name = "tigrbl" },
@@ -5946,7 +6656,7 @@ dev = [{ name = "readme-standards", marker = "python_full_version >= '3.11'", sp
 
 [[package]]
 name = "tigrbl-engine-numpy"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_numpy" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -5980,7 +6690,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-pandas"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_pandas" }
 dependencies = [
     { name = "pandas" },
@@ -6025,12 +6735,13 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-pgsqli-wal"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_pgsqli_wal" }
 dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "sqlalchemy" },
     { name = "tigrbl-engine-postgres" },
+    { name = "tigrbl-engine-sqlite" },
     { name = "tigrbl-migrations" },
 ]
 
@@ -6054,6 +6765,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1,<4.0" },
     { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
     { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
+    { name = "tigrbl-engine-sqlite", editable = "pkgs/090_engines/tigrbl_engine_sqlite" },
     { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
@@ -6074,12 +6786,13 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-postgres"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/090_engines/tigrbl_engine_postgres" }
 dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "sqlalchemy" },
     { name = "tigrbl" },
+    { name = "tigrbl-concrete" },
     { name = "tigrbl-migrations" },
 ]
 
@@ -6096,6 +6809,7 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1,<4.0" },
     { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-concrete", editable = "pkgs/070_concrete/tigrbl_concrete" },
     { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
@@ -6109,7 +6823,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-pyspark"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_pyspark" }
 dependencies = [
     { name = "pyspark" },
@@ -6138,7 +6852,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-redis"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_redis" }
 dependencies = [
     { name = "redis" },
@@ -6187,7 +6901,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-rediscachethrough"
-version = "0.4.7"
+version = "0.4.8"
 source = { editable = "pkgs/090_engines/tigrbl_engine_rediscachethrough" }
 dependencies = [
     { name = "redis" },
@@ -6232,10 +6946,11 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-rom"
-version = "0.4.7"
+version = "0.4.10"
 source = { editable = "pkgs/090_engines/tigrbl_engine_rom" }
 dependencies = [
     { name = "tigrbl" },
+    { name = "tigrbl-engine-sqlite" },
     { name = "tigrbl-migrations" },
 ]
 
@@ -6251,6 +6966,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-engine-sqlite", editable = "pkgs/090_engines/tigrbl_engine_sqlite" },
     { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
@@ -6265,7 +6981,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-s3"
-version = "0.4.7"
+version = "0.4.10"
 source = { editable = "pkgs/090_engines/tigrbl_engine_s3" }
 dependencies = [
     { name = "boto3" },
@@ -6296,7 +7012,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-s3fs"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_s3fs" }
 dependencies = [
     { name = "s3fs" },
@@ -6327,11 +7043,13 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-sqlite"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_sqlite" }
 dependencies = [
     { name = "sqlalchemy" },
     { name = "tigrbl" },
+    { name = "tigrbl-concrete" },
+    { name = "tigrbl-migrations" },
 ]
 
 [package.dev-dependencies]
@@ -6346,6 +7064,8 @@ dev = [
 requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0,<3.0" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-concrete", editable = "pkgs/070_concrete/tigrbl_concrete" },
+    { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
 [package.metadata.requires-dev]
@@ -6358,11 +7078,12 @@ dev = [
 
 [[package]]
 name = "tigrbl-engine-xlsx"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/090_engines/tigrbl_engine_xlsx" }
 dependencies = [
     { name = "openpyxl" },
     { name = "tigrbl" },
+    { name = "tigrbl-engine-sqlite" },
     { name = "tigrbl-migrations" },
 ]
 
@@ -6379,6 +7100,7 @@ dev = [
 requires-dist = [
     { name = "openpyxl", specifier = ">=3.1" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
+    { name = "tigrbl-engine-sqlite", editable = "pkgs/090_engines/tigrbl_engine_sqlite" },
     { name = "tigrbl-migrations", editable = "pkgs/010_core/tigrbl_migrations" },
 ]
 
@@ -6484,7 +7206,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-examples"
-version = "0.4.7"
+version = "0.4.9"
 source = { editable = "pkgs/170_examples/tigrbl_examples" }
 dependencies = [
     { name = "httpx" },
@@ -6508,10 +7230,10 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27.0,<0.28" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
-    { name = "tigr-asgi-contract", specifier = "==0.3.6" },
+    { name = "tigr-asgi-contract", specifier = "==0.3.8" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-client", editable = "pkgs/150_client/tigrbl_client" },
-    { name = "tigrcorn", specifier = ">=0.3.20" },
+    { name = "tigrcorn", specifier = ">=0.3.23" },
 ]
 
 [package.metadata.requires-dev]
@@ -6523,7 +7245,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-framing"
-version = "0.4.1"
+version = "0.4.4"
 source = { editable = "pkgs/014_framing/tigrbl_framing" }
 dependencies = [
     { name = "tigrbl-codecs" },
@@ -6533,8 +7255,10 @@ dependencies = [
     { name = "tigrbl-framing-datagram" },
     { name = "tigrbl-framing-delimiter" },
     { name = "tigrbl-framing-fixed-size" },
+    { name = "tigrbl-framing-header" },
     { name = "tigrbl-framing-jsonrpc" },
     { name = "tigrbl-framing-length-prefixed" },
+    { name = "tigrbl-framing-media" },
     { name = "tigrbl-framing-multipart" },
     { name = "tigrbl-framing-ndjson" },
     { name = "tigrbl-framing-sse" },
@@ -6552,8 +7276,10 @@ requires-dist = [
     { name = "tigrbl-framing-datagram", editable = "pkgs/012_record_framing/tigrbl_framing_datagram" },
     { name = "tigrbl-framing-delimiter", editable = "pkgs/012_record_framing/tigrbl_framing_delimiter" },
     { name = "tigrbl-framing-fixed-size", editable = "pkgs/012_record_framing/tigrbl_framing_fixed_size" },
+    { name = "tigrbl-framing-header", editable = "pkgs/012_record_framing/tigrbl_framing_header" },
     { name = "tigrbl-framing-jsonrpc", editable = "pkgs/013_application_framing/tigrbl_framing_jsonrpc" },
     { name = "tigrbl-framing-length-prefixed", editable = "pkgs/012_record_framing/tigrbl_framing_length_prefixed" },
+    { name = "tigrbl-framing-media", editable = "pkgs/013_application_framing/tigrbl_framing_media" },
     { name = "tigrbl-framing-multipart", editable = "pkgs/013_application_framing/tigrbl_framing_multipart" },
     { name = "tigrbl-framing-ndjson", editable = "pkgs/014_framing/tigrbl_framing_ndjson" },
     { name = "tigrbl-framing-sse", editable = "pkgs/013_application_framing/tigrbl_framing_sse" },
@@ -6564,7 +7290,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-app-frame"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_app_frame" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6579,7 +7305,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-base"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_base" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6590,7 +7316,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-framing-datagram"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_datagram" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6605,7 +7331,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-delimiter"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_delimiter" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6620,7 +7346,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-fixed-size"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_fixed_size" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6634,8 +7360,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "tigrbl-framing-header"
+version = "0.4.0"
+source = { editable = "pkgs/012_record_framing/tigrbl_framing_header" }
+dependencies = [
+    { name = "tigrbl-core" },
+    { name = "tigrbl-framing-base" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-framing-base", editable = "pkgs/012_record_framing/tigrbl_framing_base" },
+]
+
+[[package]]
 name = "tigrbl-framing-jsonrpc"
-version = "0.4.1"
+version = "0.4.3"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_jsonrpc" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6646,7 +7387,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-framing-length-prefixed"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_length_prefixed" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6660,8 +7401,19 @@ requires-dist = [
 ]
 
 [[package]]
+name = "tigrbl-framing-media"
+version = "0.4.0"
+source = { editable = "pkgs/013_application_framing/tigrbl_framing_media" }
+dependencies = [
+    { name = "tigrbl-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" }]
+
+[[package]]
 name = "tigrbl-framing-multipart"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_multipart" }
 dependencies = [
     { name = "tigrbl-codec-bytes" },
@@ -6678,7 +7430,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-ndjson"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/014_framing/tigrbl_framing_ndjson" }
 dependencies = [
     { name = "tigrbl-codec-json" },
@@ -6695,7 +7447,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-sse"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/013_application_framing/tigrbl_framing_sse" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6706,7 +7458,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-framing-stream"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_stream" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6721,7 +7473,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-varint-length"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_varint_length" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6736,7 +7488,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-framing-whole-message"
-version = "0.4.1"
+version = "0.4.3"
 source = { editable = "pkgs/012_record_framing/tigrbl_framing_whole_message" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6751,7 +7503,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-kernel"
-version = "0.4.8"
+version = "0.4.12"
 source = { editable = "pkgs/045_kernel/tigrbl_kernel" }
 dependencies = [
     { name = "tigrbl-atoms" },
@@ -6767,6 +7519,7 @@ dev = [
     { name = "pytest-timeout" },
     { name = "readme-standards" },
     { name = "ruff" },
+    { name = "tigrbl-container-wav" },
 ]
 
 [package.metadata]
@@ -6784,11 +7537,12 @@ dev = [
     { name = "pytest-timeout", specifier = ">=2.3" },
     { name = "readme-standards", marker = "python_full_version >= '3.11'", specifier = "==0.1.3" },
     { name = "ruff", specifier = ">=0.9" },
+    { name = "tigrbl-container-wav", editable = "pkgs/016_containers/tigrbl_container_wav" },
 ]
 
 [[package]]
 name = "tigrbl-mcp"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "pkgs/800_experimental/tigrbl_mcp" }
 dependencies = [
     { name = "mcp" },
@@ -6823,7 +7577,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-migrations"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/010_core/tigrbl_migrations" }
 dependencies = [
     { name = "packaging" },
@@ -6857,7 +7611,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-model"
-version = "0.4.7"
+version = "0.4.10"
 source = { editable = "pkgs/002_model/tigrbl_model" }
 dependencies = [
     { name = "pyyaml" },
@@ -6889,7 +7643,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-control"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/060_ops/tigrbl_ops_control" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -6900,25 +7654,23 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-ops-ltap"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/060_ops/tigrbl_ops_ltap" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "pydantic", version = "2.14.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "tigrbl-core" },
-    { name = "tigrbl-typing" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "pydantic", specifier = ">=2.10,<3" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
-    { name = "tigrbl-typing", editable = "pkgs/000_typing/tigrbl_typing" },
 ]
 
 [[package]]
 name = "tigrbl-ops-olap"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/060_ops/tigrbl_ops_olap" }
 
 [package.dev-dependencies]
@@ -6939,7 +7691,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-oltp"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/060_ops/tigrbl_ops_oltp" }
 dependencies = [
     { name = "tigrbl-base" },
@@ -6970,9 +7722,10 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-realtime"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/060_ops/tigrbl_ops_realtime" }
 dependencies = [
+    { name = "tigrbl-core" },
     { name = "tigrbl-typing" },
 ]
 
@@ -6985,7 +7738,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tigrbl-typing", editable = "pkgs/000_typing/tigrbl_typing" }]
+requires-dist = [
+    { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
+    { name = "tigrbl-typing", editable = "pkgs/000_typing/tigrbl_typing" },
+]
 
 [package.metadata.requires-dev]
 dev = [
@@ -6997,7 +7753,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-ops-stream"
-version = "0.4.1"
+version = "0.4.3"
 source = { editable = "pkgs/060_ops/tigrbl_ops_stream" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7008,7 +7764,7 @@ requires-dist = [{ name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" 
 
 [[package]]
 name = "tigrbl-ops-webtransport"
-version = "0.4.9"
+version = "0.4.10"
 source = { editable = "pkgs/060_ops/tigrbl_ops_webtransport" }
 dependencies = [
     { name = "tigrbl-ops-control" },
@@ -7037,7 +7793,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-orm"
-version = "0.4.8"
+version = "0.4.9"
 source = { editable = "pkgs/030_orm/tigrbl_orm" }
 dependencies = [
     { name = "sqlalchemy" },
@@ -7062,7 +7818,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-protocols"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/015_protocols/tigrbl_protocols" }
 dependencies = [
     { name = "tigrbl-framing-jsonrpc" },
@@ -7073,7 +7829,7 @@ requires-dist = [{ name = "tigrbl-framing-jsonrpc", editable = "pkgs/013_applica
 
 [[package]]
 name = "tigrbl-runtime"
-version = "0.4.8"
+version = "0.4.11"
 source = { editable = "pkgs/050_runtime/tigrbl_runtime" }
 dependencies = [
     { name = "tigrbl-atoms" },
@@ -7117,7 +7873,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-spec"
-version = "0.4.8"
+version = "0.4.11"
 source = { editable = "pkgs/001_spec/tigrbl_spec" }
 dependencies = [
     { name = "jsonschema" },
@@ -7147,7 +7903,7 @@ dev = [
 
 [[package]]
 name = "tigrbl-subprotocol-agentbus"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_agentbus" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7164,7 +7920,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-haptics"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_haptics" }
 dependencies = [
     { name = "tigrbl-codec-fixed" },
@@ -7183,7 +7939,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-moqt"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_moqt" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7198,7 +7954,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-subprotocol-mqtt"
-version = "0.4.1"
+version = "0.4.2"
 source = { editable = "pkgs/091_subprotocols/tigrbl_subprotocol_mqtt" }
 dependencies = [
     { name = "tigrbl-core" },
@@ -7213,7 +7969,7 @@ requires-dist = [
 
 [[package]]
 name = "tigrbl-tests"
-version = "0.4.7"
+version = "0.4.12"
 source = { editable = "pkgs/210_tests/tigrbl_tests" }
 dependencies = [
     { name = "asyncpg" },
@@ -7240,7 +7996,9 @@ dev = [
     { name = "index-toml-contracts" },
     { name = "readme-standards" },
     { name = "ruff" },
+    { name = "tigrbl-codec-orjson" },
     { name = "tigrbl-engine-postgres" },
+    { name = "tigrbl-engine-s3" },
     { name = "tigrbl-engine-sqlite" },
     { name = "uvicorn" },
     { name = "websockets" },
@@ -7272,7 +8030,9 @@ dev = [
     { name = "index-toml-contracts", specifier = "==0.3.0" },
     { name = "readme-standards", marker = "python_full_version >= '3.11'", specifier = "==0.1.3" },
     { name = "ruff", specifier = ">=0.11.0" },
+    { name = "tigrbl-codec-orjson", editable = "pkgs/011_codecs/tigrbl_codec_orjson" },
     { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
+    { name = "tigrbl-engine-s3", editable = "pkgs/090_engines/tigrbl_engine_s3" },
     { name = "tigrbl-engine-sqlite", editable = "pkgs/090_engines/tigrbl_engine_sqlite" },
     { name = "uvicorn" },
     { name = "websockets", specifier = ">=13" },
@@ -7321,7 +8081,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27,<1" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "sqlalchemy", specifier = ">=2,<3" },
-    { name = "tigr-asgi-contract", specifier = "==0.3.6" },
+    { name = "tigr-asgi-contract", specifier = "==0.3.8" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
@@ -7330,7 +8090,7 @@ requires-dist = [
     { name = "tigrbl-trace", editable = "pkgs/010_core/tigrbl_trace" },
     { name = "tigrbl-trace-transport", editable = "pkgs/150_client/tigrbl_trace_transport" },
     { name = "tigrbl-transport-trace-lab", editable = "pkgs/110_backend/trace-lab-server" },
-    { name = "tigrcorn", extras = ["certification"], specifier = "==0.3.20" },
+    { name = "tigrcorn", extras = ["certification"], specifier = ">=0.3.22" },
     { name = "websockets", specifier = ">=15,<16" },
 ]
 
@@ -7369,17 +8129,17 @@ dependencies = [
 requires-dist = [
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "sqlalchemy", specifier = ">=2,<3" },
-    { name = "tigr-asgi-contract", specifier = "==0.3.6" },
+    { name = "tigr-asgi-contract", specifier = "==0.3.8" },
     { name = "tigrbl", editable = "pkgs/080_facade/tigrbl" },
     { name = "tigrbl-core", editable = "pkgs/010_core/tigrbl_core" },
     { name = "tigrbl-engine-postgres", editable = "pkgs/090_engines/tigrbl_engine_postgres" },
     { name = "tigrbl-trace", editable = "pkgs/010_core/tigrbl_trace" },
-    { name = "tigrcorn", extras = ["certification"], specifier = "==0.3.20" },
+    { name = "tigrcorn", extras = ["certification"], specifier = ">=0.3.22" },
 ]
 
 [[package]]
 name = "tigrbl-typing"
-version = "0.4.8"
+version = "0.4.10"
 source = { editable = "pkgs/000_typing/tigrbl_typing" }
 dependencies = [
     { name = "pydantic", version = "2.13.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -7411,7 +8171,7 @@ dev = [
 
 [[package]]
 name = "tigrcorn"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigr-asgi-contract" },
@@ -7431,9 +8191,9 @@ dependencies = [
     { name = "tigrcorn-static" },
     { name = "tigrcorn-transports" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bc/d2/8984650c603ef5385ac9c865568e8cf5ef34b549f58e79a879b880b79d79/tigrcorn-0.3.20.tar.gz", hash = "sha256:e46bd00220732fa4db4d371952fedefee4c833787e8bbd3e00d29301b7c4d22f", size = 467386, upload-time = "2026-12-04T14:57:08.657Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/09/b0/3b986610111b23a5c0f68c48af67438e1873e080d90e6cdb2dbcc6bf898b/tigrcorn-0.3.23.tar.gz", hash = "sha256:95f17838c5526213bc53bbf4ae353abdfdb2c6b23a9aa3f4e17b4a59e7e50073", size = 475600, upload-time = "2026-12-16T17:11:00.748Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2d/13/bb028217dd1f2e33f5e4085d680063007a98a69eb8feed73a4f1c18380cd/tigrcorn-0.3.20-py3-none-any.whl", hash = "sha256:d1a0b40f3a6d9f90e963492403e8de40709742685cbe05da37406f9fda9a55ad", size = 114476, upload-time = "2026-12-04T14:57:07.42Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/c7/f348546421575095754807c160466841ac48da9b1675c6352a74ea50c2e1/tigrcorn-0.3.23-py3-none-any.whl", hash = "sha256:0d2a3501cd53d9f6d18789858c3d6550387057a7342c8c3dba4291ad9d26449b", size = 114684, upload-time = "2026-12-16T17:10:59.657Z" },
 ]
 
 [package.optional-dependencies]
@@ -7448,19 +8208,19 @@ certification = [
 
 [[package]]
 name = "tigrcorn-asgi"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/2b/9ee62138837640f97b9655c3ccf48be22fa9329e064333525701af59323f/tigrcorn_asgi-0.3.20.tar.gz", hash = "sha256:f7c10ea8d037b995e21124f4c0f8e4fd5ecbfe562f8fd92f276fdafbd79cfac9", size = 23877, upload-time = "2026-12-04T14:57:30.399Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/07/cb/646491c5caf26fea1aeafe470af147f4f44ea28c22f73a9802c557f32fa2/tigrcorn_asgi-0.3.23.tar.gz", hash = "sha256:470e1b965fe684b13818fd5bc393696ef5b3feaac254d6589da7bd077afa0130", size = 25637, upload-time = "2026-12-16T17:11:01.009Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/8f/acfb4c536fca5e50ac3d6b6e119790d9299b5b4f5a06958411f866ca13db/tigrcorn_asgi-0.3.20-py3-none-any.whl", hash = "sha256:52bda8eae8af8c91793c542dc38912d770af126abb1f16b771386e36ac35dc1c", size = 27989, upload-time = "2026-12-04T14:57:29.614Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/ce/28df5582df8e6253e6580a8d814be0b9d07d81a693471520faaf560d4d4b/tigrcorn_asgi-0.3.23-py3-none-any.whl", hash = "sha256:172a0e0045d9d1c12c3447811bded0a5b2cd47a33fda8b94550b927dfa4fb249", size = 29781, upload-time = "2026-12-16T17:11:00.212Z" },
 ]
 
 [[package]]
 name = "tigrcorn-certification"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aioquic" },
@@ -7472,88 +8232,90 @@ dependencies = [
     { name = "websockets" },
     { name = "wsproto" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9d/b3/2ffac8513d58cd3d28d0df6e46e1c814e70a37519476465b7ab81e20b6c3/tigrcorn_certification-0.3.20.tar.gz", hash = "sha256:fdaa460181ef9751ea87abe62c83e5c6a436a44d14287885bdcf5ba53af77767", size = 74029, upload-time = "2026-12-04T15:02:22.42Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/db/ba/980a2844af9534c329330f00ca228011284d367fe65ad8809b55cdb2414d/tigrcorn_certification-0.3.23.tar.gz", hash = "sha256:987511d498677d287345bd5473b80879c344d0a13d17a45c48d8874950403165", size = 73964, upload-time = "2026-12-16T17:10:59.875Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/16/c1/a953db1038a37fbdb46c991510dabdf833c98e3bf3337f4abceccb498ff5/tigrcorn_certification-0.3.20-py3-none-any.whl", hash = "sha256:6e6e8cd2c109a1d78f48f368774e6f8f1607aa59e33965aa35b6dd92820164c1", size = 96273, upload-time = "2026-12-04T15:02:21.214Z" },
+    { url = "https://files.pythonhosted.org/packages/2a/c3/5b318a75518a29c7f0ca7fae0a18ac9f60e66b946c50c250a309546166e5/tigrcorn_certification-0.3.23-py3-none-any.whl", hash = "sha256:25ab60fed97aacb2cb38148ccafacd9c2441e06c64f00f34718b1c4b6412776a", size = 96205, upload-time = "2026-12-16T17:10:59.025Z" },
 ]
 
 [[package]]
 name = "tigrcorn-compat"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-asgi" },
     { name = "tigrcorn-core" },
     { name = "tigrcorn-runtime" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/36/28/af1d179a69cefcb6e071dc94cb62b3f98fb10f29dccf10f8db03bf696238/tigrcorn_compat-0.3.20.tar.gz", hash = "sha256:92fc9576dc1de6aed7af9e8888327283235478973f332625ec94c1ad2b819242", size = 17931, upload-time = "2026-12-04T14:55:54.704Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4a/ad/4d74b3400c4b2e456962923e3b2775f833b7da1a16775019b9987be2fd25/tigrcorn_compat-0.3.23.tar.gz", hash = "sha256:5b1c8038edb33a3e7a676723e59913a43ff9be0d9322c6b19d9bcde39ab5fd74", size = 17998, upload-time = "2026-12-16T17:11:02.752Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b5/71/1b862bcf12ffa8c3df5590662caecbbc9e425887030788c9b43ffcf02721/tigrcorn_compat-0.3.20-py3-none-any.whl", hash = "sha256:0ca2db26ef7d0dd659a34e00c8247bc2a8eaeaa6c2068687e34abdbc1e4c6be2", size = 16559, upload-time = "2026-12-04T14:55:53.901Z" },
+    { url = "https://files.pythonhosted.org/packages/99/71/62407bb955337e5baeece79ad10bca6d6b395631db412f9620daae132921/tigrcorn_compat-0.3.23-py3-none-any.whl", hash = "sha256:52f39f3ba7b394206c5fe53a22a458df99b8161b1f117e183e88aab011bf9ba9", size = 16560, upload-time = "2026-12-16T17:11:01.887Z" },
 ]
 
 [[package]]
 name = "tigrcorn-config"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6f/23/2a7b5d7d18580b760c77fc50c6c453ff0270f64a3377d0b301ac38c5f527/tigrcorn_config-0.3.20.tar.gz", hash = "sha256:49960822988ebbfa83b65e556af57341f2b28ae163b54258f9b2f74384dedbca", size = 55454, upload-time = "2026-12-04T14:55:46.921Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/42/fe/e6484ed1f834caaa366462d5c9179677d27623df2df3d08921117d0de79e/tigrcorn_config-0.3.23.tar.gz", hash = "sha256:39e62201f5824d46514549a2b3f4e263a1161a1b49ff5b0905677182cd1b87cd", size = 63535, upload-time = "2026-12-16T17:11:00.271Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0d/b1/f9a16cbe84d584bae3ce8456f1d729e5e3df05d18317f187ccf97c237cdb/tigrcorn_config-0.3.20-py3-none-any.whl", hash = "sha256:0f3f42c72b39a9eb6ed50f6e24691b14ac381a3ef1066e123a214931e45123ea", size = 65119, upload-time = "2026-12-04T14:55:45.86Z" },
+    { url = "https://files.pythonhosted.org/packages/22/bb/58c5e17345a7d5ad01fe6033d4df28103f16def25f67b6f39aa6509fdb09/tigrcorn_config-0.3.23-py3-none-any.whl", hash = "sha256:996f3fa4dce19529432259f69fbaa4c3122bbaadb034e242944e782c97623c47", size = 76500, upload-time = "2026-12-16T17:10:59.246Z" },
 ]
 
 [[package]]
 name = "tigrcorn-contract"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigr-asgi-contract" },
     { name = "tigrcorn-asgi" },
     { name = "tigrcorn-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/34/f5/6c4964e061595b5481852ae56be0e1af69a0d56923070cf9b82c03584556/tigrcorn_contract-0.3.20.tar.gz", hash = "sha256:660edaf3a309e0b12c14bcddb8b18046a123d7452f52ed0159bf45fc77766d63", size = 31490, upload-time = "2026-12-04T15:02:32.616Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a7/8f/017a503d3e6ee0746ff7755d946f180ac0dd08791bc282b92f6368eecdd0/tigrcorn_contract-0.3.23.tar.gz", hash = "sha256:8ecbcf5711e09af1b796de9add38b164e75544e991986bd66db6cbf43935f9f7", size = 31979, upload-time = "2026-12-16T17:11:03.714Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/42/6f/ea126ebf9f4577f01fd69a735d590029b6a5491cae6b745fe0c841b7f2f5/tigrcorn_contract-0.3.20-py3-none-any.whl", hash = "sha256:44bdc1916d796adc95b103828733b7231c6d9e1e62288139f98cbf2bdf65f736", size = 32228, upload-time = "2026-12-04T15:02:31.8Z" },
+    { url = "https://files.pythonhosted.org/packages/f0/dd/e499bea7e7b86ffc3c9aa706bcdef08d68a1ac8bffba1091bd57f9174551/tigrcorn_contract-0.3.23-py3-none-any.whl", hash = "sha256:3309d3108276bde97d388dcdf636b16d67b9b96777e093ddeec8a713a32e1a04", size = 32955, upload-time = "2026-12-16T17:11:02.862Z" },
 ]
 
 [[package]]
 name = "tigrcorn-core"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/4d/0d/6b8d516a04a466b483ce1989e8074ac9277e5f46961580d86153e89d48c9/tigrcorn_core-0.3.20.tar.gz", hash = "sha256:47100ba6827e755d9eb868546fb2473350b3691af909091552f677839a9a635e", size = 19916, upload-time = "2026-12-04T15:00:27.702Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/83/86/c6a34fab0a45a589ba8c21f9968d859cda91a3ff42b4410218790d1b7ea1/tigrcorn_core-0.3.23.tar.gz", hash = "sha256:6f475022d837f8b71423e3d8eb9ce7fcf3a092cd64ee0758bfb8d3fcd53d6539", size = 24757, upload-time = "2026-12-16T17:11:01.155Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/88/b0/12a5c15790a4efe5122d42e2d02e03f69c2e08f696b68d0def801a4a6eb1/tigrcorn_core-0.3.20-py3-none-any.whl", hash = "sha256:5d0c86c66abb4e877ec3d4380426d4f0d276161bec917a9b4da4e18c37b7760d", size = 20053, upload-time = "2026-12-04T15:00:26.953Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/3b/88ad320ca735713813115fcd673abb7bfe22eaaa56262d43d02e7467dd5b/tigrcorn_core-0.3.23-py3-none-any.whl", hash = "sha256:7a6b1e081b61f1666dc273a73ac084c2b56cbb8778bd88e309cc8bd9aebe7e62", size = 26773, upload-time = "2026-12-16T17:11:00.172Z" },
 ]
 
 [[package]]
 name = "tigrcorn-http"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
+    { name = "tigrcorn-asgi" },
+    { name = "tigrcorn-config" },
     { name = "tigrcorn-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/da/44/a31b1b8fcd06b3a5d848d3db06b9ad3cc6482a4912e3981a576e878a57e9/tigrcorn_http-0.3.20.tar.gz", hash = "sha256:15981fc8d5ef3eccfe3aa6117a199eaa4f24de34f7023546328d1a980d84ef23", size = 25633, upload-time = "2026-12-04T14:59:50.738Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/96/58/e0256416c70697c2a42856af8cb54ad693584ab4b9671d6cecc3870c7d04/tigrcorn_http-0.3.23.tar.gz", hash = "sha256:f4ac90df3e9520c1a46fc5d87b256734186b7eb296b539914634e84664b6839b", size = 25717, upload-time = "2026-12-16T17:11:02.947Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/87/10da597cc84319b3b9889f456eab740502f459616d2efd2a426bf8f422cc/tigrcorn_http-0.3.20-py3-none-any.whl", hash = "sha256:d15b4573fd665c4a0cec3c16210cd116542af0fc104ce72f3c25fb75b0387e7b", size = 26219, upload-time = "2026-12-04T14:59:50.056Z" },
+    { url = "https://files.pythonhosted.org/packages/33/f0/ca2aa4a5b7a2d643623983d88edb4f25ba85507b4d10e39fb93de8832bca/tigrcorn_http-0.3.23-py3-none-any.whl", hash = "sha256:0d90081af5b7dbad3a4d55b71bf600d9c49177e5a278c5c6391146e3b5cc7596", size = 26217, upload-time = "2026-12-16T17:11:01.762Z" },
 ]
 
 [[package]]
 name = "tigrcorn-observability"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-config" },
     { name = "tigrcorn-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/30/a5/da89caa99a97c2ce0fa2f5ad830e28ce58ea01713d99e2dbf41dc76a70ea/tigrcorn_observability-0.3.20.tar.gz", hash = "sha256:a8ab6ca3ab8412e197f41ab82ca1231aa839c2616235d3d9e86e572ebe98258b", size = 24834, upload-time = "2026-12-04T14:55:58.338Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/18/89/40be215e955971bdf4e042acc58fa58684ef63d22fb7d89eb4a77b383019/tigrcorn_observability-0.3.23.tar.gz", hash = "sha256:5e246902b84fb747c3b355a077266449792e1cb520f972b12c4f33312db98f2c", size = 23618, upload-time = "2026-12-16T17:11:11.501Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/03/b5/2550fa285d7200aae4ba4084ac5fe2ec14b9e9c82a4419a4422ea9ab4edc/tigrcorn_observability-0.3.20-py3-none-any.whl", hash = "sha256:ce3b3c9582cc39843c8b7f13fb86f26647a96cf171cbe43ade6d16777dd9a075", size = 24328, upload-time = "2026-12-04T14:55:57.581Z" },
+    { url = "https://files.pythonhosted.org/packages/f2/58/82e3ff49cd404f71eee7b9c1de748f4e94b3e1c5c92ea9180bfd9c9f238c/tigrcorn_observability-0.3.23-py3-none-any.whl", hash = "sha256:011ed7e9335f0f2e84c53ad5632ca18559adc44c6f35b2a1a37301126073989d", size = 22964, upload-time = "2026-12-16T17:11:10.656Z" },
 ]
 
 [[package]]
 name = "tigrcorn-protocols"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-asgi" },
@@ -7562,35 +8324,35 @@ dependencies = [
     { name = "tigrcorn-http" },
     { name = "tigrcorn-transports" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/25/f8/dca4c610989312bd3280003ab5381d05df78f0aa83626fb41db0b33859fa/tigrcorn_protocols-0.3.20.tar.gz", hash = "sha256:5916cb815735c85eecc660080b7b9b4fefac7bc22ee2af04ab914048099e510e", size = 142592, upload-time = "2026-12-04T15:05:22.646Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/6a/1db947784ac26922ac86aac465c2fa0399fdf166b443ea1c77fd6140e53f/tigrcorn_protocols-0.3.23.tar.gz", hash = "sha256:9c68839c826991dd73205adc7332f719fb9ece9ee665531fbb6da6044f26b0c8", size = 143905, upload-time = "2026-12-16T17:11:01.242Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/2a/a45719f1812d21080872120673bff2a29812a32ee484c22d2d1682802886/tigrcorn_protocols-0.3.20-py3-none-any.whl", hash = "sha256:a84ab097b57564730717a288ea9318a8dde83f73ba64eac0548fd916f1dfb746", size = 192563, upload-time = "2026-12-04T15:05:21.631Z" },
+    { url = "https://files.pythonhosted.org/packages/17/c8/250392e481c4c3dd692ce73b9e0a8a54286523f1b5ff15fda85002a69c03/tigrcorn_protocols-0.3.23-py3-none-any.whl", hash = "sha256:43d714e29f1d2613f058211bdefaf714e9ad630ce0066137ec29f3077b40f5a1", size = 198211, upload-time = "2026-12-16T17:10:59.957Z" },
 ]
 
 [[package]]
 name = "tigrcorn-quic-cc"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/1b/32/0256e62a51f0fdef23abe2b13ec52cf1b051cfe9b71ccf71d651920fa942/tigrcorn_quic_cc-0.3.20.tar.gz", hash = "sha256:8cad4e9b4bbdf800c096b0736e062ad9f53619334813bb6fdbf66ffb84798faa", size = 15498, upload-time = "2026-12-04T14:58:08.032Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/58/ab79604d4cdf4e5b1ffabee92751267afb45f5e3d216972dbd35ef422432/tigrcorn_quic_cc-0.3.23.tar.gz", hash = "sha256:56995381b2df5fe43aee97df1ecfce5517c1e97f79c4f66cd5bc5e47c1cd9f94", size = 15565, upload-time = "2026-12-16T17:11:02.166Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/17/45/3c2150017430470d57739f6c4497f5bf39226c318fd04785d16b9d1a0761/tigrcorn_quic_cc-0.3.20-py3-none-any.whl", hash = "sha256:ca3767947c45344ad15665954b92c698f4667bac76479fc11146ea54e73356be", size = 15330, upload-time = "2026-12-04T14:58:07.352Z" },
+    { url = "https://files.pythonhosted.org/packages/64/90/f3dd70e013610992c59ee27c33f915c89035ab603fd2d3a83a52ca7a93fe/tigrcorn_quic_cc-0.3.23-py3-none-any.whl", hash = "sha256:7cb832d84cc36f6955039001860ebe227ddb29a244d6e00bb824af0237231580", size = 15330, upload-time = "2026-12-16T17:11:01.467Z" },
 ]
 
 [[package]]
 name = "tigrcorn-quic-cc-reno"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-quic-cc" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ec/62/ee219c796c8385ac9ac84953052a8d86cf6af1c942f2adc85900b13838d7/tigrcorn_quic_cc_reno-0.3.20.tar.gz", hash = "sha256:1bcd3ea900d78f233a882d3f314e9c060fd9044f182c388cc72fafa23405dc0d", size = 14240, upload-time = "2026-12-04T14:56:34.277Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/00/6a/a427f1191f689e9b7fa91a829bbd003f902111ae6932e561151a9f036bdb/tigrcorn_quic_cc_reno-0.3.23.tar.gz", hash = "sha256:b410112942ac18b2102e4b1e5f5ec899db2ab42057a107ad6d243cd8115288a1", size = 14322, upload-time = "2026-12-16T17:11:01.997Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e8/bd/cfd126485237038fd103f6ed3ca19c25d4dc483d2cf3a190fe85d01fe174/tigrcorn_quic_cc_reno-0.3.20-py3-none-any.whl", hash = "sha256:fad08a0ade55532e7b61c28800708dc3552e6626e5da163cfa00708f67fa7292", size = 13117, upload-time = "2026-12-04T14:56:33.498Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/bc/c63c40606e3e0d09a2efe0f0e8d52b41bb96a253e6ad94d622deb59f3567/tigrcorn_quic_cc_reno-0.3.23-py3-none-any.whl", hash = "sha256:b333029c184f0ff286e0768e229137958926e7fc30f70034e06a3c3971e86921", size = 13117, upload-time = "2026-12-16T17:11:00.994Z" },
 ]
 
 [[package]]
 name = "tigrcorn-runtime"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-asgi" },
@@ -7602,41 +8364,41 @@ dependencies = [
     { name = "tigrcorn-security" },
     { name = "tigrcorn-transports" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b3/45/342e18fab4657566566e077f9a0b8512cb8109263c9f5aff6a246155ae66/tigrcorn_runtime-0.3.20.tar.gz", hash = "sha256:dc6beabb92a70507e5c53792ccde2b1feffcbe541ee0d3d6777ae53cffe1b933", size = 45051, upload-time = "2026-12-04T14:57:14.64Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2f/b3/3d240d75ab5e699a1708a8ca59359431ac1f7e7329f6a68d9af498cb2b12/tigrcorn_runtime-0.3.23.tar.gz", hash = "sha256:7d3e0df233e06d89458bae1c3947865238f607fb2b196a81fd1f0105cb498bb1", size = 41203, upload-time = "2026-12-16T17:11:03.325Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4d/09/182e8a1b54a358747132bea4928540d8661c3b6b27921fd3d7e29a2eeae4/tigrcorn_runtime-0.3.20-py3-none-any.whl", hash = "sha256:dbb14e460093d4dbf8b84cef5953fd6a078b57a6eb9bff96b17e070b47fa92a8", size = 54358, upload-time = "2026-12-04T14:57:13.874Z" },
+    { url = "https://files.pythonhosted.org/packages/81/77/0dc78fd81ce8576c58db4fc4af9a4b9eb79a9d4d28869c4ff4f68a33a666/tigrcorn_runtime-0.3.23-py3-none-any.whl", hash = "sha256:3a35bfb85bfc6d3fb778b6079cce7f4b482357770af3c8fdac50113416743e68", size = 50506, upload-time = "2026-12-16T17:11:02.312Z" },
 ]
 
 [[package]]
 name = "tigrcorn-security"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-config" },
     { name = "tigrcorn-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/74/e9/56a403020ecd729ae2f1b0c99cfb2ea41f4796941f3ee006637fc868de86/tigrcorn_security-0.3.20.tar.gz", hash = "sha256:0bf5c2c13b841e67522cdb541c92d99c117f9320d717acc9771cf36feabd0cea", size = 59095, upload-time = "2026-12-04T14:57:16.952Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/96/64/3f7896e9ef30238cab244e8ab92ef986dc0ea0204e8a7bd7b9a38a754cd1/tigrcorn_security-0.3.23.tar.gz", hash = "sha256:89ea54bd679f33486450069097b233dba8966a8bf966202222d29575c907a85a", size = 58649, upload-time = "2026-12-16T17:11:02.481Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cd/a0/88fe10411479c3e9b2493ce1b69441a532921907ad11f3b99ca6f1af04e8/tigrcorn_security-0.3.20-py3-none-any.whl", hash = "sha256:543781566d585acf4e5f7349a83e8dc6d4bb04eea6f829da330a156eaca2bf2e", size = 83985, upload-time = "2026-12-04T14:57:15.79Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/7c/87ed4c7ac9e5b23e6d99dcb4daad3282791df90c99323b2ebeb874df0fd7/tigrcorn_security-0.3.23-py3-none-any.whl", hash = "sha256:a74afd9ae21284185333d23c51203320501e8c5256a221c7017e1d8a08fc6ca1", size = 83388, upload-time = "2026-12-16T17:11:00.871Z" },
 ]
 
 [[package]]
 name = "tigrcorn-static"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "tigrcorn-asgi" },
     { name = "tigrcorn-core" },
     { name = "tigrcorn-http" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/29/1b/a6d37c48104b041e1f246a1322ee55420aa7cbff21cf89daca687c9ac159/tigrcorn_static-0.3.20.tar.gz", hash = "sha256:54c5e3f2555809df141fb2c229a9cf35cb6408143b2ceece205c5c85255b63b3", size = 22513, upload-time = "2026-12-04T14:59:38.955Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/80/d8671fea8bffffb0b62deac43ca7e1bdf6f1401cb2844e03063d255a152c/tigrcorn_static-0.3.23.tar.gz", hash = "sha256:7b46ff4c34210c53c245287182ba985bbf1d9fe56665414611d100fb0c13e95e", size = 22566, upload-time = "2026-12-16T17:11:02.936Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b9/47/426134f286e401342b4a024ff2bbc2615ff0b4dd6db22b725c295cc139bb/tigrcorn_static-0.3.20-py3-none-any.whl", hash = "sha256:4d20cab5e99e36e32c63d02f9b19b64edf2d201cff9d23445d3badee734ad857", size = 22673, upload-time = "2026-12-04T14:59:38.127Z" },
+    { url = "https://files.pythonhosted.org/packages/98/ed/7267dc11b062064d153a3ef9180ca71a0a29580f74fc97e0e73fc6fcc95d/tigrcorn_static-0.3.23-py3-none-any.whl", hash = "sha256:b07b94d8d5cfedea57d5e1677b6a96f6b55f87521ae0e6863ee5d98e9788e789", size = 22667, upload-time = "2026-12-16T17:11:02.245Z" },
 ]
 
 [[package]]
 name = "tigrcorn-transports"
-version = "0.3.20"
+version = "0.3.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cryptography" },
@@ -7645,9 +8407,9 @@ dependencies = [
     { name = "tigrcorn-quic-cc" },
     { name = "tigrcorn-quic-cc-reno" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a2/e3/5723b0c10f87b0de05fdef9cde02c12de65e19a24c82c7dd3400c5d76889/tigrcorn_transports-0.3.20.tar.gz", hash = "sha256:44dc2f12aa752e639715fb91810af4535c192a9b8bffffe10de061d6c43e5f6f", size = 73352, upload-time = "2026-12-04T14:57:57.604Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/48/53/9bfd414a6181e411ec595483696f464f74f6c538ec84a5f34f9f8e6a611f/tigrcorn_transports-0.3.23.tar.gz", hash = "sha256:957075e9996daf8588927b7131e090a2fe06c772ac453b3aa39502eb8f45c79b", size = 79085, upload-time = "2026-12-16T17:11:02.955Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/06/dd/4d908006862acbb7f68a79f4ccfb0a5960d536439c3e57cb1836f1ab23ae/tigrcorn_transports-0.3.20-py3-none-any.whl", hash = "sha256:35176f500391b94ba21da559b317996406455bb509fc69fa947ffd0f2abb396a", size = 96338, upload-time = "2026-12-04T14:57:56.408Z" },
+    { url = "https://files.pythonhosted.org/packages/7d/fb/9ecd93c8eb245d05e1da964e84d9b3e47d0369be9959f104279a7a00431d/tigrcorn_transports-0.3.23-py3-none-any.whl", hash = "sha256:0e1e6aef61a6e9721ebfd323ca3919bcd3507961ea5dcc33c92da04d20497050", size = 103619, upload-time = "2026-12-16T17:11:01.954Z" },
 ]
 
 [[package]]

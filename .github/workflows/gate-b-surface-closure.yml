@@ -1,8 +1,6 @@
 name: Gate B Surface Closure
 
 on:
-  push:
-    branches: [master, main, "release/**"]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -22,43 +20,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.12"]' || '["3.11","3.12","3.13","3.14","3.15"]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: ./.github/actions/setup-ci
         with:
           python-version: ${{ matrix.python-version }}
-
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
-
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY_PATH="$GITHUB_WORKSPACE"
-          for base in "$GITHUB_WORKSPACE/pkgs"/*; do
-            if [[ -d "$base" ]]; then
-              for child in "$base"/*; do
-                [[ -d "$child" ]] || continue
-                PY_PATH="$PY_PATH:$child"
-                if [[ -d "$child/src" ]]; then
-                  PY_PATH="$PY_PATH:$child/src"
-                fi
-              done
-            fi
-          done
-          PY_PATH="$PY_PATH:$GITHUB_WORKSPACE/pkgs/050_runtime/tigrbl_runtime"
-          echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"
 
       - name: Validate Gate B surface closure
         run: uv run --no-sync python tools/ci/validate_gate_b_surface_closure.py

@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from tigrbl_protocols import result_response
-
-import json
+from .envelopes import JSONRPC, JSON_RECORD
+from .batch import collect_replies
 from typing import Any, Mapping
 from tigrbl_typing.status.exceptions import HTTPException
 from .identity import invocation_identity
@@ -122,31 +121,22 @@ async def execute_http_batch(
         ):
             headers.append((b"content-type", b"application/json"))
         scope["headers"] = headers
-    responses: list[dict[str, Any]] = []
 
-    for item_index, item in enumerate(batch_payload):
+    async def dispatch(item_index, item):
         if not isinstance(item, Mapping):
-            responses.append(_jsonrpc_error_payload(-32600, "Invalid Request", None))
-            continue
-
-        rpc_id = item.get("id")
-        method = item.get("method")
-        if not isinstance(method, str):
-            responses.append(_jsonrpc_error_payload(-32601, "Method not found", rpc_id))
-            continue
-
+            return JSONRPC.failure("invalid")
+        rpc_id = JSONRPC.correlation(item)
+        if JSONRPC.selector(item) is None:
+            return JSONRPC.failure("unresolved", item)
+        reply = JSONRPC.expects_reply(item)
         if not callable(router_or_app) or not scope:
-            responses.append(
-                _jsonrpc_error_payload(
-                    -32603,
-                    "Internal error",
-                    rpc_id,
-                    data={"detail": "RPC invoker unavailable."},
-                )
+            if not reply:
+                return None
+            return JSONRPC.failure(
+                "internal", item, data={"detail": "RPC invoker unavailable."}
             )
-            continue
 
-        body = json.dumps(dict(item), separators=(",", ":")).encode("utf-8")
+        body = JSON_RECORD.codec.encode(dict(item))
         messages = [{"type": "http.request", "body": body, "more_body": False}]
         sent: list[dict[str, Any]] = []
 
@@ -169,18 +159,17 @@ async def execute_http_batch(
                 if key != "attempt_id"
             }
             item_identity["rpc_item_index"] = item_index
-            if "id" in item:
+            if reply:
                 item_identity["rpc_id"] = rpc_id
             child_state["_tigrbl_rpc_batch_item"] = item_identity
             await router_or_app(child_scope, _receive, _send)
         except Exception as exc:
-            responses.append(
-                _jsonrpc_error_payload(
-                    -32603, "Internal error", rpc_id, data={"detail": str(exc)}
-                )
-            )
-            continue
+            if not reply:
+                return None
+            return JSONRPC.failure("internal", item, data={"detail": str(exc)})
 
+        if not reply:
+            return None
         body_parts = [
             message.get("body", b"")
             for message in sent
@@ -191,9 +180,9 @@ async def execute_http_batch(
             for part in body_parts
         )
         if not response_body:
-            continue
+            return None
         try:
-            decoded = json.loads(response_body.decode("utf-8"))
+            decoded = JSON_RECORD.codec.decode(response_body)
         except Exception:
             decoded = _jsonrpc_error_payload(
                 -32603,
@@ -212,8 +201,7 @@ async def execute_http_batch(
                 if detail == "No runtime operation matched request.":
                     error["code"] = -32601
                     error["message"] = "Method not found"
-            responses.append(response)
-            continue
-        responses.append(result_response(decoded, rpc_id))
+            return response
+        return JSONRPC.result(decoded, rpc_id)
 
-    return responses
+    return await collect_replies(batch_payload, dispatch)

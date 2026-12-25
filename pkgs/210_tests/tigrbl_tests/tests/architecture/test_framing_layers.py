@@ -17,6 +17,8 @@ PKGS = Path(__file__).resolve().parents[4]
         ("013_application_framing", ("tigrbl_protocol",)),
         ("014_framing", ("tigrbl_protocol",)),
         ("015_protocols", ()),
+        ("016_containers", ("tigrbl_framing", "tigrbl_protocol", "tigrbl_buffering")),
+        ("017_buffering", ("tigrbl_framing", "tigrbl_protocol", "tigrbl_containers")),
     ],
 )
 def test_framing_dependency_direction(layer, forbidden):

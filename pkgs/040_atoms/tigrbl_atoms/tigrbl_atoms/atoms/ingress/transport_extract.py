@@ -78,7 +78,12 @@ async def _run(obj: object | None, ctx: Any) -> None:
 
     request = getattr(ctx, "request", None)
     if request is None:
-        request = Request(scope, app=getattr(ctx, "app", None))
+        app = getattr(ctx, "app", None)
+        factory = getattr(type(app), "_http_request_factory", None)
+        if factory is not None and projected_scope_type(scope) == "http":
+            request = factory(scope.copy(), app=app)
+        else:
+            request = Request(scope, app=app)
         setattr(ctx, "request", request)
     method = str(getattr(request, "method", scope.get("method", "")) or "").upper()
     path = str(getattr(request, "path", scope.get("path", "/")) or "/")

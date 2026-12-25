@@ -9,13 +9,12 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
-
+from tigrbl_concrete.engine.sql_testing import assert_transactional_migration_lifecycle
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_postgres.backfill import start_backfill_capture
 from tigrbl_engine_postgres.backfill_snapshot import source_snapshot
 from tigrbl_engine_postgres.plugin import register
 from tigrbl_migrations import Backfill, MigrationError, activate
-from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
 def test_postgres_provider_uses_atomic_ddl_and_serializes_planning():
@@ -224,8 +223,12 @@ def test_postgres_automatic_capture_resume_and_cutover():
                 "PRIMARY KEY (tenant, id))"
             )
         snapshot = source_snapshot(
-            provider, job_id="composite", table="composite_source",
-            key=("tenant", "id"), columns=("revoked",), generation=1,
+            provider,
+            job_id="composite",
+            table="composite_source",
+            key=("tenant", "id"),
+            columns=("revoked",),
+            generation=1,
             active_writer=writer_role,
         )
         assert snapshot.backfill.scan_batch(4) == 0
@@ -234,7 +237,10 @@ def test_postgres_automatic_capture_resume_and_cutover():
                 "INSERT INTO composite_source VALUES ('first', 'member', true)"
             )
         assert snapshot.backfill.replay_batch(4) == 1
-        assert activate(snapshot.backfill, generation=1, verify=snapshot.verify).generation == 2
+        assert (
+            activate(snapshot.backfill, generation=1, verify=snapshot.verify).generation
+            == 2
+        )
     finally:
         writers.dispose()
         provider.engine.dispose()

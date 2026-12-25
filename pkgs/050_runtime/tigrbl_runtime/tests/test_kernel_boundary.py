@@ -58,4 +58,8 @@ def test_runtime_requires_published_webtransport_kernel_and_atom_apis():
         assert Version("0.4.5.dev4") not in requirements[name].specifier
         assert Version("0.4.6") not in requirements[name].specifier
         assert Version("0.4.7") not in requirements[name].specifier
-        assert Version("0.4.8") in requirements[name].specifier
+        assert Version("0.4.8") not in requirements[name].specifier
+        assert Version("0.4.9") not in requirements[name].specifier
+        assert Version("0.4.10") not in requirements[name].specifier
+        assert Version("0.4.11") not in requirements[name].specifier
+        assert Version("0.4.12") in requirements[name].specifier

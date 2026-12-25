@@ -51,6 +51,16 @@ class AtomTrace:
     records: list[AtomTiming] = field(default_factory=list)
     dropped: int = 0
 
+    @contextmanager
+    def measure(self, label, phase):
+        start = time.perf_counter_ns()
+        outcome = "failed"
+        try:
+            yield
+            outcome = "ok"
+        finally:
+            self.add(label, phase, start, outcome, None, None)
+
     def add(
         self,
         label: str,

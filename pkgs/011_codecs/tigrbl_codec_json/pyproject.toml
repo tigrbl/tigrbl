@@ -5,11 +5,11 @@ build-backend = "hatchling.build"
 [project]
 description = "Serialize JSON values for Tigrbl bindings."
 name = "tigrbl-codec-json"
-version = "0.4.1"
+version = "0.4.2"
 readme = "README.md"
 requires-python = ">=3.11,<3.16"
 license = "Apache-2.0"
-dependencies = ["tigrbl-codec-text>=0.4.1"]
+dependencies = ["tigrbl-codec-text>=0.4.2"]
 
 [tool.uv.sources]
 tigrbl-codec-text = { workspace = true }

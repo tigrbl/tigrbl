@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/setup-ci"
+    schedule:
+      interval: weekly
+    # These reusable workflows must match the trusted runner allowlist.
+    ignore:
+      - dependency-name: "tigrbl/tigrbl"

@@ -1,15 +1,24 @@
 from __future__ import annotations
 
 
-from tigrbl_atoms.atoms.ingress.scope_dispatch import direct_program
+from functools import lru_cache
+from tigrbl_typing.status.utils import is_persistence_exception
+from tigrbl_typing.status import StatusDetailError, create_standardized_error
+
+from tigrbl_kernel.models import BatchOpPlan
+from tigrbl_kernel.packed_dispatch import select_packed_ingress
+from ..ctx.hot import HotCtx
 from ._shared import (
     Any,
-    KernelPlan,
     Mapping,
-    PackedKernel,
     fields,
     is_dataclass,
 )
+
+
+@lru_cache(maxsize=128)
+def _batch_template(batch: BatchOpPlan) -> dict[str, Any]:
+    return {field.name: getattr(batch, field.name) for field in fields(batch)}
 
 
 class _PackedBatchMixin:
@@ -22,29 +31,7 @@ class _PackedBatchMixin:
         plan: Any,
         packed_plan: Any | None = None,
     ) -> bool:
-        del runtime
-        if not isinstance(plan, KernelPlan) or not isinstance(
-            packed_plan, PackedKernel
-        ):
-            return False
-        selected = direct_program(
-            getattr(env, "scope", None) or {}, plan, packed_plan, self.selectors
-        )
-        if selected is None:
-            return False
-        program_id, _ = selected
-        if isinstance(ctx, Mapping):
-            temp = ctx.get("temp")
-            if not isinstance(temp, dict):
-                temp = {}
-                try:
-                    ctx["temp"] = temp
-                except Exception:
-                    temp = None
-            if isinstance(temp, dict):
-                temp["program_id"] = program_id
-        # Seed only when the selected program enters packed execution.
-        return True
+        return select_packed_ingress(self, runtime, env, ctx, plan, packed_plan, HotCtx)
 
     def _prepare_batch(self, ctx: Any, hot_op_plan: Any, env: Any) -> bool:
         policy = self._batch_policy_mapping(hot_op_plan)
@@ -61,6 +48,9 @@ class _PackedBatchMixin:
         if hot_op_plan is None:
             return {}
         batch = getattr(hot_op_plan, "batch", None)
+        if type(batch) is BatchOpPlan:
+            # Hooks can mutate the per-invocation policy even with batching off.
+            return _batch_template(batch).copy()
         if isinstance(batch, Mapping):
             return dict(batch)
         if is_dataclass(batch):
@@ -69,7 +59,11 @@ class _PackedBatchMixin:
 
     @classmethod
     def _seed_batch_policy_from_hot_plan(
-        cls, ctx: Any, hot_op_plan: Any | None, *, batch_policy: dict[str, Any] | None = None
+        cls,
+        ctx: Any,
+        hot_op_plan: Any | None,
+        *,
+        batch_policy: dict[str, Any] | None = None,
     ) -> None:
         if batch_policy is None:
             batch_policy = cls._batch_policy_mapping(hot_op_plan)
@@ -95,8 +89,12 @@ class _PackedBatchMixin:
 
     @classmethod
     def _seed_batch_scheduler(
-        cls, ctx: Any, hot_op_plan: Any | None, env: Any | None = None,
-        *, batch_policy: dict[str, Any] | None = None,
+        cls,
+        ctx: Any,
+        hot_op_plan: Any | None,
+        env: Any | None = None,
+        *,
+        batch_policy: dict[str, Any] | None = None,
     ) -> None:
         if batch_policy is None:
             batch_policy = cls._batch_policy_mapping(hot_op_plan)
@@ -146,15 +144,8 @@ class _PackedBatchMixin:
 
     @classmethod
     def _resolve_error_helpers(cls):
-        from tigrbl_typing.status import (
-            StatusDetailError,
-            create_standardized_error,
-        )
-
         return StatusDetailError, create_standardized_error
 
     @staticmethod
     def _is_persistence_exception(exc: BaseException) -> bool:
-        from tigrbl_typing.status.utils import is_persistence_exception
-
         return is_persistence_exception(exc)

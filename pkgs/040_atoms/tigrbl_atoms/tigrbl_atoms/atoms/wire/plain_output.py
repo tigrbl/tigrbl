@@ -20,6 +20,9 @@ STEPS = (
 )
 
 
+ROUTE_STEPS = STEPS[2:]
+
+
 def eligible(view):
     schema = getattr(view, "schema_out", None)
     return (
@@ -32,8 +35,10 @@ def eligible(view):
     )
 
 
-def bind(view):
-    refresh = demand.bind_empty_refresh()
+def bind(view, *, route=False):
+    from ..storage.to_stored import PLAIN_DEFAULTS
+
+    refresh = None if route else demand.bind_empty_refresh()
     schema = view.schema_out
     projection = {
         "fields": schema.fields,
@@ -43,9 +48,22 @@ def bind(view):
 
     def publish(ctx):
         temp = ctx.temp
-        result = getattr(ctx, "result", None)
-        buf = temp.get("emit_aliases")
-        extras = temp.get("response_extras")
+        fields = (
+            ctx.bag if getattr(type(ctx), "_extension_fields_in_bag", False) else None
+        )
+        result = (
+            fields.get("result") if fields is not None else getattr(ctx, "result", None)
+        )
+        untouched = getattr(temp, "pending_defaults", None)
+        pending = callable(untouched) and untouched(
+            PLAIN_DEFAULTS, "emit_aliases", "response_extras"
+        )
+        if not pending:
+            buf = temp.get("emit_aliases")
+            extras = temp.get("response_extras")
+            # A route has no storage prelude to initialize these buffers.
+            if route and buf is None and extras is None:
+                pending = True
         if (
             (
                 type(result) is not dict
@@ -58,22 +76,37 @@ def bind(view):
             or view.schema_out is not schema
             or not eligible(view)
             or "schema_out" in temp
-            or getattr(ctx, "schema_out", None) is not None
-            or type(buf) is not dict
-            or buf.get("pre")
-            or not ("pre" in buf and "post" in buf and "read" in buf)
-            or type(extras) is not dict
-            or extras
+            or (
+                fields.get("schema_out")
+                if fields is not None
+                else getattr(ctx, "schema_out", None)
+            )
+            is not None
+            or (not pending and (
+                type(buf) is not dict
+                or buf.get("pre")
+                or not ("pre" in buf and "post" in buf and "read" in buf)
+                or type(extras) is not dict
+                or extras
+            ))
         ):
-            for step in STEPS:
+            for step in (ROUTE_STEPS if route else STEPS):
                 step(None, ctx)
             return
-        refresh(ctx, temp)
+        if refresh is not None:
+            refresh(ctx, temp)
+        if route and "emit_aliases" not in temp:
+            temp["emit_aliases"] = {"pre": [], "post": [], "read": []}
+            temp["response_extras"] = {}
         temp["schema_out"] = projection.copy()
         temp.pop("out_values", None)
         temp.pop("out_missing", None)
         temp.pop("out_virtual_produced", None)
-        if getattr(ctx, "response", None) is not None:
+        if (
+            fields.get("response")
+            if fields is not None
+            else getattr(ctx, "response", None)
+        ) is not None:
             headers_from_payload._run(None, ctx)
         # A response prepared by a hook still needs ordinary synchronization.
         egress = temp.get("egress")

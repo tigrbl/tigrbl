@@ -1,0 +1,102 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl_engine_csv",
+    "tigrbl_engine_pgsqli_wal",
+    "tigrbl_engine_rom",
+    "tigrbl_engine_xlsx"
+  ],
+  "python": [
+    {
+      "name": "tigrbl_engine_csv",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_csv/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl_engine_pgsqli_wal",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_pgsqli_wal/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl_engine_rom",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_rom/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl_engine_xlsx",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_xlsx/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl_engine_csv",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_csv/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl_engine_pgsqli_wal",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_pgsqli_wal/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl_engine_rom",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_rom/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "name": "tigrbl_engine_xlsx",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_xlsx/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_engine_csv==0.4.9",
+      "name": "tigrbl_engine_csv",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_csv/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_engine_pgsqli_wal==0.4.9",
+      "name": "tigrbl_engine_pgsqli_wal",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_pgsqli_wal/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_engine_rom==0.4.9",
+      "name": "tigrbl_engine_rom",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_rom/pyproject.toml",
+      "old_version": "0.4.9"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl_engine_xlsx==0.4.9",
+      "name": "tigrbl_engine_xlsx",
+      "version": "0.4.9",
+      "path": "pkgs/090_engines/tigrbl_engine_xlsx/pyproject.toml",
+      "old_version": "0.4.9"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "dfec2635a6ffdcbb2ec967bd89d95624371b37b6",
+    "source_tree_sha256": "5714f50e4ae104bc9c0282d4e55b1ef8b1592036335b71b41c1142bc81ccd2f1"
+  }
+}

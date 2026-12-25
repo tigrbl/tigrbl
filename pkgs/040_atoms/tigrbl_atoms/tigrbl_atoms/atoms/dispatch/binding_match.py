@@ -76,15 +76,6 @@ def _jsonrpc_endpoint_for_request(
     return None
 
 
-def _rpc_method(dispatch: Mapping[str, object], ctx: Any) -> str | None:
-    payload = _rpc_payload(dispatch, ctx)
-    if isinstance(payload, Mapping):
-        method = payload.get("method")
-        if isinstance(method, str):
-            return method
-    return None
-
-
 def _rpc_payload(dispatch: Mapping[str, object], ctx: Any) -> Mapping[str, object] | None:
     rpc = dispatch.get("rpc")
     if isinstance(rpc, Mapping):
@@ -130,8 +121,8 @@ def _run(obj: object | None, ctx: Any) -> None:
         method=method,
         path=path,
     )
-    rpc_payload = _rpc_payload(dispatch, ctx)
-    rpc_method = _rpc_method(dispatch, ctx)
+    rpc_payload = _rpc_payload(dispatch, ctx) if isinstance(endpoint, str) else None
+    rpc_method = rpc_payload.get("method") if rpc_payload is not None else None
 
     matched_proto: str | None = None
     matched_selector: str | None = None

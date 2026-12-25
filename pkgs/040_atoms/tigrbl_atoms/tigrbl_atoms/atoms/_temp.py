@@ -71,9 +71,9 @@ def _add_response_extras(
 
 def _response_payload(ctx: Any) -> Any:
     """Return the canonical response payload stored on context."""
-    try:
-        payload = object.__getattribute__(ctx, "response_payload")
-    except AttributeError:
+    if getattr(type(ctx), "_extension_fields_in_bag", False):
+        payload = ctx.bag.get("response_payload")
+    else:
         payload = getattr(ctx, "response_payload", None)
     if payload is not None:
         return payload

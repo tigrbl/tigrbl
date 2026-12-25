@@ -253,6 +253,13 @@ def register_table_engine_name(model: Any, name: str | None) -> None:
         _TAB_NAME[model] = name
 
 
+def register_declared_engine(model, op):
+    if getattr(op, "engine_name", None) is not None:
+        register_op_engine_name(model, op.alias, op.engine_name)
+    elif getattr(op, "engine", None) is not None:
+        register_op(model, op.alias, op.engine)
+
+
 def register_op(model: Any, alias: str, ctx: EngineCfg | None) -> None:
     """
     Register an op-level Provider for (model, alias).
@@ -265,6 +272,7 @@ def register_op(model: Any, alias: str, ctx: EngineCfg | None) -> None:
         logger.debug("register_op: no provider; skipping registration")
         return
     with _LOCK:
+        _OP_NAME.pop((model, alias), None)
         _OP[(model, alias)] = prov
         logger.debug(
             "register_op: registered provider for model %r alias %s", model, alias
@@ -276,6 +284,7 @@ def register_op_engine_name(model: Any, alias: str, name: str | None) -> None:
         return
     with _LOCK:
         _provider_by_name(name)
+        _OP.pop((model, alias), None)
         _OP_NAME[(model, alias)] = name
 
 
@@ -318,7 +327,7 @@ def resolve_provider(
         p = _resolve_named(engine_name)
         if p is not None:
             return p
-        if model is not None and op_alias is not None:
+        if (_OP or _OP_NAME) and model is not None and op_alias is not None:
             logger.debug("resolve_provider: checking op-level provider")
             for m in _with_class(model):
                 p = _resolve_named(_OP_NAME.get((m, op_alias)))
@@ -334,7 +343,7 @@ def resolve_provider(
                 if p:
                     logger.debug("resolve_provider: found op-level provider %r", p)
                     return p
-        if model is not None:
+        if (_TAB or _TAB_NAME) and model is not None:
             logger.debug("resolve_provider: checking model-level provider")
             for m in _with_class(model):
                 p = _resolve_named(_TAB_NAME.get(m))
@@ -346,7 +355,7 @@ def resolve_provider(
                 if p:
                     logger.debug("resolve_provider: found model-level provider %r", p)
                     return p
-        if router is not None:
+        if (_ROUTER or _ROUTER_NAME) and router is not None:
             logger.debug("resolve_provider: checking router-level provider")
             for a in _with_class(router):
                 p = _resolve_named(_ROUTER_NAME.get(id(a)))
@@ -387,6 +396,39 @@ def acquire(
     Raises:
         RuntimeError: if no Provider can be resolved and no default is set.
     """
+    result = _acquire_optional(
+        router=router, model=model, op_alias=op_alias,
+        engine_name=engine_name, require_ready=require_ready,
+    )
+    if result is None:
+        raise RuntimeError(
+            f"No database provider configured for op={op_alias} "
+            f"model={getattr(model, '__name__', model)} "
+            f"router={type(router).__name__ if router else None} and no default"
+        )
+    return result
+
+
+def _acquire_optional(
+    *,
+    inline_release: bool = False,
+    operation_key: tuple[Any, str] | None = None,
+    router: Any = None,
+    model: Any = None,
+    op_alias: str | None = None,
+    engine_name: str | None = None,
+    require_ready: bool = False,
+) -> tuple[SessionT, Callable[[], Any] | None] | None:
+    # The packed executor can bind the highest precedence key. Check the
+    # mutable registry under the same lock and create a fresh session outside.
+    if operation_key is not None and inline_release and engine_name is None and not require_ready:
+        with _LOCK:
+            name = _OP_NAME.get(operation_key)
+            provider = _OP.get(operation_key) if name is None else _provider_by_name(name)
+        if provider is not None:
+            db = provider.session()
+            return db, getattr(db, "close", None)
+
     logger.debug(
         "acquire called with router=%r model=%r op_alias=%r", router, model, op_alias
     )
@@ -433,15 +475,12 @@ def acquire(
 
             return db, _release
     if p is None:
-        logger.debug("acquire: no provider resolved; raising error")
-        raise RuntimeError(
-            f"No database provider configured for op={op_alias} "
-            f"model={getattr(model, '__name__', model)} "
-            f"router={type(router).__name__ if router else None} and no default"
-        )
+        return None
     if require_ready:
         _require_ready(p)
     db: SessionT = p.session()
+    if inline_release:
+        return db, getattr(db, "close", None)
     logger.debug("acquire: session %r acquired from provider %r", db, p)
 
     def _release() -> asyncio.Task[Any] | None:
@@ -470,6 +509,25 @@ def acquire(
         return None
 
     return db, _release
+
+
+def _can_omit_acquisition(owner, model):
+    """Only the native, unchanged, empty registry proves optional DB work absent."""
+    return (
+        owner._tigrbl_runtime_acquire_db is acquire
+        and getattr(owner, "_tigrbl_runtime_resolve_provider", None) is resolve_provider
+        and acquire._optional_acquire is _acquire_optional
+        and not callable(getattr(model, "__tigrbl_get_db__", None))
+        and _DEFAULT is None and _DEFAULT_NAME is None
+        and not (_OP or _OP_NAME or _TAB or _TAB_NAME or _ROUTER or _ROUTER_NAME)
+    )
+
+
+acquire._can_omit_acquisition = _can_omit_acquisition
+# The packed executor probes for a provider even on unscoped operations.
+acquire._optional_acquire = _acquire_optional
+_acquire_optional._required_acquire = acquire
+_acquire_optional._inline_release = True
 
 
 def iter_providers() -> list[Provider]:

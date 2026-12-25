@@ -5,6 +5,7 @@ from collections import deque
 from dataclasses import replace
 
 from .bound_stream import BoundStream
+from .asgi_channel import webtransport_data_sender
 from .asgi._asgi_webtransport import (
     _run_webtransport_hooks,
     _trace_webtransport_event,
@@ -135,20 +136,32 @@ class RecordStream(StreamInbox, BoundStream):
             self.shared.get("_bound_hooks")
         )
         self.capabilities = frozenset(
-            ("receive", "send", "finish", "cancel")
+            ("receive", "send", "flush", "finish", "cancel")
             if self.bidi
             else ("receive", "cancel")
         )
-        self._output = dict(
-            type="webtransport.stream.send",
-            stream_direction="bidi",
-            stream_initiator="client",
-            framing="bytes",
-            stream_id=self.stream_id,
-            session_id=event["session_id"],
+        self._output = self.lane.bind_output(
+            event["session_id"], self.stream_id, "bytes"
         )
+        self.encode = factories.bind_encoder(self.stream_id) if self.bidi else None
+        self.data_send = (
+            webtransport_data_sender(env.send)
+            if self.bidi and not self.observed
+            else None
+        )
+        self.receive_record = None
         self.on_close = None
         self.closed = False
+
+    def bound_chunk(self, event):
+        """The pump already checked session, ID, ownership, bytes and more."""
+        return (
+            not self.session.closed
+            and not self.lane.receive_closed
+            and type(event.get("stream_direction")) is str
+            and event["stream_direction"] == self.lane.stream_direction
+            and _CHUNK_KEYS.issuperset(event)
+        )
 
     async def observe(self, event):
         """Reuse the bound lane without entering another operation context."""
@@ -156,9 +169,7 @@ class RecordStream(StreamInbox, BoundStream):
         # The pump checks session, stream ID, ownership, payload, and Boolean more.
         if self.lane.receive_closed:
             raise ValueError("stream receive side closed")
-        if event.get(
-            "stream_direction"
-        ) == self.lane.stream_direction and _CHUNK_KEYS.issuperset(event):
+        if self.bound_chunk(event):
             projection = self.projection
             self.session.advance_stream(self.lane, kind, "receive", event)
         else:
@@ -210,8 +221,26 @@ class RecordStream(StreamInbox, BoundStream):
             raise RuntimeError("stream closed")
         if not self.bidi:
             raise RuntimeError("stream is receive-only")
-        data = self.factories.encode(self.stream_id, value)
-        await self._write(data, True)
+        data = self.encode(value)
+        if state.pipeline and not data:
+            return
+        if self.data_send is None:
+            await self._write(data, True)
+            return
+        if self.lane.send_closed:
+            raise RuntimeError("stream is not writable")
+        self.session.advance_data_send(self.lane)
+        event = self._output.copy()
+        event["data"] = data
+        event["more"] = True
+        await self.data_send(event)
+
+    async def flush(self):
+        if not self.bidi or self.closed or self.flow.send_finished:
+            raise RuntimeError("stream is not writable")
+        data = self.factories.drain(self.stream_id)
+        if data:
+            await self._write(data, True)
 
     async def finish(self):
         state = self.factories.states.get(self.stream_id)
@@ -221,8 +250,13 @@ class RecordStream(StreamInbox, BoundStream):
             and state is not None
             and not state.send_finished
         ):
+            trailer = (
+                self.factories.drain(self.stream_id, final=True)
+                if state.pipeline
+                else b""
+            )
             state.send_finished = True
-            await self._write(b"", False)
+            await self._write(trailer, False)
         if self.ended and self.on_close is not None:
             self.abort()
 
@@ -230,11 +264,41 @@ class RecordStream(StreamInbox, BoundStream):
         if self.closed:
             return
         self.closed = True
+        self.receive_record = None
         self.session.close_stream(str(self.stream_id))
         self.end(discard=True)
         if self.on_close is not None:
             self.on_close(self.stream_id, None)
         self.factories.release(self.stream_id)
+
+
+class RawByteStream(RecordStream):
+    """Transport fragments have no independent identity or record prefix."""
+
+    def __init__(self, env, ctx, event, factories, capacity, policy):
+        super().__init__(env, ctx, event, factories, capacity)
+        self.policy = policy
+        self.buffered = self.bytes_received = 0
+        self.feed = self._raw_chunks
+
+    def _raw_chunks(self, data, *, final):
+        if not data:
+            return ()
+        self.bytes_received += len(data)
+        self.buffered += len(data)
+        if self.buffered > self.policy.max_buffer_bytes:
+            raise BufferError("transfer buffer full")
+        if (
+            self.policy.max_transfer_bytes is not None
+            and self.bytes_received > self.policy.max_transfer_bytes
+        ):
+            raise ValueError("transfer too large")
+        return (bytes(data),)
+
+    async def __anext__(self):
+        item = await super().__anext__()
+        self.buffered -= len(item)
+        return item
 
 
 def record_context(ctx):

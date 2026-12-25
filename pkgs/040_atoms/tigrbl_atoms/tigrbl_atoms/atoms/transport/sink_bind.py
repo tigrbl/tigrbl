@@ -15,20 +15,42 @@ ANCHOR = _ev.BATCH_TRANSPORT_SINK_BIND
 
 def _run(obj: object | None, ctx: Any) -> None:
     del obj
-    transport = _ensure_temp(ctx).setdefault("transport", {})
+    temp = _ensure_temp(ctx)
+    transport = temp.setdefault("transport", {})
     transport["sink"] = getattr(ctx, "transport_sink", None)
     transport["sink_index"] = getattr(ctx, "transport_sink_index", 0)
     transport["sink_family"] = getattr(ctx, "transport_sink_family", None)
-    identity = _ensure_temp(ctx).get("identity") or {}
+    identity = temp.get("identity") or {}
     transport["identity"] = dict(identity)
     transport["correlation_id"] = identity.get("correlation_id") or getattr(ctx, "correlation_id", None)
 
     raw = getattr(ctx, "raw", None)
+    _bind_channel(ctx, temp, raw, identity)
+
+
+def bind_fields(ctx, fields, temp):
+    identity = dict.get(temp, "identity") or {}
+    transport = temp.setdefault("transport", {})
+    transport["sink"] = fields.get("transport_sink")
+    transport["sink_index"] = fields.get("transport_sink_index")
+    transport["sink_family"] = fields.get("transport_sink_family")
+    transport["identity"] = dict(identity)
+    transport["correlation_id"] = identity.get("correlation_id") or fields.get(
+        "correlation_id"
+    )
+    _bind_channel(ctx, temp, fields.get("raw"), identity)
+
+
+def _bind_channel(ctx, temp, raw, identity):
     scope = getattr(raw, "scope", None) if raw is not None else None
     send = getattr(raw, "send", None) if raw is not None else None
     if not isinstance(scope, dict) or not callable(send):
         return
-    scope_type = projected_scope_type(scope)
+    hot = temp.get("hot_ctx")
+    scope_type = (
+        hot.scope_type if getattr(hot, "raw_scope", None) is scope
+        else projected_scope_type(scope)
+    )
     if scope_type not in {"websocket", "webtransport"}:
         return
     session_id = None
@@ -41,7 +63,7 @@ def _run(obj: object | None, ctx: Any) -> None:
             extension = extensions.get(scope_type)
             if isinstance(extension, dict):
                 session_id = extension.get("session_id")
-    realtime = _ensure_temp(ctx).setdefault("realtime", {})
+    realtime = temp.setdefault("realtime", {})
     realtime["sink"] = send
     realtime["transport"] = scope_type
     session_id = identity.get("transport_session_id") or session_id

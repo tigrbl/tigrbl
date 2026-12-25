@@ -6,7 +6,7 @@
 <p align="center">MariaDB engine plugin providing native Tigrbl EngineSession integration.</p>
 <p align="center">
 <a href="https://pypi.org/project/tigrbl_engine_mariadb/"><img alt="pypi: tigrbl_engine_mariadb" src="https://img.shields.io/pypi/v/tigrbl_engine_mariadb?labelColor=1E293B&amp;color=1D4ED8"></a>
-<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_mariadb/pyproject.toml"><img alt="Source version: 0.4.7" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.7&amp;labelColor=1E293B&amp;color=4338CA"></a>
+<a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_mariadb/pyproject.toml"><img alt="Source version: 0.4.9" src="https://img.shields.io/static/v1?label=Source%20version&amp;message=0.4.9&amp;labelColor=1E293B&amp;color=4338CA"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_mariadb/pyproject.toml"><img alt="Python: &gt;=3.11,&lt;3.16" src="https://img.shields.io/static/v1?label=Python&amp;message=%3E%3D3.11%2C%3C3.16&amp;labelColor=1E293B&amp;color=0F766E"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_mariadb/pyproject.toml"><img alt="Layer: 090_engines" src="https://img.shields.io/static/v1?label=Layer&amp;message=090_engines&amp;labelColor=1E293B&amp;color=6D28D9"></a>
 <a href="https://github.com/tigrbl/tigrbl/blob/master/pkgs/090_engines/tigrbl_engine_mariadb/README.md#lifecycle-and-migration"><img alt="Lifecycle: active" src="https://img.shields.io/static/v1?label=Lifecycle&amp;message=active&amp;labelColor=1E293B&amp;color=166534"></a>
@@ -321,6 +321,15 @@ Changes to `tigrbl_engine_mariadb` follow the maintainer review process of [tigr
 `tigrbl_engine_mariadb` follows the versioned [package-guide-v1 outline](https://github.com/groupsum/readme-standards/blob/master/docs/outline.md). All fixed headings, hierarchy, order, separators, and package-specific branding are checked by CI; reviewers assess the accuracy and usefulness of authored claims.
 
 ### Lifecycle and Migration
+
+For a synchronous MariaDB database, set `migration_mode="forward_only"`
+on the `mariadb` mapping and acknowledge forward-only execution on upgrade.
+Use a dedicated PyMySQL connection to one writer server with durable InnoDB
+metadata tables. The database advisory lock belongs to the writer connection.
+Permanent DDL can commit even when the callback fails. Downgrades, automatic
+rollback and automatic retry after an interrupted migration are disabled.
+Inspect the pending execution, actual schema, data and ledger before manual
+reconciliation. The default configuration and the MySQL alias remain disabled.
 
 Source and published versions are identified separately in the branding badges above. This change standardizes documentation and adds a development-only gate; it does not publish a new runtime version or declare a previously unpublished package released. Preserve explicit deprecation and replacement instructions where present.
 

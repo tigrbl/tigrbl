@@ -2,14 +2,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Protocol
+from typing import Annotated, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
-from tigrbl_core._spec.engine_op_capabilities import (
-    EngineOpBinding,
-    EngineOpRequirement,
-)
+from tigrbl_core._spec import ltap
+from tigrbl_core._spec.engine_op_capabilities import EngineOpBinding
 from tigrbl_core._spec.engine_spec import EngineSpec
+
+# Preserve the original provider imports while core owns the requirements.
+GET_SNAPSHOT = ltap.GET_SNAPSHOT
+LIST_AT_SNAPSHOT = ltap.LIST_AT_SNAPSHOT
+LIST_SNAPSHOTS = ltap.LIST_SNAPSHOTS
+READ_AT_SNAPSHOT = ltap.READ_AT_SNAPSHOT
+READ_CHANGES = ltap.READ_CHANGES
+REQUIREMENTS = ltap.REQUIREMENTS
 
 Key = int | str
 Selector = Annotated[str, Field(min_length=1, max_length=128)]
@@ -42,6 +48,14 @@ class RowList(Request):
     cursor: Selector | None = None
 
 
+class ChangeList(Request):
+    from_snapshot: Selector
+    to_snapshot: Selector
+    mode: Selector
+    page_size: PageSize = 50
+    cursor: Selector | None = None
+
+
 class Snapshot(BaseModel):
     snapshot_id: str
     committed_at: datetime
@@ -61,6 +75,20 @@ class RowResult(BaseModel):
 class RowPage(BaseModel):
     snapshot_id: str | None
     items: list[dict[str, JsonValue]]
+    cursor: str | None = None
+
+
+class Change(BaseModel):
+    snapshot_id: str
+    operation: Literal["insert"] = "insert"
+    item: dict[str, JsonValue]
+
+
+class ChangePage(BaseModel):
+    from_snapshot: str
+    to_snapshot: str
+    mode: str
+    items: list[Change]
     cursor: str | None = None
 
 
@@ -88,6 +116,12 @@ class PinnedRows:
     rows: tuple[tuple[Key, dict[str, JsonValue]], ...]
 
 
+@dataclass(frozen=True)
+class PinnedChanges:
+    table_identity: str
+    items: tuple[tuple[tuple[str, Key], Change], ...]
+
+
 class Provider(Protocol):
     def operation_bindings(self) -> tuple[EngineOpBinding, ...]: ...
 
@@ -101,26 +135,9 @@ class RegisteredTableProvider:
         return self.engine.operation_bindings(table=self.table)
 
 
-LIST_SNAPSHOTS = EngineOpRequirement(
-    "ltap.list_snapshots", "1.0.0", ("immutable_history",)
-)
-GET_SNAPSHOT = EngineOpRequirement("ltap.get_snapshot", "1.0.0")
-READ_AT_SNAPSHOT = EngineOpRequirement(
-    "ltap.read_at_snapshot", "1.0.0", ("row_policy",)
-)
-LIST_AT_SNAPSHOT = EngineOpRequirement(
-    "ltap.list_at_snapshot", "1.0.0", ("stable_key_order", "row_policy")
-)
-REQUIREMENTS = (LIST_SNAPSHOTS, GET_SNAPSHOT, READ_AT_SNAPSHOT, LIST_AT_SNAPSHOT)
-
-
-class SnapshotMissing(Exception):
-    """The requested snapshot, table or row is unavailable."""
-
-
-class ViewUnavailable(Exception):
-    """The provider cannot honor a pinned continuation."""
-
-
-class ReadBudgetExceeded(Exception):
-    """A bounded read could not finish."""
+SnapshotMissing = ltap.SnapshotMissing
+ViewUnavailable = ltap.ViewUnavailable
+ReadBudgetExceeded = ltap.ReadBudgetExceeded
+UnsupportedChangeRange = ltap.UnsupportedChangeRange
+SelectorConflict = ltap.SelectorConflict
+InvalidScope = ltap.InvalidScope

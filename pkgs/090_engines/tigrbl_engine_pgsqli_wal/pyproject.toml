@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tigrbl_engine_pgsqli_wal"
-version = "0.4.7"
+version = "0.4.9"
 description = "PostgreSQL and SQLite WAL engine plugin for transactional Tigrbl workflows and database-backed engine registration."
 readme = "README.md"
 license = "Apache-2.0"
@@ -51,9 +51,10 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
+  "tigrbl-engine-sqlite>=0.4.9",
   "SQLAlchemy>=2.0,<3.0",
-  "tigrbl-engine-postgres>=0.4.8",
-  "tigrbl-migrations>=0.4.8",
+  "tigrbl-engine-postgres>=0.4.10",
+  "tigrbl-migrations>=0.4.10",
   "psycopg[binary]>=3.1,<4.0",  # PostgreSQL driver
 ]
 license-files = ["LICENSE", "NOTICE"]
@@ -70,6 +71,7 @@ Issues = "https://github.com/tigrbl/tigrbl/issues"
 pgsqli_wal = "tigrbl_engine_pgsqli_wal:register"
 
 [tool.uv.sources]
+tigrbl-engine-sqlite = { workspace = true }
 tigrbl-engine-postgres = { workspace = true }
 tigrbl-migrations = { workspace = true }
 

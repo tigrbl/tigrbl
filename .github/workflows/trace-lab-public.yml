@@ -2,6 +2,7 @@ name: Verify public Trace Lab
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - "pkgs/010_core/tigrbl_trace/**"
       - "pkgs/110_backend/**"
@@ -17,8 +18,18 @@ on:
 permissions:
   contents: read
 
+# A merged close takes the PR slot, cancelling obsolete validation without a write token.
+concurrency:
+  group: >-
+    ${{ github.event_name == 'pull_request' &&
+      (github.event.action != 'closed' || github.event.pull_request.merged) &&
+      format('pr-trace-lab-public.yml-{0}', github.event.pull_request.number) ||
+      format('run-trace-lab-public.yml-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   public-trace-lab:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -40,14 +51,14 @@ jobs:
       TRACE_OPERATOR_PASSWORD: trace-ci
       TRACE_INGEST_TOKEN: trace-ci
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "24"
-      - uses: pnpm/action-setup@v5
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
         with:
           version: "11.25.0"
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
           python-version: "3.13"
       - run: uv sync --locked --package tigrbl-trace-lab-demo --group dev

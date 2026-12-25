@@ -1,0 +1,60 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-base",
+    "tigrbl-kernel"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-base",
+      "version": "0.4.10",
+      "path": "pkgs/020_base/tigrbl_base/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-kernel",
+      "version": "0.4.12",
+      "path": "pkgs/045_kernel/tigrbl_kernel/pyproject.toml",
+      "old_version": "0.4.12"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-base",
+      "version": "0.4.10",
+      "path": "pkgs/020_base/tigrbl_base/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "name": "tigrbl-kernel",
+      "version": "0.4.12",
+      "path": "pkgs/045_kernel/tigrbl_kernel/pyproject.toml",
+      "old_version": "0.4.12"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-base==0.4.10",
+      "name": "tigrbl-base",
+      "version": "0.4.10",
+      "path": "pkgs/020_base/tigrbl_base/pyproject.toml",
+      "old_version": "0.4.10"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-kernel==0.4.12",
+      "name": "tigrbl-kernel",
+      "version": "0.4.12",
+      "path": "pkgs/045_kernel/tigrbl_kernel/pyproject.toml",
+      "old_version": "0.4.12"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "dfec2635a6ffdcbb2ec967bd89d95624371b37b6",
+    "source_tree_sha256": "5714f50e4ae104bc9c0282d4e55b1ef8b1592036335b71b41c1142bc81ccd2f1"
+  }
+}

@@ -214,7 +214,7 @@ async def test_plain_rpc_reuses_view_and_preserves_lazy_input(
 ):
     from tigrbl_atoms.atoms.wire import plain_output
     from tigrbl_atoms.atoms.ingress import binding_inputs
-    from tigrbl_runtime.executors.packed import input_extract
+    from tigrbl_kernel import program_link
 
     app = ladder.build_app()
     hooks = app.tables["Probe"].hooks.create
@@ -248,7 +248,7 @@ async def test_plain_rpc_reuses_view_and_preserves_lazy_input(
         return await binding_inputs.prepare_request(*args, **kwargs)
 
     monkeypatch.setattr(plain_output, "bind", bind)
-    monkeypatch.setattr(input_extract, "prepare_request", prepare)
+    monkeypatch.setattr(program_link, "prepare_request", prepare)
     monkeypatch.setattr(hooks, "POST_HANDLER", [check_slots])
     count = 1 if carrier == "rpc" else 3
     await ladder.exchange(app, carrier, count=count)
@@ -393,21 +393,20 @@ async def test_unary_emitter_preserves_custom_headers_and_head():
 async def test_bound_lane_reply_isolated_and_validated(ladder, monkeypatch):
     from tigrbl_atoms.atoms.transport.asgi import _asgi_send
 
-    original = _asgi_send._bound_control_event
+    original = _asgi_send.emit_stream_event
     events = []
     bindings = []
 
-    def capture(session, state, message, session_id, payload):
-        event = original(session, state, message, session_id, payload)
-        if event is not None:
-            events.append(event)
-            bindings.append(session.streams[str(message["stream_id"])].rpc_reply)
-        return event
+    async def capture(session, state, ctx, send, event):
+        events.append(event)
+        bindings.append(session.streams[str(event["stream_id"])].output_template)
+        await original(session, state, ctx, send, event)
 
-    monkeypatch.setattr(_asgi_send, "_bound_control_event", capture)
+    monkeypatch.setattr(_asgi_send, "emit_stream_event", capture)
     await ladder.exchange(ladder.build_app(), "wt_persistent", count=3)
     assert len(events) == 3
     assert len({id(event) for event in events}) == 3
+    assert all(binding and "data" not in binding for binding in bindings)
     assert len({id(binding) for binding in bindings}) == 1
     assert len({event["data"] for event in events}) == 3
 
@@ -729,3 +728,369 @@ def test_transport_trace_is_explicit_for_spec_apps(ladder):
         AppSpec(title="Traced", version="1"), trace_transport_events=True
     )
     assert app.trace_transport_events is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["rpc", "ws_persistent", "wt_persistent"])
+async def test_hook_views_are_stable_and_invocation_local(ladder, monkeypatch, carrier):
+    app = ladder.build_app()
+    views = []
+
+    async def capture(ctx):
+        assert "request" in ctx and "channel" in ctx
+        assert ctx.request is ctx["request"] is ctx.get("request")
+        assert ctx.channel is ctx["channel"] is ctx.get("channel")
+        assert ctx.request is not None and ctx.channel is not None
+        views.append((ctx.request, ctx.channel))
+
+    monkeypatch.setattr(app.tables["Probe"].hooks.create, "PRE_HANDLER", [capture])
+    count = 1 if carrier == "rpc" else 3
+    for _ in range(2):
+        await ladder.exchange(app, carrier, count=count)
+    assert len(views) == count * 2
+    assert views[0][0] is not views[count][0]
+    assert views[0][1] is not views[count][1]
+
+
+def test_link_lifetime_is_bounded_by_plan():
+    from tigrbl_kernel.packed_selectors import PackedSelectors
+
+    selectors = PackedSelectors()
+    calls = []
+
+    def link(packed, index):
+        calls.append((packed, index))
+        return object()
+
+    a, b = (SimpleNamespace(packed=object()) for _ in range(2))
+    first = selectors.rpc_operation(a, 0, link)
+    assert first is selectors.rpc_operation(a, 0, link)
+    assert first is not selectors.rpc_operation(b, 0, link)
+    assert calls == [(a.packed, 0), (b.packed, 0)]
+
+
+@pytest.mark.asyncio
+async def test_classified_connect_precedes_pending_data_without_requeue():
+    from tigrbl_atoms.atoms.transport.webtransport_reader import WebTransportReader
+
+    reader = WebTransportReader()
+    connect = {"type": "webtransport.connect"}
+    data = {"type": "webtransport.stream.receive", "stream_id": 4}
+    reader.pending.append(data)
+    seen = []
+
+    async def receive():
+        pytest.fail("unexpected second receive")
+
+    async def record(event):
+        seen.append(event)
+
+    await reader.receive_unit(receive, record, eager_drain=False, initial_event=connect)
+    assert seen == [connect, data]
+    assert not reader.pending
+
+
+def test_bound_result_is_published_once():
+    from tigrbl_runtime.executors.ctx.response_state import _ResponseState
+    from tigrbl_runtime.executors.phase_runner import _normalize_response
+
+    class Bag(dict):
+        writes = 0
+
+        def __setitem__(self, key, value):
+            if key == "result":
+                self.writes += 1
+            super().__setitem__(key, value)
+
+    ctx = Bag(result={"key": "value"}, status_code=200)
+    ctx.bag = ctx
+    ctx.temp = {}
+    ctx["response"] = _ResponseState(ctx)
+    _normalize_response(ctx)
+    assert ctx.writes == 1
+    assert ctx["response"].result is ctx["result"]
+    assert ctx["result"].key == "value"
+
+
+@pytest.mark.asyncio
+async def test_http_lazy_views_respect_replacement_and_deletion(ladder, monkeypatch):
+    app = ladder.build_app()
+    seen = []
+
+    async def capture(ctx):
+        assert "channel" in ctx and "request" in ctx
+        assert "channel" not in ctx.bag
+        assert "request" not in ctx.bag
+        marker = object()
+        ctx.channel = marker
+        assert ctx.pop("channel") is marker
+        assert "channel" not in ctx
+        assert ctx.get("channel") is None
+        request = ctx.setdefault("request", marker)
+        assert request is not marker
+        assert request is dict(ctx.items())["request"]
+        seen.append(request.body)
+
+    monkeypatch.setattr(app.tables["Probe"].hooks.create, "PRE_HANDLER", [capture])
+    await ladder.exchange(app, "rpc")
+    assert len(seen) == 1 and seen[0]
+
+
+def test_compiled_resolution_follows_hook_reroute_and_new_plan():
+    from tigrbl_atoms.atoms.dispatch.op_resolve import bind
+
+    resolve = bind()
+    dispatch = {"binding_protocol": "rpc", "binding_selector": "a"}
+    ctx = SimpleNamespace(temp={"dispatch": dispatch, "route": {}})
+    rows = [SimpleNamespace(alias=alias) for alias in ("one", "two")]
+    ctx.kernel_plan = SimpleNamespace(
+        opkey_to_meta={("rpc", "a"): 0, ("rpc", "b"): 1}, opmeta=rows
+    )
+    resolve(ctx)
+    assert ctx.op == "one"
+    dispatch["binding_selector"] = "b"
+    resolve(ctx)
+    assert ctx.op == "two"
+    ctx.kernel_plan = SimpleNamespace(opkey_to_meta={("rpc", "b"): 0}, opmeta=rows)
+    resolve(ctx)
+    assert ctx.op == "one"
+
+
+def test_projected_slots_do_not_share_mutable_containers():
+    from tigrbl_runtime.executors.packed.hot_context import _PackedHotContextMixin
+
+    hot = SimpleNamespace()
+    values = ["a", 3]
+    present = bytearray([1, 1])
+    plan = SimpleNamespace(field_names=("a", "b"), assemble_order=(0, 1))
+    hot.in_present_names = plan.field_names
+    _PackedHotContextMixin._assemble_present_slots(hot, values, present, plan)
+    hot.assembled_slot_values[0] = "changed"
+    hot.assembled_slot_present[0] = 0
+    assert values == hot.virtual_slot_values == ["a", 3]
+    assert present == bytearray([1, 1])
+    assert not any(hot.virtual_slot_present)
+    hot.in_present_names = ("b",)
+    _PackedHotContextMixin._assemble_present_slots(hot, values, bytearray([0, 1]), plan)
+    assert hot.absent_fields == ("a",)
+    assert hot.assembled_slot_present == bytearray([0, 1])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("carrier", ["rpc", "ws_persistent", "wt_persistent"])
+async def test_hook_installed_session_is_seen_by_next_phase(
+    ladder, monkeypatch, carrier
+):
+    from tigrbl_atoms.atoms.sys.phase_db import PhaseDb
+
+    hooks = (app := ladder.build_app()).tables["Probe"].hooks.create
+    raw = object()
+    seen = []
+
+    async def install(ctx):
+        assert ctx.get("_raw_db") is None and ctx.get("db") is None
+        ctx._raw_db = raw
+
+    async def check(ctx):
+        seen.append(isinstance(ctx.db, PhaseDb) and ctx.db._db is raw)
+        ctx._raw_db = None
+        ctx.db = None
+
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [install])
+    monkeypatch.setattr(hooks, "POST_HANDLER", [check])
+    await ladder.exchange(app, carrier, count=1)
+    assert seen == [True]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "compiled, traced", [(True, False), (False, False), (True, True)]
+)
+async def test_carriers_enter_kernel_operation_once(
+    ladder, monkeypatch, compiled, traced
+):
+    from tigrbl_kernel import operation_chain
+
+    original = operation_chain.bind_operation
+    entered = []
+    phases = []
+    traces = []
+
+    def observe(*args):
+        run = original(*args)
+
+        async def counted(ctx, chains, invocation):
+            entered.append(ctx)
+            return await run(ctx, chains, invocation)
+
+        return counted
+
+    monkeypatch.setattr(operation_chain, "bind_operation", observe)
+    app = ladder.build_app()
+    app.runtime.compile_atom_runs = compiled
+    if traced:
+
+        def capture(kind, source, fields):
+            if kind == "Atom":
+                traces.append((fields["atom_phase"], fields["atom_label"]))
+
+        app.trace_sink = app.runtime.trace_sink = capture
+        app.trace_atoms = app.runtime.trace_atoms = True
+
+    async def hook(ctx):
+        phases.append(ctx.phase)
+
+    hooks = app.tables["Probe"].hooks.create
+    expected = ["PRE_HANDLER", "POST_HANDLER", "POST_COMMIT", "POST_RESPONSE"]
+    for name in expected:
+        monkeypatch.setattr(hooks, name, [*getattr(hooks, name), hook])
+
+    reference = None
+    for carrier in ("rpc", "ws_persistent", "wt_persistent"):
+        count = 1 if carrier == "rpc" else 3
+        phases.clear()
+        traces.clear()
+        before = len(entered)
+        await ladder.exchange(app, carrier, count=count)
+        assert len(entered) - before == count, carrier
+        assert phases == expected * count
+        if traced:
+            body = [
+                item
+                for item in traces
+                if item[0] in (*operation_chain.OPERATION_PHASES, "POST_COMMIT")
+            ]
+            if reference is None:
+                reference = body
+            assert reference and body == reference * count
+    assert len({id(ctx) for ctx in entered}) == 7
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("traced", [False, True])
+async def test_decoded_rpc_reuses_selection_and_stream_value(
+    ladder, monkeypatch, traced
+):
+    from tigrbl_atoms.atoms.dispatch import op_resolve
+
+    lookups = []
+    lookup = op_resolve._lookup_op_index
+
+    def observe(*args):
+        lookups.append(args[1:])
+        return lookup(*args)
+
+    class Sink:
+        def __init__(self):
+            self.batches = []
+
+        def __call__(self, *args, **kwargs):
+            pass
+
+        def capture_atoms(self, transport, identity, anchor, records, formatter):
+            self.batches.append([row[0] for row in records])
+
+    sink = Sink()
+    app = ladder.build_app()
+    if traced:
+        app.runtime.trace_atoms = app.trace_atoms = True
+        app.runtime.trace_sink = app.trace_sink = sink
+    monkeypatch.setattr(op_resolve, "_lookup_op_index", observe)
+    outputs = []
+
+    async def capture(ctx):
+        outputs.append(ctx.temp)
+
+    hooks = app.tables["Probe"].hooks.create
+    monkeypatch.setattr(hooks, "POST_RESPONSE", [*hooks.POST_RESPONSE, capture])
+    for carrier in ("rpc", "wt_persistent", "ws_persistent"):
+        outputs.clear()
+        sink.batches.clear()
+        count = 1 if carrier == "rpc" else 3
+        await ladder.exchange(app, carrier, count=count)
+        assert len(outputs) == count
+        assert not lookups
+        if carrier == "wt_persistent":
+            for temp in outputs:
+                output = temp["egress"]
+                assert "transport_response" not in output
+                assert output["channel_payload"]["jsonrpc"] == "2.0"
+        if traced:
+            assert len(sink.batches) == count
+            for labels in sink.batches:
+                assert any(label.startswith("transport.receive") for label in labels)
+                assert any(label.endswith("send") for label in labels)
+                if carrier != "ws_persistent":
+                    assert labels.count("dispatch.publish_selected") == 1
+                    assert ("egress.http_response" in labels) == (carrier == "rpc")
+                assert not any(
+                    "sys:start_tx" in label or "response:template" in label
+                    for label in labels
+                )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("fail", [False, True])
+async def test_webtransport_notification_and_error_stay_on_channel(
+    ladder, monkeypatch, fail
+):
+    import json
+
+    app = ladder.build_app()
+    calls = []
+
+    async def hook(ctx):
+        calls.append(ctx.phase)
+        if fail:
+            raise ValueError("hook failed")
+
+    hooks = app.tables["Probe"].hooks.create
+    monkeypatch.setattr(hooks, "PRE_HANDLER", [hook])
+    scope = dict(
+        type="webtransport",
+        scheme="webtransport",
+        path="/wt",
+        headers=[],
+        query_string=b"",
+        http_version="3",
+        ext={
+            "transport": {"binding": "webtransport", "alpn": "h3", "secure": True},
+            "webtransport": {"supports_bidi_streams": True},
+        },
+    )
+    rpc = dict(jsonrpc="2.0", method=ladder.METHOD, params=ladder.DATA)
+    events = iter(
+        [
+            dict(type="webtransport.connect", session_id="s"),
+            *(
+                dict(
+                    type="webtransport.stream.receive",
+                    session_id="s",
+                    stream_id="4",
+                    stream_direction="bidi",
+                    data=ladder.encode_jsonrpc_record(frame),
+                    more=i == 0,
+                )
+                for i, frame in enumerate([rpc, dict(rpc, id=42)])
+            ),
+            dict(type="webtransport.disconnect", session_id="s", code=0),
+        ]
+    )
+    sent = []
+
+    async def receive():
+        return next(events)
+
+    async def send(event):
+        sent.append(event)
+
+    await app(scope, receive, send)
+    assert calls == ["PRE_HANDLER"] * 2
+    assert [msg["type"] for msg in sent] == [
+        "webtransport.accept",
+        "webtransport.stream.send",
+        "webtransport.close",
+    ]
+    reply = json.loads(sent[1]["data"][4:])
+    assert reply["id"] == 42
+    assert ("error" if fail else "result") in reply

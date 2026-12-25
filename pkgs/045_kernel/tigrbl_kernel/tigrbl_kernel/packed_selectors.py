@@ -8,6 +8,8 @@ from .webtransport_selection import (
 
 from .models import KernelPlan, PackedKernel
 from .packed_access import (
+    ProgramBinding,
+    BoundOperation,
     hot_array,
     hot_section,
     http_method_id,
@@ -257,10 +259,13 @@ class PackedSelectors:
 
     def __init__(self):
         self._plan = self._packed = None
+        self._programs = ()
         self._routes: ExactRouteCache = {}
         self._verify: ExactRouteVerifyCache = {}
         self._sessions: ExactWebSocketCache = {}
         self._rpc: ExactJsonRpcCache = {}
+        self._rpc_links = {}
+        self._last_rpc = None
         self._last_route = None
 
     def exact_route(self, packed, method, path):
@@ -282,12 +287,24 @@ class PackedSelectors:
             self._routes.clear()
             self._verify.clear()
             self._sessions.clear()
+            self._programs = tuple(
+                ProgramBinding(op) for op in (getattr(packed, "hot_op_plans", ()) or ())
+            )
             self._packed = packed
+
+    def program(self, packed, index):
+        if self._packed is not packed:
+            self._bind_packed(packed)
+        if 0 <= index < len(self._programs):
+            return self._programs[index]
+        return ProgramBinding(None)
 
     def _bind_plan(self, plan):
         if self._plan is not plan:
             self._sessions.clear()
             self._rpc.clear()
+            self._rpc_links.clear()
+            self._last_rpc = None
             self._plan = plan
 
     def exact_session(self, plan, packed, protocol, path):
@@ -296,6 +313,26 @@ class PackedSelectors:
         return resolve_program_id_from_exact_websocket(
             plan, packed, protocol, path, self._sessions
         )
+
+    def bound_operation(self, plan, index, link):
+        """Link each selected operation once within this executor and plan."""
+        self._bind_plan(plan)
+        if index not in self._rpc_links:
+            self._rpc_links[index] = BoundOperation.resolve(plan, index, link)
+        return self._rpc_links[index]
+
+    rpc_operation = bound_operation
+
+    def jsonrpc_method(self, plan, endpoint, method):
+        """Bind one successful method, scoped to the current compiled plan."""
+        last = self._last_rpc
+        if self._plan is plan and last and last[0] == endpoint and last[1] == method:
+            return last[2]
+        bucket = self.jsonrpc_routes(plan).get(endpoint)
+        entry = bucket.get(method) if bucket else None
+        if entry is not None:
+            self._last_rpc = (endpoint, method, entry)
+        return entry
 
     def jsonrpc_routes(self, plan):
         self._bind_plan(plan)

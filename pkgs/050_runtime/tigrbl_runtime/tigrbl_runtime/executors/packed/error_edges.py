@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import FunctionType
+
 from ._shared import (
     Any,
     KernelPlan,
@@ -48,6 +50,8 @@ class _PackedErrorEdgesMixin:
 
         op_alias = alias if isinstance(alias, str) else None
 
+        operation_key = (model, op_alias) if model is not None and op_alias is not None else None
+
         def _release(db: Any) -> asyncio.Task[Any] | None:
             close = getattr(db, "close", None)
             if not callable(close):
@@ -65,11 +69,26 @@ class _PackedErrorEdgesMixin:
                 pass
             return None
 
-        def _optional(ctx: _Ctx) -> tuple[Any, Any] | None:
+        def _optional(ctx: _Ctx, *, inline_release=True) -> tuple[Any, Any] | None:
             # Cache the linked operation, never a provider selected by another owner.
             owner = ctx.get("router") or ctx.get("app")
             acquire = getattr(owner, "_tigrbl_runtime_acquire_db", None)
             if callable(acquire):
+                optional = getattr(acquire, "_optional_acquire", None)
+                if isinstance(optional, FunctionType) and getattr(
+                    optional, "_required_acquire", None
+                ) is acquire:
+                    # The provider registry is mutable. Only skip an optional
+                    # lookup when the owner can prove it is still empty.
+                    absent = getattr(acquire, "_can_omit_acquisition", None)
+                    if isinstance(absent, FunctionType) and absent(owner, model) is True:
+                        return None
+                    if inline_release and getattr(optional, "_inline_release", False):
+                        return optional(
+                            router=owner, model=model, op_alias=op_alias,
+                            inline_release=True, operation_key=operation_key,
+                        )
+                    return optional(router=owner, model=model, op_alias=op_alias)
                 session = acquire(router=owner, model=model, op_alias=op_alias)
                 if session is not None:
                     return session
@@ -82,7 +101,7 @@ class _PackedErrorEdgesMixin:
             return None
 
         def _acquire(ctx: _Ctx) -> tuple[Any, Any]:
-            session = _optional(ctx)
+            session = _optional(ctx, inline_release=False)
             if session is not None:
                 return session
             raise RuntimeError("No runtime database acquisition callback is configured")

@@ -45,7 +45,7 @@ async def emit_with_fence(
     return result
 
 
-_HTTP_ACTIONS = "_tigrbl_after_http_emit"
+HTTP_ACTIONS = "_tigrbl_after_http_emit"
 _LOG = logging.getLogger(__name__)
 
 
@@ -79,10 +79,14 @@ class HttpCompletion:
 
 
 @contextmanager
-def observe_http_completion(env: Any) -> Iterator[HttpCompletion | None]:
+def observe_http_completion(
+    env: Any, *, kind: str | None = None, completion: HttpCompletion | None = None
+) -> Iterator[HttpCompletion | None]:
     """Observe accepted ASGI sends for one HTTP invocation."""
     scope = getattr(env, "scope", None)
-    if not isinstance(scope, dict) or projected_scope_type(scope) != "http":
+    if kind is None and isinstance(scope, dict):
+        kind = projected_scope_type(scope)
+    if not isinstance(scope, dict) or kind != "http":
         yield None
         return
 
@@ -92,8 +96,9 @@ def observe_http_completion(env: Any) -> Iterator[HttpCompletion | None]:
         # Batch item responses are captured in memory. The outer response owns the fence.
         yield None
         return
-    state.setdefault(_HTTP_ACTIONS, [])
-    completion = HttpCompletion()
+    state.setdefault(HTTP_ACTIONS, [])
+    if completion is None:
+        completion = HttpCompletion()
 
     async def observed_send(message: dict[str, Any]) -> None:
         try:
@@ -116,7 +121,7 @@ def defer_http_completion(
 ) -> None:
     if projected_scope_type(scope) != "http":
         raise ValueError("Callback after_emit requires an HTTP response")
-    scope.setdefault("state", {}).setdefault(_HTTP_ACTIONS, []).append(action)
+    scope.setdefault("state", {}).setdefault(HTTP_ACTIONS, []).append(action)
 
 
 async def finish_http_completion(
@@ -128,7 +133,7 @@ async def finish_http_completion(
         channel = ctx.get("channel")
         if isinstance(getattr(channel, "state", None), dict):
             complete_channel_state(channel.state)
-    for action in scope.get("state", {}).pop(_HTTP_ACTIONS, ()):
+    for action in scope.get("state", {}).pop(HTTP_ACTIONS, ()):
         try:
             await action(completion)
         except Exception as exc:
@@ -137,6 +142,7 @@ async def finish_http_completion(
 
 __all__ = [
     "ACK_VALUES",
+    "HTTP_ACTIONS",
     "HttpCompletion",
     "defer_http_completion",
     "emit_with_fence",

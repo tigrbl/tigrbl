@@ -55,7 +55,9 @@ def _iter_declared_ops(model: Any) -> dict[tuple[Any, str], Mapping[str, Any]]:
     for spec in getattr(model, "__tigrbl_ops__", ()) or ():
         engine = getattr(spec, "engine", None)
         alias = getattr(spec, "alias", None)
-        if engine is not None and alias:
+        if getattr(spec, "engine_name", None) and alias:
+            out[(model, alias)] = {"engine_name": spec.engine_name}
+        elif engine is not None and alias:
             out[(model, alias)] = {"engine": engine}
     return out
 
@@ -68,6 +70,7 @@ def collect_engine_bindings(
 
     table_bindings: dict[Any, Any] = {}
     ops: dict[tuple[Any, str], Any] = {}
+    names = {}
     tables = tuple(tables)
 
     for model in tables:
@@ -86,7 +89,11 @@ def collect_engine_bindings(
         for (decl_model, alias), op_cfg in _iter_op_decorators(model).items():
             ops[(decl_model, alias)] = op_cfg.get("engine")
         for (decl_model, alias), op_cfg in _iter_declared_ops(model).items():
-            ops[(decl_model, alias)] = op_cfg.get("engine")
+            if "engine_name" in op_cfg:
+                names[(decl_model, alias)] = op_cfg["engine_name"]
+                ops.pop((decl_model, alias), None)
+            else:
+                ops[(decl_model, alias)] = op_cfg.get("engine")
 
     router_map = (
         {router: router_engine}
@@ -99,4 +106,5 @@ def collect_engine_bindings(
         "router": router_map,
         "tables": table_bindings,
         "ops": ops,
+        **({"op_names": names} if names else {}),
     }

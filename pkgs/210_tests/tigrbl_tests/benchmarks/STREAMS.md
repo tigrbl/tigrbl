@@ -178,3 +178,5 @@ Run the following files from the benchmark directory in a workspace environment.
 - `python tigrbl_live_stream.py` requires a matching Tigrcorn checkout in `TIGRCORN_SOURCE_ROOT` and its transport dependencies. Install websockets 16 for the WSS client. This measures fresh loopback WSS and QUIC connections, including setup and teardown, with identical length-prefixed text. The WebTransport cases compare exclusive and concurrent receive ownership. Other scripts use in-process ASGI.
 
 Use normal Python assertion settings so every measured block validates delivery.
+
+See [incremental byte operations](../../../../docs/byte-transfers.md) for raw uploads and downloads.

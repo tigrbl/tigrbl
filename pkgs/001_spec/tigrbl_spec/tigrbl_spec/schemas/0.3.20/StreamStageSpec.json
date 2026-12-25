@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "StreamStageSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.stages:StreamStageSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "StreamStageSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "StreamStageSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "inputs": {
+      "properties": {
+        "__tuple__": {
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "required": [
+        "__tuple__"
+      ],
+      "type": "object"
+    },
+    "name": {
+      "type": "string"
+    },
+    "spec_kind": {
+      "const": "StreamStageSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:StreamStageSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    },
+    "transform": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type",
+    "name",
+    "transform"
+  ],
+  "title": "StreamStageSpec",
+  "type": "object"
+}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from tigrbl_atoms.atoms.transport.asgi_channel import buffered_http_sender
 from tigrbl_protocols import error_response
 
 from tigrbl_atoms.protocol_scope import scope_type as projected_scope_type
@@ -47,6 +48,13 @@ def _json_default(value: Any) -> Any:
         }
 
     return str(value)
+
+
+def _stream_body(body):
+    if (isinstance(body, memoryview) and body.ndim == 1 and body.c_contiguous
+            and body.format == "B" and isinstance(body.obj, bytes)):
+        return body
+    return _coerce_body_bytes(body)
 
 
 def _coerce_body_bytes(body: Any) -> bytes:
@@ -430,12 +438,19 @@ async def _send_response_like(env: Any, resp: Any) -> None:
         ):
             return
     if body_iterator is not None:
-        await env.send(
-            {"type": "http.response.start", "status": status, "headers": headers}
-        )
+        start = {"type": "http.response.start", "status": status, "headers": headers}
+        if getattr(resp, "buffer_response", False):
+            start["tigr.http.response.buffer"] = True
+        await env.send(start)
         stream = HttpBodyStream(env.send)
-        async for chunk in body_iterator:
-            await stream.send(_coerce_body_bytes(chunk))
+        encode = _stream_body if "tigr.http.body.view" in env.scope.get("extensions", {}) else _coerce_body_bytes
+        try:
+            async for chunk in body_iterator:
+                await stream.send(encode(chunk))
+        finally:
+            close = getattr(body_iterator, "aclose", None)
+            if close is not None:
+                await close()
         await stream.finish()
         return
 
@@ -463,8 +478,31 @@ def _to_headers_mapping(headers: Any) -> dict[str, Any]:
         return {}
 
 
+async def emit_json_object(env, payload, status, completion):
+    """The linked sender knows both frames and records only accepted sends."""
+    body = _json_bytes(payload)
+    if env.scope["method"] == "HEAD" or status in NO_BODY_STATUS:
+        headers, body = [], b""
+    else:
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode("latin-1")),
+        ]
+    send, correlation = buffered_http_sender(env.send)
+    if correlation is not None:
+        headers.append(correlation)
+    try:
+        await send({"type": "http.response.start", "status": status, "headers": headers})
+        completion.status = status
+        await send({"type": "http.response.body", "body": body, "more_body": False})
+        completion.body_sent = completion.emitted = True
+    except BaseException:
+        completion.failed = True
+        raise
+
+
 def bind_unary_sender(model, alias):
-    """Specialize only known unary operations with an ordinary JSON-RPC reply."""
+    """Specialize known unary operations with an ordinary JSON object reply."""
     ops = getattr(getattr(model, "ops", None), "all", None)
     if not isinstance(ops, tuple) or any(
         getattr(spec, "alias", None) == alias
@@ -477,7 +515,10 @@ def bind_unary_sender(model, alias):
         return None
 
     async def emit(ctx):
-        raw = getattr(ctx, "raw", None)
+        fields = (
+            ctx.bag if getattr(type(ctx), "_extension_fields_in_bag", False) else None
+        )
+        raw = fields.get("raw") if fields is not None else getattr(ctx, "raw", None)
         scope = getattr(raw, "scope", None)
         if not isinstance(scope, dict) or projected_scope_type(scope) != "http":
             return
@@ -485,17 +526,21 @@ def bind_unary_sender(model, alias):
         egress = ctx.temp.get("egress")
         tr = egress.get("transport_response") if isinstance(egress, dict) else None
         payload = tr.get("body") if type(tr) is dict else None
-        candidate = getattr(getattr(ctx, "response", None), "result", None)
+        response = (
+            fields.get("response")
+            if fields is not None
+            else getattr(ctx, "response", None)
+        )
+        candidate = getattr(response, "result", None)
         if (
             type(payload) is not dict
-            or payload.get("jsonrpc") != "2.0"
             or type(tr.get("headers")) is not dict
             or (tr["headers"] and tr["headers"] != {"content-type": "application/json"})
             or tr.get("status_code") != 200
             or not callable(send)
             or (candidate is not None and type(candidate) is not dict)
-            or ctx.model is not model
-            or ctx.op != alias
+            or (fields.get("model") if fields is not None else ctx.model) is not model
+            or (fields.get("op") if fields is not None else ctx.op) != alias
             or getattr(getattr(model, "ops", None), "all", None) is not ops
             or egress.get("response_sent")
             or egress.get("suppress_asgi_send")
@@ -634,16 +679,14 @@ async def _run(obj: object | None, ctx: Any) -> None:
             egress["response_sent"] = True
             return
     if body_iterator is not None:
-        await send(
-            {
-                "type": "http.response.start",
-                "status": int(resp.status_code),
-                "headers": headers,
-            }
-        )
+        start = {"type": "http.response.start", "status": int(resp.status_code), "headers": headers}
+        if getattr(resp, "buffer_response", False):
+            start["tigr.http.response.buffer"] = True
+        await send(start)
         stream = HttpBodyStream(send)
+        encode = _stream_body if "tigr.http.body.view" in scope.get("extensions", {}) else _coerce_body_bytes
         async for chunk in body_iterator:
-            await stream.send(_coerce_body_bytes(chunk))
+            await stream.send(encode(chunk))
         await stream.finish()
         egress["response_sent"] = True
         return

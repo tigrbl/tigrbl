@@ -42,7 +42,6 @@ GROUPS: dict[str, EvidenceTemplate] = {
         ],
         ci_jobs=[
             '.github/workflows/policy-governance.yml#validate-policy',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[unit]',
         ],
         artifact_paths=[
             f'docs/conformance/dev/{DEV_VERSION}/gate-results/policy-governance.md',
@@ -68,9 +67,8 @@ GROUPS: dict[str, EvidenceTemplate] = {
             'pkgs/210_tests/tigrbl_tests/tests/i9n/test_mountable_lens_uvicorn.py',
         ],
         ci_jobs=[
-            '.github/workflows/evidence-lanes.yml#evidence-lane[spec-conformance]',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[integration]',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[docs-ui-smoke]',
+            '.github/workflows/gate-c-conformance-security.yml#gate-c-conformance-security',
+            '.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure',
         ],
         artifact_paths=[
             f'docs/conformance/dev/{DEV_VERSION}/gate-results/spec-conformance.md',
@@ -90,7 +88,7 @@ GROUPS: dict[str, EvidenceTemplate] = {
             'pkgs/210_tests/tigrbl_tests/tests/unit/test_authorize_runtime_secdep.py',
         ],
         ci_jobs=[
-            '.github/workflows/evidence-lanes.yml#evidence-lane[security-negative]',
+            '.github/workflows/gate-c-conformance-security.yml#gate-c-conformance-security',
             '.github/workflows/policy-governance.yml#validate-policy',
         ],
         artifact_paths=[
@@ -108,9 +106,8 @@ GROUPS: dict[str, EvidenceTemplate] = {
             'pkgs/210_tests/tigrbl_tests/tests/unit/test_operator_surface_docs_parity.py',
         ],
         ci_jobs=[
-            '.github/workflows/operator-surface.yml#phase7-operator-surface',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[operator-surface-smoke]',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[docs-ui-smoke]',
+            '.github/workflows/operator-surface.yml#operator-surface',
+            '.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure',
         ],
         artifact_paths=[
             f'docs/conformance/dev/{DEV_VERSION}/gate-results/operator-surface-smoke.md',
@@ -129,9 +126,8 @@ GROUPS: dict[str, EvidenceTemplate] = {
             'pkgs/210_tests/tigrbl_tests/tests/unit/test_cli_srv.py',
         ],
         ci_jobs=[
-            '.github/workflows/cli-smoke.yml#phase8-cli',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[cli-smoke]',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[server-compat-smoke]',
+            '.github/workflows/cli-smoke.yml#cli-smoke',
+            '.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure',
         ],
         artifact_paths=[
             f'docs/conformance/dev/{DEV_VERSION}/gate-results/cli-smoke.md',
@@ -150,7 +146,6 @@ GROUPS: dict[str, EvidenceTemplate] = {
         ],
         ci_jobs=[
             '.github/workflows/policy-governance.yml#validate-policy',
-            '.github/workflows/evidence-lanes.yml#evidence-lane[unit]',
         ],
         artifact_paths=[
             f'docs/conformance/dev/{DEV_VERSION}/gate-results/evidence-model.md',
@@ -169,7 +164,8 @@ GROUPS: dict[str, EvidenceTemplate] = {
             'tools/ci/tests/test_evidence_registry.py::test_evidence_registry_and_bundle_validators_pass',
         ],
         ci_jobs=[
-            '.github/workflows/evidence-lanes.yml#evidence-lane[clean-room-package]',
+            '.github/workflows/policy-governance.yml#validate-policy',
+            '.github/workflows/gate-d-reproducibility.yml#gate-d-reproducibility',
         ],
         artifact_paths=[
             f'docs/conformance/dev/{DEV_VERSION}/gate-results/clean-room-package.md',
@@ -745,18 +741,18 @@ This dev bundle points to the governed claim set for the current cycle.
 ''')
 
     index_rows = [
-        '| Lane | Primary workflow/job | Gate-result summary |',
+        '| Lane | Master push evidence jobs | Gate-result summary |',
         '|---|---|---|',
         f'| policy governance | `.github/workflows/policy-governance.yml#validate-policy` | `docs/conformance/dev/{DEV_VERSION}/gate-results/policy-governance.md` |',
-        f'| unit | `.github/workflows/evidence-lanes.yml#evidence-lane[unit]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/unit.md` |',
-        f'| integration | `.github/workflows/evidence-lanes.yml#evidence-lane[integration]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/integration.md` |',
-        f'| spec conformance | `.github/workflows/evidence-lanes.yml#evidence-lane[spec-conformance]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/spec-conformance.md` |',
-        f'| security / negative | `.github/workflows/evidence-lanes.yml#evidence-lane[security-negative]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/security-negative.md` |',
-        f'| docs UI smoke | `.github/workflows/evidence-lanes.yml#evidence-lane[docs-ui-smoke]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/docs-ui-smoke.md` |',
-        f'| CLI smoke | `.github/workflows/evidence-lanes.yml#evidence-lane[cli-smoke]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/cli-smoke.md` |',
-        f'| operator-surface smoke | `.github/workflows/evidence-lanes.yml#evidence-lane[operator-surface-smoke]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/operator-surface-smoke.md` |',
-        f'| server compatibility smoke | `.github/workflows/evidence-lanes.yml#evidence-lane[server-compat-smoke]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/server-compat-smoke.md` |',
-        f'| clean-room package tests | `.github/workflows/evidence-lanes.yml#evidence-lane[clean-room-package]` | `docs/conformance/dev/{DEV_VERSION}/gate-results/clean-room-package.md` |',
+        f'| unit | `.github/workflows/policy-governance.yml#validate-policy`, `.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure`, `.github/workflows/gate-c-conformance-security.yml#gate-c-conformance-security` | `docs/conformance/dev/{DEV_VERSION}/gate-results/unit.md` |',
+        f'| integration | `.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure`, `.github/workflows/gate-c-conformance-security.yml#gate-c-conformance-security` | `docs/conformance/dev/{DEV_VERSION}/gate-results/integration.md` |',
+        f'| spec conformance | `.github/workflows/gate-c-conformance-security.yml#gate-c-conformance-security` | `docs/conformance/dev/{DEV_VERSION}/gate-results/spec-conformance.md` |',
+        f'| security / negative | `.github/workflows/gate-c-conformance-security.yml#gate-c-conformance-security` | `docs/conformance/dev/{DEV_VERSION}/gate-results/security-negative.md` |',
+        f'| docs UI smoke | `.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure` | `docs/conformance/dev/{DEV_VERSION}/gate-results/docs-ui-smoke.md` |',
+        f'| CLI smoke | `.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure`, `.github/workflows/cli-smoke.yml#cli-smoke` | `docs/conformance/dev/{DEV_VERSION}/gate-results/cli-smoke.md` |',
+        f'| operator-surface smoke | `.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure` | `docs/conformance/dev/{DEV_VERSION}/gate-results/operator-surface-smoke.md` |',
+        f'| server compatibility smoke | `.github/workflows/gate-b-surface-closure.yml#gate-b-surface-closure`, `.github/workflows/cli-smoke.yml#cli-smoke` | `docs/conformance/dev/{DEV_VERSION}/gate-results/server-compat-smoke.md` |',
+        f'| clean-room package tests | `.github/workflows/gate-d-reproducibility.yml#gate-d-reproducibility` | `docs/conformance/dev/{DEV_VERSION}/gate-results/clean-room-package.md` |',
     ]
     write(DEV_ROOT / 'EVIDENCE_INDEX.md', f'''# Evidence Index â€” {DEV_VERSION}
 

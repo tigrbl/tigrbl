@@ -6,9 +6,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tigrbl_core._spec.migration_capabilities import MigrationCapabilities
-from tigrbl_migrations import SQLiteMigrationProvider
+from tigrbl_engine_sqlite import SQLiteMigrationProvider
 
 from .engine import ROMEngine
+
+
+class _ROMMigrationProvider(SQLiteMigrationProvider):
+    capabilities = MigrationCapabilities.atomic("versioned")
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +42,7 @@ class Publication:
         return cls(Path(raw_path).resolve(), table)
 
     def provider(self) -> SQLiteMigrationProvider:
-        return SQLiteMigrationProvider(self.path)
+        return _ROMMigrationProvider(self.path)
 
 
 def _identifier(value: str) -> str:
@@ -87,13 +91,7 @@ def capabilities(*, spec):
         publication = None
     if publication is None:
         return MigrationCapabilities()
-    return MigrationCapabilities(
-        upgrade=True,
-        downgrade=True,
-        rollback_on_failure=True,
-        transactional_ddl=True,
-        transaction_mode="versioned",
-    )
+    return MigrationCapabilities.atomic("versioned")
 
 
 def provider(*, spec):

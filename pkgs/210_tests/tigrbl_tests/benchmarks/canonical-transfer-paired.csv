@@ -1,0 +1,13 @@
+case,previous_us,canonical_us,delta_pct,previous_first_us,canonical_first_us,previous_events,canonical_events
+http/upload/1MiB,172.65,158.1,-8.43,86.35,79.7,413,404
+http/upload/64MiB,2919.4,2912.75,-0.23,112.7,109.05,5453,5444
+http/download/1MiB,190.45,193.05,1.37,133.1,134.95,573,560
+http/download/64MiB,3169.1,3182.2,0.41,186.1,182.7,9645,9632
+websocket/upload/1MiB,275.8,271.65,-1.5,97.9,98.15,958,958
+websocket/upload/64MiB,8754.05,8761.75,0.09,168.05,161.8,44302,44302
+websocket/download/1MiB,197.45,194.45,-1.52,99.9,98.45,453,453
+websocket/download/64MiB,4964.35,4997.25,0.66,155.35,153.55,12549,12549
+webtransport/upload/1MiB,320.1,334.55,4.51,138.9,144.5,782,782
+webtransport/upload/64MiB,7364.8,7368.95,0.06,213.7,208.05,30023,30023
+webtransport/download/1MiB,223.55,224.15,0.27,136.4,134.9,495,495
+webtransport/download/64MiB,3366.55,3473.65,3.18,186.25,195.75,11583,11583

@@ -1,6 +1,6 @@
 [project]
 name = "tigrbl-kernel"
-version = "0.4.8"
+version = "0.4.12"
 description = "Kernel orchestration for composing Tigrbl runtime plans, bindings, operation dispatch, and optimized ASGI execution."
 readme = "README.md"
 license = "Apache-2.0"
@@ -41,10 +41,10 @@ requires-python = ">=3.11,<3.16"
 authors = [{ name = "Jacob Stewart", email = "jacob@swarmauri.com" }]
 
 dependencies = [
-    "tigrbl-typing>=0.4.8",
-    "tigrbl-atoms>=0.4.8",
-    "tigrbl-framing>=0.4.1",
-    "tigrbl-core>=0.4.9",
+    "tigrbl-typing>=0.4.10",
+    "tigrbl-atoms>=0.4.12",
+    "tigrbl-framing>=0.4.4",
+    "tigrbl-core>=0.4.12",
 ]
 license-files = ["LICENSE", "NOTICE"]
 
@@ -57,6 +57,7 @@ Repository = "https://github.com/tigrbl/tigrbl/tree/master/pkgs/045_kernel/tigrb
 Issues = "https://github.com/tigrbl/tigrbl/issues"
 
 [tool.uv.sources]
+"tigrbl-container-wav" = { workspace = true }
 "tigrbl-framing" = { workspace = true }
 "tigrbl-typing" = { workspace = true }
 "tigrbl-atoms" = { workspace = true }
@@ -122,6 +123,7 @@ packages = [
 
 [dependency-groups]
 dev = [
+    "tigrbl-container-wav>=0.4.0",
     "pytest>=8.0",
     "pytest-asyncio>=0.24",
     "pytest-timeout>=2.3",

@@ -110,49 +110,6 @@ async def emit_stream_event(session, shared_state, ctx, send, event):
     await send(event)
 
 
-def _bound_control_event(session, shared_state, message, session_id, payload):
-    """Reuse only immutable lane metadata. Every send gets a fresh event."""
-    if (
-        type(payload) is not dict
-        or payload.get("jsonrpc") != "2.0"
-        or message.get("framing") != "jsonrpc"
-        or message.get("type") != "webtransport.stream.receive"
-        or message.get("stream_direction") != "bidi"
-        or message.get("stream_initiator", "client") != "client"
-        or not isinstance(session, WebTransportSessionState)
-    ):
-        return None
-    stream_id = message.get("stream_id")
-    lane = session.streams.get(str(stream_id))
-    if lane is None or lane.rpc_projection is None:
-        return None
-    writer = shared_state.get("_rpc_writer")
-    if writer is None:
-        from ...framing.jsonrpc_records import bind_jsonrpc_writer
-
-        writer = shared_state["_rpc_writer"] = bind_jsonrpc_writer()
-    binding = lane.rpc_reply
-    if (
-        binding is None
-        or binding[0] is not writer
-        or binding[1]["session_id"] != session_id
-        or binding[1]["stream_id"] != stream_id
-    ):
-        template = {
-            "type": "webtransport.stream.send",
-            "session_id": session_id,
-            "stream_id": stream_id,
-            "stream_direction": "bidi",
-            "stream_initiator": "client",
-            "framing": "jsonrpc",
-            "more": True,
-        }
-        binding = lane.rpc_reply = (writer, template)
-    event = binding[1].copy()
-    event["data"] = writer(payload)
-    return event
-
-
 async def close_unobserved_session(env, state, event):
     """Validate the peer and use the normal close emitter without a channel view."""
     expected = state["session"].session_id
@@ -175,7 +132,7 @@ async def _send_webtransport_payload(
         return
     shared_state = _webtransport_scope_state(env)
     message = ctx.get("channel_message")
-    if not isinstance(message, Mapping):
+    if type(message) is not dict and not isinstance(message, Mapping):
         message = {}
     session_id = None
     if isinstance(state, dict):
@@ -276,16 +233,15 @@ async def _send_webtransport_payload(
                 elif isinstance(raw_queue, list):
                     del raw_queue[:consumed]
         else:
-            event = _bound_control_event(
-                session, shared_state, message, session_id, payload
+            event = _webtransport_payload_event(
+                base={**message, "session_id": session_id},
+                payload=payload,
+                ctx=ctx,
+                state=shared_state,
+                session=session
+                if isinstance(session, WebTransportSessionState)
+                else None,
             )
-            if event is None:
-                event = _webtransport_payload_event(
-                    base={**message, "session_id": session_id},
-                    payload=payload,
-                    ctx=ctx,
-                    state=shared_state,
-                )
             await emit_stream_event(session, shared_state, ctx, send, event)
     close_after_response = bool(
         shared_state.get("close_after_response") or shared_state.get("disconnected")
@@ -332,11 +288,12 @@ async def send_transport_via_channel(env: Any, ctx: Any) -> None:
         transport = (
             egress.get("transport_response") if isinstance(egress, dict) else None
         )
-        payload = None
-        if isinstance(transport, Mapping):
-            payload = transport.get("body")
-        if payload is None:
-            payload = getattr(ctx, "result", None)
+        if isinstance(egress, dict) and "channel_payload" in egress:
+            payload = egress["channel_payload"]
+        else:
+            payload = transport.get("body") if isinstance(transport, Mapping) else None
+            if payload is None:
+                payload = getattr(ctx, "result", None)
         if scope_type == "webtransport":
             if _is_receive_only_webtransport_stream(ctx):
                 _validate_receive_only_webtransport_output(payload)

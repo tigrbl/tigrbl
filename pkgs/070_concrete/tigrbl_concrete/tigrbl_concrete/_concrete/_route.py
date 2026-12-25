@@ -408,6 +408,9 @@ def upsert_route_opspec(
         return
 
     ops_ns = getattr(model, "ops", None)
+    from .engine_resolver import register_declared_engine
+
+    register_declared_engine(model, spec)
     existing_specs = tuple(getattr(ops_ns, "all", ()) or ())
     updated_specs = tuple(
         current
@@ -419,7 +422,7 @@ def upsert_route_opspec(
     model.opspecs = updated_ops
     if route is not None and handler_step is None:
         handler_step = RouteHandlerDeclaration(
-            route.handler, _route_request, route.status_code,
+            route.handler, _route_request, route.status_code, Request.from_linked_scope,
         )
 
     if handler_step is None:
@@ -566,7 +569,9 @@ def add_route(
         existing_specs = tuple(
             getattr(existing_ops, "by_alias", {}).get(alias, ()) or ()
         )
-        existing = existing_specs[0] if existing_specs else None
+        existing = getattr(route.endpoint, "__tigrbl_transfer_op__", None)
+        if existing is None and existing_specs:
+            existing = existing_specs[0]
         tags = tuple(route.tags or ())
         if isinstance(route.tigrbl_binding, HttpRestBindingSpec):
             bindings = (
@@ -602,6 +607,7 @@ def add_route(
                 response_model=route.response_model
                 or getattr(existing, "response_model", None),
                 handler=route.endpoint,
+                transfer=getattr(route.endpoint, "__tigrbl_transfer__", None),
             )
             if existing is not None
             else OpSpec(
@@ -619,8 +625,27 @@ def add_route(
                 exchange=route_exchange,
                 tx_scope=str(route.tigrbl_tx_scope or "inherit"),
                 handler=route.endpoint,
+                transfer=getattr(route.endpoint, "__tigrbl_transfer__", None),
             )
         )
+        # Preserve route policies on the operation so the kernel emits the
+        # SECURITY and DEPENDENCIES steps before considering any fusion.
+        if route.security_dependencies or route.dependencies:
+            route_spec = replace(
+                route_spec,
+                secdeps=tuple(route_spec.secdeps or ())
+                + tuple(
+                    dep
+                    for dep in route.security_dependencies or ()
+                    if dep not in (route_spec.secdeps or ())
+                ),
+                deps=tuple(route_spec.deps or ())
+                + tuple(
+                    dep
+                    for dep in route.dependencies or ()
+                    if dep not in (route_spec.deps or ())
+                ),
+            )
         upsert_route_opspec(
             owner,
             route_spec,

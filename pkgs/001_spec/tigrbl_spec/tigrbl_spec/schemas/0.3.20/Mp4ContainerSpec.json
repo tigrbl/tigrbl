@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "Mp4ContainerSpecEnvelope": {
+      "additionalProperties": {
+        "$ref": "./shared.json#/$defs/SerdeValue"
+      },
+      "properties": {
+        "__dataclass__": {
+          "const": "tigrbl_core._spec.pipelines.providers:Mp4ContainerSpec"
+        }
+      },
+      "required": [
+        "__dataclass__"
+      ],
+      "title": "Mp4ContainerSpecEnvelope",
+      "type": "object"
+    }
+  },
+  "$id": "Mp4ContainerSpec.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "fragmented": {
+      "type": "boolean"
+    },
+    "kind": {
+      "const": "mp4"
+    },
+    "max_bytes": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "spec_kind": {
+      "const": "Mp4ContainerSpec",
+      "description": "Tigrbl spec payload kind."
+    },
+    "spec_schema_version": {
+      "const": "0.3.20",
+      "description": "Tigrbl spec schema catalog version."
+    },
+    "spec_type": {
+      "const": "urn:tigrbl:spec:Mp4ContainerSpec:0.3.20",
+      "description": "Versioned Tigrbl spec type URN."
+    },
+    "tracks": {
+      "properties": {
+        "__tuple__": {
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "required": [
+        "__tuple__"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "spec_kind",
+    "spec_schema_version",
+    "spec_type"
+  ],
+  "title": "Mp4ContainerSpec",
+  "type": "object"
+}

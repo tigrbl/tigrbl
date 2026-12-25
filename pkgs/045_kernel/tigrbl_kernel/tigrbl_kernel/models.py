@@ -88,6 +88,7 @@ class OpMeta:
     security: OperationSecurity | None = None
     tx_scope: str = "inherit"
     requires_db: bool | None = None
+    transfer: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +147,7 @@ class HotOpPlan:
     batch_policy_id: int = -1
     batch: BatchOpPlan = field(default_factory=BatchOpPlan)
     compiled_param_phase_steps: tuple[tuple[str, tuple[Any, ...]], ...] = ()
+    decoded_invocation: bool = field(default=False, kw_only=True)
     websocket_path: str = ""
     websocket_protocol: str = ""
     websocket_exchange: str = ""
@@ -155,6 +157,7 @@ class HotOpPlan:
     direct_operation: Any = None
     tx_scope: str = "inherit"
     requires_db: bool | None = None
+    transfer: Any = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -406,11 +409,29 @@ class KernelPlan:
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    has_transfer_templates: bool = field(init=False, repr=False, compare=False)
+    has_http_invocations: bool = field(init=False, repr=False, compare=False)
     _operation_ids: dict[tuple[int, str], int | None] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
 
+    _binding_ids: dict[tuple[str, str], int] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
     def __post_init__(self) -> None:
+        object.__setattr__(self, "has_transfer_templates", any(
+            getattr(self.opmeta[row["meta_index"]], "transfer", None) is not None
+            for proto, bucket in self.proto_indices.items() if proto.endswith(".rest")
+            for row in bucket.get("templated", ()) if "meta_index" in row and row["meta_index"] < len(self.opmeta)
+        ))
+        object.__setattr__(self, "has_http_invocations", any(
+            self.proto_indices.get(proto, {}).get("invocations")
+            for proto in ("http.rest", "https.rest")
+        ))
+        for binding, index in self.opkey_to_meta.items():
+            if isinstance(binding, OpKey):
+                self._binding_ids[binding.proto, binding.selector] = index
         for index, meta in enumerate(self.opmeta):
             # opmeta retains the exact model (including unhashable TableSpec values).
             key = (id(meta.model), meta.alias)
@@ -427,7 +448,7 @@ class KernelPlan:
 
     def binding_index(self, protocol, selector):
         """Resolve compiled keys without scanning the app's operations."""
-        return self.opkey_to_meta.get(OpKey(protocol, selector))
+        return self._binding_ids.get((protocol, selector))
 
     def operation_id(self, model: Any, alias: str) -> int | None:
         return self._operation_ids.get((id(model), alias))

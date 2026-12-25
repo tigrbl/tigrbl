@@ -42,3 +42,4 @@ from .record.whole_message_spec import WholeMessageFramingSpec as WholeMessageFr
 from .record.capabilities import RecordFramingCapabilities as RecordFramingCapabilities
 from .application.capabilities import ApplicationFrameCapabilities as ApplicationFrameCapabilities
 from .application.capabilities import StructuredFraming as StructuredFraming
+from .application.capabilities import InvocationFraming as InvocationFraming

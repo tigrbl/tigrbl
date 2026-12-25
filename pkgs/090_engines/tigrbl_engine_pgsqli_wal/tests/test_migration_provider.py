@@ -4,13 +4,13 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
+from tigrbl_concrete.engine.sql_testing import assert_transactional_migration_lifecycle
 from tigrbl_core._spec.engine_spec import EngineSpec
 from tigrbl_engine_pgsqli_wal import (
     build_postgres_wal_engine,
     build_sqlite_wal_engine,
     register,
 )
-from tigrbl_migrations.testing import assert_transactional_migration_lifecycle
 
 
 def test_sqlite_wal_shared_migration_lifecycle(tmp_path):

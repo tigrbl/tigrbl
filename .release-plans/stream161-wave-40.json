@@ -1,0 +1,60 @@
+{
+  "semver": "declared",
+  "prerelease": false,
+  "package_selection": [
+    "tigrbl-ops-stream",
+    "tigrbl-runtime"
+  ],
+  "python": [
+    {
+      "name": "tigrbl-runtime",
+      "version": "0.4.11",
+      "path": "pkgs/050_runtime/tigrbl_runtime/pyproject.toml",
+      "old_version": "0.4.11"
+    },
+    {
+      "name": "tigrbl-ops-stream",
+      "version": "0.4.3",
+      "path": "pkgs/060_ops/tigrbl_ops_stream/pyproject.toml",
+      "old_version": "0.4.3"
+    }
+  ],
+  "pypi": [
+    {
+      "name": "tigrbl-runtime",
+      "version": "0.4.11",
+      "path": "pkgs/050_runtime/tigrbl_runtime/pyproject.toml",
+      "old_version": "0.4.11"
+    },
+    {
+      "name": "tigrbl-ops-stream",
+      "version": "0.4.3",
+      "path": "pkgs/060_ops/tigrbl_ops_stream/pyproject.toml",
+      "old_version": "0.4.3"
+    }
+  ],
+  "pypi_skipped": [],
+  "github_releases": [
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-runtime==0.4.11",
+      "name": "tigrbl-runtime",
+      "version": "0.4.11",
+      "path": "pkgs/050_runtime/tigrbl_runtime/pyproject.toml",
+      "old_version": "0.4.11"
+    },
+    {
+      "kind": "pypi",
+      "tag": "tigrbl-ops-stream==0.4.3",
+      "name": "tigrbl-ops-stream",
+      "version": "0.4.3",
+      "path": "pkgs/060_ops/tigrbl_ops_stream/pyproject.toml",
+      "old_version": "0.4.3"
+    }
+  ],
+  "changed_files": [],
+  "review": {
+    "prepared_commit": "dfec2635a6ffdcbb2ec967bd89d95624371b37b6",
+    "source_tree_sha256": "5714f50e4ae104bc9c0282d4e55b1ef8b1592036335b71b41c1142bc81ccd2f1"
+  }
+}

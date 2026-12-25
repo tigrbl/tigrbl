@@ -132,11 +132,12 @@ class Kernel:
             ) from exc
 
     def kernel_plan(self, app: Any) -> KernelPlan:
-        self.ensure_primed(app)
+        # Plans are published only after priming and invalidated with it.
         plan = self._kernel_plans.get(app)
         if isinstance(plan, KernelPlan):
             return plan
 
+        self.ensure_primed(app)
         compiled = self.compile_plan(app)
         self._kernel_plans[app] = compiled
 

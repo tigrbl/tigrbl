@@ -1,11 +1,6 @@
 name: Branch Coverage
 
 on:
-  push:
-    branches:
-      - master
-      - main
-      - release/**
   workflow_dispatch:
     inputs:
       workspace:
@@ -48,8 +43,7 @@ on:
         type: string
         default: ''
 
-permissions:
-  contents: read
+# Inherit read-only PR permissions or the trusted master caller's OIDC grant.
 
 concurrency:
   group: branch-coverage-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
@@ -58,9 +52,8 @@ concurrency:
 jobs:
   runner-policy:
     if: ${{ !inputs.hosted_only && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
-    runs-on:
-      group: tigrbl-trusted
-      labels: ${{ 'sad-lewin' }}
+    # The API-only trust check must be able to run while the test pool is busy.
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -114,14 +107,17 @@ jobs:
           POSTGRES_INITDB_ARGS: --auth=scram-sha-256
         ports:
           - "127.0.0.1::5432"
+        # The temporary init server only accepts Unix sockets. Wait for
+        # the final TCP listener and allow slow initdb disk syncs.
         options: >-
-          --health-cmd "pg_isready -U tigrbl -d tigrbl"
+          --health-cmd "pg_isready -h 127.0.0.1 -U tigrbl -d tigrbl"
+          --health-start-period 120s
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         env:
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: init.defaultBranch
@@ -130,12 +126,25 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v7
+      - name: Lease Sad Lewin uv cache
+        id: sad-lewin-cache
+        if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/sad-lewin-cache
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
+          enable-cache: ${{ steps.sad-lewin-cache.outputs.active == 'true' && 'false' || 'auto' }}
           python-version: ${{ matrix.python-version }}
 
       - name: Install workspace and test dependencies
         run: uv sync --locked --all-packages --group dev --group migration-test
+
+      - name: Use runner scratch for transient coverage data
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          if [[ -n "${GS_RAM_SCRATCH:-}" ]] && directory=$(mktemp -d "$GS_RAM_SCRATCH/coverage.XXXXXXXX"); then
+            echo "COVERAGE_FILE=$directory/.coverage" >> "$GITHUB_ENV"
+          fi
 
       - name: Configure migration test PostgreSQL connection
         shell: bash
@@ -150,19 +159,28 @@ jobs:
           address="tigrbl:test-only@127.0.0.1:$POSTGRES_PORT/tigrbl"
           printf 'TIGRBL_MIGRATIONS_TEST_POSTGRES_DSN=postgresql+psycopg2://%s\n' "$address" >> "$GITHUB_ENV"
 
+      - name: Run monorepo compatibility tests
+        if: github.event_name == 'pull_request' && matrix.python-version != '3.12'
+        run: >-
+          uv run --locked --no-sync python -m pytest -q
+          -k "$PYTEST_FILTER" --durations=30 -p no:cacheprovider
+
       - name: Run monorepo pytest with branch coverage
+        if: github.event_name != 'pull_request' || matrix.python-version == '3.12'
         run: >-
           uv run --locked --no-sync python -m pytest -q
           -k "$PYTEST_FILTER"
-          --cov --cov-branch --cov-fail-under "$COVERAGE_FAIL_UNDER"
+          --durations=30 --cov --cov-branch --cov-fail-under "$COVERAGE_FAIL_UNDER"
           --cov-report "term-missing:skip-covered"
           --cov-report "xml:coverage.xml"
           --cov-report "html:htmlcov"
           -p no:cacheprovider
 
       - name: Upload coverage artifacts
-        if: ${{ success() || (failure() && hashFiles('coverage.xml', 'htmlcov/**') != '') }}
-        uses: actions/upload-artifact@v6
+        if: >-
+          ${{ (github.event_name != 'pull_request' || matrix.python-version == '3.12') &&
+              (success() || (failure() && hashFiles('coverage.xml', 'htmlcov/**') != '')) }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: branch-coverage-python-${{ matrix.python-version }}
           path: |
@@ -172,10 +190,11 @@ jobs:
   package-pytest:
     needs: runner-policy
     if: ${{ !cancelled() && (inputs.package_matrix != '') }}
-    name: Isolated pytest (${{ matrix.package }})
+    name: Isolated pytest (${{ matrix.package }}, ${{ matrix.python || 'all' }})
     runs-on: >-
       ${{ !inputs.hosted_only && github.repository == 'tigrbl/tigrbl' &&
-        (github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) &&
+        ((github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+        needs.runner-policy.outputs.trusted == 'true') &&
         fromJSON('{"group":"tigrbl-trusted","labels":"sad-lewin"}') || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -183,10 +202,11 @@ jobs:
     env:
       PACKAGE: ${{ matrix.package }}
       MANIFEST: ${{ matrix.path }}
+      PACKAGE_PYTHON: ${{ github.event_name == 'pull_request' && matrix.python || '' }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         env:
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: init.defaultBranch
@@ -195,11 +215,17 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@v7
+      - name: Lease Sad Lewin uv cache
+        id: sad-lewin-cache
+        if: runner.environment == 'self-hosted' && github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/sad-lewin-cache
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
         with:
+          enable-cache: ${{ steps.sad-lewin-cache.outputs.active == 'true' && 'false' || 'auto' }}
           python-version: "3.12"
 
       - name: Build package in isolation
+        if: github.event_name != 'pull_request' || !matrix.python || matrix.python == '3.12'
         shell: bash
         run: uv build "${MANIFEST%/pyproject.toml}"
 
@@ -213,7 +239,19 @@ jobs:
             echo "No package-local tests found at $tests"
             exit 0
           fi
+          command=(uv run --isolated)
+          if [[ -f /run/gsram/ram_cache.py && "${{ steps.sad-lewin-cache.outputs.active }}" != true ]]; then
+            ram_cache=$(python3 -I /run/gsram/ram_cache.py)
+            if [[ -n "$ram_cache" ]]; then
+              command=(python3 -I /run/gsram/ram_cache.py "$ram_cache")
+            fi
+          fi
           versions=(3.11 3.12 3.13 3.14 3.15)
+          case "$PACKAGE_PYTHON" in
+            '') ;;
+            3.1[1-5]) versions=("$PACKAGE_PYTHON") ;;
+            *) echo "Invalid Python matrix version" >&2; exit 1 ;;
+          esac
           for version in "${versions[@]}"; do
-            uv run --locked --isolated --project "$project" --group dev --python "$version" python -m pytest "$tests"
+            "${command[@]}" --locked --project "$project" --group dev --python "$version" -- python -m pytest "$tests"
           done

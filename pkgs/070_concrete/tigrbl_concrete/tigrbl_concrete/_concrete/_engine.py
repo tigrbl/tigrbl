@@ -280,6 +280,8 @@ class Engine(EngineBase):
             _resolver.register_table(table_obj, db)
         for (model, alias), db in (collected.get("ops") or {}).items():
             _resolver.register_op(model, alias, db)
+        for (model, alias), name in (collected.get("op_names") or {}).items():
+            _resolver.register_op_engine_name(model, alias, name)
 
     @staticmethod
     def install_from_objects(

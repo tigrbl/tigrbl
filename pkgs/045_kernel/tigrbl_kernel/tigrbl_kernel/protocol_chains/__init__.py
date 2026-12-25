@@ -10,6 +10,10 @@ __all__ = [
 ]
 
 
+# Omission asks the adapter to acquire a session. Explicit None is DB-free.
+_ACQUIRE = object()
+
+
 async def _invoke_selected(
     invoke,
     acquire,
@@ -23,14 +27,14 @@ async def _invoke_selected(
     ctx,
     defer_response,
     cleanup,
-    db=None,
+    db=_ACQUIRE,
 ):
     """Execute the selected chain and keep its DB alive through completion."""
     import inspect
     from collections.abc import Mapping
 
     meta = plan.opmeta[index]
-    if db is None:
+    if db is _ACQUIRE:
         db, release = acquire(router=router, model=meta.model, op_alias=meta.alias)
         if release is not None:
 
@@ -47,7 +51,14 @@ async def _invoke_selected(
         ctx["temp"] = operation_ctx.get("temp", {})
         defer_response(complete)
 
-    seed = dict(ctx, payload=payload, target=meta.target, router=router)
+    seed = dict(
+        ctx,
+        payload=payload,
+        target=meta.target,
+        router=router,
+        binding=index,
+        opmeta_index=index,
+    )
     if key and isinstance(payload, Mapping) and key in payload:
         seed["path_params"] = {key: payload[key]}
     if not isinstance(payload, dict):
@@ -69,21 +80,58 @@ async def _invoke_selected(
 
 
 def bind_session_handler(
-    transport, protocol, router, *, path, invoke, acquire, realtime_broker=None
+    transport,
+    protocol,
+    router,
+    *,
+    path,
+    invoke,
+    acquire,
+    realtime_broker=None,
+    record=None,
+    text=True,
+    selector_index=None,
 ):
     """Link a declared carrier to the operation executor before requests arrive."""
-    if transport not in {"ws", "wss"} or protocol != "jsonrpc":
+    if transport not in {"ws", "wss"}:
         raise ValueError(f"unsupported session binding {transport}/{protocol}")
-    from .websocket import build_websocket_jsonrpc_session_handler
+    from .messages import bind_message_session
+    from .. import trace
+
+    if record is None:
+        from ..application_protocol import message_preset
+
+        record = message_preset(protocol)
+        selector_index = "rpc_methods"
+    elif selector_index is None:
+        selector_index = "methods"
+    resolve = bind_resolver(transport, path, selector_index, router, invoke, acquire)
+
+    return bind_message_session(
+        router,
+        record=record,
+        subprotocol=protocol,
+        text=text,
+        trace=trace,
+        realtime_broker=realtime_broker,
+        resolve=resolve,
+    )
+
+
+def bind_resolver(transport, path, selector_index, router, invoke, acquire, *, bound_targets=None):
+    """Resolve only operations declared on the selected carrier mount."""
     from functools import partial
 
     def resolve(ctx, method, *, defer_response, cleanup):
         # A carrier owns one plan. Never cache record data or completion callbacks.
-        bindings = ctx["temp"].setdefault("bound_operations", {})
+        bindings = bound_targets
+        if bindings is None:
+            bindings = ctx["temp"].setdefault("bound_operations", {})
         if method not in bindings:
             plan = ctx["kernel_plan"]
             bucket = plan.proto_indices.get(transport, {})
-            row = bucket.get("rpc_methods", {}).get(path, {}).get(method)
+            methods = bucket.get(selector_index, {}).get(path, {})
+            row = methods.get(method)
             if row is None:
                 return None
             index = row["meta_index"]
@@ -91,9 +139,14 @@ def bind_session_handler(
             link = ctx.get("link_operation")
             from ..packed_access import BoundOperation
 
-            linked = BoundOperation.resolve(plan, index, link)
+            bind = ctx.get("bind_operation")
+            linked = (
+                bind(plan, index, link)
+                if bind and link
+                else BoundOperation.resolve(plan, index, link)
+            )
             cache = getattr(plan, "_session_bindings", {})
-            target = (transport, path, method)
+            target = (transport, path, selector_index, method)
             if target not in cache:
                 table = getattr(meta.model, "__table__", None)
                 columns = tuple(table.primary_key.columns) if table is not None else ()
@@ -115,11 +168,7 @@ def bind_session_handler(
             row,
         )
 
-    return build_websocket_jsonrpc_session_handler(
-        router,
-        realtime_broker=realtime_broker,
-        resolve=resolve,
-    )
+    return resolve
 
 
 class _SessionContext(dict):

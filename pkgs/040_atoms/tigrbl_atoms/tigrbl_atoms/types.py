@@ -23,6 +23,7 @@ from tigrbl_typing.protocols import (
     is_response_like,
 )
 from tigrbl_typing.phases import canonicalize_phase_input
+from tigrbl_typing.status.utils import is_persistence_exception
 
 
 S = TypeVar("S")
@@ -169,8 +170,6 @@ class TypedErr:
 
         sanitize = False
         try:
-            from tigrbl_typing.status.utils import is_persistence_exception
-
             sanitize = bool(is_persistence_exception(error))
         except Exception:
             sanitize = False
@@ -767,6 +766,12 @@ def build_error_ctx(
 
 
 class Atom(ABC, Generic[S, T, E]):
+    @property
+    def spec(self):
+        from .effects import spec_for
+
+        return spec_for(self, self.anchor, self.name)
+
     name: str = "atom"
     anchor: str = ""
 

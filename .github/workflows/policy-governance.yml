@@ -8,10 +8,24 @@ on:
         type: boolean
         default: false
   push:
+    paths-ignore:
+      - README.md
+      - 'docs/**/*.md'
+      - 'pkgs/**/*.md'
+      - 'assets/**.png'
+      - 'assets/**.jpg'
+      - 'assets/**.jpeg'
+      - 'assets/**.webp'
+      - 'assets/**.gif'
+      - 'assets/**.svg'
+      - 'docs/assets/**.png'
+      - 'docs/assets/**.jpg'
+      - 'docs/assets/**.jpeg'
+      - 'docs/assets/**.webp'
+      - 'docs/assets/**.gif'
+      - 'docs/assets/**.svg'
     branches:
       - master
-      - main
-      - release/**
   workflow_dispatch:
 
 concurrency:
@@ -29,45 +43,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.12"]' || '["3.11","3.12","3.13","3.14","3.15"]') }}
     env:
       UV_PYTHON: ${{ matrix.python-version }}
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - name: Check out repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: ./.github/actions/setup-ci
         with:
           python-version: ${{ matrix.python-version }}
-
-      - name: Install workspace dev dependencies
-        run: |
-          python -m pip install --upgrade pip uv
-          uv sync --all-groups --no-install-workspace --frozen
-          uv pip install --no-deps -e pkgs/000_typing/tigrbl_typing
-
-      - name: Compute workspace PYTHONPATH
-        shell: bash
-        run: |
-          set -euo pipefail
-          PY_PATH="$GITHUB_WORKSPACE"
-          for base in "$GITHUB_WORKSPACE/pkgs"/*; do
-            if [[ -d "$base" ]]; then
-              for child in "$base"/*; do
-                [[ -d "$child" ]] || continue
-                PY_PATH="$PY_PATH:$child"
-                if [[ -d "$child/src" ]]; then
-                  PY_PATH="$PY_PATH:$child/src"
-                fi
-              done
-            fi
-          done
-          PY_PATH="$PY_PATH:$GITHUB_WORKSPACE/pkgs/050_runtime/tigrbl_runtime"
-          echo "PYTHONPATH=$PY_PATH" >> "$GITHUB_ENV"
 
       - name: Resolve Gate A diff range
         shell: bash
@@ -119,10 +107,12 @@ jobs:
           export TMP="${GITHUB_WORKSPACE}/.tmp"
           uv run --no-sync python -m pytest -q tools/ci/tests/test_governance_validators.py tools/ci/tests/test_doc_pointers.py tools/ci/tests/test_path_length_policy.py tools/ci/tests/test_http_auth_challenges.py tools/ci/tests/test_evidence_registry.py tools/ci/tests/test_certification_tree.py tools/ci/tests/test_ssot_authority_model.py tools/ci/tests/test_declared_surface.py tools/ci/tests/test_tigrcorn_operator_surface.py tools/ci/tests/test_tigrcorn_hardening.py tools/ci/tests/test_claim_lifecycle.py tools/ci/tests/test_gate_b_surface_closure.py tools/ci/tests/test_gate_c_conformance_security.py tools/ci/tests/test_gate_d_reproducibility.py tools/ci/tests/test_gate_e_promotion.py tools/ci/tests/test_post_promotion_handoff.py -p no:cacheprovider --basetemp .uv-pytest-tigrbl-tests
 
+      # Branch coverage already runs the standard suite on master pushes.
       - name: Run tigrbl_tests gate
         if: >-
-          ${{ steps.validate-policy-governance.outcome == 'success' ||
-              steps.revalidate-policy-governance.outcome == 'success' }}
+          ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/master') &&
+              (steps.validate-policy-governance.outcome == 'success' ||
+              steps.revalidate-policy-governance.outcome == 'success') }}
         run: |
           mkdir -p .tmp .uv-cache .uv-pytest-tigrbl-tests
           export UV_CACHE_DIR="${GITHUB_WORKSPACE}/.uv-cache"
