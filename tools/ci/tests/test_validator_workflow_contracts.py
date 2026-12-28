@@ -331,3 +331,51 @@ def test_dependabot_tracks_actions_and_preserves_trusted_workflows() -> None:
     )
     assert {"/", "/.github/actions/setup-ci"} <= set(actions["directories"])
     assert {"dependency-name": "tigrbl/tigrbl"} in actions["ignore"]
+    assert actions["groups"] == {"github-actions": {"patterns": ["*"]}}
+
+
+def test_pr_matrix_limits_and_ordering() -> None:
+    jobs = yaml.safe_load(_workflow("readme-pr.yml"))["jobs"]
+    for name in (
+        "branch-coverage", "cli-smoke", "evidence-lanes", "gate-b-surface-closure",
+        "gate-c-conformance-security", "gate-d-reproducibility", "operator-surface",
+        "policy-governance",
+    ):
+        validators = yaml.safe_load(_workflow(name + ".yml"))["jobs"]
+        strategies = [job["strategy"] for job in validators.values() if "strategy" in job]
+        assert len(strategies) == (2 if name == "branch-coverage" else 1)
+        for strategy in strategies:
+            assert strategy["fail-fast"] is False
+            assert strategy["max-parallel"] == (
+                "${{ github.event_name == 'pull_request' && 2 || 256 }}"
+            )
+            if name in {"operator-surface", "gate-d-reproducibility"}:
+                assert strategy["matrix"]["python-version"] == [
+                    "3.11", "3.12", "3.13", "3.14", "3.15"
+                ]
+    for name, predecessors in {
+        "gate-b-surface-closure": {"cli-smoke"},
+        "gate-c-conformance-security": {"cli-smoke"},
+        "gate-d-reproducibility": {"gate-b-surface-closure", "gate-c-conformance-security"},
+        "policy-governance": {"evidence-lanes"},
+        "operator-surface": {"policy-governance"},
+    }.items():
+        for variant in (name, "proposed-" + name):
+            if variant in jobs:
+                job = jobs[variant]
+                assert predecessors | {"runner-policy"} <= set(job["needs"])
+                assert "!cancelled() && needs.runner-policy.result == 'success'" in job["if"]
+
+
+def test_untrusted_pr_gets_hosted_policy_result_without_api_access() -> None:
+    policy = yaml.safe_load(_workflow("cli-smoke.yml"))["jobs"]["runner-policy"]
+    assert policy["if"] == "inputs.policy_only && github.event_name == 'pull_request'"
+    assert policy["runs-on"] == "ubuntu-24.04"
+    assert policy["outputs"]["trusted"] == "${{ steps.verify.outputs.trusted || 'false' }}"
+    (verify,) = policy["steps"]
+    assert verify["id"] == "verify"
+    assert verify["if"] == (
+        "${{ github.event.pull_request.head.repo.full_name == github.repository && "
+        "github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') "
+        "&& !endsWith(github.event.pull_request.user.login, '[bot]') }}"
+    )

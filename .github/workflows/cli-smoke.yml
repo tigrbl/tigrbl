@@ -17,16 +17,18 @@ on:
 
 jobs:
   runner-policy:
-    if: ${{ inputs.policy_only && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
+    if: inputs.policy_only && github.event_name == 'pull_request'
     # The API-only trust check must be able to run while the test pool is busy.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       pull-requests: read
     outputs:
-      trusted: ${{ steps.verify.outputs.trusted }}
+      trusted: ${{ steps.verify.outputs.trusted || 'false' }}
     steps:
+      # Bots and forks still need a successful policy decision to run hosted checks.
       - id: verify
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.ref == 'master' && !endsWith(github.actor, '[bot]') && !endsWith(github.event.pull_request.user.login, '[bot]') }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,6 +58,7 @@ jobs:
         'ubuntu-latest' }}
     strategy:
       fail-fast: false
+      max-parallel: ${{ github.event_name == 'pull_request' && 2 || 256 }}
       matrix:
         python-version: >-
           ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/master' &&
@@ -65,7 +68,7 @@ jobs:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - name: Check out repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-ci
         with:

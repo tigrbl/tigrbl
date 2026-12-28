@@ -6,6 +6,10 @@ updates:
       - "/.github/actions/setup-ci"
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
     # These reusable workflows must match the trusted runner allowlist.
     ignore:
       - dependency-name: "tigrbl/tigrbl"
