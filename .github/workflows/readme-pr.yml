@@ -65,9 +65,6 @@ jobs:
             fi
             echo "$workflow=$changed" >> "$GITHUB_OUTPUT"
           done
-  # Three independent matrix sequences, each with two PR slots:
-  # coverage, CLI -> B/C -> D, and evidence -> policy -> operator.
-  # A failed predecessor still allows later checks to report their results.
   branch-coverage:
     needs: workflow-source
     if: needs.workflow-source.outputs.coverage == 'false' && contains(fromJSON('["full","packages"]'), needs.workflow-source.outputs.mode)
@@ -93,30 +90,24 @@ jobs:
     with:
       use_sad_lewin: false
   gate-b-surface-closure:
-    needs: [runner-policy, cli-smoke]
-    if: ${{ !cancelled() && needs.runner-policy.result == 'success' }}
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@master
     with:
       use_sad_lewin: false
   gate-c-conformance-security:
-    needs: [runner-policy, cli-smoke]
-    if: ${{ !cancelled() && needs.runner-policy.result == 'success' }}
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@master
     with:
       use_sad_lewin: false
   gate-d-reproducibility:
-    needs: [runner-policy, workflow-source, gate-b-surface-closure, gate-c-conformance-security]
-    if: >-
-      ${{ !cancelled() && needs.runner-policy.result == 'success' &&
-      needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'false' }}
+    needs: [runner-policy, workflow-source]
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'false'
     uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@master
     with:
       use_sad_lewin: false
   proposed-gate-d-reproducibility:
-    needs: [runner-policy, workflow-source, gate-b-surface-closure, gate-c-conformance-security]
-    if: >-
-      ${{ !cancelled() && needs.runner-policy.result == 'success' &&
-      needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'true' }}
+    needs: [runner-policy, workflow-source]
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'true'
     uses: ./.github/workflows/gate-d-reproducibility.yml
     with:
       use_sad_lewin: false
@@ -131,24 +122,19 @@ jobs:
     with:
       use_sad_lewin: false
   operator-surface:
-    needs: [runner-policy, workflow-source, policy-governance]
-    if: >-
-      ${{ !cancelled() && needs.runner-policy.result == 'success' &&
-      needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'false' }}
+    needs: [runner-policy, workflow-source]
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'false'
     uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@master
     with:
       use_sad_lewin: false
   proposed-operator-surface:
-    needs: [runner-policy, workflow-source, policy-governance]
-    if: >-
-      ${{ !cancelled() && needs.runner-policy.result == 'success' &&
-      needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'true' }}
+    needs: [runner-policy, workflow-source]
+    if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'true'
     uses: ./.github/workflows/operator-surface.yml
     with:
       use_sad_lewin: false
   policy-governance:
-    needs: [runner-policy, evidence-lanes]
-    if: ${{ !cancelled() && needs.runner-policy.result == 'success' }}
+    needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@master
     with:
       use_sad_lewin: false
