@@ -58,7 +58,6 @@ jobs:
         'ubuntu-latest' }}
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'pull_request' && 2 || 256 }}
       matrix:
         python-version: >-
           ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/master' &&

@@ -19,7 +19,6 @@ jobs:
         'ubuntu-latest' }}
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'pull_request' && 2 || 256 }}
       matrix:
         # Gate B owns CLI, operator and UI checks. Gate C owns spec and security.
         lane: >-

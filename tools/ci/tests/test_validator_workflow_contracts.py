@@ -334,7 +334,7 @@ def test_dependabot_tracks_actions_and_preserves_trusted_workflows() -> None:
     assert actions["groups"] == {"github-actions": {"patterns": ["*"]}}
 
 
-def test_pr_matrix_limits_and_ordering() -> None:
+def test_pr_matrices_have_no_parallelism_cap_or_cross_suite_dependencies() -> None:
     jobs = yaml.safe_load(_workflow("readme-pr.yml"))["jobs"]
     for name in (
         "branch-coverage", "cli-smoke", "evidence-lanes", "gate-b-surface-closure",
@@ -346,25 +346,18 @@ def test_pr_matrix_limits_and_ordering() -> None:
         assert len(strategies) == (2 if name == "branch-coverage" else 1)
         for strategy in strategies:
             assert strategy["fail-fast"] is False
-            assert strategy["max-parallel"] == (
-                "${{ github.event_name == 'pull_request' && 2 || 256 }}"
-            )
+            assert "max-parallel" not in strategy
             if name in {"operator-surface", "gate-d-reproducibility"}:
                 assert strategy["matrix"]["python-version"] == [
                     "3.11", "3.12", "3.13", "3.14", "3.15"
                 ]
-    for name, predecessors in {
-        "gate-b-surface-closure": {"cli-smoke"},
-        "gate-c-conformance-security": {"cli-smoke"},
-        "gate-d-reproducibility": {"gate-b-surface-closure", "gate-c-conformance-security"},
-        "policy-governance": {"evidence-lanes"},
-        "operator-surface": {"policy-governance"},
-    }.items():
-        for variant in (name, "proposed-" + name):
-            if variant in jobs:
-                job = jobs[variant]
-                assert predecessors | {"runner-policy"} <= set(job["needs"])
-                assert "!cancelled() && needs.runner-policy.result == 'success'" in job["if"]
+    for name, job in jobs.items():
+        if name == "ci-success":
+            continue
+        needs = job.get("needs", [])
+        if isinstance(needs, str):
+            needs = [needs]
+        assert set(needs) <= {"workflow-source", "runner-policy"}, name
 
 
 def test_untrusted_pr_gets_hosted_policy_result_without_api_access() -> None:
