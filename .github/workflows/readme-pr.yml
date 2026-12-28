@@ -1,4 +1,5 @@
-# Only protected master workflows can use the trusted runner group.
+# PR validation runs on GitHub-hosted runners, including same-repository PRs.
+# Keep the policy check independent of the runner choice.
 name: Pull request CI
 on:
   pull_request:
@@ -69,6 +70,7 @@ jobs:
     if: needs.workflow-source.outputs.coverage == 'false' && contains(fromJSON('["full","packages"]'), needs.workflow-source.outputs.mode)
     uses: tigrbl/tigrbl/.github/workflows/branch-coverage.yml@master
     with:
+      hosted_only: true
       workspace: ${{ needs.workflow-source.outputs.mode == 'full' }}
       package_matrix: ${{ needs.workflow-source.outputs.packages }}
   proposed-branch-coverage:
@@ -81,28 +83,28 @@ jobs:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/cli-smoke.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   evidence-lanes:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/evidence-lanes.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   gate-b-surface-closure:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-b-surface-closure.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   gate-c-conformance-security:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-c-conformance-security.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   gate-d-reproducibility:
     needs: [runner-policy, workflow-source]
     if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'false'
     uses: tigrbl/tigrbl/.github/workflows/gate-d-reproducibility.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   proposed-gate-d-reproducibility:
     needs: workflow-source
     if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.reproducibility == 'true'
@@ -113,18 +115,18 @@ jobs:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-e-promotion.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   gate-runtime-boundary:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/gate-runtime-boundary.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   operator-surface:
     needs: [runner-policy, workflow-source]
     if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'false'
     uses: tigrbl/tigrbl/.github/workflows/operator-surface.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   proposed-operator-surface:
     needs: workflow-source
     if: needs.workflow-source.outputs.mode == 'full' && needs.workflow-source.outputs.operator == 'true'
@@ -135,17 +137,17 @@ jobs:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/policy-governance.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   post-promotion-handoff:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/post-promotion-handoff.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   release-certification-automation:
     needs: runner-policy
     uses: tigrbl/tigrbl/.github/workflows/release-certification-automation.yml@master
     with:
-      use_sad_lewin: ${{ needs.runner-policy.outputs.trusted == 'true' }}
+      use_sad_lewin: false
   selected-tests:
     needs: workflow-source
     if: needs.workflow-source.outputs.mode == 'tests'
@@ -164,6 +166,8 @@ jobs:
   readme-standards:
     needs: workflow-source
     uses: tigrbl/tigrbl/.github/workflows/readme-standards.yml@master
+    with:
+      use_sad_lewin: false
   ci-success:
     name: ci-success
     if: always() && github.event.action != 'closed'

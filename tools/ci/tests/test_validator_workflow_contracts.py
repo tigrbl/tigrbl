@@ -267,8 +267,21 @@ def test_pypi_publisher_uses_a_full_commit_sha() -> None:
     assert re.fullmatch(r"[0-9a-f]{40}", action.removeprefix(prefix))
 
 
+def test_pull_request_validation_uses_hosted_runners() -> None:
+    jobs = yaml.safe_load(_workflow("readme-pr.yml"))["jobs"]
+    for name, job in jobs.items():
+        if "runs-on" in job:
+            assert job["runs-on"] in {"ubuntu-24.04", "ubuntu-latest"}, name
+        elif name in {"branch-coverage", "proposed-branch-coverage"}:
+            assert job["with"]["hosted_only"] is True, name
+        elif name == "runner-policy":
+            assert job["with"] == {"policy_only": True}
+        else:
+            assert job["with"]["use_sad_lewin"] is False, name
+
+
 def test_actions_and_reusable_workflows_have_immutable_external_refs() -> None:
-    # The trusted runner group authorizes these PR jobs at refs/heads/master.
+    # These reusable validators are sourced from the protected default branch.
     trusted = {
         name: f"tigrbl/tigrbl/.github/workflows/{name}.yml@master"
         for name in (
