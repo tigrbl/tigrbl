@@ -35,7 +35,7 @@ jobs:
         run: >-
           uv run --no-project --with ruff==0.15.21 ruff check --isolated
           --select F821 --config 'include = ["**/docs/readme/*.py"]' .
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: readme-standards-results
