@@ -16,6 +16,14 @@ dependencies = [
     "sqlalchemy>=2,<3",
 ]
 
+[dependency-groups]
+dev = [
+    "httpx>=0.27.0,<0.28",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24.0",
+    "tigrbl-engine-sqlite",
+]
+
 [project.scripts]
 tigrbl-trace-lab = "trace_lab.run:main"
 
@@ -27,6 +35,7 @@ build-backend = "hatchling.build"
 packages = ["src/trace_lab"]
 
 [tool.uv.sources]
+tigrbl-engine-sqlite = { workspace = true }
 tigrbl-core = { workspace = true }
 tigrbl = { workspace = true }
 tigrbl-trace = { workspace = true }
