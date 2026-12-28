@@ -44,3 +44,10 @@ At a minimum, run the test lanes that cover the surface you changed; see `docs/d
 ## Security issues
 
 Do not file public issues for exploitable vulnerabilities. Follow `SECURITY.md`.
+
+## Shared contribution workflow
+
+See the [tigrbl contribution guide](https://github.com/tigrbl/.github/blob/master/CONTRIBUTING.md)
+for finding an issue, preparing a change and reporting checks. Follow the
+project-specific instructions above wherever they differ. The pull request
+discovery question is optional.
