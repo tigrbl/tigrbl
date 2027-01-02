@@ -10,7 +10,8 @@ from typing import Any
 @dataclass(eq=False)
 class _Sub:
     lock: RLock
-    cv: Condition
+    not_empty: Condition
+    not_full: Condition
     dq: deque[Any]
     closed: bool = False
 
@@ -30,15 +31,17 @@ class Subscription:
         with s.lock:
             while not s.closed and not s.dq:
                 if deadline is None:
-                    s.cv.wait()
+                    s.not_empty.wait()
                 else:
                     remain = deadline - monotonic()
                     if remain <= 0:
                         return None
-                    s.cv.wait(remain)
+                    s.not_empty.wait(remain)
             if not s.dq:
                 return None
-            return s.dq.popleft()
+            msg = s.dq.popleft()
+            s.not_full.notify()
+            return msg
 
     def close(self) -> None:
         if self._closed:
@@ -52,7 +55,12 @@ class Subscription:
 
 
 class PubSubHub:
-    """In-process pub/sub with fanout to per-subscriber queues."""
+    """In-process pub/sub with fanout to per-subscriber queues.
+
+    With drop_policy="block", receiving a message frees one slot for a
+    waiting publisher. Closing a subscription wakes all its publishers
+    without counting delivery to that subscription.
+    """
 
     def __init__(self, *, max_backlog_per_sub: int = 1024, drop_policy: str = "drop_old", namespace: str = "default") -> None:
         if max_backlog_per_sub <= 0:
@@ -70,7 +78,13 @@ class PubSubHub:
     def subscribe(self, topic: str) -> Subscription:
         t = topic or "default"
         sub_lock = RLock()
-        sub = _Sub(lock=sub_lock, cv=Condition(sub_lock), dq=deque())
+        # A single notification must reach the side that can now make progress.
+        sub = _Sub(
+            lock=sub_lock,
+            not_empty=Condition(sub_lock),
+            not_full=Condition(sub_lock),
+            dq=deque(),
+        )
         with self._lock:
             self._topics.setdefault(t, set()).add(sub)
         return Subscription(self, t, sub)
@@ -85,7 +99,8 @@ class PubSubHub:
                 self._topics.pop(topic, None)
         with sub.lock:
             sub.closed = True
-            sub.cv.notify_all()
+            sub.not_empty.notify_all()
+            sub.not_full.notify_all()
 
     def publish(self, topic: str, msg: Any, *, timeout: float | None = None) -> int:
         t = topic or "default"
@@ -105,16 +120,16 @@ class PubSubHub:
                     else:  # block
                         while not sub.closed and len(sub.dq) >= self.max_backlog_per_sub:
                             if deadline is None:
-                                sub.cv.wait()
+                                sub.not_full.wait()
                             else:
                                 remain = deadline - monotonic()
                                 if remain <= 0:
                                     break
-                                sub.cv.wait(remain)
+                                sub.not_full.wait(remain)
                         if sub.closed or len(sub.dq) >= self.max_backlog_per_sub:
                             continue
                 sub.dq.append(msg)
-                sub.cv.notify()
+                sub.not_empty.notify()
                 delivered += 1
         return delivered
 
